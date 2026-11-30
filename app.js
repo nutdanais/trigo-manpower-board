@@ -15335,6 +15335,9 @@ let importUi = { items: [], picked: new Set(), q: "", f: "all" };
 
 /* "AMATA.26.0004" and "AMATA New mission" -> "AMATA"; no letters first -> "Other" */
 function missionArea(number) {
+  // the site code, digits included (ESIE1.26.0004 is ESIE1, not ESIE); a number not in the format: its leading letters
+  const site = MissionNumber.prefixOf(number);
+  if (site) return site;
   const m = /^[A-Za-z]+/.exec(String(number || "").trim());
   return m ? m[0].toUpperCase() : "Other";
 }
@@ -15411,7 +15414,7 @@ function importRowHtml(it) {
   const night = it.shift === "night";
   const picked = importUi.picked.has(it.key);
   return `<label class="hm-row${picked ? " pend" : ""}${it.present ? " is-present" : ""}">
-    <input type="checkbox" value="${escapeHtml(it.key)}"${picked || it.present ? " checked" : ""}${it.present ? " disabled" : ""} aria-label="Add ${escapeHtml(it.number)}">
+    <input type="checkbox" value="${escapeHtml(it.key)}"${picked || it.present ? " checked" : ""}${it.present ? " disabled" : ""} aria-label="Add ${escapeHtml(it.number)}${importUi.items.some(x => x !== it && x.number === it.number && x.shift === it.shift) ? ` at ${escapeHtml(it.host)}` : ""}">
     <span class="hm-mission">
       <span class="hm-no" title="${escapeHtml(it.number)}">${escapeHtml(it.number)}</span>
       <span class="hm-route" title="${escapeHtml(it.host)} → ${escapeHtml(it.customer)}">${escapeHtml(it.host)} ${icon("arrow-right")} ${escapeHtml(it.customer)}</span>
@@ -15564,9 +15567,10 @@ function openForecastAddModal() {
         return;
       }
       importForecastSrc = src;
-      const have = new Set(getPlan().missions.map(m => m.number + "|" + m.shift));
+      // one row per card: a mission at two hosts on that day is two rows, ticked and added on their own
+      const have = new Set(getPlan().missions.map(m => cloud.forecastPickKey(m)));
       showImportItems(missions.map(m => {
-        const key = m.number + "|" + m.shift;
+        const key = cloud.forecastPickKey(m);
         return { ...m, key, crew: m.members.length, present: have.has(key) };
       }), `Missions on the confirmed board for ${fmtDow(src)} ${fmtDate(src)} · tick the ones you will work on for ${fmtDow(date)} ${fmtDate(date)}`);
     } catch (e) {

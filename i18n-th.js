@@ -1329,6 +1329,7 @@ I18N.add({
   "Account for {a}": "บัญชีของ {a}",
   "Add mission {a} · {b} → {c} · {d} {e}–{f}{g}": "เพิ่มมิชชั่น {a} · {b} → {c} · {d} {e}–{f}{g}",
   "Add {a} {b}": "เพิ่ม {a} {b}",
+  "Add {a} at {b}": "เพิ่ม {a} ที่ {b}",
   "Added {a}": "เพิ่ม {a} แล้ว",
   "Also add {a} new {b}": "เพิ่ม {b} ใหม่ {a} รายการด้วย",
   "An employee named \"{a}\" already exists. Give each of them their TRIGO ID to tell them apart.": "มีพนักงานชื่อ \"{a}\" อยู่แล้ว ระบุ TRIGO ID ให้แต่ละคนเพื่อแยกความแตกต่าง",
