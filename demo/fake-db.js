@@ -292,6 +292,9 @@ class FakeDb {
     if (!NO_ID.has(table) && !row.id) row.id = uuid();
     // migration-2026-11-19 columns and their defaults
     if (this.missionHosts && table === "missions" && !("host_unconfirmed" in row)) row.host_unconfirmed = false;
+    if (this.missionHosts && table === "missions" && row.host_unconfirmed == null) {
+      const e = new Error('null value in column "host_unconfirmed" of relation "missions" violates not-null constraint'); e.code = "23502"; throw e;
+    }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
     if (TIMESTAMPS.has(table)) {
       const ts = this.now();
@@ -315,7 +318,13 @@ class FakeDb {
   }
 
   _write(q, user, isUpsert) {
-    const rows = Array.isArray(q.values) ? q.values : [q.values];
+    let rows = Array.isArray(q.values) ? q.values : [q.values];
+    // supabase-js sends a batch with ?columns= set to every key any row has, and PostgREST writes NULL (not the
+    // column's default) for a key a row leaves out - so in a batch, a column only some rows name is null on the rest
+    if (rows.length > 1) {
+      const keys = [...new Set(rows.flatMap((v) => Object.keys(v || {})))];
+      rows = rows.map((v) => { const r = { ...v }; for (const k of keys) if (!(k in r)) r[k] = null; return r; });
+    }
     const conflictCols = q.onConflict ? q.onConflict.split(",").map((s) => s.trim()) : null;
     // Postgres refuses an ON CONFLICT target that no unique constraint matches (42P10): the app has to name the key the
     // database has (with the host once migration-2026-11-19 has run, without it before)

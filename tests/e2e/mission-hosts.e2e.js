@@ -124,6 +124,16 @@ function seed(opts) {
       assert.ok(db.t("assignments").some((x) => x.employee_id === "e6" && x.plan_date === NEXT), "the crew stays");
     });
 
+    await step("Copy from weekday with a mission with several hosts beside a single-host one: both copied, only the first flagged", async () => {
+      // one batch in which only some rows are flagged: every row has to name host_unconfirmed, or the batch writes
+      // NULL into the NOT NULL column for the others ("null value in column host_unconfirmed ... violates not-null")
+      const LATER = h.nextWorking(NEXT);
+      const res = await p.evaluate(([b, d]) => cloud.importMissions(b, d, ["hm1", "sg1"]), ["b1", LATER]);
+      assert.deepEqual(res, { added: 2, skipped: 0 }, "both copied");
+      assert.equal(cardsOf(HM, LATER)[0].host_unconfirmed, true, "the mission with several hosts asks to be confirmed");
+      assert.equal(cardsOf(SINGLE, LATER)[0].host_unconfirmed, false, "the single-host mission does not");
+    });
+
     await step("the same mission at the same host already on the day is refused when confirming", async () => {
       // a second card of HM on NEXT at Host Alpha, and the Beta card flagged again: confirming Beta -> Alpha is refused
       db.seed("missions", [{ id: "hm-extra", board_id: "b1", plan_date: NEXT, number: HM, host: "Host Alpha", customer: "Cust Multi", shift: "day", engineer_id: "eng-1" }]);
