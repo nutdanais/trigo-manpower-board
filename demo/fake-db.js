@@ -632,6 +632,8 @@ class FakeDb {
     this.rpcs.renumber_missions = (a, u) => {
       if (!this._can(u, "missionadmin", "edit")) fail("Your role cannot enter new mission numbers.", "42501");
       if (!a.p_valid_from) fail("Choose the date the new numbers start.", "23514");
+      // p_valid_from is a date parameter: Postgres refuses anything that is not one
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.p_valid_from))) fail(`invalid input syntax for type date: "${a.p_valid_from}"`, "22007");
       const items = (a.p_items || []).map((it) => ({ old: String(it.old || "").trim().toUpperCase(), new: String(it.new || "").trim().toUpperCase() }));
       const reg = () => this.t("mission_register");
       for (const it of items) {

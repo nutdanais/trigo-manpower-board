@@ -21,6 +21,8 @@ function loadCloud({ db = new FakeDb(), user = { id: "u-a", email: "eng.a@exampl
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "planning.js"), "utf8"), context, { filename: "planning.js" });
   vm.runInContext(fs.readFileSync(path.join(ROOT, "employee-id.js"), "utf8"), context, { filename: "employee-id.js" });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "mission-number.js"), "utf8"), context, { filename: "mission-number.js" });
+  context.MissionNumber = context.window.MissionNumber;   // in a browser window is the global object, so cloud.js sees it by name
   vm.runInContext(fs.readFileSync(path.join(ROOT, "cloud.js"), "utf8") + "\n;globalThis.__cloud = cloud;", context, { filename: "cloud.js" });
   return { cloud: context.__cloud, sb, db, context };
 }

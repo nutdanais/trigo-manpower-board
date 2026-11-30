@@ -399,6 +399,26 @@ function asUser(db, user) { return (q) => { const r = db.exec(q, user); if (r.er
         await until(async () => /1 person was already placed elsewhere on this day and stayed there/.test(await pa.textContent("#toast-stack")), "A is told");
       });
 
+      await step("C8d: a mission at two hosts on the confirmed day is two rows: the forecast's own host is already added, the other is picked on its own", async () => {
+        // 101 is also done at Host Beta on the confirmed day (a second card: one mission, several hosts)
+        db.seed("missions", [{ id: "s101b", board_id: "b1", plan_date: SRC, number: "101", host: "Host Beta", customer: "Cust Alpha", shift: "day", engineer_id: "eng-1" }]);
+        await pa.click("#btn-import-mission");
+        await until(async () => (await pa.locator("#import-list .hm-row").count()) === 4, "four cards to pick from");
+        const rows101 = () => pa.$$eval("#import-list .hm-row", (els) => els.filter((e) => e.querySelector(".hm-no").textContent === "101")
+          .map((e) => ({ route: e.querySelector(".hm-route").textContent.replace(/\s+/g, " ").trim(), disabled: e.querySelector("input").disabled, checked: e.querySelector("input").checked, label: e.querySelector("input").getAttribute("aria-label") })));
+        const before = await rows101();
+        assert.deepEqual(before.map((r) => [r.route.split(" ")[0] + " " + r.route.split(" ")[1], r.disabled]).sort(),
+          [["Host Alpha", true], ["Host Beta", false]], "Host Alpha is already on the forecast, Host Beta is not");
+        assert.deepEqual(before.map((r) => r.label).sort(), ["Add 101 at Host Alpha", "Add 101 at Host Beta"], "the two rows say which host");
+        await pa.locator(`#import-list input[aria-label="Add 101 at Host Beta"]`).check();
+        const after = await rows101();
+        assert.equal(after.find((r) => r.route.startsWith("Host Alpha")).disabled, true, "ticking Host Beta leaves Host Alpha's row as it was");
+        assert.equal(await pa.locator("#import-list .hm-tag.will-unhide").count(), 1, "one row will be added, not two");
+        await pa.click("#btn-import-confirm");
+        await until(() => db.t("forecast_missions").filter((m) => m.plan_date === F && m.number === "101").length === 2, "101 at Host Beta added");
+        assert.deepEqual(db.t("forecast_missions").filter((m) => m.plan_date === F && m.number === "101").map((m) => m.host).sort(), ["Host Alpha", "Host Beta"]);
+      });
+
       await step("C8c: on a confirmed working day the button stays hidden; a weekend past the horizon still offers it", async () => {
         await gotoDate(pa, H);
         assert.equal(await pa.isVisible("#btn-import-mission"), false);

@@ -2582,12 +2582,15 @@ const cloud = {
      person per day and the write never overwrites). A number+shift the
      forecast already has is skipped, never overwritten.
      -> { added, skipped, crewPlaced, crewKept } */
+  /* The key of one card in the forecast Add Mission picker: number + shift + host, since one mission can be at two
+     hosts on a day (two cards, migration-2026-11-19). openForecastAddModal and the add below share it. */
+  forecastPickKey(m) { return m.number + "|" + m.shift + "|" + (m.host || ""); },
   async addForecastMissionsFromConfirmed(boardId, date, srcDate, keys, { withCrew = true } = {}) {
     const want = new Set(keys);
+    const hk = (m) => this.forecastPickKey(m);
     const preview = await this.buildCarryPreview(boardId, srcDate);
-    const picked = preview.missions.filter((m) => !m.hidden && want.has(m.number + "|" + m.shift));
+    const picked = preview.missions.filter((m) => !m.hidden && want.has(hk(m)));
     const before = await this.ensureForecastLoaded(boardId, date, { force: true });
-    const hk = (m) => m.number + "|" + m.shift + "|" + m.host;
     const have = new Set(before.missions.map(hk));
     const fresh = picked.filter((m) => !have.has(hk(m)))
       .map((m) => (withCrew ? m : { ...m, members: [] }));
@@ -3055,7 +3058,10 @@ const cloud = {
     for (const r of updates) {
       if (!r.renumber || bad.has(r.rowNumber) || seen.has(r.renumber.old)) continue;
       seen.add(r.renumber.old);
-      const from = r.renumber.new.replace(/^[A-Z]+\.(\d{2})\..*$/, (m, yy) => "20" + yy + "-01-01");
+      // 1 January of the new number's year, as the New-year numbers dialog works it out. A site code may have digits
+      // in it (ESIE1.27.0001), so it is read by MissionNumber, never by a letters-only pattern.
+      const from = MissionNumber.validFrom(r.renumber.new);
+      if (!from) { fail(r, { message: `New number: ${r.renumber.new} is not in the form PREFIX.YY.NNNN` }); continue; }
       (byFrom[from] = byFrom[from] || []).push(r);
     }
     for (const [from, list] of Object.entries(byFrom)) {
