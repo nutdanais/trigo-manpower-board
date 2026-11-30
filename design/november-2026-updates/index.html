@@ -131,7 +131,7 @@ code { font-family: var(--font-mono); background: var(--paper); border: 1px soli
 /* Release chart */
 .chart-card { background: var(--paper); border-radius: var(--r); border: 1px solid var(--line); padding: 24px 24px 16px; }
 .chart-scroll { overflow-x: auto; }
-.chart { display: grid; grid-template-columns: repeat(27, minmax(30px, 1fr)); gap: 5px; align-items: end; min-width: 940px; height: 240px; padding-top: 24px; }
+.chart { display: grid; grid-template-columns: repeat(30, minmax(30px, 1fr)); gap: 5px; align-items: end; min-width: 1040px; height: 240px; padding-top: 24px; }
 .day { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; }
 .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; }
 .col .n { font-weight: 700; color: var(--navy); font-size: 14px; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
@@ -278,7 +278,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     <div class="hero-grid">
       <div>
         <h1 data-th="มีอะไรใหม่เดือนนี้">What's new this month</h1>
-        <p class="sub" data-th="<b>38 อัปเดต</b> ระหว่างวันที่ 3 ถึง 27 พฤศจิกายน รวมถึง <b>หัวหน้าทีม</b> <b>กำลังรองรับ</b> แบบใหม่ และ <b>รูปแบบจ้างออนคอล</b>"><b>38 updates</b> from 3 to 27 November, including <b>Mission Leader</b>, the new <b>Capacity</b> sandbox and <b>on-call terms</b>.</p>
+        <p class="sub" data-th="<b>41 อัปเดต</b> ระหว่างวันที่ 3 ถึง 30 พฤศจิกายน รวมถึง <b>หัวหน้าทีม</b> <b>กำลังรองรับ</b> แบบใหม่ และ <b>รูปแบบจ้างออนคอล</b>"><b>41 updates</b> from 3 to 30 November, including <b>Mission Leader</b>, the new <b>Capacity</b> sandbox and <b>on-call terms</b>.</p>
         <div class="ctas">
           <a class="btn btn-green" href="#highlights" data-th="ดูไฮไลต์">See the highlights</a>
           <a class="btn btn-ghost" href="#leader" data-th="หัวหน้าทีม">Mission Leader</a>
@@ -293,10 +293,10 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>38</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>41</b><span data-th="อัปเดต">updates</span></div>
     <div role="listitem"><b>1</b><span data-th="แท็บใหม่: มิชชั่น">new tab: Missions</span></div>
     <div role="listitem"><b>1</b><span data-th="รายงานใหม่: รายงานประจำเดือน">new monthly report</span></div>
-    <div role="listitem"><b>10</b><span data-th="วันที่ออกอัปเดต">release days</span></div>
+    <div role="listitem"><b>11</b><span data-th="วันที่ออกอัปเดต">release days</span></div>
   </div>
 </div>
 
@@ -304,7 +304,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
   <div class="wrap">
     <div class="links">
       <a href="#highlights" data-th="ไฮไลต์">Highlights</a>
-      <a href="#latest" class="teal" data-th="ล่าสุด 27 พ.ย.">Latest: 27 Nov</a>
+      <a href="#latest" class="teal" data-th="ล่าสุด 30 พ.ย.">Latest: 30 Nov</a>
+      <a href="#nov27" data-th="27 พ.ย.">27 Nov</a>
       <a href="#nov17" data-th="17 พ.ย.">17 Nov</a>
       <a href="#timeline" data-th="รายวัน">Day by day</a>
       <a href="#leader" class="teal" data-th="หัวหน้าทีม (ใหม่)">Mission Leader (new)</a>
@@ -381,7 +382,22 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <section id="latest">
   <div class="wrap">
     <div class="sec-head">
-      <h2 data-th="ล่าสุด: 27 พฤศจิกายน">Latest: 27 November</h2>
+      <h2 data-th="ล่าสุด: 30 พฤศจิกายน">Latest: 30 November</h2>
+      <p data-th="สามอัปเดต เป็นการแก้ไขทั้งหมด ไม่มีขั้นตอนใหม่ให้เรียนรู้ สิ่งที่เคยผิดพลาดตอนนี้ใช้งานได้แล้ว">Three updates, all fixes. Nothing new to learn: things that went wrong now work.</p>
+    </div>
+    <div class="ov-list">
+      <div><b data-th="แก้แล้ว: ยกแผนมาและคัดลอกจากวันทำงาน">Fixed: Carry over and Copy from weekday</b><p data-th="เคยล้มเหลวพร้อมข้อความผิดพลาด เมื่อวันนั้นมีมิชชั่นหลายโฮสต์อยู่ร่วมกับมิชชั่นปกติ ตอนนี้คัดลอกได้ครบทั้งวันแล้ว">They failed with an error when the day had a mission at several hosts beside ordinary ones. They copy the whole day again.</p></div>
+      <div><b data-th="แก้แล้ว: คัดลอกจากแผนที่ยืนยัน… กับมิชชั่นสองโฮสต์">Fixed: Copy from confirmed… with a mission at two hosts</b><p data-th="บนวันคาดการณ์ แต่ละโฮสต์ของมิชชั่นเป็นแถวของตัวเอง ติ๊กโฮสต์หนึ่งได้โดยไม่ติ๊กอีกโฮสต์ และเพิ่มโฮสต์ที่สองได้ แม้โฮสต์แรกจะ <b>เพิ่มแล้ว</b>">On a forecast day each host of a mission is its own row. Tick one host without the other, and add the second host even when the first is <b>Already added</b>.</p></div>
+      <div><b data-th="แก้แล้ว: หมายเลขปีใหม่ในแก้ไขเป็นกลุ่ม">Fixed: new-year numbers in Bulk edit</b><p data-th="หมายเลขปีใหม่ของรหัสไซต์ที่มีตัวเลข เช่น <code>ESIE1.27.0001</code> บันทึกได้แล้ว และเริ่มใช้วันที่ 1 มกราคม ควรรู้ไว้ก่อนเดือนมกราคม">A new-year number for a site code with a digit, like <code>ESIE1.27.0001</code>, saves again and starts on 1 January. Worth knowing before January.</p></div>
+      <div><b data-th="แก้แล้ว: ป้ายข้อมูลบนกราฟ">Fixed: chart tooltips</b><p data-th="ในกราฟโปรไฟล์ของบุคลากร เมื่อชี้ที่คอลัมน์ใต้ป้ายเส้นค่าเฉลี่ย ป้ายข้อมูลของคอลัมน์จะขึ้นแล้ว">On a person's profile chart in People, pointing at a column under the average line's label shows its tooltip again.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="nov27">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="27 พฤศจิกายน">27 November</h2>
       <p data-th="สองอัปเดตใหม่ สำหรับพนักงานออนคอล และเดโมที่เหมือนบอร์ดจริง">Two new updates: on-call terms, and a demo that looks like the real board.</p>
     </div>
     <div class="feature">
@@ -448,11 +464,11 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
   <div class="wrap">
     <div class="sec-head">
       <h2 data-th="รายวัน">Day by day</h2>
-      <p data-th="จำนวนอัปเดตในแต่ละวัน 1 ถึง 27 พฤศจิกายน (เวลาประเทศไทย)">How many updates arrived each day, 1 to 27 November (Thailand time).</p>
+      <p data-th="จำนวนอัปเดตในแต่ละวัน 1 ถึง 30 พฤศจิกายน (เวลาประเทศไทย)">How many updates arrived each day, 1 to 30 November (Thailand time).</p>
     </div>
     <div class="chart-card">
       <div class="chart-scroll">
-        <div class="chart" id="chart" role="img" aria-label="3 Nov 1, 4 Nov 5, 5 Nov 9, 9 Nov 4, 10 Nov 7, 12 Nov 3, 16 Nov 2, 17 Nov 5, 25 Nov 1, 27 Nov 1"></div>
+        <div class="chart" id="chart" role="img" aria-label="3 Nov 1, 4 Nov 5, 5 Nov 9, 9 Nov 4, 10 Nov 7, 12 Nov 3, 16 Nov 2, 17 Nov 5, 25 Nov 1, 27 Nov 1, 30 Nov 3"></div>
       </div>
       <div class="legend"><span><i></i><span data-th="อัปเดต">Update</span></span><span><i class="lead"></i><span data-th="หัวหน้าทีม">Mission Leader</span></span></div>
     </div>
@@ -662,7 +678,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <footer>
   <div class="wrap">
-    <span data-th="<b>Manpower Board</b> อัปเดตวันที่ 1 ถึง 27 พฤศจิกายน 2026"><b>Manpower Board</b> updates, 1 to 27 November 2026</span>
+    <span data-th="<b>Manpower Board</b> อัปเดตวันที่ 1 ถึง 30 พฤศจิกายน 2026"><b>Manpower Board</b> updates, 1 to 30 November 2026</span>
     <span data-th="รูปทั้งหมดมาจากโหมดเดโม ชื่อและตัวเลขเป็นข้อมูลตัวอย่าง">Pictures are from the demo, with sample names and numbers.</span>
   </div>
 </footer>
@@ -675,15 +691,15 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <script>
 (function () {
-  // Updates per day (Thailand time), from the pull requests. 16 Nov holds #133 and Mission Leader (#134); 25 Nov is the demo sample data (#145), 27 Nov on-call terms (#146).
-  var live = { 3: 1, 4: 5, 5: 9, 9: 4, 10: 7, 12: 3, 16: 1, 17: 5, 25: 1, 27: 1 };
+  // Updates per day (Thailand time), from the pull requests. 16 Nov holds #133 and Mission Leader (#134); 25 Nov is the demo sample data (#145), 27 Nov on-call terms (#146), 30 Nov three fixes (#149, #150, #151).
+  var live = { 3: 1, 4: 5, 5: 9, 9: 4, 10: 7, 12: 3, 16: 1, 17: 5, 25: 1, 27: 1, 30: 3 };
   var leader = { 16: 1 };
   var DAYS = { en: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], th: ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."] };
   var lang = "en";
 
   function drawChart() {
     var html = "";
-    for (var d = 1; d <= 27; d++) {
+    for (var d = 1; d <= 30; d++) {
       var wd = new Date(2026, 10, d).getDay();
       var n = (live[d] || 0) + (leader[d] || 0), bars = "";
       for (var k = 0; k < (leader[d] || 0); k++) bars += '<i class="lead" style="--d:' + d + '"></i>';
