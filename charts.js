@@ -165,7 +165,7 @@ const Charts = (() => {
     for (const rl of refLines) {
       if (rl.y == null) continue;
       const y = yAt(rl.y).toFixed(1);
-      refs += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="${rl.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".75"/>`;
+      refs += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="${rl.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".75" class="chart-ref-line"/>`;
       if (rl.label) refs += `<text x="${padL + w - 2}" y="${(yAt(rl.y) - 4).toFixed(1)}" class="chart-axis-label" text-anchor="end" fill="${rl.color}">${esc(rl.label)}</text>`;
     }
 
@@ -328,7 +328,7 @@ const Charts = (() => {
     for (const rl of refLines) {
       if (rl.y == null) continue;
       const y = yAt(rl.y).toFixed(1);
-      refs += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="${rl.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".75"/>`;
+      refs += `<line x1="${padL}" y1="${y}" x2="${padL + w}" y2="${y}" stroke="${rl.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".75" class="chart-ref-line"/>`;
       if (rl.label) refs += `<text x="${padL + w - 2}" y="${(yAt(rl.y) - 4).toFixed(1)}" class="chart-axis-label chart-ref-label" text-anchor="end" fill="${rl.color}">${esc(rl.label)}</text>`;
     }
     // a comparison line over the columns (the one-engineer view's average engineer), dashed
