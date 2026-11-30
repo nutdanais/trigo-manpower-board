@@ -872,9 +872,11 @@ const cloud = {
         board_id: boardId, plan_date: destDate, number: m.number, host: m.host, customer: m.customer,
         shift: m.shift, start_time: m.start_time, end_time: m.end_time, engineer_id: m.engineer_id,
         ppe: m.ppe, remark: m.remark, hidden: m.hidden, updated_by: updatedBy,
-        // a mission with several hosts is carried to the host it was at, to be confirmed on the card
-        // (only written when true: the column defaults to false, so every other carry writes the rows it always did)
-        ...(this._carryNeedsHostConfirm(boardId, m) ? { host_unconfirmed: true } : {}),
+        // a mission with several hosts is carried to the host it was at, to be confirmed on the card.
+        // Every row names the column, true or false: in a batch PostgREST writes NULL (not the default) for a
+        // column some rows leave out, and host_unconfirmed is NOT NULL. _upsertMissionsGuarded drops it on a
+        // database without migration-2026-11-19.
+        host_unconfirmed: this._carryNeedsHostConfirm(boardId, m),
       }));
       // guarded upsert makes this safe to run twice at once (e.g. the holiday
       // toggle's own refresh racing with the Realtime-triggered one): whichever
@@ -1158,7 +1160,7 @@ const cloud = {
       board_id: boardId, plan_date: targetDate, number: m.number, host: m.host, customer: m.customer,
       shift: m.shift, start_time: m.start_time, end_time: m.end_time, engineer_id: m.engineer_id, ppe: m.ppe,
       remark: m.remark, hidden: false,   // an explicitly imported mission is always visible
-      ...(this._carryNeedsHostConfirm(boardId, m) ? { host_unconfirmed: true } : {}),
+      host_unconfirmed: this._carryNeedsHostConfirm(boardId, m),   // always named: see applyCarry
     }));
     const before = await sb.from("missions").select("id", { count: "exact", head: true }).eq("board_id", boardId).eq("plan_date", targetDate);
     await this._upsertMissionsGuarded(inserts);
