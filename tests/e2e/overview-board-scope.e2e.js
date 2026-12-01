@@ -3,7 +3,7 @@
      - the selector sits first, above the attention card, as a tick list (All boards
        plus a checkbox and an Only shortcut per board), and picking a board scopes every section
        (attention card, KPIs, By board, the day's cards and History);
-     - the page reads summary -> "In detail" (By engineer | By service area,
+     - the page reads summary (the KPI tiles, the Map, By board) -> "In detail" (By engineer | By service area,
        Shifts | Host coverage) -> "Period" (History, People, Engineer workload, Workforce, Boards & areas);
      - the idle names follow the "Action queue" permission, and Engineer
        workload ranks engineers with missions and crew in one table;
@@ -67,7 +67,7 @@ async function step(name, fn) {
         c.classList.contains("ov-group-head") ? "head:" + c.querySelector("h2").textContent
           : c.classList.contains("ov-detail-grid") ? "detail-cards"
           : c.querySelector("h3") ? c.querySelector("h3").firstChild.textContent.trim() : c.className.split(" ")[0]));
-      assert.deepEqual(order, ["ov-attn", "ov-kpi-row", "By board",
+      assert.deepEqual(order, ["ov-attn", "ov-kpi-row", "Map", "By board",
         "head:In detail", "detail-cards", "ov-period", "History", "People", "Engineer workload", "Workforce", "Boards & areas"]);   // the Period heading carries the range control
       const cards = await p.$$eval(".ov-detail-grid > .ov-section > h3", (els) => els.map((e) => e.textContent));
       assert.deepEqual(cards, ["By engineer", "By service area", "Shifts", "Host coverage"]);
