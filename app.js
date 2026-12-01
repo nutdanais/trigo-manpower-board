@@ -22075,6 +22075,8 @@ function wireApp() {
   // close modals
   $("#modal-backdrop").addEventListener("click", (ev) => { if (ev.target.id === "modal-backdrop" && Date.now() - _modalOpenedAt > 450) closeModal(); });
   for (const b of $$("[data-close]")) b.onclick = closeModal;
+  $("#btn-whatsnew-close").onclick = closeModal;
+  $("#whatsnew-hide").onchange = (ev) => whatsNewRemember(ev.target.checked);
 }
 
 /* ---------- app version & update check ----------
@@ -22134,6 +22136,49 @@ function wireUpdateCheck() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && Date.now() - updateCheckedAt > UPDATE_CHECK_MIN_GAP_MS) checkForUpdate();
   });
+}
+
+/* ---------- What's new ----------
+   After sign-in, the month's updates page opens in a popup, in the language the person uses in the app. It shows once
+   per browser session (a reload does not bring it back) until they tick "Don't show this again", which unlocks when
+   they have scrolled to the end of the page. The choice is kept in this browser, per signed-in person and per page:
+   next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
+const WHATS_NEW = { id: "2026-12", url: "design/december-2026-updates/index.html" };
+function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
+function maybeShowWhatsNew(force = false) {
+  if (!WHATS_NEW || !WHATS_NEW.url) return;
+  if (!force) {
+    if (navigator.webdriver && !/[?&]whatsnew\b/.test(location.search)) return;
+    try {
+      if (localStorage.getItem(whatsNewKey()) === WHATS_NEW.id) return;
+      if (sessionStorage.getItem("manpower.whatsnew.shown") === WHATS_NEW.id) return;
+      sessionStorage.setItem("manpower.whatsnew.shown", WHATS_NEW.id);
+    } catch (e) { /* storage blocked: show it, and it cannot be remembered */ }
+  }
+  const frame = $("#whatsnew-frame"), box = $("#whatsnew-hide");
+  const lang = window.I18N && I18N.lang() === "th" ? "th" : "en";
+  box.checked = false; box.disabled = true;
+  $("#whatsnew-hint").classList.remove("hidden");
+  $("#whatsnew-hide-row").classList.add("is-locked");
+  // the end of the page unlocks the tick box; a page shorter than the frame unlocks it straight away
+  frame.onload = () => {
+    let win;
+    try { win = frame.contentWindow; win.document; } catch (e) { win = null; }
+    const unlock = () => { box.disabled = false; $("#whatsnew-hint").classList.add("hidden"); $("#whatsnew-hide-row").classList.remove("is-locked"); };
+    if (!win) { unlock(); return; }   // not readable (another origin): do not trap the person
+    const atEnd = () => {
+      const d = win.document.documentElement;
+      if (win.scrollY + win.innerHeight >= d.scrollHeight - 40) { unlock(); win.removeEventListener("scroll", atEnd); }
+    };
+    win.addEventListener("scroll", atEnd, { passive: true });
+    setTimeout(atEnd, 300);
+  };
+  frame.src = `${WHATS_NEW.url}?lang=${lang}#${lang}`;   // the query makes a change of language load the page afresh
+  openModal("#modal-whatsnew");
+}
+/* the tick is kept the moment it is set, so the ×, Escape and a click outside all honour it like Close does */
+function whatsNewRemember(on) {
+  try { if (on) localStorage.setItem(whatsNewKey(), WHATS_NEW.id); else localStorage.removeItem(whatsNewKey()); } catch (e) { /* not remembered */ }
 }
 
 async function boot() {
@@ -22210,6 +22255,7 @@ async function boot() {
     Promise.resolve(refreshAndRender()).then(refreshOpenHostRecord);
   });
   await refreshAndRender();
+  maybeShowWhatsNew();
   // fonts can settle after the first paint and change card heights — re-pack once ready
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layoutMasonry());
   // The column count comes from the grid's width, and on start-up the first

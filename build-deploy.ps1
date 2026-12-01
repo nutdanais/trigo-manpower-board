@@ -30,6 +30,11 @@ Copy-Item (Join-Path $root "icons") $deploy -Recurse -Force
 $demo = Join-Path $deploy "demo"
 New-Item -ItemType Directory -Force $demo | Out-Null
 foreach ($f in "demo-gate.js", "demo.js", "fake-db.js", "fake-client.js", "seed.js") { Copy-Item (Join-Path $root "demo\$f") $demo -Force }
+# the month's updates page, which the app's What's new popup opens after sign-in (WHATS_NEW in app.js); change the
+# folder here when WHATS_NEW moves to the next month's page
+$news = Join-Path $deploy "design\december-2026-updates"
+New-Item -ItemType Directory -Force $news | Out-Null
+Copy-Item (Join-Path $root "design\december-2026-updates\*") $news -Recurse -Force
 if (Test-Path (Join-Path $root "logo.png")) { Copy-Item (Join-Path $root "logo.png") $deploy -Force }
 if (Test-Path (Join-Path $root "logo-on-navy.png")) { Copy-Item (Join-Path $root "logo-on-navy.png") $deploy -Force }
 Copy-Item (Join-Path $root "vendor\html2canvas.min.js") $vendor -Force
