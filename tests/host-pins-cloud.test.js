@@ -101,6 +101,8 @@ test("reading a short link says why it failed: the function missing, refusing th
   const answer = (status, body) => { sb.functions.invoke = async () => ({ data: null, error: { context: { status, text: async () => JSON.stringify(body) } } }); };
   answer(401, { msg: "Invalid JWT" });
   assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /before the link reader ran \(401: Invalid JWT\)[\s\S]*Verify JWT off/);
+  answer(401, { source: "@supabase/server", code: "INVALID_API_KEY", message: '[@supabase/server] The apikey header matched no key configured for auth mode(s): "publishable", "secret".' });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /only accepts the publishable key[\s\S]*Netlify/);
   answer(401, { error: "Sign in to the board to read map links." });
   assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /could not confirm your sign-in[\s\S]*Logs/);
   answer(404, {});

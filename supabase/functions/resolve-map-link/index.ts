@@ -17,7 +17,10 @@
 // --no-verify-jwt`. Turn **Verify JWT off** for it (the function's Details / Settings): a project
 // that signs its tokens with the newer signing keys has that gateway check refuse every call with a
 // 401 before this code runs, and the function makes the same check itself in a way that works with
-// both kinds of keys. There are no secrets to configure, and no Google key is needed.
+// both kinds of keys. A project on Supabase's newer API keys may also only let a function be called
+// with its publishable key (sb_publishable_…) in the apikey header: then the app's key in config.js
+// (the Netlify environment variable) must be the publishable key, not the older anon key (eyJ…).
+// There are no secrets to configure, and no Google key is needed.
 //
 // Until it is deployed the app still works: a short link is saved as before, and the host waits
 // under "Not on map" for a planner to place its pin.

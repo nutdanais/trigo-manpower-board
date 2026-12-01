@@ -3916,3 +3916,7 @@ I18N.add({
   "Supabase refused the call before the link reader ran (401: {a}). Turn Verify JWT off for resolve-map-link and deploy its latest version.": "Supabase ปฏิเสธการเรียกก่อนที่ตัวอ่านลิงก์จะทำงาน (401: {a}) ให้ปิด Verify JWT ของ resolve-map-link และติดตั้งเวอร์ชันล่าสุด",
   "Supabase refused the call before the link reader ran (401). Turn Verify JWT off for resolve-map-link and deploy its latest version.": "Supabase ปฏิเสธการเรียกก่อนที่ตัวอ่านลิงก์จะทำงาน (401) ให้ปิด Verify JWT ของ resolve-map-link และติดตั้งเวอร์ชันล่าสุด",
 });
+
+I18N.add({
+  "The link reader only accepts the publishable key (sb_publishable_…), and the app still uses the older anon key. Put the publishable key in the app's Supabase key on Netlify.": "ตัวอ่านลิงก์รับเฉพาะคีย์ publishable (sb_publishable_…) แต่แอปยังใช้คีย์ anon แบบเก่า ให้ใส่คีย์ publishable เป็นคีย์ Supabase ของแอปใน Netlify",
+});

@@ -2083,6 +2083,8 @@ const cloud = {
       if (status === 404) return { pin: null, problem: "The link reader (resolve-map-link) is not deployed in Supabase." };
       // 401 from the function itself (its own sign-in check) or from Supabase's gateway (Verify JWT still on, or the old code)
       if (status === 401 && /^Sign in to the board/.test(detail)) return { pin: null, problem: "The link reader could not confirm your sign-in (401). Its log in Supabase (Edge Functions → resolve-map-link → Logs) says why." };
+      // the app's key is the older anon key (eyJ…), and the function only accepts the newer kind (sb_publishable_…)
+      if (status === 401 && /apikey header|INVALID_API_KEY|publishable/i.test(detail)) return { pin: null, problem: "The link reader only accepts the publishable key (sb_publishable_…), and the app still uses the older anon key. Put the publishable key in the app's Supabase key on Netlify." };
       if (status === 401) return { pin: null, problem: `Supabase refused the call before the link reader ran (401${detail ? ": " + detail : ""}). Turn Verify JWT off for resolve-map-link and deploy its latest version.` };
       return { pin: null, problem: detail || `The link reader failed (${status || "no answer"}).` };
     }
