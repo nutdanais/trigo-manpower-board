@@ -3868,3 +3868,26 @@ I18N.add({
   "Don't show this again": "ไม่ต้องแสดงอีก",
   "Scroll to the end to choose not to see this again.": "เลื่อนลงจนสุดเพื่อเลือกไม่ต้องแสดงอีก",
 });
+
+/* Overview → Map: the boards in scope on the map */
+I18N.add({
+  "out": "ออกปฏิบัติงาน",
+  "sites": "แห่ง",
+  "Sites": "สถานที่",
+  "People out": "คนออกปฏิบัติงาน",
+  "Short / at risk": "ขาดคน / เสี่ยง",
+  "Map view": "มุมมองแผนที่",
+  "Fold the map": "พับแผนที่",
+  "Sites sized by people out": "ขนาดตามจำนวนคนที่ออกปฏิบัติงาน",
+}, {
+  "{num} short": "ขาดคน {num}",
+  "{num} at risk": "เสี่ยง {num}",
+  "Show only {a}": "แสดงเฉพาะ {a}",
+  "Map · {num} boards · {num2} out": "แผนที่ · {num} บอร์ด · ออกปฏิบัติงาน {num2} คน",
+  "Map · {a} · {num} out": "แผนที่ · {a} · ออกปฏิบัติงาน {num} คน",
+  "{num}% vs {num2}%": "{num}% เทียบกับ {num2}%",
+  "{num} vs {num2}": "{num} เทียบกับ {num2}",
+  "{num} pts": "{num} จุด",
+  "{a}. Where each board works today, with its numbers. Click a board's card to show only that board; a site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกการ์ดของบอร์ดเพื่อแสดงเฉพาะบอร์ดนั้น คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
+  "{a}. Where each board works today, with its numbers. A site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
+});

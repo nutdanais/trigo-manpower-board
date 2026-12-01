@@ -8161,6 +8161,9 @@ function renderOverview() {
     panel.appendChild(kpiRow);
   }
 
+  /* ---------- 3b. the map: the boards in scope, where they work today (renderOverviewMap) ---------- */
+  if (can("ov.byBoard")) renderOverviewMap(panel, boards, stats, dayLabel);
+
   /* ---------- 4. by board: exact values, one bar (Utilized) ----------
      Row click scopes this page to the board; the arrow opens the board itself.
      On a phone the same rows render as cards (styles.css swaps them). */
@@ -8437,8 +8440,6 @@ function renderOverview() {
           : "";
       if (ok.textContent) hostSec.appendChild(ok);
     }
-    // today's hosts on a map: the coverage layer, small (host-map.js); a click opens the Host tab's Map
-    if (todaysHosts.length) overviewHostMap(hostSec, boards.map(b => b.id), todaysHosts);
     // the whole picture is the Host tab's skills matrix
     const all = document.createElement("button");
     all.type = "button";
@@ -10094,7 +10095,7 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
         name: canon, area: area ? { name: area.name, color: area.color } : null,
         lat: rec && rec.lat != null ? rec.lat : null, lng: rec && rec.lng != null ? rec.lng : null, pinSource: rec ? rec.pinSource : null,
         location: rec ? rec.location : "", mapUrl: rec ? rec.mapUrl : "", mapsHref: hostMapHref(rec), note: rec ? rec.note : "",
-        archived: !!(rec && rec.archived), missions: [], boardSet: new Set(),
+        archived: !!(rec && rec.archived), missions: [], boardSet: new Set(), boardIdSet: new Set(),
       });
     }
     return byKey.get(k);
@@ -10111,16 +10112,17 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
         number: m.number, customer: m.customer || "", shift: m.shift === "night" ? "night" : "day",
         hours: m.startTime && m.endTime ? `${m.startTime}–${m.endTime}` : "",
         engineer: eng ? { id: eng.id, name: eng.name, color: eng.color } : null,
-        crew, short: m.highlight === "short", noCrew: crew === 0, board: boardName.get(id) || "",
+        crew, short: m.highlight === "short", noCrew: crew === 0, board: boardName.get(id) || "", boardId: id,
       });
       e.boardSet.add(boardName.get(id) || "");
+      e.boardIdSet.add(id);
     }
   }
   const hosts = [...byKey.values()].map(h => {
     const d = days ? days(h.name) : null;
     const x = d ? hostExperience(d, date) : null;
-    const { boardSet, ...rest } = h;
-    return { ...rest, boards: [...boardSet].filter(Boolean).join(", "),
+    const { boardSet, boardIdSet, ...rest } = h;
+    return { ...rest, boards: [...boardSet].filter(Boolean).join(", "), boardIds: [...boardIdSet],
       experienced: x ? x.experienced.length : null, active: x ? x.active.length : null, atRisk: x ? x.atRisk : null };
   });
   // one mission at several hosts (the Missions list's hosts), when two or more of them are on the map
@@ -10279,23 +10281,148 @@ async function renderBoardMap() {
   catch (e) { console.warn("The board map could not read everything:", e && e.message || e); }
 }
 
-/* Overview's Host coverage: the coverage layer, small, over the boards in scope. A click on a host opens
-   the Host tab's Map on it. */
-/* Overview redraws often (every load and filter): the one map box is moved into the new section rather than
-   made again, so the map keeps its view and nothing under the pointer is replaced mid-click. */
-let overviewMap = null, overviewMapBox = null;
-function overviewHostMap(sec, boardIds, todaysHosts) {
-  if (!window.HostMap) return;
-  if (!overviewMapBox) {
-    overviewMapBox = document.createElement("div");
-    overviewMapBox.className = "ov-host-map";
+/* Overview → Map: the boards in scope on one map (Combined), or one map per board (Side by side, A vs B), with
+   the Host tab's layers. In Crew today each board's areas are shaded in its colour (the colour of its dot in By
+   board) and a card per board gives its numbers; a click on a card shows only that board, a click on a site opens
+   the Host tab's Map on it. On a phone the section opens folded to one line and the map is only made on a tap.
+   Overview redraws often: the maps live in one element that is moved into each new section, and are made again
+   only when the boards or the view change. */
+const OV_MAP_KEY = "manpower.ovMap";
+const OV_MAP_VIEWS = ["together", "side", "vs"];
+function ovMapPrefs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(OV_MAP_KEY) || "{}");
+    return { layer: MAP_LAYERS.includes(v.layer) ? v.layer : "crew", view: OV_MAP_VIEWS.includes(v.view) ? v.view : "together" };
+  } catch (e) { return { layer: "crew", view: "together" }; }
+}
+function setOvMapPrefs(patch) {
+  const p = { ...ovMapPrefs(), ...patch };
+  try { localStorage.setItem(OV_MAP_KEY, JSON.stringify(p)); } catch (e) { /* not remembered */ }
+  render();
+}
+let ovMapBody = null, ovMapViews = [], ovMapKey = "", ovMapPhoneOpen = false;
+const ovMapPhone = () => !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+function ovMapDestroy() { for (const v of ovMapViews) v.view.destroy(); ovMapViews = []; ovMapKey = ""; if (ovMapBody) ovMapBody.innerHTML = ""; }
+/* a board's colour as a value Leaflet can draw with (its SVG attributes do not read CSS variables) */
+function boardColorHex(b) {
+  const i = D().boards.findIndex(x => x.id === b.id);
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--chart-cat-${(Math.max(0, i) % 8) + 1}`).trim();
+  return v || "#2a78d6";
+}
+function renderOverviewMap(panel, boards, stats, dayLabel) {
+  if (!window.HostMap || !boards.length) return;
+  const prefs = ovMapPrefs();
+  // a layer the role cannot see on the Overview is not offered: Coverage is Host coverage, Engineers is By engineer
+  const layers = HostMap.LAYERS.filter(([k]) => (k !== "coverage" || can("ov.hostRisk")) && (k !== "engineers" || can("ov.byEngineer")));
+  const layer = layers.some(([k]) => k === prefs.layer) ? prefs.layer : "crew";
+  const view = boards.length < 2 ? "together" : prefs.view === "vs" && boards.length !== 2 ? "side" : prefs.view;
+  const date = state.date, cov = state.overview.hostCoverage || null;
+  const days = cov && can("ov.hostRisk") ? (name) => (cov[name] || {}).days || {} : null;
+  const ids = boards.map(b => b.id);
+  const modelFor = (bs) => {
+    const m = hostMapModel({ boardIds: bs.map(b => b.id), date, onlyMissions: true, days });
+    m.boards = bs.map(b => {
+      const st = stats[b.id] || {}, its = m.hosts.filter(h => h.boardIds.includes(b.id));
+      return { id: b.id, name: b.name, color: boardColorHex(b), util: utilizationPct(st.assigned || 0, st.total || 0, st.leave || 0, st.onHoliday || 0, st.oncallAvailable || 0),
+        out: st.assigned || 0, missions: st.missions || 0, sites: its.length,
+        short: its.filter(h => h.missions.some(x => x.boardId === b.id && (x.short || x.noCrew))).length,
+        risk: days ? its.filter(h => h.atRisk).length : 0 };
+    });
+    return m;
+  };
+  const together = modelFor(boards);
+  const out = together.boards.reduce((n, b) => n + b.out, 0);
+  const sec = ovSection("Map", `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
+  sec.classList.add("ov-map-sec");
+  panel.appendChild(sec);
+
+  // on a phone: one line until it is tapped open
+  if (ovMapPhone() && !ovMapPhoneOpen) {
+    ovMapDestroy();
+    const fold = document.createElement("button");
+    fold.type = "button";
+    fold.className = "ov-map-fold";
+    fold.innerHTML = `${icon("pin")}<span>${escapeHtml(boards.length === 1 ? `Map · ${boards[0].name} · ${out} out` : `Map · ${boards.length} boards · ${out} out`)}</span><span class="ov-map-fold-go" aria-hidden="true">›</span>`;
+    fold.setAttribute("aria-expanded", "false");
+    fold.onclick = () => { ovMapPhoneOpen = true; render(); };
+    sec.querySelector(".ov-section-sub").replaceWith(fold);
+    return;
   }
-  sec.appendChild(overviewMapBox);
-  if (!overviewMap) overviewMap = HostMap.mount(overviewMapBox, { mode: "mini", layer: "coverage", onOpenHost: (name) => openHostMapAt(name) });
-  else overviewMap.resize();
-  const cov = state.overview.hostCoverage || {};
-  overviewMap.update(hostMapModel({ boardIds, date: state.date, names: new Set(todaysHosts.map(h => (hostRecordOf(h) || { name: h }).name).concat(todaysHosts)),
-    onlyMissions: true, days: (name) => (cov[name] || {}).days || {} }));
+
+  // the controls: the layer, and with several boards the view (Combined, Side by side, A vs B)
+  const bar = document.createElement("div");
+  bar.className = "ov-map-bar";
+  const seg = (label, items, cur, pick) => {
+    const g = document.createElement("div");
+    g.className = "ov-trend-btns";
+    g.setAttribute("role", "group");
+    g.setAttribute("aria-label", label);
+    for (const [k, l, dis, title] of items) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-small" + (k === cur ? " active" : "");
+      b.setAttribute("aria-pressed", String(k === cur));
+      b.dataset.k = k;
+      b.textContent = l;
+      if (dis) b.disabled = true;
+      if (title) b.title = title;
+      b.onclick = () => pick(k);
+      g.appendChild(b);
+    }
+    return g;
+  };
+  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l]), layer, (k) => setOvMapPrefs({ layer: k })));
+  if (boards.length > 1) bar.appendChild(seg("Map view", [["together", "Combined"], ["side", "Side by side"],
+    ["vs", "A vs B", boards.length !== 2, boards.length === 2 ? "Compare the two boards" : "A vs B needs exactly 2 boards"]], view, (k) => setOvMapPrefs({ view: k })));
+  if (ovMapPhone()) {
+    const hide = document.createElement("button");
+    hide.type = "button";
+    hide.className = "ov-linkbtn ov-map-hide";
+    hide.textContent = "Fold the map";
+    hide.onclick = () => { ovMapPhoneOpen = false; render(); };
+    bar.appendChild(hide);
+  }
+  sec.appendChild(bar);
+
+  if (!ovMapBody) { ovMapBody = document.createElement("div"); ovMapBody.className = "ov-map-body"; }
+  sec.appendChild(ovMapBody);
+  const key = view + ":" + ids.join(",");
+  const mountOne = (host, cards) => HostMap.mount(host, { mode: "mini", layer, colorBy: "board", cards,
+    onBoard: (id) => { if (boards.length > 1) setOvBoard(id); }, onOpenHost: (name) => openHostMapAt(name) });
+  if (key !== ovMapKey) {
+    ovMapDestroy();
+    ovMapKey = key;
+    if (view === "together") {
+      ovMapBody.innerHTML = `<div class="ov-map-one"></div>`;
+      ovMapViews = [{ id: null, view: mountOne(ovMapBody.querySelector(".ov-map-one"), true) }];
+    } else {
+      ovMapBody.innerHTML = `<div class="ov-map-grid">${boards.map(b => `<div class="ov-map-cell" data-board="${escapeHtml(b.id)}"><div class="ov-map-cellhead"></div><div class="ov-map-one"></div></div>`).join("")}</div><div class="ov-map-cmp hidden"></div>`;
+      ovMapViews = boards.map(b => ({ id: b.id, view: mountOne(ovMapBody.querySelector(`.ov-map-cell[data-board="${CSS.escape(b.id)}"] .ov-map-one`), false) }));
+    }
+  }
+  // the numbers and the models, on every redraw
+  const tag = (n, cls, word) => (n ? `<span class="ov-tag ${cls}">${n} ${word}</span>` : "");
+  if (view === "together") ovMapViews[0].view.update(together);
+  else for (const v of ovMapViews) {
+    const b = boards.find(x => x.id === v.id), m = modelFor([b]), info = m.boards[0];
+    v.view.update(m);
+    const head = ovMapBody.querySelector(`.ov-map-cell[data-board="${CSS.escape(b.id)}"] .ov-map-cellhead`);
+    head.style.setProperty("--c", info.color);
+    head.innerHTML = `<b data-no-i18n>${escapeHtml(b.name)}</b><span><b>${info.util}%</b> utilized</span><span><b>${info.out}</b> out</span><span><b>${info.missions}</b> missions</span>${tag(info.short, "warn", "short")}${tag(info.risk, "bad", "at risk")}`;
+  }
+  for (const v of ovMapViews) v.view.setLayer(layer);
+  const cmp = ovMapBody.querySelector(".ov-map-cmp");
+  if (cmp) {
+    cmp.classList.toggle("hidden", view !== "vs");
+    if (view === "vs") {
+      const [a, b] = together.boards, d = (x, y, unit = "") => `<span class="ov-map-d">${x - y > 0 ? "+" : ""}${x - y}${unit}</span>`;
+      cmp.innerHTML = `<div><b>Utilized</b><span>${a.util}% vs ${b.util}%</span>${d(a.util, b.util, " pts")}</div><div><b>People out</b><span>${a.out} vs ${b.out}</span>${d(a.out, b.out)}</div>`
+        + `<div><b>Sites</b><span>${a.sites} vs ${b.sites}</span>${d(a.sites, b.sites)}</div><div><b>Short / at risk</b><span>${a.short + a.risk} vs ${b.short + b.risk}</span>${d(a.short + a.risk, b.short + b.risk)}</div>`;
+    }
+  }
+  let lg = sec.querySelector(".ov-map-legend");
+  if (!lg) { lg = document.createElement("div"); lg.className = "hmap-legend ov-map-legend"; sec.appendChild(lg); }
+  lg.innerHTML = HostMap.legendHtml(layer, { riskMax: hostAtRiskMax(), boards: layer === "crew" ? together.boards : null });
 }
 
 /* full (re)build on tab entry: filter dropdown options + search box + rows */

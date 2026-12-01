@@ -235,6 +235,9 @@
     }
   }
   function walk(root) {
+    // a node removed again before the observer ran (a map redrawing its markers) is no longer on the page: its
+    // ancestors, and so its [data-no-i18n], are gone. If it comes back it is reported as added again.
+    if (root.isConnected === false) return;
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 11) return;
     if (root.nodeType === 1) { doAttrs(root); if (SKIP.test(root.nodeName)) return; }
@@ -273,7 +276,7 @@
         if (m.target === document.head || (m.target.nodeName === "TITLE")) { doTitle(); continue; }
         for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
       } else if (m.type === "characterData") doText(m.target);
-      else if (m.type === "attributes") doAttrs(m.target);
+      else if (m.type === "attributes" && m.target.isConnected !== false) doAttrs(m.target);
     }
   }
   function start() {

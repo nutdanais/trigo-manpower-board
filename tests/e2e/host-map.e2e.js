@@ -7,8 +7,11 @@
      - the host form: a link with a position moves the pin, a search link clears a pin read from the old link;
      - Filters → Location → Not on map; More → Show on the map;
      - the board's Map button shows only that board's hosts and closes with Escape;
-     - Overview's Host coverage has the small map, and a pin opens the Host tab's Map on that host;
-     - a viewer gets no Place pin; Thai shows no new English; at 390 px nothing scrolls sideways.
+     - Overview → Map, after the KPI tiles and before By board: a card per board in scope (a click shows only that
+       board), Combined / Side by side / A vs B, the three layers (remembered), a site opening the Host tab's Map; no
+       map left in Host coverage;
+     - a viewer gets no Place pin; Thai shows no new English; at 390 px nothing scrolls sideways, and Overview's
+       map is one folded line until tapped.
    The map tiles come from the internet and are blocked here: the pins, lines and lists do not need them.
      NODE_PATH=$(npm root -g) node tests/e2e/host-map.e2e.js
    Exits non-zero on the first failed check. */
@@ -231,17 +234,70 @@ async function step(name, fn) {
       await p.waitForSelector("#board-map-overlay", { state: "detached" });
     });
 
-    await step("Overview's Host coverage has the small map; a pin opens the Host tab's Map on that host", async () => {
-      await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
-      await p.waitForSelector(".ov-host-map .hmap-mark", { timeout: 15000 });
+    const ovOpen = async () => {
+      await p.evaluate(() => { setOvBoard([]); D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
+      await p.waitForSelector(".ov-map-sec .hmap-bcard, .ov-map-sec .hmap-icon", { timeout: 15000 });
+      await p.waitForTimeout(500);
+    };
+    await step("Overview → Map sits after the KPI tiles and before By board; Host coverage has no map of its own", async () => {
+      await ovOpen();
+      const order = await p.evaluate(() => [...document.querySelectorAll("#overview-panel > *")].map((e) => e.classList.contains("ov-kpi-row") ? "KPI" : (e.querySelector(":scope > h3") || {}).textContent || ""));
+      const kpi = order.indexOf("KPI"), map = order.findIndex((t) => t.trim() === "Map"), byBoard = order.findIndex((t) => /^By board/.test(t.trim()));
+      assert.ok(kpi > -1 && map === kpi + 1 && byBoard === map + 1, JSON.stringify(order));
+      assert.equal(await p.locator(".ov-host-map").count(), 0);
+      assert.equal(await p.locator(".ov-section", { hasText: "Host coverage" }).locator(".hmap").count(), 0);
+    });
+
+    await step("Overview → Map: a card per board with its numbers; a card shows only that board", async () => {
+      const cards = await p.locator(".ov-map-sec .hmap-bcard > b").allInnerTexts();
+      assert.deepEqual(cards.map((t) => t.trim()).sort(), ["Non-Rayong", "Rayong"]);
+      const card = p.locator(".ov-map-sec .hmap-bcard", { hasText: "Rayong" }).filter({ hasNotText: "Non-Rayong" });
+      const out = await p.evaluate(() => boardStats("b2").assigned);
+      assert.match(await card.innerText(), new RegExp(`\\b${out}\\s+out`), "the card's people out is the board's Deployed");
+      await card.click();
+      await p.waitForFunction(() => (state.overview.boardIds || []).join() === "b2");
+      await p.waitForTimeout(500);
+      assert.deepEqual((await p.locator(".ov-map-sec .hmap-bcard > b").allInnerTexts()).map((t) => t.trim()), ["Rayong"]);
+      assert.equal(await p.locator('.ov-map-sec [aria-label="Map view"]').count(), 0, "no view switch for one board");
+    });
+
+    await step("Overview → Map: Side by side is one map per board; A vs B adds the differences; the view is remembered", async () => {
+      await ovOpen();
+      await p.locator('.ov-map-sec [data-k="side"]').click();
+      await p.waitForSelector(".ov-map-sec .ov-map-cell .hmap-icon", { timeout: 15000 });
+      assert.equal(await p.locator(".ov-map-sec .ov-map-cell").count(), 2);
+      assert.match(await p.locator(".ov-map-sec .ov-map-cellhead").first().innerText(), /utilized[\s\S]*out[\s\S]*missions/);
+      assert.equal(await p.locator(".ov-map-sec .ov-map-cmp:not(.hidden)").count(), 0);
+      await p.locator('.ov-map-sec [data-k="vs"]').click();
+      await p.waitForSelector(".ov-map-sec .ov-map-cmp:not(.hidden)");
+      assert.match(await p.locator(".ov-map-sec .ov-map-cmp").innerText(), /utilized[\s\S]*vs/i);
+      assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem("manpower.ovMap"))).view, "vs");
+      await p.locator('.ov-map-sec [data-k="together"]').click();
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator(".ov-map-sec .ov-map-cell").count(), 0);
+    });
+
+    await step("Overview → Map: the Host tab's layers; a site opens the Host tab's Map on it (by keyboard)", async () => {
+      const layers = await p.locator('.ov-map-sec [aria-label="Map layer"] button').allInnerTexts();
+      assert.deepEqual(layers.map((t) => t.trim()), ["Crew today", "Coverage", "Engineers"]);
+      await p.locator('.ov-map-sec [data-k="coverage"]').click();
+      await p.waitForSelector(".ov-map-sec .hmap-mark");
+      assert.ok(await p.locator(".ov-map-sec .hmap-dia").count() >= 1, "at-risk sites are marked");
+      await p.locator('.ov-map-sec [data-k="engineers"]').click();
+      await p.waitForSelector(".ov-map-sec .hmap-eng");
+      await p.locator('.ov-map-sec [data-k="crew"]').click();
+      await p.waitForSelector(".ov-map-sec .hmap-bub, .ov-map-sec .hmap-group");
+      await p.locator(".ov-map-sec .hmap-fit a").click();
       await p.waitForTimeout(400);
-      const mk = p.locator(".ov-host-map .leaflet-marker-icon").filter({ has: p.locator(".hmap-mark") }).first();
+      await p.locator('.ov-map-sec [data-k="coverage"]').click();
+      await p.waitForSelector(".ov-map-sec .hmap-mark");
+      const mk = p.locator(".ov-map-sec .leaflet-marker-icon").filter({ has: p.locator(".hmap-mark") }).first();
       const title = await mk.getAttribute("title");
-      // by keyboard: a pin is focusable and Enter opens it
       await mk.focus();
       await p.keyboard.press("Enter");
       await p.waitForSelector(`${W}:not(.hidden) .hmap-card h4`, { timeout: 15000 });
       assert.ok(title.startsWith((await p.locator(`${W} .hmap-card h4`).innerText()).trim()), title);
+      await p.evaluate(() => { localStorage.removeItem("manpower.ovMap"); });
     });
 
     await step("Thai: nothing new in English on the map", async () => {
@@ -253,9 +309,13 @@ async function step(name, fn) {
       await layer(p, "crew");
       await p.locator(`${W} .hmap-side .hmap-row`).first().click();
       await p.waitForTimeout(300);
+      // Overview's map too, with each view
+      await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
+      await p.waitForSelector(".ov-map-sec .hmap-bcard", { timeout: 15000 });
+      for (const k of ["side", "vs", "together"]) { await p.locator(`.ov-map-sec [data-k="${k}"]`).click(); await p.waitForTimeout(500); }
       const mine = (await p.evaluate(() => I18N.missing())).filter((m) => !before.includes(m));
       assert.deepEqual(mine, [], mine.join(" | "));
-      await p.evaluate(() => I18N.setLang("en"));
+      await p.evaluate(() => { I18N.setLang("en"); localStorage.removeItem("manpower.ovMap"); });
     });
 
     await step("no page errors", async () => { assert.deepEqual(a.errors, []); });
@@ -279,6 +339,18 @@ async function step(name, fn) {
       assert.ok(sw <= cw, `page ${sw}px wide in a ${cw}px window`);
       const mapBox = await m.page.locator(`${W} .hmap-map`).boundingBox(), side = await m.page.locator(`${W} .hmap-side`).boundingBox();
       assert.ok(side.y >= mapBox.y + mapBox.height - 1, "the list is under the map");
+      // Overview: the map is one line until tapped, and nothing of it is made before
+      await m.page.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
+      await m.page.waitForSelector(".ov-map-sec .ov-map-fold");
+      const out = await m.page.evaluate(() => D().boards.reduce((n, b) => n + boardStats(b.id).assigned, 0));
+      assert.equal((await m.page.locator(".ov-map-fold").innerText()).replace(/\s+/g, " ").replace("›", "").trim(), `Map · 2 boards · ${out} out`);
+      assert.equal(await m.page.locator(".ov-map-sec .hmap").count(), 0, "no map made while folded");
+      await m.page.locator(".ov-map-fold").click();
+      await m.page.waitForSelector(".ov-map-sec .hmap-icon", { timeout: 15000 });
+      const { sw2, cw2 } = await m.page.evaluate(() => ({ sw2: document.documentElement.scrollWidth, cw2: document.documentElement.clientWidth }));
+      assert.ok(sw2 <= cw2, `Overview ${sw2}px wide in a ${cw2}px window`);
+      await m.page.locator(".ov-map-hide").click();
+      await m.page.waitForSelector(".ov-map-sec .ov-map-fold");
       await m.ctx.close();
     });
   } catch (e) {

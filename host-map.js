@@ -94,10 +94,15 @@
   /* ---------- the view ---------- */
   function mount(container, opts = {}) {
     const st = {
-      mode: opts.mode || "full",                       // "full" (map + side panel) or "mini"
+      mode: opts.mode || "full",                       // "full" (map + side panel) or "mini" (the map alone)
       layer: opts.layer || "crew", shift: "all", sel: null, eng: null, placing: null,
       model: null, fitted: false,
+      // Overview: hosts in their board's colour, each board's areas shaded in it, and a card per board
+      colorBy: opts.colorBy === "board" ? "board" : "area", cards: !!opts.cards,
     };
+    /* the board a host is drawn for (its first board that day), and that board's colour */
+    const boardOf = (h) => (st.model && st.model.boards || []).find((b) => (h.boardIds || []).includes(b.id)) || null;
+    const colourOf = (h) => st.colorBy === "board" ? ((boardOf(h) || {}).color || "#94a3b8") : (h.area ? h.area.color : "#cbd5e1");
     container.classList.add("hmap", "hmap-" + st.mode);
     container.innerHTML = `
       ${st.mode === "full" ? `<div class="hmap-bar">
@@ -137,7 +142,10 @@
     async function start() {
       try { L = await ensureLeaflet(); } catch (e) { showMsg((e && e.message) || "The map could not be loaded."); return; }
       if (destroyed) return;
-      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full", worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 })
+      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full", worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
+        // a "mini" map is made and removed as the Overview redraws: without zoom animation none is left running on a
+        // removed map (Leaflet's own error, "_leaflet_pos" of undefined)
+        zoomAnimation: st.mode === "full", markerZoomAnimation: st.mode === "full", fadeAnimation: st.mode === "full" })
         .setView([13.2, 100.95], 9);
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR, crossOrigin: true }).addTo(map);
       // the service areas are drawn in their own pane at one opacity, so where a territory's wide edge
@@ -159,6 +167,7 @@
       // groups and labels are worked out in screen space: redraw after every zoom (a fit is animated, so the first
       // drawing is measured at the old zoom)
       map.on("zoomend", () => drawMarkers());
+      if (st.cards) map.on("moveend", () => drawMarkers());
       map.on("click", (e) => { if (st.placing) movePlace(e.latlng); else if (st.sel && st.mode === "full") { st.sel = null; drawSide(); drawMarkers(); } });
       // the container may have been laid out after the map was made (a tab that just opened): size the map
       // first, then fit the hosts, or the first view is fitted to a box of the wrong size
@@ -176,8 +185,8 @@
       if (!map) return;
       const pts = visibleHosts().filter(hasPin).map((h) => [h.lat, h.lng]);
       const all = pts.length ? pts : (st.model ? st.model.hosts.filter(hasPin).map((h) => [h.lat, h.lng]) : []);
-      if (all.length === 1) map.setView(all[0], 13);
-      else if (all.length) map.fitBounds(all, { padding: [30, 30], maxZoom: 14 });
+      if (all.length === 1) map.setView(all[0], 13, { animate: false });
+      else if (all.length) map.fitBounds(all, { padding: [30, 30], maxZoom: 14, animate: false });
     }
 
     function focusHost(name, zoom) {
@@ -297,12 +306,61 @@
       mk.bindTooltip(esc(h.name), { permanent: true, direction: "right", offset: [offset, 0], className: "hmap-label" + (cls ? " " + cls : "") });
     }
     function drawMarkers() {
-      if (!map || !st.model) return;
+      if (!map || !st.model || destroyed) return;
       layerGroup.clearLayers();
       labelBoxes = [];
       if (st.layer === "crew") drawCrew();
       else if (st.layer === "coverage") drawCoverage();
       else drawEngineers();
+      if (st.cards) drawCards();
+    }
+
+    /* Overview: one card per board, on its busiest area, with the board's numbers (model.boards). A click
+       shows only that board (opts.onBoard). */
+    function drawCards() {
+      const W = mapEl.clientWidth, Hh = mapEl.clientHeight, CARD_W = 170, placed = [];
+      for (const b of st.model.boards || []) {
+        const hs = st.model.hosts.filter((h) => hasPin(h) && (h.boardIds || []).includes(b.id) && h.missions.length);
+        if (!hs.length) continue;
+        // beside the board's sites, not on them: on the side of their box with more room, at its middle
+        const pts = hs.map((h) => map.latLngToContainerPoint([h.lat, h.lng]));
+        const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
+        const midY = (Math.min(...pts.map((q) => q.y)) + Math.max(...pts.map((q) => q.y))) / 2;
+        let side = (minX + maxX) / 2 < W / 2 ? "left" : "right";
+        if (side === "left" && minX - CARD_W - 30 < 0) side = "right";
+        else if (side === "right" && maxX + CARD_W + 30 > W) side = "left";
+        const x = side === "left" ? minX - 26 : maxX + 26;
+        let y = Math.min(Math.max(midY, 60), Hh - 60);
+        // a second card on the same side moves down rather than covering the first
+        while (placed.some((q) => q.side === side && Math.abs(q.y - y) < 100)) y += 100;
+        placed.push({ side, y });
+        const at = map.containerPointToLatLng([x, y]);
+        const chips = (b.short ? `<span class="hmap-tag warn">${esc(tt(`${b.short} short`))}</span>` : "")
+          + (b.risk ? `<span class="hmap-tag bad">${esc(tt(`${b.risk} at risk`))}</span>` : "");
+        const html = `<span class="hmap-bcard is-${side}" style="--c:${esc(b.color)}"><b data-no-i18n>${esc(b.name)}</b>`
+          + `<span class="hmap-bc-row"><span><b>${b.util}%</b> ${esc(tt("utilized"))}</span><span><b>${b.out}</b> ${esc(tt("out"))}</span></span>`
+          + `<span class="hmap-bc-row"><span><b>${b.missions}</b> ${esc(tt("missions"))}</span><span><b>${hs.length}</b> ${esc(tt("sites"))}</span></span>`
+          + (chips ? `<span class="hmap-bc-chips">${chips}</span>` : "") + `</span>`;
+        const title = st.model.boards.length > 1 ? tt(`Show only ${b.name}`) : b.name;
+        const mk = L.marker(at, { icon: L.divIcon({ className: "hmap-icon hmap-bcard-icon", html, iconSize: [0, 0], iconAnchor: [0, 0] }),
+          title, alt: title, keyboard: true, riseOnHover: true, zIndexOffset: 1000 });
+        const pick = () => { if (opts.onBoard) opts.onBoard(b.id); };
+        mk.on("click", (e) => { L.DomEvent.stopPropagation(e); pick(); });
+        mk.on("keypress", (e) => { if (isEnter(e)) pick(); });
+        layerGroup.addLayer(mk);
+      }
+    }
+    /* Overview's Crew today: each board's service areas shaded in the board's colour */
+    function drawBoardAreas(list) {
+      for (const b of st.model.boards || []) {
+        const byArea = new Map();
+        for (const h of list) if ((h.boardIds || []).includes(b.id)) { const k = h.area ? h.area.name : ""; (byArea.get(k) || byArea.set(k, []).get(k)).push([h.lat, h.lng]); }
+        for (const pts of byArea.values()) {
+          const shape = hull(pts);
+          const style = { pane: "hmAreas", color: b.color, fillColor: b.color, fillOpacity: 1, opacity: 1, weight: 30, lineJoin: "round", lineCap: "round", interactive: false };
+          layerGroup.addLayer(shape.length >= 2 ? L.polygon(shape, style) : L.circleMarker(shape[0], { ...style, radius: 16, weight: 0 }));
+        }
+      }
     }
 
     function hostTitle(h) {
@@ -326,17 +384,19 @@
     /* Crew today: bubbles, grouped by screen distance at this zoom */
     function drawCrew() {
       const list = visibleHosts().filter(hasPin);
-      const items = list.map((h) => { const p = map.latLngToLayerPoint([h.lat, h.lng]); return { h, x: p.x, y: p.y, n: people(h, st.shift) }; });
+      if (st.colorBy === "board") drawBoardAreas(list);
+      const items = list.map((h) => { const p = map.latLngToLayerPoint([h.lat, h.lng]); return { h, x: p.x, y: p.y, n: people(h, st.shift), c: colourOf(h) }; });
       const groups = [];
       for (const it of items.sort((a, b) => b.n - a.n)) {
-        const g = groups.find((c) => Math.hypot(c.x - it.x, c.y - it.y) < radius(c.n) + radius(it.n) + 6);
+        // in a board's colour, hosts only group with hosts of the same board
+        const g = groups.find((c) => (st.colorBy !== "board" || c.c === it.c) && Math.hypot(c.x - it.x, c.y - it.y) < radius(c.n) + radius(it.n) + 6);
         if (g && map.getZoom() < 15) { g.items.push(it); g.n += it.n; }
-        else groups.push({ x: it.x, y: it.y, n: it.n, items: [it] });
+        else groups.push({ x: it.x, y: it.y, n: it.n, c: it.c, items: [it] });
       }
       for (const g of groups) {
         if (g.items.length === 1) {
           const { h, n } = g.items[0], r = radius(n), night = people(h, "night"), sel = st.sel === h.name;
-          const c = h.area ? h.area.color : "#cbd5e1";
+          const c = colourOf(h);
           const ring = st.shift === "all" && night && n ? `background:conic-gradient(${NIGHT} 0 ${Math.round(night / n * 360)}deg, transparent 0)` : "";
           const html = `<span class="hmap-bub${sel ? " is-sel" : ""}" style="--r:${r}px;--c:${c};--ink:${inkOn(c)}"><span class="hmap-ring" style="${ring}"></span><span class="hmap-core">${n}</span>${isShort(h) ? '<span class="hmap-bang">!</span>' : ""}</span>`;
           const icon = L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] });
@@ -347,7 +407,7 @@
           const ll = L.latLngBounds(hosts.map((h) => [h.lat, h.lng])), c = ll.getCenter();
           // the ring is split by service area, by people
           const by = new Map();
-          for (const i of g.items) { const k = i.h.area ? i.h.area.color : "#cbd5e1"; by.set(k, (by.get(k) || 0) + Math.max(i.n, 0.5)); }
+          for (const i of g.items) { const k = colourOf(i.h); by.set(k, (by.get(k) || 0) + Math.max(i.n, 0.5)); }
           const tot = [...by.values()].reduce((s, v) => s + v, 0);
           let a = 0; const stops = [...by.entries()].map(([col, v]) => { const s = `${col} ${a}deg ${(a += v / tot * 360)}deg`; return s; }).join(",");
           const short = hosts.some(isShort);
@@ -514,14 +574,29 @@
       update(model) { st.model = model; if (st.sel && !model.hosts.some((h) => h.name === st.sel)) st.sel = null; draw(); },
       focus(name) { focusHost(name, true); },
       place(name) { if (map) startPlacing(name); else setTimeout(() => this.place(name), 200); },
-      setLayer(layer) { st.layer = layer; st.eng = null; draw(); },
+      setLayer(layer) { if (st.layer === layer) return; st.layer = layer; st.eng = null; draw(); },
       get layer() { return st.layer; },
       resize() { if (map) map.invalidateSize(); },
       fit() { fitAll(); },
-      destroy() { destroyed = true; if (map) map.remove(); map = null; container.innerHTML = ""; container.classList.remove("hmap", "hmap-" + st.mode); },
+      destroy() { destroyed = true; if (map) { try { map.stop(); map.off(); map.remove(); } catch (e) { /* already gone */ } } map = null; container.innerHTML = ""; container.classList.remove("hmap", "hmap-" + st.mode); },
     };
   }
 
-  const api = { mount, ensureLeaflet, engineersOf, LAYERS };
+  /* the legend of a layer, for a page that draws its own controls around "mini" maps (Overview) */
+  function legendHtml(layer, { riskMax = 2, boards = null } = {}) {
+    const items = layer === "crew"
+      ? (boards ? boards.map((b) => [`<span class="hmap-k-dot" style="background:${esc(b.color)}"></span>`, b.name, true]).concat([['<span class="hmap-k-bub">6</span>', "Sites sized by people out"]])
+          : [['<span class="hmap-k-bub">6</span>', "People at the host (colour: service area)"]])
+        .concat([['<span class="hmap-k-group">9</span>', "Hosts close together: click to zoom in"], ['<span class="hmap-k-bang">!</span>', "Short today"]])
+      : layer === "coverage"
+        ? [['<span class="hmap-k-area"></span>', "Service area (people today)"], ['<span class="hmap-k-dot"></span>', "Covered"],
+          ['<span class="hmap-k-dia"></span>', `At risk: ${riskMax} or fewer experienced`], ['<span class="hmap-k-tri"></span>', "Short today"]]
+        : [['<span class="hmap-k-line"></span>', "One engineer's hosts that day"], ['<span class="hmap-k-split"></span>', "Host shared by two engineers"],
+          ['<span class="hmap-k-dash"></span>', "One mission at several hosts"]];
+    return items.map(([k, t, data]) => `<span>${k}${data ? `<span data-no-i18n>${esc(t)}</span>` : esc(t)}</span>`).join("")
+      + `<span class="hmap-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
+  }
+
+  const api = { mount, ensureLeaflet, engineersOf, legendHtml, LAYERS };
   root.HostMap = api;
 })(typeof window !== "undefined" ? window : globalThis);
