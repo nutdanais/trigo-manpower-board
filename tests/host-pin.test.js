@@ -89,3 +89,29 @@ test("distance and the Google Maps link for a pin", () => {
   assert.ok(km > 100 && km < 112, `Lat Krabang to Nikhom Phatthana is about 108 km, got ${km}`);
   assert.equal(HP.googleMapsAt({ lat: 13.0851, lng: 100.9149 }), "https://www.google.com/maps/search/?api=1&query=13.085100,100.914900");
 });
+
+test("a place's page: the preview map's centre, else the place's pin; nothing else", () => {
+  const page = '<meta content="https://maps.google.com/maps/api/staticmap?center=13.0851%2C100.9149&amp;zoom=15&amp;size=900x900" property="og:image">';
+  assert.deepEqual(HP.fromPage(page), { lat: 13.0851, lng: 100.9149, exact: false });
+  assert.deepEqual(HP.fromPage('...data=!4m2!3d12.7001!4d101.1602...'), { lat: 12.7001, lng: 101.1602, exact: false });
+  assert.equal(HP.fromPage("<html>no map here, 13.08 and 100.91 as words</html>"), null);
+  assert.equal(HP.fromPage(""), null);
+});
+
+test("the function's own patterns match host-pin.js on the same links and pages", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "resolve-map-link", "index.ts"), "utf8");
+  // run the function's fromAddress / fromPage / valid as plain JavaScript (they use no Deno or TypeScript-only parts)
+  const body = ["fromAddress", "fromPage", "valid"].map((n) => {
+    const at = src.indexOf(`function ${n}(`); const end = src.indexOf("\n}\n", at) + 2;
+    return src.slice(at, end).replace(/: string|: number|: \[number, number\] \| null/g, "");
+  }).join("\n");
+  const fn = new Function(body + "; return { fromAddress, fromPage };")();
+  for (const u of ["https://www.google.com/maps/place/X/@13.08,100.91,17z/data=!3d13.0851!4d100.9149", "https://www.google.com/maps/@12.7001,101.1602,15z",
+    "https://www.google.com/maps/search/?api=1&query=13.43%2C101.02", "https://www.google.com/maps/place/13.4301,101.0202", "https://maps.google.com/maps?q=Sakuda&ftid=0x3102:0x9a"]) {
+    const a = fn.fromAddress(u), b = HP.fromLink(u);
+    assert.deepEqual(a, b ? [b.lat, b.lng] : null, u);
+  }
+  const page = 'x staticmap?center=13.0851%2C100.9149&amp;zoom=15 y';
+  assert.deepEqual(fn.fromPage(page), [13.0851, 100.9149]);
+});

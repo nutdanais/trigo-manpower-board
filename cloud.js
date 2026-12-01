@@ -2069,6 +2069,8 @@ const cloud = {
     try {
       const { data, error } = await sb.functions.invoke("resolve-map-link", { body: { url } });
       if (error || !data || !data.url) return null;
+      // read from Google's page for the place when its address holds no position (a link shared from the phone)
+      if (data.lat != null && data.lng != null && HP.valid(Number(data.lat), Number(data.lng))) return { lat: Number(data.lat), lng: Number(data.lng), exact: false };
       return HP.fromLink(data.url);
     } catch (e) {
       return null;

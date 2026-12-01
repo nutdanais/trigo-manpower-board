@@ -58,6 +58,16 @@
     return null;
   }
 
+  /* A place's position in Google's own page for it: the preview map it is centred on
+     (<meta content=".../staticmap?center=13.0851%2C100.9149&..." property="og:image">), else the place's pin.
+     The resolve-map-link function reads it this way for a phone link that lands on ".../maps?q=<name>&ftid=...",
+     an address that names the place but holds no position. */
+  function fromPage(html) {
+    const s = String(html || "");
+    const m = s.match(/staticmap\?center=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i) || s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+    return m ? pin(num(m[1]), num(m[2]), false) : null;
+  }
+
   /* "13.0851, 100.9149" typed or pasted as a position (the Place pin box accepts it) */
   function fromText(t) {
     const m = String(t || "").trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)$/);
@@ -104,7 +114,7 @@
     return "https://www.google.com/maps/search/?api=1&query=" + p.lat.toFixed(6) + "," + p.lng.toFixed(6);
   }
 
-  const api = { SHORT_HOSTS, fromLink, fromText, isShortLink, nextPin, distanceKm, googleMapsAt, valid };
+  const api = { SHORT_HOSTS, fromLink, fromPage, fromText, isShortLink, nextPin, distanceKm, googleMapsAt, valid };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HostPin = api;
 })(typeof window !== "undefined" ? window : globalThis);

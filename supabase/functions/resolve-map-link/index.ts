@@ -3,8 +3,10 @@
 // A link from the phone's Share button (https://maps.app.goo.gl/…) holds no position in its text;
 // the position is in the address it redirects to. A browser is not allowed to read where another
 // site redirects, so the app asks this function: it opens the short link, follows the redirects
-// without reading any page, and returns the final address. The app then reads the pin out of it
-// with HostPin.fromLink (host-pin.js), the same as for a link pasted in full.
+// and returns the final address. The app then reads the pin out of it with HostPin.fromLink
+// (host-pin.js), the same as for a link pasted in full. A link shared from the phone often lands
+// on an address that only names the place (…/maps?q=<name>&ftid=…): then the function also opens
+// Google's page for that place and returns the position its preview map is centred on (lat, lng).
 //
 // Only Google's short-link hosts are followed, and only to Google addresses, so this cannot be
 // used to fetch anything else. Signed-in users only: Supabase checks the caller's token before the
@@ -44,6 +46,56 @@ function isGoogle(u: URL): boolean {
   return u.protocol === "https:" && (isShortLink(u) || /(^|\.)google\.[a-z.]{2,6}$/.test(host));
 }
 
+/* A position written in a Google Maps address, in the order HostPin.fromLink (host-pin.js) reads it */
+function fromAddress(u: string): [number, number] | null {
+  const s = u.replace(/%2C/gi, ",");
+  const m = s.match(/!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/)
+    || s.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/)
+    || s.replace(/\+/g, "").match(/[?&](?:q|query|ll|center|destination)=(?:loc:)?(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/)
+    || s.replace(/\+/g, "").match(/\/maps\/(?:place|search)\/(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
+  return m ? valid(+m[1], +m[2]) : null;
+}
+/* A place's position in Google's own page for it, when its address has none (a link shared from the phone lands
+   on ".../maps?q=<name>&ftid=...", which names the place but holds no position). The page's preview picture is a
+   map centred on the place: <meta content=".../staticmap?center=13.0851%2C100.9149&..." property="og:image">.
+   The same as HostPin.fromPage (host-pin.js). */
+function fromPage(html: string): [number, number] | null {
+  const m = html.match(/staticmap\?center=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i)
+    || html.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+  return m ? valid(+m[1], +m[2]) : null;
+}
+function valid(lat: number, lng: number): [number, number] | null {
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0) ? [lat, lng] : null;
+}
+const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+/* the address is final: answer with it, and with the place's position from its page when the address has none */
+async function answer(url: URL): Promise<Response> {
+  if (fromAddress(decodeURIComponent(url.toString())) || /(^|\.)consent\.google\./i.test(url.hostname)) return json({ url: url.toString() });
+  let page = url;
+  try {
+    for (let hop = 0; hop < 4; hop++) {
+      const res = await fetch(page, { redirect: "manual", headers: { "User-Agent": BROWSER, "Accept-Language": "en" } });
+      const loc = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && loc) {
+        await res.body?.cancel();
+        const next = new URL(loc, page);
+        if (!isGoogle(next)) break;
+        const inAddress = fromAddress(decodeURIComponent(next.toString()));
+        if (inAddress) return json({ url: next.toString() });
+        page = next;
+        continue;
+      }
+      if (!res.ok) { await res.body?.cancel(); break; }
+      const html = (await res.text()).slice(0, 3_000_000);
+      const at = fromPage(html);
+      if (at) return json({ url: url.toString(), lat: at[0], lng: at[1], from: "page" });
+      break;
+    }
+  } catch { /* the address alone is still an answer */ }
+  return json({ url: url.toString() });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
@@ -65,14 +117,14 @@ Deno.serve(async (req) => {
     const loc = res.headers.get("location");
     if (res.status < 300 || res.status >= 400 || !loc) {
       // no further redirect: this is the address the link stands for
-      return json({ url: current.toString() });
+      return answer(current);
     }
     let next: URL;
     try { next = new URL(loc, current); } catch { return json({ error: "Google sent an address that could not be read." }, 502); }
     if (!isGoogle(next)) return json({ error: "The link did not lead to Google Maps." }, 400);
     current = next;
-    // a full Maps address (or the consent page carrying it) is all the app needs
-    if (!isShortLink(current)) return json({ url: current.toString() });
+    // a full Maps address (or the consent page carrying it): read it, or the place's page when it holds no position
+    if (!isShortLink(current)) return answer(current);
   }
   return json({ error: "The link redirected too many times." }, 502);
 });
