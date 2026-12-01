@@ -110,13 +110,14 @@ async function step(name, fn) {
       await p.evaluate(() => { getPlan().missions[0].hidden = false; updateHideMissionsButton(); });
     });
 
-    await step("a filter keeps its text, quiet at All and tinted once something is selected", async () => {
-      const btn = p.locator('#filters .ms[data-filter="engineer"] .ms-btn');
-      assert.equal((await btn.textContent()).trim(), "Engineer: All");
-      assert.doesNotMatch(await btn.getAttribute("class"), /ms-active/);
+    await step("a filter is a pressed choice in the Filter & sort drawer, and the button counts it", async () => {
       await p.evaluate(() => { state.filters.engineer = ["eng-1"]; renderFilterOptions(); });
-      assert.equal((await btn.textContent()).trim(), "Engineer: 1 selected");
-      assert.match(await btn.getAttribute("class"), /ms-active/);
+      assert.equal((await p.textContent("#filter-count")).trim(), "1");
+      await p.click("#btn-filter-pop");
+      const sec = p.locator('#board-filters .lf-sec[data-filter="engineer"]');
+      assert.match(await sec.locator(".lf-on").innerText(), /^1 on/);
+      assert.equal(await sec.locator('.lf-opt[aria-pressed="true"]').count(), 1);
+      await p.keyboard.press("Escape");
       await p.evaluate(() => { state.filters.engineer = []; renderFilterOptions(); });
     });
 
@@ -145,7 +146,7 @@ async function step(name, fn) {
       const tops2 = await p.evaluate(() => [...document.querySelectorAll("#toolbar-row1 button:not(.hidden), #toolbar-row1 label:not(.hidden), #toolbar-row1 select")]
         .filter((e) => e.offsetWidth && e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.height / 2) / 8) * 8; }));
       assert.equal(new Set(tops2).size, 1, "still one line with two filters on, centres: " + [...new Set(tops2)]);
-      assert.equal((await p.locator('#filters .ms[data-filter="engineer"] .ms-btn').textContent()).trim(), "Engineer: 1 selected", "full text kept");
+      assert.equal((await p.textContent("#filter-count")).trim(), "2", "the count says two are on");
       await p.evaluate(() => { state.filters.engineer = []; state.filters.host = []; renderFilterOptions(); });
       await p.setViewportSize({ width: 1400, height: 900 });
       await go(SRC);

@@ -210,6 +210,10 @@ async function step(name, fn) {
       await p.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
       await p.waitForTimeout(400);
       const status = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#emplist-body tr")].map((tr) => [tr.querySelector("td.el-name .lt-name").textContent.trim(), tr.querySelector(".el-status .lt-st").textContent.trim()])));
+      // the list opens on Active people only; Filters → Status shows the rest
+      assert.deepEqual(await p.evaluate(() => state.emplist.filters.status), ["active"], "Status: Active by default");
+      assert.ok(!("Person E" in await status()) && !("Person F" in await status()), "inactive and resigned are hidden by default");
+      await p.evaluate(() => { state.emplist.filters.status = []; renderEmployeeRows(); });
       const st = await status();
       assert.equal(st["Person E"], "Resigned");
       assert.equal(st["Person F"], "Inactive");

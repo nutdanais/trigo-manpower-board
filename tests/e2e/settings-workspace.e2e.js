@@ -53,8 +53,10 @@ async function step(name, fn) {
     const status = () => p.locator("#sv-status").innerText();
     const openSettings = async () => { await p.click("#btn-avatar"); await p.click("#btn-settings"); await p.waitForSelector("#settings-view:not(.hidden)"); };
     const tab = async (t) => { await p.click(`#settings-tabs [data-tab=${t}]`); await p.waitForFunction((x) => state.settingsTab === x, t); };
-    // a list row reads as the thing itself and opens in place to edit it
+    // Engineers and Service areas are tables edited where they stand (a line each);
+    // Boards' rows read as the thing itself and open in place to edit it
     const openRow = async (list, n) => {
+      if (list === "areas" || list === "engineers") return p.locator(`#settings-${list} tr.sv-trow`).nth(n);
       const row = p.locator(`#settings-${list} .sv-row`).nth(n);
       if (!(await row.evaluate((e) => e.classList.contains("open")))) await row.locator(".sv-row-toggle").click();
       return row;
@@ -233,11 +235,10 @@ async function step(name, fn) {
       assert.ok(row, "created with its own name");
       assert.equal(row.color, "#ff0000", "and its own colour, in the same write");
       assert.equal(db.t("service_areas").some((r) => r.name === "New Area"), false, "no placeholder row");
-      assert.equal(await p.locator("#settings-areas .sv-row").count(), 2);
-      assert.equal(await p.locator("#settings-areas .sv-row input[type=text]:visible").count(), 0, "fields are not on show until a row is opened");
+      assert.equal(await p.locator("#settings-areas tr.sv-trow").count(), 2);
+      assert.equal(await p.locator("#settings-areas tr.sv-trow input[type=text]:visible").count(), 2, "every line is edited where it stands");
 
       const rayong = await openRow("areas", 1);
-      assert.equal(await p.locator("#settings-areas .sv-row.open").count(), 1);
       await rayong.locator('input[type=text]').fill("Rayong East");
       await rayong.locator('input[type=color]').fill("#00aa00");
       assert.match(await status(), /Unsaved changes \(2\)/);
@@ -283,25 +284,45 @@ async function step(name, fn) {
       await row.locator('input[type=text]').fill("Typing…");
       await p.evaluate(() => refreshAndRender());
       await p.waitForTimeout(150);
-      assert.equal(await p.locator("#settings-areas .sv-row").nth(1).locator('input[type=text]').inputValue(), "Typing…", "the open row stays open around the draft");
+      assert.equal(await p.locator("#settings-areas tr.sv-trow").nth(1).locator('input[type=text]').inputValue(), "Typing…", "the draft survives the redraw");
       assert.match(await status(), /Unsaved changes/);
       await p.click("#btn-sv-discard");
-      assert.equal(await p.locator("#settings-areas .sv-row").nth(1).locator('input[type=text]').inputValue(), "Rayong West");
+      assert.equal(await p.locator("#settings-areas tr.sv-trow").nth(1).locator('input[type=text]').inputValue(), "Rayong West");
     });
 
-    await step("deleting an area: refused while it has employees, otherwise confirmed", async () => {
+    await step("deleting an area: one with people moves them first, in its own line; an empty one is confirmed", async () => {
       const first = await openRow("areas", 0);
-      assert.match(await first.locator(".sv-why").innerText(), /Move them first/, "an area in use says so before you try");
+      assert.match(await first.locator(".sv-del").innerText(), /Move & delete/, "an area in use offers to move its people first");
       await first.locator(".sv-del").click();
-      assert.match(await p.locator("#confirm-title").innerText(), /Cannot delete/);
-      await closeDialog();
+      assert.equal(await p.locator("#settings-areas tr.sv-move").count(), 1, "the move line opens under it");
+      assert.match(await p.locator("#settings-areas tr.sv-move").innerText(), /Move its \d+ (people|person) to/);
+      await p.locator("#settings-areas tr.sv-move .sv-move-cancel").click();
+      assert.equal(await p.locator("#settings-areas tr.sv-move").count(), 0, "Cancel closes it");
       const second = await openRow("areas", 1);
-      assert.equal(await second.locator(".sv-why").count(), 0, "an empty area has nothing to explain");
+      assert.match(await second.locator(".sv-del").innerText(), /^Delete/, "an empty area is deleted straight away");
       await second.locator(".sv-del").click();
       assert.match(await p.locator("#confirm-title").innerText(), /Delete Rayong West/);
       await p.click("#btn-confirm-yes");
-      await p.waitForFunction(() => document.querySelectorAll("#settings-areas .sv-row").length === 1);
+      await p.waitForFunction(() => document.querySelectorAll("#settings-areas tr.sv-trow").length === 1);
       assert.equal(db.t("service_areas").some((r) => r.name === "Rayong West"), false);
+    });
+
+    await step("Move & delete: the people go to the area picked, then the area is deleted", async () => {
+      // a second area to move into
+      await p.click("#btn-add-area");
+      await p.fill("#form-add-area [name=areaName]", "Rayong Two");
+      await p.click("#form-add-area button[type=submit]");
+      await p.waitForFunction(() => document.querySelectorAll("#settings-areas tr.sv-trow").length === 2);
+      const from = db.t("service_areas").find((r) => r.name !== "Rayong Two");
+      const to = db.t("service_areas").find((r) => r.name === "Rayong Two");
+      const theirs = db.t("employees").filter((e) => e.area_id === from.id).map((e) => e.id);
+      assert.ok(theirs.length > 0, "the first area has people");
+      await p.locator(`#settings-areas tr.sv-trow[data-key="${from.id}"] .sv-del`).click();
+      await p.selectOption("#settings-areas tr.sv-move select", to.id);
+      await p.locator("#settings-areas tr.sv-move .sv-move-go").click();
+      await p.waitForFunction(() => document.querySelectorAll("#settings-areas tr.sv-trow").length === 1);
+      assert.equal(db.t("service_areas").some((r) => r.id === from.id), false, "deleted");
+      assert.ok(theirs.every((id) => db.t("employees").find((e) => e.id === id).area_id === to.id), "everyone moved to Rayong Two");
     });
 
     await step("Boards: names and non-working days are staged; duplicates are refused; deletion keeps its guards", async () => {
@@ -349,9 +370,9 @@ async function step(name, fn) {
     await step("Engineers: a colour is staged and saved from the page", async () => {
       await tab("engineers");
       const row = await openRow("engineers", 0);
-      const name = (await row.locator(".sv-row-main b").innerText()).trim();
+      const name = (await row.locator(".sv-tname, input.sv-inline").first().evaluate((e) => e.value || e.textContent)).trim();
       await row.locator('input[type=color]').fill("#112233");
-      assert.equal(await row.locator(".sv-sq").evaluate((e) => getComputedStyle(e).backgroundColor), "rgb(17, 34, 51)", "the row's tile follows the colour");
+      assert.equal(await row.evaluate((e) => e.classList.contains("st-dirty")), true, "the line is marked as changed");
       assert.match(await status(), /Unsaved changes \(1\)/);
       await p.click("#btn-sv-save");
       await p.waitForFunction(() => /All changes saved/.test(document.querySelector("#sv-status").textContent));

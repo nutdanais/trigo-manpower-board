@@ -117,7 +117,7 @@ async function step(name, fn) {
     await step("Org chart: Board dropdown instead of a Board filter; a lead shows their account role", async () => {
       await go("ORGCHART_ID");
       assert.equal(await p.isVisible("#btn-ov-board"), true);
-      assert.equal(await p.locator('.oc-ms[data-dim="boards"]').count(), 0);
+      assert.equal(await p.locator('#orgchart-filters .lf-sec[data-filter="boards"]').count(), 0, "no Board filter in the Filters drawer");
       await p.click('.oc-view-btn[data-v="chart"]');
       const lvls = await p.$$eval("#oc-tree .oc-box.is-engineer .oc-lvl", (els) => els.map((e) => e.textContent));
       assert.ok(lvls.includes("Manager"), "Eng One reads Manager: " + lvls);

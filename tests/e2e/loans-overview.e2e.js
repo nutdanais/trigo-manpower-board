@@ -118,7 +118,9 @@ async function step(name, fn) {
       assert.equal(r.b2Loan, "↔ Board One");
       assert.deepEqual(r.own, ["", ""]);
       assert.deepEqual(r.pptx, ["→ Board Two", "↔ Board One"]);
-      assert.ok(r.statuses.includes("Lent out (1)"), r.statuses.join(" | "));
+      assert.ok(r.statuses.includes("Lent out"), r.statuses.join(" | "));
+      // the Filters drawer counts the people with that status beside the label
+      assert.equal(await p.evaluate(() => { const c = LIST_FILTERS.orgchart; c.prepare(); return c.count("statuses", "lent", org.filters); }), 1);
     });
 
     await step("Manpower List: an On loan chip narrows the list, and the Excel rows carry the loan", async () => {

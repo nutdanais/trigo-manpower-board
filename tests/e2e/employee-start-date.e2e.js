@@ -82,26 +82,20 @@ const X = require("../../xlsx-export.js");
     assert.equal(await cell("Undated Person", "Years of service"), "—");
     console.log("ok - the Manpower List shows Years of service");
 
-    // the six filters live behind the toolbar's Filters button
+    // the filters live in the toolbar's Filters drawer: Years of service is a row of chips
     const openFilters = async () => { if (!(await p.isVisible("#emplist-filter-pop"))) await p.click("#btn-emplist-filter-pop"); };
-    const pick = async (key, labels) => {
-      await openFilters();
-      await p.click(`#emplist-filters .ms[data-filter=${key}] .ms-btn`);
-      for (const l of labels) await p.locator(`#emplist-filters .ms[data-filter=${key}] .ms-opt`, { hasText: l }).locator("input").check();
-      await p.click("body", { position: { x: 5, y: 5 } });
-    };
-    await pick("service", ["Under 1 year"]);
-    assert.deepEqual(await rowsText(), ["Person A"]);
+    const opt = (label) => p.locator("#emplist-filters .lf-sec[data-filter=service] .lf-opt", { hasText: label });
     await openFilters();
-    await p.click("#emplist-filters .ms[data-filter=service] .ms-btn");
-    await p.locator("#emplist-filters .ms[data-filter=service] .ms-opt", { hasText: "Under 1 year" }).locator("input").uncheck();
-    await p.locator("#emplist-filters .ms[data-filter=service] .ms-opt", { hasText: "3 years or more" }).locator("input").check();
+    await opt("Under 1 year").click();
+    assert.deepEqual(await rowsText(), ["Person A"]);
+    await opt("Under 1 year").click();
+    await opt("3 years or more").click();
     assert.deepEqual(await rowsText(), ["Dated Person"]);
-    await p.locator("#emplist-filters .ms[data-filter=service] .ms-opt", { hasText: "3 years or more" }).locator("input").uncheck();
-    await p.locator("#emplist-filters .ms[data-filter=service] .ms-opt", { hasText: "no start date" }).locator("input").check();
+    await opt("3 years or more").click();
+    await opt("no start date").click();
     assert.ok((await rowsText()).includes("Undated Person") && !(await rowsText()).includes("Person A"));
-    await p.click("#emplist-filters .ms[data-filter=service] .ms-pop .ms-clear");
-    await p.click("body", { position: { x: 5, y: 5 } });
+    await p.click("#emplist-filters .lf-sec[data-filter=service] .lf-sec-head [data-rm]");
+    await p.click("#emplist-filter-pop .lf-x");
     console.log("ok - the Years of service filter");
 
     await p.evaluate(() => { state.listCols.emplist.service = true; renderEmployeeRows(); });   // Years of service is an optional column of its own
