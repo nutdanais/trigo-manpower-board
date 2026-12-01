@@ -360,7 +360,8 @@ body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-
 
   <div class="dir-nav" role="toolbar" aria-label="Choose direction and mode">
     <div class="seg" id="dir-seg">
-      <button type="button" data-dir="a" aria-pressed="true">A · Clean sheet</button>
+      <button type="button" data-dir="r" aria-pressed="true">B refined · chosen</button>
+      <button type="button" data-dir="a" aria-pressed="false">A · Clean sheet</button>
       <button type="button" data-dir="b" aria-pressed="false">B · Overview tabs</button>
       <button type="button" data-dir="c" aria-pressed="false">C · Story and timeline</button>
     </div>
@@ -762,6 +763,106 @@ function B_host(edit) {
   </div></div>`;
 }
 
+/* ======================= B REFINED (chosen): B + facts on top + A's crew list + A's month chart ======================= */
+function R_emp(edit) {
+  if (edit) return B_emp(true);
+  return `<div class="sp">${empHead()}<div class="sp-body">
+    ${tabs([["Overview"],["History",4],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("brief")}Contract</div><div class="v">Permanent · Inspector</div></div>
+      <div class="fact"><div class="k">${ic("cal")}With TRIGO</div><div class="v">3y 3m <small>since 1 Sep 2023</small></div></div>
+      <div class="fact"><div class="k">${ic("phone")}Mobile</div><div class="v">081-355-4313</div></div>
+      <div class="fact"><div class="k">${ic("clock")}Longest run</div><div class="v">5 days <small>▼1</small></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:70"><span>14<small>of 20</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Worked 70% of working days</div>
+        <div class="small muted">2 Nov → 1 Dec · 1 more than the previous 30 days</div>
+        <div class="legend"><span style="--c:var(--c-standby)">Standby <b>6</b> <small class="up-bad">▲2</small></span><span style="--c:var(--c-leave)">Leave <b>0</b></span><span style="--c:#1c2430">Nights <b>0</b></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">November, day by day <span class="r">${periodSeg()}</span></div>
+      ${monthCal()}
+      <div class="legend"><span style="--c:var(--c-worked)">Worked (host)</span><span style="--c:#fbe3e3;box-shadow:inset 0 0 0 1.5px var(--c-standby);border-radius:2px">Standby</span><span style="--c:#ece9fa">Holiday</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Worked days per month <span class="r small">since joining the board in Jul</span></div>
+      ${monthBars()}
+      <div class="legend"><span style="--c:var(--c-worked)">Kidsada</span><span style="--c:#6b7280">Permanent staff average</span></div>
+    </div>
+    <div class="box soft">
+      <div class="sec-t" style="margin-bottom:6px">Where Kidsada is strongest</div>
+      <div class="hbars">
+        <div class="hb"><span class="n">TTKL</span><span class="t"><i class="exp" style="width:100%"></i></span><span class="c">85d</span></div>
+        <div class="hb"><span class="n">UD Truck (6)</span><span class="t"><i style="width:2.4%"></i></span><span class="c">2d</span></div>
+      </div>
+    </div>
+    <div class="small muted">History tab: the full hosts table and the leave record. Details tab: every field, ready to edit.</div>
+  </div></div>`;
+}
+function R_mis(edit) {
+  if (edit) return B_mis(true);
+  return `<div class="sp">${misHead()}<div class="sp-body">
+    <div class="alert">${ic("warn")}<span><b>Wrong number.</b> Should look like LCBTH.26.0014.</span><a class="lnk act">Fix…</a></div>
+    ${tabs([["Overview"],["Crew",33],["History"],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("build")}Customer</div><div class="v">FTM</div></div>
+      <div class="fact"><div class="k">${ic("pin")}Host</div><div class="v"><a class="lnk">CO</a> <small>85 exp.</small></div></div>
+      <div class="fact"><div class="k">${ic("cal")}On board</div><div class="v">24 of 30 days <small>since 27 Oct</small></div></div>
+      <div class="fact"><div class="k">${ic("shield")}PPE</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:72;--c:#003a66"><span>33<small>of 46 avg</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">33 crew on Tue 1 Dec</div>
+        <div class="small muted">13 fewer than the 4-week average (45.7). Lowest since the first day.</div>
+        <div class="small" style="margin-top:4px">${ic("clock")} Day 08:00–17:00 · ${ic("user")} Parinya.A</div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">Crew per working day <span class="r small">6 weeks</span></div>
+      ${crewChart({ h: 100 })}
+    </div>
+    <div>
+      <div class="sec-t">Today's crew by experience here <span class="r"><a>All 76 who worked here</a></span></div>
+      ${crewGroups({ max: 6 })}
+    </div>
+    <div class="tiny muted">Last edited by parinya.artkeaw, Mon 30 Nov 12:35</div>
+  </div></div>`;
+}
+function R_host(edit) {
+  if (edit) return B_host(true);
+  return `<div class="sp">${hostHead()}<div class="sp-body">
+    ${tabs([["Overview"],["People",4],["Missions",1],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact" style="grid-column:1 / -1"><div class="k">${ic("pin")}Location</div><div class="v"><a class="lnk" style="font-weight:600">JWR8+PC ต.คลองสวน อ.บางบ่อ สมุทรปราการ 10560</a></div></div>
+      <div class="fact"><div class="k">${ic("cal")}Last worked</div><div class="v">16 Nov <small>15 days ago</small></div></div>
+      <div class="fact"><div class="k">${ic("brief")}Missions</div><div class="v">0 open <small>1 closed</small></div></div>
+      <div class="fact"><div class="k">${ic("map")}Area</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+      <div class="fact"><div class="k">${ic("note")}Crew note</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:50;--c:var(--ok-dot)"><span>2<small>of 4 safe</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Bench: 2 experienced</div>
+        <div class="small muted">Both are busy on 1 Dec. Train 2 more to reach a safe bench.</div>
+        <a class="lnk small">Find people to train →</a>
+      </div>
+    </div>
+    <div class="mappin"><span>JWR8+PC · Bang Bo, Samut Prakan</span></div>
+    <div>
+      <div class="sec-t">Who knows this site <span class="r small">most days first</span></div>
+      <table class="tbl"><thead><tr><th>Person</th><th>Days here</th><th>1 Dec</th></tr></thead><tbody>
+      ${HOSTPEOPLE.map(p => `<tr><td><b style="font-weight:600;${p.off?"color:var(--muted)":""}">${p.n}</b><span class="sub">${p.s} · last ${p.last}</span></td>
+        <td style="width:110px"><div class="hb" style="grid-template-columns:minmax(0,1fr) 22px"><span class="t"><i class="${p.exp?"exp":""}" style="width:${p.d/6*100}%"></i></span><span class="c">${p.d}</span></div></td>
+        <td class="small">${p.off ? `<span class="pill off">Off roster</span>` : `<span class="pill warn">Busy</span>`}</td></tr>`).join("")}
+      </tbody></table>
+    </div>
+  </div></div>`;
+}
+
 /* ======================= DIRECTION C: Story and timeline ======================= */
 function yearHeat() {
   // 52 weeks x 5 working days, Dec 2025 -> Nov 2026; not on the board before Jul
@@ -921,6 +1022,10 @@ function C_host(edit) {
 
 /* ---------------- page wiring ---------------- */
 const DIRS = {
+  r: { name: "B refined · chosen", f: [R_emp, R_mis, R_host],
+    intro: "Direction B with your three changes. The facts block now opens the Overview tab on all three panels, as in A. Missions uses A's crew list grouped by experience on the mission instead of the coloured grid. Manpower adds A's worked-days-per-month chart under the November calendar. Edit mode is B's Details tab, unchanged.",
+    pros: ["The facts you check most are the first thing under the tabs.", "Crew names stay readable, grouped by how well each person knows the mission.", "Manpower shows both this month day by day and the trend since joining."],
+    cons: ["Manpower's Overview is now longer than one screen (calendar plus month chart).", "Missions' Overview scrolls a little because of the crew list."] },
   a: { name: "A · Clean sheet", f: [A_emp, A_mis, A_host],
     intro: "Keep one scrolling panel and the current order of things, but make every block answer a question at a glance. Tiles become one stacked bar with the change on it, a 30-day strip shows which days were standby, lists get bars, and empty fields shrink to small “+ Add” links.",
     pros: ["Closest to today, so the team needs no relearning.", "Smallest build: the panel already loads this data.", "Edit in place keeps the crew and charts in view."],
@@ -934,7 +1039,7 @@ const DIRS = {
     pros: ["Patterns (gaps, streaks, drop-offs) are obvious.", "The sentence gives the answer before any chart.", "Review of changes prevents surprise edits, like a number change on all 24 days."],
     cons: ["Largest build: new charts and a card preview.", "The summary sentence must be generated with care in Thai and English."] },
 };
-let dir = "a", mode = "read";
+let dir = "r", mode = "read";
 function render() {
   const D = DIRS[dir], edit = mode === "edit";
   const caps = [["Manpower", "person"], ["Missions", "mission"], ["Host", "site"]];
@@ -949,13 +1054,13 @@ function wire(segId, key, apply) {
     const b = e.target.closest("button"); if (!b) return;
     seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
     apply(b.dataset[key]); render();
-    try { localStorage.setItem("dpd-" + key, b.dataset[key]); } catch (_) {}
+    try { localStorage.setItem("dpd2-" + key, b.dataset[key]); } catch (_) {}
   });
 }
 wire("dir-seg", "dir", v => dir = v);
 wire("mode-seg", "mode", v => mode = v);
 try {
-  const d = localStorage.getItem("dpd-dir"), m = localStorage.getItem("dpd-mode");
+  const d = localStorage.getItem("dpd2-dir"), m = localStorage.getItem("dpd2-mode");
   if (d && DIRS[d]) { dir = d; document.querySelectorAll("#dir-seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.dir === d)); }
   if (m === "edit" || m === "read") { mode = m; document.querySelectorAll("#mode-seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === m)); }
 } catch (_) {}
