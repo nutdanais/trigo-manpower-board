@@ -742,6 +742,8 @@
       <!-- Overview only, for roles that can see its History: the monthly management report (PDF or Excel). See report.js. -->
       <!-- Overview (slides) and a board (read-only, bigger): a clean screen for a meeting room or a wall. See present.js. -->
       <button id="btn-present" class="btn hidden" title="Present: a read-only, large-type screen for a meeting room or a wall display"><svg class="ic" aria-hidden="true"><use href="#i-present"></use></svg> Present</button>
+      <!-- a board only: the day's missions on a map, over the page (host-map.js) -->
+      <button id="btn-board-map" class="btn hidden" title="Map: where this board's missions are on this day"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg> Map</button>
       <button id="btn-report" class="btn hidden" title="Monthly management report: pick the sections, then make a PDF or an Excel file"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg> Report</button>
     </div>
   </div>
@@ -877,6 +879,9 @@
         <select id="hostlist-person" aria-label="Show the hosts one person has worked"></select></label>
     </div>
     <div class="table-wrap hidden" id="hostlist-matrix-wrap"></div>
+    <!-- Map: the same hosts on OpenStreetMap, with the board's date (host-map.js). Pins come from each host's
+         Google Maps link (host-pin.js); a host without one is listed under Not on map. -->
+    <div class="hidden" id="hostlist-map-wrap"></div>
     <div id="hostlist-bulkbar" class="hidden">
       <span id="hostlist-bulk-count"></span>
       <button type="button" class="btn btn-small" id="hostlist-bulk-archive">Archive</button>
@@ -1206,7 +1211,7 @@
         <label class="rp-full">Location <span class="opt">optional</span> <input name="location" placeholder="e.g. Amata City Chonburi, Plant 2"></label>
         <label>Service area <span class="opt">optional</span> <select name="areaId" data-picker></select></label>
         <label>Google Maps link <span class="opt">optional</span> <input name="mapUrl" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…"></label>
-        <p class="import-note">Paste the link from Google Maps (Share → Copy link). Location shows as a pin link on the Host List when a link is saved.</p>
+        <p class="import-note">Paste the link from Google Maps (Share → Copy link). Location shows as a pin link on the Host List when a link is saved, and the host goes on the Map where the link points. A link that holds no position (a search) gets <b>Place pin</b> on the Map.</p>
         <label class="rp-full">Note <span class="opt">optional</span> <textarea name="note" rows="2" placeholder="Optional — gate, contact, PPE reminder…"></textarea></label>
         <label class="toggle toggle-archived rp-full" title="A site the team no longer serves: kept here with all of its history, but not offered when creating a mission">
           <input type="checkbox" name="archived">
@@ -1888,6 +1893,8 @@
 <script src="employee-id.js?v=2026-12-01d"></script>
 <script src="mission-number.js?v=2026-12-01d"></script>
 <script src="mission-activity.js?v=2026-12-01d"></script>
+<script src="host-pin.js?v=2026-12-01d"></script>
+<script src="host-map.js?v=2026-12-01d"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
 <script src="demo/demo-gate.js?v=2026-12-01d"></script>

@@ -103,7 +103,7 @@ async function step(name, fn) {
       assert.deepEqual(ids, ["btn-hr-edit", "btn-hr-map", "btn-hr-more"]);
       await p.locator("#btn-hr-more").click();
       const items = await p.locator("#host-modal-acts .rp-more-item").allInnerTexts();
-      assert.deepEqual(items.map((t) => t.trim()), ["Archive", "Merge into another host…", "Clear record…"]);
+      assert.deepEqual(items.map((t) => t.trim()), ["Show on the map", "Archive", "Merge into another host…", "Clear record…"]);
       await p.keyboard.press("Escape");
       await p.evaluate(() => closeModal());
     });
