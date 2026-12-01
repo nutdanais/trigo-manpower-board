@@ -98,25 +98,28 @@ async function step(name, fn) {
     await step("the Filters button narrows the list by customer, Trigo responsible, shift and whether it is on the board", async () => {
       const openRows = () => db.t("mission_register").filter((r) => r.status === "open");
       const rowsShown = () => p.locator("#missions-body tr").count();
-      const ms = (key) => p.locator(`#missions-filters .ms[data-filter=${key}]`);
+      // the Filters drawer: every topic open at once; a button group or chips, or tick boxes for a long list
+      const ms = (key) => p.locator(`#missions-filters .lf-sec[data-filter=${key}]`);
       const tick = async (key, text) => {
-        await p.evaluate(() => closeFilterPops());   // an open list would cover the next filter's button
-        await ms(key).locator(".ms-btn").click();
-        await ms(key).locator(".ms-opt", { hasText: text }).locator("input").check();
+        const cb = ms(key).locator(".lf-cb", { hasText: text });
+        if (await cb.count()) await cb.locator("input").check();
+        else await ms(key).locator(".lf-opt", { hasText: text }).click();
       };
+      const clear = (key) => ms(key).locator(".lf-sec-head [data-rm]").click();
       const shown = async (n) => p.waitForFunction((k) => document.querySelectorAll("#missions-body tr").length === k, n);
       assert.equal(await p.locator("#btn-missions-filter-pop").isVisible(), true, "a Filters button, like Host's");
       assert.equal(await p.locator("#missions-filter-count").isVisible(), false, "no count while nothing is filtered");
       await p.click("#btn-missions-filter-pop");
       await p.locator("#missions-filter-pop:not(.hidden)").waitFor();
-      assert.equal(await p.locator("#missions-filters .ms").count(), 7, "Service area joins the filters");
+      assert.equal(await p.locator("#missions-filters .lf-sec").count(), 7, "Service area joins the filters");
       // Customer: one ticked customer leaves its rows; the button and the count say so
       await tick("customer", "Cust Ninety");
       await shown(1);
-      assert.equal(await ms("customer").locator(".ms-btn").innerText(), "Customer: 1 selected");
+      assert.match(await ms("customer").locator(".lf-on").innerText(), /^1 on/);
+      assert.match(await p.locator("#missions-active-filters").innerText(), /Customer:\s*Cust Ninety/, "the chip above the list says what is on");
       assert.equal((await p.locator("#missions-filter-count").innerText()).trim(), "1");
       assert.match(await p.locator("#missions-count").innerText(), /^1 mission\b/);
-      await ms("customer").locator(".ms-clear").click();
+      await clear("customer");
       await shown(openRows().length);
       assert.equal(await p.locator("#missions-filter-count").isVisible(), false);
       // Trigo responsible
@@ -124,24 +127,22 @@ async function step(name, fn) {
       await shown(openRows().filter((r) => r.engineer_id === "eng-2").length);
       assert.equal(await row(p, M7).count(), 1);
       assert.equal(await row(p, OLD).count(), 0, "the shared mission belongs to Eng One");
-      await ms("engineerId").locator(".ms-clear").click();
+      await clear("engineerId");
       // Shift
       await tick("shift", "Night");
       await shown(openRows().filter((r) => r.shift === "night").length);
-      await ms("shift").locator(".ms-clear").click();
+      await clear("shift");
       // Board status: every mission is on its board on the latest working day, so "Off the board" leaves none
       await tick("placement", "Off the board");
       await shown(0);
       assert.equal(await p.locator("#missions-empty").isVisible(), true);
-      await ms("placement").locator(".ms-clear").click();
+      await clear("placement");
       await shown(openRows().length);
       // Alerts: the missions nobody is on
-      await p.evaluate(() => closeFilterPops());
-      await ms("alerts").locator(".ms-btn").click();
-      await ms("alerts").locator(".ms-opt", { hasText: /^No crew$/ }).locator("input").check();
+      await ms("alerts").locator('.lf-opt[data-v="noCrew"]').click();
       const noCrew = await p.locator("#missions-body tr").evaluateAll((trs) => trs.length);
       assert.ok(noCrew > 0 && noCrew <= openRows().length);
-      await ms("alerts").locator(".ms-clear").click();
+      await clear("alerts");
       await shown(openRows().length);
       // a filter stays with the Board picker and the search
       await tick("engineerId", "Eng Two");
@@ -149,7 +150,7 @@ async function step(name, fn) {
       await shown(openRows().filter((r) => r.engineer_id === "eng-2" && r.board_id === "b2").length);
       assert.equal(await rowsShown(), 1);
       await p.selectOption("#missions-board", "");
-      await ms("engineerId").locator(".ms-clear").click();
+      await clear("engineerId");
       await shown(openRows().length);
       await p.keyboard.press("Escape");
       assert.equal(await p.locator("#missions-filter-pop").isVisible(), false, "Esc closes the Filters list");
@@ -228,18 +229,14 @@ async function step(name, fn) {
       assert.match(await p.locator("#stats-bar").innerText(), /No crew\s*\d/);
       // the Filters button finds them
       await p.click("#btn-missions-filter-pop");
-      await p.evaluate(() => closeFilterPops());
-      await p.locator("#missions-filters .ms[data-filter=alerts] .ms-btn").click();
-      await p.locator("#missions-filters .ms[data-filter=alerts] .ms-opt", { hasText: /^No crew for over 5 working days$/ }).locator("input").check();
+      await p.locator('#missions-filters .lf-sec[data-filter=alerts] .lf-opt[data-v="noCrewLong"]').click();
       await p.waitForFunction(() => document.querySelectorAll("#missions-body tr").length === 1);
       assert.equal(await row(p, Q108).count(), 1);
-      await p.locator("#missions-filters .ms[data-filter=alerts] .ms-clear").click();
-      await p.evaluate(() => closeFilterPops());
-      await p.locator("#missions-filters .ms[data-filter=placement] .ms-btn").click();
-      await p.locator("#missions-filters .ms[data-filter=placement] .ms-opt", { hasText: "Hidden" }).locator("input").check();
+      await p.locator("#missions-filters .lf-sec[data-filter=alerts] .lf-sec-head [data-rm]").click();
+      await p.locator('#missions-filters .lf-sec[data-filter=placement] .lf-opt[data-v="hidden"]').click();
       await p.waitForFunction(() => document.querySelectorAll("#missions-body tr").length === 1);
       assert.equal(await row(p, Q109).count(), 1);
-      await p.locator("#missions-filters .ms[data-filter=placement] .ms-clear").click();
+      await p.locator("#missions-filters .lf-sec[data-filter=placement] .lf-sec-head [data-rm]").click();
       await p.keyboard.press("Escape");
       // Close… on the row opens the close dialog for that mission
       await row(p, Q108).locator("button[data-act=close]").click();
@@ -500,7 +497,7 @@ async function step(name, fn) {
       await p.waitForFunction((n) => document.querySelectorAll("#missions-body tr").length === n, all);
       // the same filter is inside Filters
       await p.click("#btn-missions-filter-pop");
-      assert.equal(await p.locator('#missions-filters .ms[data-filter="areaId"]').count(), 1);
+      assert.equal(await p.locator('#missions-filters .lf-sec[data-filter="areaId"]').count(), 1);
       await p.evaluate(() => closeFilterPops());
       await p.keyboard.press("Escape");
       // chips: the service area is one drawing on the three tabs and the mission panel; an empty cell is a muted dash
@@ -594,13 +591,11 @@ async function step(name, fn) {
       assert.equal(await row(p, M90).locator(".ml-hl").count(), 0, "only the highlighted one");
       // Filters > Alerts > Highlighted on the board
       await p.click("#btn-missions-filter-pop");
-      await p.evaluate(() => closeFilterPops());
-      await p.locator('#missions-filters .ms[data-filter="alerts"] .ms-btn').click();
-      await p.locator('#missions-filters .ms[data-filter="alerts"] .ms-opt', { hasText: /^Highlighted on the board$/ }).locator("input").check();
+      await p.locator('#missions-filters .lf-sec[data-filter="alerts"] .lf-opt[data-v="highlighted"]').click();
       await p.waitForFunction(() => document.querySelectorAll("#missions-body tr").length === 1);
       assert.equal(await row(p, M7).count(), 1);
-      await p.locator('#missions-filters .ms[data-filter="alerts"] .ms-clear').click();
-      await p.evaluate(() => closeFilterPops());
+      await p.locator('#missions-filters .lf-sec[data-filter="alerts"] .lf-sec-head [data-rm]').click();
+      await p.keyboard.press("Escape");
       await p.waitForFunction(() => document.querySelectorAll("#missions-body tr").length > 1);
       // the panel shows it and offers the board's Highlight menu
       await row(p, M7).locator("td.ml-first").dblclick();

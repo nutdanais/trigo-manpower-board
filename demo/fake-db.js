@@ -511,7 +511,21 @@ class FakeDb {
 
   _installRpcs() {
     const email = (u) => ((u && u.email) || "unknown").toLowerCase();
-    this.rpcs.engineer_directory = () => [];
+    /* engineer_directory(): the active accounts at Engineer rank or above, each with the engineers
+       row that points at it (supabase/schema.sql). It used to answer [], so every engineer linked
+       to an account read as "Account is no longer an engineer" in Settings. */
+    this.rpcs.engineer_directory = () => {
+      const ranks = new Map(this.t("roles").map((r) => [r.key, r.rank]));
+      const limit = ranks.has("engineer") ? ranks.get("engineer") : 30;
+      return this.t("profiles")
+        .filter((p) => (p.status || "active") === "active" && ranks.has(p.role_key) && ranks.get(p.role_key) <= limit)
+        .map((p) => ({
+          id: p.id, full_name: p.full_name || "", phone: p.phone || "", role_key: p.role_key, rank: ranks.get(p.role_key),
+          display_name: (p.display_name || "").trim() || p.full_name || String(p.email || "").split("@")[0],
+          engineer_id: (this.t("engineers").find((e) => e.profile_id === p.id) || {}).id || null,
+        }))
+        .sort((x, y) => x.display_name.localeCompare(y.display_name));
+    };
     this.rpcs.touch_last_seen = () => null;
     this.rpcs.clear_must_change_password = () => null;
     this.rpcs.stamp_carry = (a) => {

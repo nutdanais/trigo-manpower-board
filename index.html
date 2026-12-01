@@ -377,7 +377,7 @@
 
       <div class="settings-pane" data-pane="areas">
         <div class="sv-wrap">
-          <p class="settings-hint">The colour is the pill shown on employee cards, mission cards and both lists. An area that still has employees cannot be deleted — move them first.</p>
+          <p class="settings-hint">The colour is the pill shown on employee cards, mission cards and the lists. Click a colour or a name to change it. An area that still has people moves them to another area before it is deleted.</p>
           <div id="settings-areas" class="sv-list"></div>
           <p class="settings-count" id="areas-count"></p>
         </div>
@@ -529,6 +529,26 @@
       <button type="button" id="btn-ov-board" class="btn" aria-haspopup="menu" aria-expanded="false" title="Board shown on the dashboard"><span class="ovb-cap">Board</span><span class="ovb-label">All boards</span><span class="ovb-count"></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"></use></svg></button>
       <div id="ov-board-menu" class="tb-pop hidden" role="menu" aria-label="Board shown on the dashboard"></div>
     </div>
+    <!-- Org Chart: the same Filters drawer as the lists (renderListFilterDrawer), with "Show to" below the filters -->
+    <div id="orgchart-filter-dd" class="tb-dd hidden">
+      <button type="button" id="btn-orgchart-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the chart"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="orgchart-filter-count" class="fcount hidden"></span></button>
+      <div id="orgchart-filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filters">
+        <div class="lf-head"><b>Filters</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+        <div class="lf-scroll">
+          <div id="orgchart-filters" class="lf-body"></div>
+          <label class="filter-sort oc-levelctl"><span>Show to</span>
+            <select id="oc-level" class="oc-select" data-picker>
+              <option value="board">Board</option>
+              <option value="engineer">Engineer</option>
+              <option value="area">Service area</option>
+              <option value="mission" selected>Mission</option>
+              <option value="all">Everything</option>
+            </select>
+          </label>
+        </div>
+        <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Reset</button><button type="button" class="btn btn-primary lf-show">Show</button></div>
+      </div>
+    </div>
     <!-- Copy from confirmed… (a forecast day) / Copy from weekday… (a holiday): sits
          left of New Mission, which stays the one filled button (release review 12) -->
     <button id="btn-import-mission" class="btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg> <span id="import-mission-label">Copy from weekday…</span></button>
@@ -581,21 +601,15 @@
           <option value="90">90D</option>
           <option value="ytd">YTD</option>
         </select>
-        <!-- Six filters behind one "Filters" button (with how many are on), like the board's
-             Filter & sort, so row 1 keeps room for Bulk edit and Export. On a phone the
-             popover is simply open inside the More dropdown. -->
+        <!-- Filters: one button (with how many are on) that opens a drawer from the right with
+             every filter open at once (renderListFilterDrawer in app.js), the same on Host and
+             Missions. On a phone the drawer's sections are the Filter sheet. -->
         <div id="emplist-filter-dd" class="tb-dd">
           <button type="button" id="btn-emplist-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the list"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="emplist-filter-count" class="fcount hidden"></span></button>
-          <div id="emplist-filter-pop" class="tb-pop hidden" aria-label="Filters">
-            <div id="emplist-filters">
-              <div class="ms" data-filter="contract"><button type="button" class="ms-btn">Contract: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="terms"><button type="button" class="ms-btn">On-call terms: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="position"><button type="button" class="ms-btn">Position: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="service"><button type="button" class="ms-btn">Years of service: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="areaId"><button type="button" class="ms-btn">Service area: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="boardId"><button type="button" class="ms-btn">Board: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="status"><button type="button" class="ms-btn">Status: All</button><div class="ms-pop hidden"></div></div>
-            </div>
+          <div id="emplist-filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filters">
+            <div class="lf-head"><b>Filters</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <div id="emplist-filters" class="lf-body"></div>
+            <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Reset to default</button><button type="button" class="btn btn-primary lf-show">Show</button></div>
           </div>
         </div>
         <!-- Columns: which of the table's columns to show (kept on this device) -->
@@ -608,17 +622,13 @@
            panel-level row. -->
       <div id="hostlist-toolbar">
         <input id="hostlist-search" type="search" placeholder="Search host, location, inspector…" autocomplete="off">
-        <!-- Five filters behind one "Filters" button, the same as Manpower's -->
+        <!-- Filters: the same drawer as Manpower's -->
         <div id="hostlist-filter-dd" class="tb-dd">
           <button type="button" id="btn-hostlist-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the list"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="hostlist-filter-count" class="fcount hidden"></span></button>
-          <div id="hostlist-filter-pop" class="tb-pop hidden" aria-label="Filters">
-        <div id="hostlist-filters">
-          <div class="ms" data-filter="areaId"><button type="button" class="ms-btn">Service area: All</button><div class="ms-pop hidden"></div></div>
-          <div class="ms" data-filter="boardId"><button type="button" class="ms-btn">Board: All</button><div class="ms-pop hidden"></div></div>
-          <div class="ms" data-filter="empId"><button type="button" class="ms-btn">Inspector: All</button><div class="ms-pop hidden"></div></div>
-          <div class="ms" data-filter="location"><button type="button" class="ms-btn">Location: All</button><div class="ms-pop hidden"></div></div>
-          <div class="ms" data-filter="status"><button type="button" class="ms-btn">Status: All</button><div class="ms-pop hidden"></div></div>
-        </div>
+          <div id="hostlist-filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filters">
+        <div class="lf-head"><b>Filters</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <div id="hostlist-filters" class="lf-body"></div>
+            <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Reset to default</button><button type="button" class="btn btn-primary lf-show">Show</button></div>
           </div>
         </div>
         <!-- Columns: which of the table's columns to show (kept on this device) -->
@@ -637,19 +647,13 @@
           <option value="closed">Closed</option>
           <option value="all">All</option>
         </select>
-        <!-- Seven filters behind one "Filters" button, the same as Host's and Manpower's -->
+        <!-- Filters: the same drawer as Manpower's and Host's -->
         <div id="missions-filter-dd" class="tb-dd">
           <button type="button" id="btn-missions-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the list"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="missions-filter-count" class="fcount hidden"></span></button>
-          <div id="missions-filter-pop" class="tb-pop hidden" aria-label="Filters">
-            <div id="missions-filters">
-              <div class="ms" data-filter="areaId"><button type="button" class="ms-btn">Service area: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="shift"><button type="button" class="ms-btn">Shift: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="engineerId"><button type="button" class="ms-btn">Trigo responsible: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="customer"><button type="button" class="ms-btn">Customer: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="host"><button type="button" class="ms-btn">Host: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="placement"><button type="button" class="ms-btn">Board status: All</button><div class="ms-pop hidden"></div></div>
-              <div class="ms" data-filter="alerts"><button type="button" class="ms-btn">Alerts: All</button><div class="ms-pop hidden"></div></div>
-            </div>
+          <div id="missions-filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filters">
+            <div class="lf-head"><b>Filters</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <div id="missions-filters" class="lf-body"></div>
+            <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Reset to default</button><button type="button" class="btn btn-primary lf-show">Show</button></div>
           </div>
         </div>
         <!-- Columns: which of the table's columns to show (kept on this device) -->
@@ -665,23 +669,11 @@
              five controls. On a phone the popover is simply open inside the More dropdown. -->
         <div id="filter-dd" class="tb-dd">
           <button type="button" id="btn-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter and sort the missions"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filter &amp; sort<span id="filter-count" class="fcount hidden"></span></button>
-          <div id="filter-pop" class="tb-pop hidden" aria-label="Filter and sort">
-            <div class="ms" data-filter="engineer">
-              <button type="button" class="ms-btn">Engineer: All</button>
-              <div class="ms-pop hidden"></div>
-            </div>
-            <div class="ms" data-filter="host">
-              <button type="button" class="ms-btn">Host: All</button>
-              <div class="ms-pop hidden"></div>
-            </div>
-            <div class="ms" data-filter="customer">
-              <button type="button" class="ms-btn">Customer: All</button>
-              <div class="ms-pop hidden"></div>
-            </div>
-            <div class="ms" data-filter="shift">
-              <button type="button" class="ms-btn">Shift: All</button>
-              <div class="ms-pop hidden"></div>
-            </div>
+          <div id="filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filter and sort">
+            <div class="lf-head"><b>Filter &amp; sort</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <div class="lf-scroll">
+            <!-- Engineer / Host / Customer / Shift: the list tabs' Filters drawer (renderListFilterDrawer) -->
+            <div id="board-filters" class="lf-body"></div>
             <!-- Highlighted only: fades every mission that isn't highlighted, like the
                  filters above. Shown once the database has missions.highlight
                  (migration-2026-10-28; renderFilterOptions). -->
@@ -704,6 +696,8 @@
                  switch. placeBoardRow1Tools moves #card-names in; a phone offers it
                  in the ⋯ menu instead. -->
             <div id="filter-names" class="filter-sort"><span>Names on cards</span></div>
+            </div>
+            <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Clear filters</button><button type="button" class="btn btn-primary lf-show">Done</button></div>
           </div>
         </div>
         <!-- Narrows the board like a filter does, so it sits with them: reads
@@ -804,6 +798,7 @@
   <section id="overview-panel" class="hidden"></section>
   <section id="orgchart-panel" class="hidden"></section>
   <section id="emplist-panel" class="hidden">
+    <div id="emplist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <div id="emplist-bulkbar" class="hidden">
       <span id="emplist-bulk-count"></span>
       <select id="emplist-bulk-contract" data-picker aria-label="Set contract">
@@ -865,6 +860,7 @@
        anyone has given it a location yet. -->
   <section id="capacity-panel" class="hidden"></section>
   <section id="hostlist-panel" class="hidden">
+    <div id="hostlist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <!-- Duplicate finder: hosts whose names look like each other (see
          hostDuplicateGroups in app.js). It only ever suggests — merging is a
          deliberate action taken one group at a time from the host's own row. -->
@@ -912,6 +908,7 @@
   <!-- Missions tab: the Mission register (migration-2026-11-09), one row per board + number +
        shift. Open missions carry over; Close ends one. renderMissionList() in app.js. -->
   <section id="missions-panel" class="hidden">
+    <div id="missions-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <div id="missions-alert" class="hidden" role="status"></div>
     <div id="missions-numfix" class="hidden" role="status"></div>
     <div id="missions-bulkbar" class="hidden">

@@ -1,0 +1,593 @@
+<title>Filters and Settings options</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a decision document. One short "what changed" note, then two decisions
+   (Filters, Settings), each with a findings list and switchable, clickable mockups.
+   Tokens are the app's own (styles.css), light mode only like the app. One navy accent;
+   status colours are semantic. Radius: 4px tags, 8px controls, 12px panels, pills for chips. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #e7ebf0; --text: #1f2937; --muted: #6b7280;
+  --navy: #003a66; --navy-dark: #002a4a; --navy-soft: #eef3fb; --bg-soft: #eef1f5; --blue: #2a78d6; --green: #a8c855;
+  --ok-surface: #f1f7e4; --ok-line: #cfdcae; --ok-text: #4d6810; --ok-dot: #7fa32a;
+  --warn-surface: #fdf4e3; --warn-line: #e0c9a4; --warn-text: #8a4f10; --warn-dot: #d98a00;
+  --danger-surface: #fef2f2; --danger-line: #e6c2be; --danger-text: #a3271f;
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 36px 80px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; }
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.5px; text-wrap: balance; }
+h2 { margin: 0; font-size: 22px; letter-spacing: -.3px; text-wrap: balance; }
+h3 { margin: 0; font-size: 15.5px; }
+p { margin: 0; max-width: 74ch; text-wrap: pretty; }
+.lede { color: var(--muted); font-size: 15.5px; }
+.cap { color: var(--muted); font-size: 13px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sheet { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+.pad { padding: 18px 20px; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* done note */
+.done { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; background: var(--ok-surface); border: 1px solid var(--ok-line); border-radius: 12px; padding: 16px 18px; }
+.done .tick { width: 28px; height: 28px; border-radius: 50%; background: var(--ok-dot); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.done p { color: #33470b; }
+
+/* findings */
+.find { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.find div { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.find b { font-size: 14px; }
+.find span { color: var(--muted); font-size: 13px; }
+
+/* option switcher */
+.switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-btn { display: grid; gap: 2px; text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; min-width: 0; flex: 1 1 200px; transition: border-color .15s, box-shadow .15s; }
+.opt-btn:hover { border-color: #b7c3d1; }
+.opt-btn[aria-pressed="true"] { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.opt-btn .k { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; }
+.opt-btn .n { font-weight: 600; }
+.opt-btn .rec { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--ok-text); background: var(--ok-surface); border: 1px solid var(--ok-line); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
+.seg { display: inline-flex; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--navy); box-shadow: 0 1px 2px rgba(0,42,74,.12); }
+
+.stage-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.verdict div { border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+.pro { background: var(--ok-surface); border: 1px solid var(--ok-line); }
+.con { background: var(--warn-surface); border: 1px solid var(--warn-line); }
+.verdict b { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.verdict ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+
+/* ===== app-like mockup chrome ===== */
+.app { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.app-top { background: var(--navy); color: #fff; padding: 9px 16px; display: flex; gap: 6px; align-items: center; overflow-x: auto; border-bottom: 2px solid var(--green); }
+.app-top .logo { font-weight: 700; margin-right: 12px; white-space: nowrap; }
+.app-top span.t { padding: 5px 10px; border-radius: 6px; font-size: 13px; opacity: .85; white-space: nowrap; }
+.app-top span.t.on { background: #fff; color: var(--navy); opacity: 1; font-weight: 600; }
+.app-body { padding: 12px 16px 16px; display: grid; gap: 10px; min-height: 560px; align-content: start; }
+.tb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { background: var(--hover, #f5f8fc); border-color: #b7c3d1; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+.btn.primary:hover { background: var(--navy-dark); }
+.btn.on { border-color: var(--navy); color: var(--navy); background: var(--navy-soft); }
+.btn .badge { background: var(--navy); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; font-weight: 600; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.search { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--panel); min-width: 0; flex: 0 1 230px; color: var(--muted); font-size: 13px; }
+.tablelike { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tablelike .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.tablelike .row:first-child { border-top: 0; color: var(--muted); font-weight: 600; font-size: 12px; background: #f8fafc; }
+.result { font-size: 13px; color: var(--muted); }
+.result b { color: var(--text); }
+
+/* chips */
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 3px 11px; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; }
+.chip:hover { border-color: #9fb0c3; }
+.chip small { color: var(--muted); font-size: 11.5px; }
+.chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip[aria-pressed="true"] small { color: #c9d8e6; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.active-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill-x { display: inline-flex; align-items: center; gap: 6px; background: var(--navy-soft); color: var(--navy); border: 1px solid #c7d6e8; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; }
+.pill-x button { border: 0; background: transparent; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; color: var(--navy); line-height: 1; }
+.pill-x button:hover { background: #d5e2f1; }
+.linkbtn { border: 0; background: none; color: var(--navy); font-weight: 500; cursor: pointer; padding: 2px 4px; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+
+/* popovers */
+.pop { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,42,74,.16); top: calc(100% + 6px); }
+.facets { width: min(640px, calc(100vw - 64px)); max-height: 470px; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.facets .scroll { overflow-y: auto; padding: 6px 16px 10px; }
+.facet { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.facet:first-child { border-top: 0; }
+.facet > b { font-size: 13px; padding-top: 4px; }
+.facet .sub { display: grid; gap: 6px; }
+.facet input { border: 1px solid var(--border); border-radius: 8px; padding: 4px 9px; font-size: 13px; max-width: 220px; }
+.pop-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); background: #f8fafc; border-radius: 0 0 12px 12px; }
+.mini { width: 250px; padding: 10px 12px; display: grid; gap: 8px; }
+.mini input { border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 13px; }
+.mini .list { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.mini label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.mini label:hover { background: var(--navy-soft); }
+.mini label small { margin-left: auto; color: var(--muted); }
+.twopane { width: min(560px, calc(100vw - 64px)); display: grid; grid-template-columns: 180px minmax(0, 1fr); min-height: 300px; }
+.twopane nav { border-right: 1px solid var(--line); padding: 6px; display: grid; align-content: start; gap: 2px; background: #f8fafc; border-radius: 12px 0 0 0; }
+.twopane nav button { display: flex; justify-content: space-between; gap: 6px; border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.twopane nav button:hover { background: var(--navy-soft); }
+.twopane nav button[aria-current="true"] { background: var(--panel); color: var(--navy); font-weight: 600; box-shadow: 0 1px 2px rgba(0,42,74,.1); }
+.twopane nav button .c { background: var(--navy); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; }
+.twopane .pane { padding: 10px 12px; display: grid; gap: 8px; align-content: start; }
+.twopane .pop-foot { grid-column: 1 / -1; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.views .chip[aria-pressed="true"] { background: var(--navy-soft); color: var(--navy); border-color: var(--navy); font-weight: 600; }
+
+/* ===== settings mockups ===== */
+.set-wrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 460px; }
+.set-side { background: var(--panel); border-right: 1px solid var(--border); padding: 14px 10px; display: grid; gap: 2px; align-content: start; font-size: 13px; }
+.set-side .g { color: var(--muted); font-size: 11.5px; padding: 8px 8px 2px; }
+.set-side span { padding: 6px 10px; border-radius: 7px; display: flex; justify-content: space-between; }
+.set-side span.on { background: var(--bg-soft); color: var(--navy); font-weight: 600; box-shadow: inset 3px 0 0 var(--navy); }
+.set-main { padding: 16px 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.set-main h4 { margin: 0; font-size: 19px; }
+.set-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grid-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+table.st { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 13px; }
+table.st th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); }
+table.st td { padding: 7px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+table.st tr.dirty td { background: #fffbeb; }
+table.st input.inl { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 4px 7px; width: 100%; max-width: 180px; font-weight: 500; }
+table.st input.inl:hover { border-color: var(--border); }
+table.st input.inl:focus { border-color: var(--blue); background: #fff; outline: none; }
+.sw { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; position: relative; }
+.sw:hover { box-shadow: 0 0 0 3px var(--navy-soft); }
+.apill { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; color: #1f2937; }
+.muted { color: var(--muted); }
+.warn-t { color: var(--warn-text); font-size: 12.5px; display: inline-flex; gap: 5px; align-items: center; }
+.ok-t { color: var(--ok-text); font-size: 12.5px; }
+.palette { width: 236px; padding: 12px; display: grid; gap: 8px; }
+.palette .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.palette .grid button { aspect-ratio: 1; border-radius: 7px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; position: relative; padding: 0; }
+.palette .grid button.taken::after { content: ""; position: absolute; inset: 35%; border-radius: 50%; background: rgba(255,255,255,.85); }
+.palette .grid button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--navy); }
+.savebar { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--navy); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.savebar .btn { padding: 4px 12px; }
+.strip { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.strip .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.clash { background: var(--warn-surface); border: 1px solid var(--warn-line); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--warn-text); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.acard { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+.acard.bad { border-color: var(--warn-line); box-shadow: inset 0 0 0 1px var(--warn-line); }
+.acard .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.acard .mini-card { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; display: grid; gap: 3px; background: #fbfcfd; }
+.md { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 12px; }
+.md .lst { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; align-self: start; }
+.md .lst button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 9px 12px; text-align: left; cursor: pointer; }
+.md .lst button:first-child { border-top: 0; }
+.md .lst button:hover { background: #f8fafc; }
+.md .lst button[aria-current="true"] { background: var(--navy-soft); box-shadow: inset 3px 0 0 var(--navy); }
+.md .lst .sq { width: 14px; height: 14px; border-radius: 4px; }
+.md .lst small { color: var(--muted); font-size: 12px; }
+.detail { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; display: grid; gap: 14px; align-content: start; }
+.detail .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.detail .kv div { background: var(--bg-soft); border-radius: 8px; padding: 8px 10px; }
+.detail .kv b { display: block; font-size: 18px; }
+.detail .kv span { font-size: 12px; color: var(--muted); }
+.detail label.f { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.detail label.f input, .detail select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 13.5px; color: var(--text); font-weight: 400; background: #fff; }
+.fixbox { border: 1px solid var(--warn-line); background: var(--warn-surface); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+.fixbox .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.danger-zone { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; font-size: 13px; }
+.btn.danger { color: var(--danger-text); border-color: var(--danger-line); }
+.btn.danger:disabled { opacity: .5; cursor: not-allowed; }
+.toast { font-size: 12.5px; color: var(--ok-text); }
+
+@media (max-width: 720px) {
+  .facet { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .set-wrap { grid-template-columns: minmax(0, 1fr); }
+  .set-side { display: none; }
+  .md { grid-template-columns: minmax(0, 1fr); }
+  .twopane { grid-template-columns: 130px minmax(0, 1fr); }
+  .tablelike .row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .tablelike .row > :nth-child(3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header style="display:grid;gap:10px">
+    <div class="eyebrow">Manpower Board · design options · 1 Dec 2026</div>
+    <h1>Filters and Settings: options to choose from</h1>
+    <p class="lede">Two decisions: how the Filters menu on Missions, Manpower and Host should work, and how Settings → Engineers and Service areas should look. Every mockup below can be clicked. The numbers are samples, roughly matching your screenshots.</p>
+  </header>
+
+  <div class="done">
+    <div class="tick" aria-hidden="true">✓</div>
+    <div style="display:grid;gap:4px">
+      <h3>Already changed in this PR: Manpower and Host open on Active only</h3>
+      <p>Manpower now opens with <b>Status: Active</b> and Host with <b>Status: Active</b>, so inactive or resigned people and archived hosts are hidden until you ask for them. The Filters button shows <b>1</b> so you can see a filter is on. To see everyone, untick Active or use <b>Clear all</b>. The Total tiles at the top still count everybody. Each option below also keeps that default.</p>
+    </div>
+  </div>
+
+  <!-- ===================== FILTERS ===================== -->
+  <section id="filters">
+    <div class="eyebrow">Decision 1</div>
+    <h2>The Filters menu</h2>
+    <p>Today, Filters opens a list of closed dropdowns (“Service area: All”, “Shift: All” …). To pick one value you click Filters, then the topic, then the tick box, and you can't see what is chosen without opening each topic again. That's three clicks for one filter, and only one topic can be open at a time.</p>
+    <div class="find">
+      <div><b>Two levels of menu</b><span>Filters → topic → option. The topic buttons only say “All” or “2 selected”, so the choice is hidden.</span></div>
+      <div><b>No counts</b><span>You can't tell that “Inactive” has 61 people before you tick it, or that a choice will show nothing.</span></div>
+      <div><b>Active filters are hidden</b><span>Once the menu closes, only a small “1” badge says the list is filtered. Easy to forget, as with Status: 1 selected.</span></div>
+      <div><b>Long lists in a small box</b><span>Customer, Host, Inspector and Trigo responsible can hold 50+ names but have no search inside them.</span></div>
+    </div>
+
+    <div class="switch" role="group" aria-label="Filter options">
+      <button class="opt-btn" data-fopt="A" aria-pressed="true"><span class="k">Option A</span><span class="n">One open panel<span class="rec">Recommended</span></span><span class="cap">Every topic visible as chips, one click each</span></button>
+      <button class="opt-btn" data-fopt="B" aria-pressed="false"><span class="k">Option B</span><span class="n">Filter bar</span><span class="cap">Topics sit on the toolbar; no Filters menu</span></button>
+      <button class="opt-btn" data-fopt="C" aria-pressed="false"><span class="k">Option C</span><span class="n">Two-pane panel</span><span class="cap">Topics left, options right, with search</span></button>
+      <button class="opt-btn" data-fopt="D" aria-pressed="false"><span class="k">Add-on D</span><span class="n">Quick views</span><span class="cap">One-click presets for common lists</span></button>
+    </div>
+
+    <div class="stage-head">
+      <div class="seg" role="group" aria-label="Tab">
+        <button data-ftab="missions" aria-pressed="false">Missions</button>
+        <button data-ftab="manpower" aria-pressed="true">Manpower</button>
+        <button data-ftab="host" aria-pressed="false">Host</button>
+      </div>
+      <span class="cap" id="f-hint">Click the Filters button, then tick chips. The chip row under the toolbar shows what is on.</span>
+    </div>
+
+    <div class="app" id="f-app">
+      <div class="app-top"><span class="logo">Manpower Board</span><span class="t">Board</span><span class="t">Overview</span><span class="t">Org Chart</span><span class="t" data-tt="manpower">Manpower</span><span class="t" data-tt="host">Host</span><span class="t" data-tt="missions">Missions</span><span class="t">Capacity</span></div>
+      <div class="app-body" id="f-body"></div>
+    </div>
+
+    <div class="verdict" id="f-verdict"></div>
+  </section>
+
+  <!-- ===================== SETTINGS ===================== -->
+  <section id="settings">
+    <div class="eyebrow">Decision 2</div>
+    <h2>Settings → Engineers and Service areas</h2>
+    <p>Both panes are lists of rows that open to edit. The open row then shows a Name box, a colour picker that shows a hex code, and Delete. That works, but the job people come here for is small: change a colour, fix a name, see who is missing something. Each of those takes a click to open the row first.</p>
+    <div class="find">
+      <div><b>One click to open, one to edit</b><span>Changing an area's colour means open the row → open the browser's colour picker → pick from a full spectrum → Done → Save changes.</span></div>
+      <div><b>Colour is shown twice</b><span>Each area row has a large square and a pill in the same colour. The pill is the useful one (it is what appears on cards); the square adds nothing.</span></div>
+      <div><b>Colours can clash</b><span>Nothing warns when two areas or two engineers get nearly the same colour (two light blues, for example), which makes cards hard to tell apart.</span></div>
+      <div><b>A warning with no fix in sight</b><span>“Account no longer an engineer” can sit on every row. The fix (Unlink, or give the role back under Users) is hidden inside the open row or on another page.</span></div>
+      <div><b>Delete is a dead end</b><span>“28 people use this area. Move them first.” You have to go to Manpower, filter, bulk edit, and come back.</span></div>
+      <div><b>Missing context</b><span>Areas show people and hosts but not open missions. Engineers show a phone but not how many missions they run, so it's hard to judge what removing one will affect.</span></div>
+    </div>
+
+    <div class="switch" role="group" aria-label="Settings options">
+      <button class="opt-btn" data-sopt="A" aria-pressed="true"><span class="k">Option A</span><span class="n">Edit in the table<span class="rec">Recommended</span></span><span class="cap">No opening rows; colour from a palette</span></button>
+      <button class="opt-btn" data-sopt="B" aria-pressed="false"><span class="k">Option B</span><span class="n">Colour cards</span><span class="cap">See each colour as it appears on cards</span></button>
+      <button class="opt-btn" data-sopt="C" aria-pressed="false"><span class="k">Option C</span><span class="n">List and detail panel</span><span class="cap">Full picture and fixes for one item</span></button>
+    </div>
+
+    <div class="stage-head">
+      <div class="seg" role="group" aria-label="Pane">
+        <button data-stab="engineers" aria-pressed="false">Engineers</button>
+        <button data-stab="areas" aria-pressed="true">Service areas</button>
+      </div>
+      <span class="cap" id="s-hint"></span>
+    </div>
+
+    <div class="app">
+      <div class="app-top"><span class="logo">Manpower Board</span><span class="t">Settings</span></div>
+      <div class="set-wrap">
+        <div class="set-side">
+          <span class="g">Personal</span><span>My account</span>
+          <span class="g">Board setup</span><span data-side="engineers">Engineers <small>7</small></span><span data-side="areas">Service areas <small>11</small></span><span>Boards <small>2</small></span><span>Host experience</span><span>Mission numbers</span>
+          <span class="g">Administration</span><span>Users</span><span>Roles &amp; permissions</span>
+        </div>
+        <div class="set-main" id="s-main"></div>
+      </div>
+    </div>
+
+    <div class="verdict" id="s-verdict"></div>
+  </section>
+
+  <section>
+    <h2>Recommendation</h2>
+    <div class="sheet pad" style="display:grid;gap:10px">
+      <p><b>Filters: Option A on all three tabs, with the chip row under the toolbar.</b> It removes a whole level of clicking, shows counts before you choose, and keeps the toolbar as it is today. The long lists (Customer, Host, Inspector, Trigo responsible) get a search box and the six most used names, with “+ more”. Add-on D (quick views) can come later if people keep building the same filter.</p>
+      <p><b>Settings: Option A for both panes, plus two parts of Option C:</b> the “Move people to…” step that makes Delete possible, and a one-click fix next to “Account no longer an engineer”. The table is the fastest way to change colours and names, and the palette with a clash warning stops two areas from looking the same.</p>
+      <p class="cap">Tell me which options you want (for example “Filters A, Settings A”) and I'll build them in the app, with the demo at <code>/?demo</code> showing the change.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- sample data ---------- */
+const AREA = { AAT:"#f0a868", AMATA:"#7fb8ec", AYT:"#a9d47f", BENZ:"#d6b48c", ESIE1:"#8fcf8a", ESIE2:"#f2d16b", FTM:"#86b6e8", LCB:"#e8417a", NPT:"#f3e27a", RAYONG:"#d94c4c", Wellgrow:"#f2b862" };
+const people = (a) => ({AAT:7,AMATA:43,AYT:22,BENZ:7,ESIE1:6,ESIE2:5,FTM:20,LCB:136,NPT:16,RAYONG:9,Wellgrow:13})[a];
+const names = ["Parinya.A","Tanakit.K","Jarunee.J","Jirayu.S","Narin.K","Pathum.C","Somsak.P","Sudarat.C","Wipawan.C","Kittipong.R","Anucha.T","Chalida.M","Ratchanee.B","Thanawat.L"];
+const customers = ["Hitachi High-Tech","Denso","AAT","Toyota Gateway","Isuzu","Mitsubishi Motors","Bosch","Michelin","Yazaki","Aisin","Siam Kubota","Fuji Electric","Nidec","Honda","Mazda"];
+const hosts = ["Alps Logistics","Office AMATA(9)","LCB Port","A1","Nikon WH","Kerry Siam Seaport","DHL Bangna","WHA Mega","Leo Global","SCG Logistics","Nippon Express","Yusen WH3"];
+const areaOpts = (n) => Object.keys(AREA).map(k => ({ v:k, l:k, n: n ? n(k) : people(k), c: AREA[k] })).concat([{ v:"none", l:"No area", n:5, c:"#9aa3ad" }]);
+const TABS = {
+  manpower: { title:"Manpower", total:284, add:"+ New Employee", ph:"Search name (Thai or English), TRIGO ID or mobile",
+    cols:["Person","Status","Contract"],
+    rows:[["กมลชนก พูลสวัสดิ์ · Team Leader","Active","Permanent"],["กรกช จันทะคัด","Active","On-call · Daily"],["กฤษฎา ภูเขม · Inspector","Active","On-call · Monthly"],["กฤษฎา ม่อมทับคาง","Active","Permanent"]],
+    topics:[
+      { k:"status", l:"Status", def:["active"], o:[{v:"active",l:"Active",n:211},{v:"inactive",l:"Inactive",n:61},{v:"resigned",l:"Resigned",n:12}] },
+      { k:"contract", l:"Contract", o:[{v:"perm",l:"Permanent",n:118},{v:"oncall",l:"On-call",n:166}] },
+      { k:"terms", l:"On-call terms", o:[{v:"d",l:"Daily",n:97},{v:"m",l:"Monthly",n:51},{v:"ns",l:"Not set",n:18}] },
+      { k:"area", l:"Service area", o: areaOpts() },
+      { k:"position", l:"Position", o:[{v:"tl",l:"Team Leader",n:24},{v:"si",l:"Senior Inspector",n:31},{v:"in",l:"Inspector",n:188},{v:"dr",l:"Driver",n:9},{v:"no",l:"None",n:32}] },
+      { k:"service", l:"Years of service", o:[{v:"1",l:"Under 1 year",n:92},{v:"2",l:"1–2 years",n:71},{v:"3",l:"2–3 years",n:48},{v:"4",l:"3+ years",n:57},{v:"x",l:"No start date",n:16}] },
+      { k:"board", l:"Board", o:[{v:"e",l:"Eastern board",n:198},{v:"c",l:"Central board",n:86}] },
+    ],
+    views:[{l:"Active",f:{status:["active"]}},{l:"On-call, active",f:{status:["active"],contract:["oncall"]}},{l:"Inactive and resigned",f:{status:["inactive","resigned"]}},{l:"Everyone",f:{}}] },
+  host: { title:"Host", total:79, add:"+ Host", ph:"Search host, location, inspector",
+    cols:["Host","Status","Boards"],
+    rows:[["A1 · No location yet","Active","Eastern"],["Alps Logistics","Active","Eastern"],["DHL Bangna","Active","Central"],["Kerry Siam Seaport","Active","Eastern"]],
+    topics:[
+      { k:"status", l:"Status", def:["active"], o:[{v:"active",l:"Active",n:71},{v:"archived",l:"Archived",n:8}] },
+      { k:"area", l:"Service area", o: areaOpts(k => ({AAT:1,AMATA:19,AYT:7,BENZ:3,ESIE1:2,ESIE2:2,FTM:4,LCB:22,NPT:11,RAYONG:1,Wellgrow:4})[k]) },
+      { k:"location", l:"Location", o:[{v:"has",l:"Has location",n:58},{v:"no",l:"No location yet",n:21}] },
+      { k:"board", l:"Board", o:[{v:"e",l:"Eastern board",n:54},{v:"c",l:"Central board",n:31}] },
+      { k:"insp", l:"Inspector", long:true, o: names.map((x,i)=>({v:x,l:x,n:(i*7)%13+2})) },
+    ],
+    views:[{l:"Active",f:{status:["active"]}},{l:"No location yet",f:{status:["active"],location:["no"]}},{l:"Archived",f:{status:["archived"]}},{l:"Everyone",f:{}}] },
+  missions: { title:"Missions", total:83, add:"+ Mission", ph:"Search number, customer, host…",
+    cols:["Mission","Status","Trigo responsible"],
+    rows:[["01_LCBTH.26.0014_C0 · FTM","On board","Parinya.A"],["AMATA.26.0003 · Hitachi High-Tech","On board","Tanakit.K"],["AMATA.26.0004 · Denso","Not started","Jirayu.S"],["LCB.26.0101 · Yazaki","On board","Narin.K"]],
+    topics:[
+      { k:"alerts", l:"Alerts", o:[{v:"wrong",l:"Wrong number",n:14},{v:"temp",l:"Temporary number",n:1},{v:"nocrew",l:"No crew",n:24}] },
+      { k:"placement", l:"Board status", o:[{v:"on",l:"On board",n:52},{v:"hid",l:"Hidden",n:6},{v:"off",l:"Off the board",n:9},{v:"ns",l:"Not started",n:16}] },
+      { k:"area", l:"Service area", o: areaOpts(k => ({AAT:3,AMATA:11,AYT:7,BENZ:6,ESIE1:1,ESIE2:1,FTM:2,LCB:35,NPT:16,RAYONG:0,Wellgrow:1})[k]).filter(o=>o.n) },
+      { k:"shift", l:"Shift", o:[{v:"d",l:"Day",n:61},{v:"n",l:"Night",n:22}] },
+      { k:"eng", l:"Trigo responsible", long:true, o: names.map((x,i)=>({v:x,l:x,n:(i*5)%11+1})) },
+      { k:"cust", l:"Customer", long:true, o: customers.map((x,i)=>({v:x,l:x,n:(i*3)%9+1})) },
+      { k:"host", l:"Host", long:true, o: hosts.map((x,i)=>({v:x,l:x,n:(i*4)%7+1})) },
+    ],
+    views:[{l:"All open",f:{}},{l:"Needs fixing",f:{alerts:["wrong","temp"]}},{l:"No crew",f:{alerts:["nocrew"]}},{l:"Night shift",f:{shift:["n"]}}] },
+};
+
+/* ---------- filter state ---------- */
+const fs = { opt:"A", tab:"manpower", open:false, sel:{}, cur:null, more:{}, q:{}, view:0 };
+function defaults() { const s = {}; for (const t of TABS[fs.tab].topics) s[t.k] = (t.def || []).slice(); return s; }
+function resetTab() { fs.sel = defaults(); fs.cur = TABS[fs.tab].topics[0].k; fs.more = {}; fs.q = {}; fs.view = 0; }
+resetTab();
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c]);
+function shown() {
+  const T = TABS[fs.tab]; let r = T.total;
+  if (fs.tab !== "missions") r = T.topics.find(t => t.k === "status").o.reduce((a,o)=>a+o.n,0);
+  let n = r;
+  for (const t of T.topics) { const s = fs.sel[t.k]; if (!s.length) continue;
+    const all = t.o.reduce((a,o)=>a+o.n,0), pick = t.o.filter(o => s.includes(o.v)).reduce((a,o)=>a+o.n,0);
+    n = n * pick / all; }
+  return Math.round(n);
+}
+const onCount = () => Object.values(fs.sel).filter(v => v.length).length;
+function chip(t, o) {
+  const on = fs.sel[t.k].includes(o.v);
+  return `<button class="chip" aria-pressed="${on}" data-t="${t.k}" data-v="${esc(o.v)}">${o.c ? `<i class="dot" style="background:${o.c}"></i>` : ""}${esc(o.l)} <small class="tnum">${o.n}</small></button>`;
+}
+function activeRow() {
+  const T = TABS[fs.tab]; const bits = [];
+  for (const t of T.topics) { const s = fs.sel[t.k]; if (!s.length) continue;
+    const labels = t.o.filter(o => s.includes(o.v)).map(o => o.l);
+    const txt = labels.length > 2 ? `${labels.slice(0,2).join(", ")} +${labels.length-2}` : labels.join(", ");
+    bits.push(`<span class="pill-x">${esc(t.l)}: <b>${esc(txt)}</b><button aria-label="Remove ${esc(t.l)} filter" data-rm="${t.k}">×</button></span>`); }
+  if (!bits.length) return `<div class="active-row"><span class="result">No filters. Showing everyone.</span></div>`;
+  return `<div class="active-row">${bits.join("")}<button class="linkbtn" data-reset>Reset to default</button><button class="linkbtn" data-clear>Clear all</button></div>`;
+}
+function tableHtml() {
+  const T = TABS[fs.tab];
+  return `<div class="result">Showing <b class="tnum">${shown()}</b> of ${T.total} ${fs.tab === "missions" ? "open missions" : fs.tab === "host" ? "hosts" : "people"}</div>
+  <div class="tablelike"><div class="row">${T.cols.map(c=>`<span>${c}</span>`).join("")}</div>${T.rows.map(r=>`<div class="row">${r.map(c=>`<span>${esc(c)}</span>`).join("")}</div>`).join("")}</div>`;
+}
+function facetBody(t, i) {
+  let opts = t.o;
+  if (t.long) {
+    const q = (fs.q[t.k] || "").toLowerCase();
+    opts = opts.filter(o => !q || o.l.toLowerCase().includes(q));
+    const lim = fs.more[t.k] || q ? opts.length : 6;
+    const extra = opts.length - lim;
+    return `<div class="sub"><input id="fq-${t.k}" type="search" placeholder="Search ${esc(t.l.toLowerCase())}…" value="${esc(fs.q[t.k]||"")}" data-q="${t.k}"><div class="chips">${opts.slice(0,lim).map(o=>chip(t,o)).join("")}${extra>0?`<button class="linkbtn" data-more="${t.k}">+ ${extra} more</button>`:""}</div></div>`;
+  }
+  return `<div class="chips">${opts.map(o=>chip(t,o)).join("")}</div>`;
+}
+function toolbar(filterBtn) {
+  const T = TABS[fs.tab];
+  return `<button class="btn primary">${T.add}</button><span class="search">${esc(T.ph)}</span>${filterBtn}<button class="btn">☰ Columns</button>`;
+}
+function renderFilters() {
+  const T = TABS[fs.tab]; const n = onCount(); const body = document.getElementById("f-body");
+  document.querySelectorAll(".app-top .t[data-tt]").forEach(s => s.classList.toggle("on", s.dataset.tt === fs.tab));
+  const fbtn = `<button class="btn${n ? " on" : ""}" data-toggle aria-expanded="${fs.open}">⌕ Filters${n ? ` <span class="badge">${n}</span>` : ""}</button>`;
+  let pop = "", tb = "", above = "";
+  if (fs.opt === "A") {
+    if (fs.open) pop = `<div class="pop facets" style="left:0"><div class="scroll">${T.topics.map((t,i)=>`<div class="facet"><b>${esc(t.l)}</b>${facetBody(t,i)}</div>`).join("")}</div>
+      <div class="pop-foot"><button class="linkbtn" data-reset>Reset to default</button><button class="btn primary small" data-toggle>Show ${shown()}</button></div></div>`;
+    tb = toolbar(fbtn);
+  } else if (fs.opt === "B") {
+    const btns = T.topics.map(t => { const s = fs.sel[t.k]; const lab = s.length ? (s.length === 1 ? t.o.find(o=>o.v===s[0]).l : s.length + " selected") : "";
+      return `<span style="position:relative"><button class="btn small${s.length ? " on" : ""}" data-cur="${t.k}">${esc(t.l)}${lab ? `: <b>${esc(lab)}</b>` : ""} ▾</button>${fs.open && fs.cur === t.k ? miniPop(t) : ""}</span>`; }).join("");
+    tb = `<button class="btn primary">${T.add}</button><span class="search">${esc(T.ph)}</span><button class="btn">☰ Columns</button>`;
+    above = `<div class="tb" style="gap:6px">${btns}${n ? `<button class="linkbtn" data-reset>Reset</button>` : ""}</div>`;
+  } else if (fs.opt === "C") {
+    if (fs.open) { const t = T.topics.find(x => x.k === fs.cur);
+      pop = `<div class="pop twopane" style="left:0"><nav>${T.topics.map(x=>`<button data-cur="${x.k}" aria-current="${x.k===fs.cur}">${esc(x.l)}${fs.sel[x.k].length?`<span class="c">${fs.sel[x.k].length}</span>`:""}</button>`).join("")}</nav>
+      <div class="pane"><b style="font-size:13px">${esc(t.l)}</b>${miniList(t)}</div>
+      <div class="pop-foot"><button class="linkbtn" data-reset>Reset to default</button><button class="btn primary small" data-toggle>Show ${shown()}</button></div></div>`; }
+    tb = toolbar(fbtn);
+  } else {
+    above = `<div class="views"><span class="cap" style="margin-right:4px">Views</span>${T.views.map((v,i)=>`<button class="chip" aria-pressed="${fs.view===i}" data-view="${i}">${esc(v.l)}</button>`).join("")}<button class="linkbtn">+ Save current view</button></div>`;
+    if (fs.open) pop = `<div class="pop facets" style="left:0"><div class="scroll">${T.topics.map((t,i)=>`<div class="facet"><b>${esc(t.l)}</b>${facetBody(t,i)}</div>`).join("")}</div><div class="pop-foot"><button class="linkbtn" data-reset>Reset to default</button><button class="btn primary small" data-toggle>Show ${shown()}</button></div></div>`;
+    tb = toolbar(fbtn);
+  }
+  body.innerHTML = `<div class="tb">${tb}${pop}</div>${above}${fs.opt === "B" ? "" : activeRow()}${tableHtml()}`;
+  const hint = { A:"Click Filters. Every topic is open at once: tick chips, the count updates, and the chips under the toolbar show what is on.",
+    B:"Each topic is its own button on the toolbar. One click opens its options; a navy button means that filter is on.",
+    C:"Click Filters. Pick a topic on the left; its options, with search and counts, appear on the right.",
+    D:"Quick views sit above the list for the lists people ask for most. Filters (as in Option A) handles the rest." }[fs.opt];
+  document.getElementById("f-hint").textContent = hint;
+  const V = {
+    A:[["Why it's good",["One click per value: Filters → chip. No nested dropdowns.","Counts on every chip, so you never pick an empty result.","The chip row keeps active filters visible after the panel closes; × removes one.","Long lists get search and “+ more”, so the panel stays short."]],
+       ["Watch out for",["Missions has 7 topics, so the panel is taller (about 470px, it scrolls inside).","Needs a phone layout: the same panel becomes the existing bottom sheet."]]],
+    B:[["Why it's good",["Zero menus to open first; the topic is on screen.","What is filtered reads straight off the toolbar."]],
+       ["Watch out for",["7 topics on Missions make a second toolbar row; on a phone it must scroll sideways.","Still one popup per topic, so setting three topics is three popups.","Changes the toolbar on all three tabs, which people know well."]]],
+    C:[["Why it's good",["Handles long lists best: each gets a full pane with search.","The topic list shows how many values are on in each topic."]],
+       ["Watch out for",["Still two steps (topic, then value), only quicker.","You see one topic's options at a time.","Wider popup; tight on a laptop with the Columns button beside it."]]],
+    D:[["Why it's good",["The most common lists (Active, On-call active, Needs fixing) are one click.","Works with any of A, B or C. Saved views can be added later."]],
+       ["Watch out for",["Doesn't fix the Filters menu by itself.","Someone needs to choose good presets for each tab."]]],
+  }[fs.opt];
+  document.getElementById("f-verdict").innerHTML = `<div class="pro"><b>${V[0][0]}</b><ul>${V[0][1].map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="con"><b>${V[1][0]}</b><ul>${V[1][1].map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+}
+function miniList(t) {
+  const q = (fs.q[t.k] || "").toLowerCase();
+  const opts = t.o.filter(o => !q || o.l.toLowerCase().includes(q));
+  return `${t.o.length > 7 ? `<input id="mq-${t.k}" type="search" placeholder="Search…" value="${esc(fs.q[t.k]||"")}" data-q="${t.k}">` : ""}
+    <div class="list">${opts.map(o=>`<label><input type="checkbox" data-t="${t.k}" data-v="${esc(o.v)}" ${fs.sel[t.k].includes(o.v)?"checked":""}>${o.c?`<i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${o.c}"></i>`:""}${esc(o.l)}<small class="tnum">${o.n}</small></label>`).join("")}</div>`;
+}
+function miniPop(t) { return `<div class="pop mini" style="left:0">${miniList(t)}<div style="display:flex;justify-content:space-between"><button class="linkbtn" data-rm="${t.k}">Clear</button><button class="btn small primary" data-close>Done</button></div></div>`; }
+function toggle(k, v) { const s = new Set(fs.sel[k]); s.has(v) ? s.delete(v) : s.add(v); fs.sel[k] = [...s]; fs.view = -1; }
+
+document.getElementById("f-body").addEventListener("click", (e) => {
+  const el = e.target.closest("button, input[type=checkbox]"); if (!el) return;
+  const d = el.dataset;
+  if ("toggle" in d) fs.open = !fs.open;
+  else if ("close" in d) fs.open = false;
+  else if (d.t && el.tagName === "BUTTON") toggle(d.t, d.v);
+  else if (d.t && el.type === "checkbox") toggle(d.t, d.v);
+  else if (d.rm) { fs.sel[d.rm] = []; fs.view = -1; }
+  else if ("reset" in d) { fs.sel = defaults(); fs.view = 0; }
+  else if ("clear" in d) { for (const k in fs.sel) fs.sel[k] = []; fs.view = -1; }
+  else if (d.more) fs.more[d.more] = true;
+  else if (d.cur) { if (fs.opt === "B" && fs.open && fs.cur === d.cur) fs.open = false; else { fs.cur = d.cur; fs.open = true; } }
+  else if (d.view) { fs.view = +d.view; const v = TABS[fs.tab].views[fs.view].f; for (const k in fs.sel) fs.sel[k] = (v[k] || []).slice(); }
+  else return;
+  renderFilters();
+});
+document.getElementById("f-body").addEventListener("input", (e) => {
+  const k = e.target.dataset.q; if (!k) return;
+  fs.q[k] = e.target.value; const id = e.target.id, pos = e.target.selectionStart;
+  renderFilters(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+});
+document.querySelectorAll("[data-fopt]").forEach(b => b.onclick = () => {
+  fs.opt = b.dataset.fopt; fs.open = fs.opt !== "B"; if (fs.opt === "B") fs.open = false;
+  document.querySelectorAll("[data-fopt]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderFilters(); });
+document.querySelectorAll("[data-ftab]").forEach(b => b.onclick = () => {
+  fs.tab = b.dataset.ftab; resetTab();
+  document.querySelectorAll("[data-ftab]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderFilters(); });
+fs.open = true; renderFilters();
+
+/* ---------- settings ---------- */
+const PALETTE = ["#7fb8ec","#2a78d6","#5b6ee1","#b88fd6","#e8417a","#d94c4c","#f0a868","#f2b862","#f2d16b","#a9d47f","#4caf7a","#5ec4b6","#d6b48c","#9aa3ad","#8a6d5a","#e98fb8","#3c8dbc","#7a9a3a"];
+const ss = { opt:"A", tab:"areas", pal:null, sel:0, dirty:new Set(), moved:false,
+  areas: Object.keys(AREA).map(k => ({ name:k, color:AREA[k], people:people(k), hosts:({AAT:1,AMATA:19,AYT:7,BENZ:3,ESIE1:2,ESIE2:2,FTM:4,LCB:22,NPT:11,RAYONG:1,Wellgrow:4})[k], missions:({AAT:3,AMATA:11,AYT:7,BENZ:6,ESIE1:1,ESIE2:1,FTM:2,LCB:35,NPT:16,RAYONG:0,Wellgrow:1})[k] })),
+  engs: [
+    { name:"Parinya.A", color:"#2a78d6", phone:"081-555-0111", acct:"Engineer", ok:true, missions:14 },
+    { name:"Tanakit.K", color:"#4caf7a", phone:"081-555-0122", acct:"Engineer", ok:true, missions:11 },
+    { name:"Jarunee.J", color:"#d94c4c", phone:"081-555-0155", acct:"Manager", ok:true, missions:6 },
+    { name:"Jirayu.S", color:"#f0a868", phone:"", acct:"Engineer", ok:true, missions:9 },
+    { name:"Narin.K", color:"#3c8dbc", phone:"081-555-0133", acct:"Viewer", ok:false, missions:4 },
+    { name:"Somsak.P", color:"#b88fd6", phone:"081-555-0144", acct:"Engineer", ok:true, missions:8 },
+    { name:"Wipawan.C", color:"#e98fb8", phone:"081-555-0166", acct:"No account", ok:true, missions:2 },
+  ] };
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function close(a, b) { const x = hex2rgb(a), y = hex2rgb(b); return Math.hypot(x[0]-y[0], x[1]-y[1], x[2]-y[2]) < 48; }
+function clashes(list) { const out = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (close(list[i].color, list[j].color)) out.push([i, j]); return out; }
+const items = () => ss.tab === "areas" ? ss.areas : ss.engs;
+function palettePop(i) {
+  const list = items(); const cur = list[i].color; const taken = list.filter((_, j) => j !== i).map(x => x.color);
+  return `<div class="pop palette" style="left:0;top:34px"><b style="font-size:12.5px">Colour for ${esc(list[i].name)}</b>
+    <div class="grid">${PALETTE.map(c=>`<button style="background:${c}" class="${taken.some(t=>close(t,c))?"taken":""}" aria-pressed="${c===cur}" data-pick="${c}" title="${taken.some(t=>close(t,c))?"Close to a colour already in use":c}" aria-label="${c}"></button>`).join("")}</div>
+    <span class="cap">A dot means another ${ss.tab === "areas" ? "area" : "engineer"} already uses a colour like it.</span>
+    <button class="linkbtn" style="justify-self:start">Custom colour…</button></div>`;
+}
+function savebar() { return ss.dirty.size ? `<div class="savebar"><span>${ss.dirty.size} unsaved change${ss.dirty.size>1?"s":""}</span><span style="display:flex;gap:6px"><button class="btn small" data-discard style="color:var(--text)">Discard</button><button class="btn small" data-save style="color:var(--navy);font-weight:600">Save changes</button></span></div>` : ""; }
+function clashNote() {
+  const c = clashes(items()); if (!c.length) return "";
+  const [i, j] = c[0]; const L = items();
+  return `<div class="clash">⚠ <span><b>${esc(L[i].name)}</b> and <b>${esc(L[j].name)}</b> look almost the same colour on cards.</span><button class="btn small" data-fix="${j}">Pick a new colour for ${esc(L[j].name)}</button></div>`;
+}
+function renderSettings() {
+  const m = document.getElementById("s-main"); const A = ss.tab === "areas";
+  document.querySelectorAll("[data-side]").forEach(s => s.classList.toggle("on", s.dataset.side === ss.tab));
+  const head = `<div class="set-head"><div><h4>${A ? "Service areas" : "Engineers"}</h4><span class="cap">${A ? "Labels used across people, missions and hosts." : "Who can run a mission, and the colour of their mission cards."}</span></div><button class="btn primary">+ ${A ? "Add area" : "Add engineer"}</button></div>`;
+  let html = head;
+  if (ss.opt === "A") {
+    html += clashNote();
+    if (A) html += `<div class="grid-scroll"><table class="st"><thead><tr><th style="width:56px">Colour</th><th>Name</th><th>On cards</th><th class="tnum">People</th><th class="tnum">Hosts</th><th class="tnum">Open missions</th><th></th></tr></thead><tbody>${ss.areas.map((a,i)=>`<tr class="${ss.dirty.has(i)?"dirty":""}"><td style="position:relative"><button class="sw" style="background:${a.color}" data-sw="${i}" aria-label="Change colour of ${esc(a.name)}"></button>${ss.pal===i?palettePop(i):""}</td><td><input class="inl" id="an-${i}" value="${esc(a.name)}" data-name="${i}" aria-label="Area name"></td><td><span class="apill" style="background:${a.color}">${esc(a.name)}</span></td><td class="tnum">${a.people}</td><td class="tnum">${a.hosts}</td><td class="tnum">${a.missions}</td><td style="text-align:right"><button class="btn small" title="${a.people?"Move its people to another area, then delete":"Delete"}">${a.people?"Move & delete…":"Delete"}</button></td></tr>`).join("")}</tbody></table></div>`;
+    else html += `<div class="grid-scroll"><table class="st"><thead><tr><th style="width:56px">Colour</th><th>Name</th><th>Phone</th><th>Account</th><th class="tnum">Open missions</th><th></th></tr></thead><tbody>${ss.engs.map((e,i)=>`<tr class="${ss.dirty.has(i)?"dirty":""}"><td style="position:relative"><button class="sw" style="background:${e.color}" data-sw="${i}" aria-label="Change colour of ${esc(e.name)}"></button>${ss.pal===i?palettePop(i):""}</td><td><b>${esc(e.name)}</b></td><td>${e.phone?esc(e.phone):`<span class="warn-t">⚠ No phone</span>`}</td><td>${e.ok?`<span class="muted">${esc(e.acct)}</span>`:`<span class="warn-t">⚠ Now a ${esc(e.acct)}</span> <button class="linkbtn" data-unlink="${i}">Unlink</button>`}</td><td class="tnum">${e.missions}</td><td style="text-align:right">${e.acct==="Engineer"&&e.ok?`<span class="cap">from role</span>`:`<button class="btn small">Remove</button>`}</td></tr>`).join("")}</tbody></table></div>`;
+    html += savebar();
+  } else if (ss.opt === "B") {
+    html += clashNote();
+    const L = items(); const bad = new Set(clashes(L).flat());
+    html += `<div class="strip"><span class="cap">How they look together on cards</span><div class="pills">${L.map(x=>`<span class="apill" style="background:${x.color}">${esc(x.name)}</span>`).join("")}</div></div>`;
+    html += `<div class="cards">${L.map((x,i)=>`<div class="acard${bad.has(i)?" bad":""}"><div class="top"><b>${esc(x.name)}</b><span style="position:relative"><button class="sw" style="background:${x.color}" data-sw="${i}" aria-label="Change colour of ${esc(x.name)}"></button>${ss.pal===i?palettePop(i).replace("left:0","right:0"):""}</span></div>
+      ${A ? `<div class="mini-card"><span><span class="apill" style="background:${x.color}">${esc(x.name)}</span></span><span>สมชาย ใจดี · Inspector</span></div><span class="cap tnum">${x.people} people · ${x.hosts} hosts · ${x.missions} missions</span>`
+          : `<div class="mini-card" style="border-left:4px solid ${x.color}"><b>AMATA.26.00${10+i}</b><span class="muted">${esc(x.name)} · Day</span></div><span class="cap tnum">${x.missions} open missions${x.ok?"":" · ⚠ account changed"}</span>`}
+      ${bad.has(i)?`<span class="warn-t">⚠ Too close to another colour</span>`:""}</div>`).join("")}</div>`;
+    html += savebar();
+  } else {
+    const L = items(); const i = Math.min(ss.sel, L.length - 1); const x = L[i];
+    html += `<div class="md"><div class="lst">${L.map((y,j)=>`<button data-sel="${j}" aria-current="${j===i}"><span class="sq" style="background:${y.color}"></span><span><b style="font-size:13px">${esc(y.name)}</b><br><small class="tnum">${A?`${y.people} people · ${y.hosts} hosts`:(y.phone||"No phone")}</small></span>${!A&&!y.ok?`<span class="warn-t">⚠</span>`:""}</button>`).join("")}</div>
+      <div class="detail">${A ? areaDetail(x, i) : engDetail(x, i)}</div></div>`;
+  }
+  m.innerHTML = html;
+  document.getElementById("s-hint").textContent = { A:"Click a colour square to open the palette, or click a name to rename it. Changed rows turn yellow until saved.", B:"Click a colour square. Cards that look too alike are marked.", C:"Pick an item on the left; everything about it, and its fixes, is on the right." }[ss.opt];
+  const V = {
+    A:[["Why it's good",["Rename or recolour without opening anything: two clicks for a colour.","A short palette of colours that read well on cards, with taken colours marked.","Numbers in columns: people, hosts and open missions side by side.","Fixes sit in the row: “Unlink”, “Move & delete…”."]],
+       ["Watch out for",["A table is wide; on a phone it scrolls sideways (the phone Settings could keep today's rows).","The palette limits choice; “Custom colour…” keeps the full picker."]]],
+    B:[["Why it's good",["You see the colour where it matters: on a sample card.","The strip shows all areas together, so near-duplicates stand out."]],
+       ["Watch out for",["Renaming still needs a step (click the card).","Less room for numbers and fixes; better as the colour step than the whole page."]]],
+    C:[["Why it's good",["Room to explain and fix: “Move 28 people to …, then delete”.","Shows what removing an engineer will affect (their open missions)."]],
+       ["Watch out for",["One item at a time: slow for changing several colours.","Most work happens in the right panel, so the list feels like a menu."]]],
+  }[ss.opt];
+  document.getElementById("s-verdict").innerHTML = `<div class="pro"><b>${V[0][0]}</b><ul>${V[0][1].map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="con"><b>${V[1][0]}</b><ul>${V[1][1].map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+}
+function areaDetail(a, i) {
+  const others = ss.areas.filter((_, j) => j !== i);
+  return `<div class="set-head"><div style="display:flex;gap:10px;align-items:center"><span class="apill" style="background:${a.color};font-size:14px">${esc(a.name)}</span><span class="cap">as it appears on cards</span></div></div>
+    <div class="kv"><div><b class="tnum">${ss.moved?0:a.people}</b><span>people</span></div><div><b class="tnum">${a.hosts}</b><span>hosts</span></div><div><b class="tnum">${a.missions}</b><span>open missions</span></div></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end"><label class="f">Name<input id="dn-${i}" value="${esc(a.name)}"></label><span style="position:relative"><button class="sw" style="background:${a.color};width:34px;height:34px" data-sw="${i}" aria-label="Change colour"></button>${ss.pal===i?palettePop(i).replace("left:0","right:0"):""}</span></div>
+    <div class="danger-zone"><b>Delete this area</b>${a.people && !ss.moved ? `<span class="cap">${a.people} people still use it. Move them first, here:</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="mv-${i}" aria-label="Move people to">${others.map(o=>`<option>${esc(o.name)}</option>`).join("")}</select><button class="btn small" data-move>Move ${a.people} people</button><button class="btn small danger" disabled>Delete ${esc(a.name)}</button></div>`
+      : `<span class="toast">${ss.moved ? "People moved. Nobody uses this area now." : "Nobody uses this area."} Its ${a.hosts} hosts will have no area.</span><div><button class="btn small danger">Delete ${esc(a.name)}</button></div>`}</div>`;
+}
+function engDetail(e, i) {
+  return `<div class="set-head"><div style="display:flex;gap:10px;align-items:center"><span class="sw" style="background:${e.color};display:inline-block;cursor:default"></span><b style="font-size:16px">${esc(e.name)}</b></div><span class="cap">${esc(e.acct)}</span></div>
+    ${e.ok ? "" : `<div class="fixbox"><b>⚠ ${esc(e.name)}'s account is now a ${esc(e.acct)}, not an Engineer</b><span>Their ${e.missions} open missions still show them. Choose one:</span><div class="acts"><button class="btn small">Give the Engineer role back</button><button class="btn small" data-unlink="${i}">Keep as a record without account</button><button class="btn small danger">Remove from engineers</button></div></div>`}
+    <div class="kv"><div><b class="tnum">${e.missions}</b><span>open missions</span></div><div><b>${e.phone ? esc(e.phone) : "—"}</b><span>${e.phone ? "phone, from account" : "no phone yet"}</span></div></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end"><label class="f">Colour on mission cards<span class="cap" style="font-weight:400">Pick a colour no other engineer uses.</span></label><span style="position:relative"><button class="sw" style="background:${e.color};width:34px;height:34px" data-sw="${i}" aria-label="Change colour"></button>${ss.pal===i?palettePop(i).replace("left:0","right:0"):""}</span></div>
+    <div class="mini-card" style="border:1px solid var(--line);border-left:4px solid ${e.color};border-radius:8px;padding:8px 10px;font-size:12.5px"><b>AMATA.26.0011</b> · <span class="muted">${esc(e.name)} · Day shift</span></div>`;
+}
+document.getElementById("s-main").addEventListener("click", (e) => {
+  const el = e.target.closest("button"); if (!el) return; const d = el.dataset;
+  if (d.sw !== undefined) ss.pal = ss.pal === +d.sw ? null : +d.sw;
+  else if (d.pick) { items()[ss.pal].color = d.pick; ss.dirty.add(ss.pal); ss.pal = null; }
+  else if (d.fix !== undefined) ss.pal = +d.fix;
+  else if (d.unlink !== undefined) { const x = ss.engs[+d.unlink]; x.ok = true; x.acct = "No account"; ss.dirty.add(+d.unlink); }
+  else if ("save" in d || "discard" in d) ss.dirty.clear();
+  else if (d.sel !== undefined) { ss.sel = +d.sel; ss.pal = null; ss.moved = false; }
+  else if ("move" in d) ss.moved = true;
+  else return;
+  renderSettings();
+});
+document.getElementById("s-main").addEventListener("input", (e) => {
+  const i = e.target.dataset.name; if (i === undefined) return;
+  ss.areas[+i].name = e.target.value || "Area"; const had = ss.dirty.has(+i); ss.dirty.add(+i);
+  const tr = e.target.closest("tr"); tr.classList.add("dirty"); tr.querySelector(".apill").textContent = ss.areas[+i].name;
+  if (!had) { const bar = document.querySelector("#s-main .savebar"); const html = savebar(); if (bar) bar.outerHTML = html; else document.getElementById("s-main").insertAdjacentHTML("beforeend", html); }
+});
+document.querySelectorAll("[data-sopt]").forEach(b => b.onclick = () => { ss.opt = b.dataset.sopt; ss.pal = null;
+  document.querySelectorAll("[data-sopt]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderSettings(); });
+document.querySelectorAll("[data-stab]").forEach(b => b.onclick = () => { ss.tab = b.dataset.stab; ss.pal = null; ss.sel = 0; ss.dirty.clear(); ss.moved = false;
+  document.querySelectorAll("[data-stab]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderSettings(); });
+renderSettings();
+</script>

@@ -486,7 +486,7 @@ const state = {
   listCols: { emplist: {}, hostlist: {}, missions: {} },   // the Columns button on the three list tabs: what each person switched on or off (loadListColumns)
   emplist: {                  // Manpower List tab: search/filter/sort, independent of any board or date
     search: "",
-    filters: { contract: [], terms: [], position: [], service: [], areaId: [], boardId: [], status: [] },
+    filters: { contract: [], terms: [], position: [], service: [], areaId: [], boardId: [], status: ["active"] },   // opens on Active people only; Filters → Status shows the rest
     sortKey: "name",
     sortDir: 1,
     issue: null,         // a status chip's narrowing: "trigo" | "area" | "en" (active people missing it), or null
@@ -530,7 +530,7 @@ const state = {
   },
   hostlist: {                 // Host List tab: search/filter/sort over the host directory
     search: "",
-    filters: { areaId: [], boardId: [], empId: [], location: [], status: [] },
+    filters: { areaId: [], boardId: [], empId: [], location: [], status: ["active"] },   // opens on active hosts only; Filters → Status shows Archived
     atRisk: false,       // the "at risk" chip: only the hosts with too few experienced people
     dupOnly: false,      // "Review duplicates" — show only names that look like duplicates of each other
     sortKey: "name",
@@ -1303,6 +1303,7 @@ function render() {
   $("#btn-reset-board").classList.toggle("hidden", fc ? !(planEdit && planEmpty) : !boardEdit);
   $("#btn-forecast-copy").classList.toggle("hidden", !(fc && planEdit && !planEmpty));
   $("#ov-board-dd").classList.toggle("hidden", !(ov || org) || D().boards.length < 2);
+  $("#orgchart-filter-dd").classList.toggle("hidden", !org);
   document.body.classList.toggle("ov-view", ov);
   document.body.classList.toggle("el-view", eml);
   document.body.classList.toggle("hl-view", hl);
@@ -1388,12 +1389,11 @@ const org = {
   collapsed: new Set(),     // node _id -> children hidden
   seeded: false,            // first paint collapses missions + pools
   pz: { scale: 1, tx: 24, ty: 24, fitted: false },   // org-chart canvas transform
-  // keys the user hid. statuses: "standby" or a leave zone key — who in each
-  // board's Standby / Leave pool is left out of the chart
-  filters: { boards: new Set(), engineers: new Set(), areas: new Set(), statuses: new Set() },
+  // what the Filters drawer keeps, as on the lists: [] = everyone. statuses: "standby", a leave
+  // zone key or "lent" — who in each board's Standby / Leave pool stays in the chart
+  filters: { boards: [], engineers: [], areas: [], statuses: [] },
   filterOpts: { boards: [], engineers: [], areas: [], statuses: [] },   // what's available to filter this render
   tree: null,               // the filtered tree currently on screen (both views read it)
-  closer: null,             // document click handler that closes open filter pops
 };
 const ORG_LEVELS = {
   board:    ["board"],
@@ -1594,10 +1594,12 @@ function orgFilterOptions(fullTree) {
   }
   // Lent out (employee_loans) only on a day someone is lent out, or while it
   // is unticked (so it can always be ticked back)
-  const lentToo = statusCount.get("lent") > 0 || org.filters.statuses.has("lent");
+  const lentToo = statusCount.get("lent") > 0 || org.filters.statuses.includes("lent");
   const statuses = ["standby", ...LEAVE_ZONES, ...(lentToo ? ["lent"] : [])].map(key => ({
-    key, name: `${key === "standby" ? "Standby" : key === "lent" ? "Lent out" : ZONE_LABELS[key]} (${statusCount.get(key) || 0})`,
+    key, name: key === "standby" ? "Standby" : key === "lent" ? "Lent out" : ZONE_LABELS[key],
   }));
+  // nobody from the pools: only the crew on missions (no one has this status, so picking it alone empties them)
+  statuses.push({ key: "__none__", name: "None, missions only" });
   return {
     boards,
     engineers: [...engMap].map(([key, name]) => ({ key, name })),
@@ -1605,50 +1607,48 @@ function orgFilterOptions(fullTree) {
     statuses,
   };
 }
-/* Drop the boards / engineers / service areas / standby-leave statuses the user has hidden. Mutates the
-   passed tree; counts recompute from what's left, so the visible tallies match
-   the visible tree. Engineers emptied by an area filter are dropped too. */
+/* Keep only the boards / engineers / service areas / standby-leave statuses the Filters drawer
+   picked ([] = all of them). Mutates the passed tree; counts recompute from what's left, so the
+   visible tallies match the visible tree. Engineers emptied by an area filter are dropped too. */
 function orgPrune(tree, f) {
-  tree.children = tree.children.filter(b => !f.boards.has(b._id.slice(2)));
+  const keep = (list, k) => !list.length || list.includes(k);
+  tree.children = tree.children.filter(b => keep(f.boards, b._id.slice(2)));
   for (const b of tree.children) {
-    b.children = b.children.filter(n => n.type !== "engineer" || !f.engineers.has(n._id.split("/e:")[1]));
+    b.children = b.children.filter(n => n.type !== "engineer" || keep(f.engineers, n._id.split("/e:")[1]));
     for (const e of b.children) {
       if (e.type !== "engineer") continue;
-      e.children = e.children.filter(a => !(a.type === "area" && f.areas.has(a._id.split("/a:")[1])));
+      e.children = e.children.filter(a => !(a.type === "area" && !keep(f.areas, a._id.split("/a:")[1])));
     }
-    // the Standby / Leave pool keeps only the statuses still ticked, and goes
-    // when nobody is left in it
+    // the Standby / Leave pool keeps only the statuses picked, and goes when nobody is left in it
     for (const n of b.children) {
-      if (n.type === "bucket") n.children = n.children.filter(e => !f.statuses.has(e.status));
+      if (n.type === "bucket") n.children = n.children.filter(e => keep(f.statuses, e.status));
     }
     b.children = b.children.filter(n => (n.type !== "engineer" && n.type !== "bucket") || n.children.length);
   }
 }
-function orgFilterDropdown(dim, label, items) {
-  const hidden = org.filters[dim];
-  const rows = items.map(it =>
-    `<label><input type="checkbox" value="${escapeHtml(it.key)}" ${hidden.has(it.key) ? "" : "checked"}>${escapeHtml(it.name)}</label>`
-  ).join("");
-  return `<div class="oc-ms" data-dim="${dim}">
-      <button type="button" class="btn oc-ms-btn">${label}: <b class="oc-ms-state"></b></button>
-      <div class="oc-ms-pop hidden">
-        <div class="oc-ms-actions"><button type="button" data-all>All</button><button type="button" data-none>None</button></div>
-        ${rows || '<div class="oc-hint" style="padding:6px">none today</div>'}
-      </div>
-    </div>`;
+/* a copy of the tree whose child lists can be pruned without touching the original */
+function orgCloneTree(n) { return { ...n, children: (n.children || []).map(orgCloneTree) }; }
+/* the people inside one engineer, service area or Standby / Leave status once these filters apply */
+function orgPeopleIn(full, f, dim, key) {
+  const t = orgCloneTree(full);
+  orgPrune(t, f);
+  let n = 0;
+  const count = (x) => { if (x.type === "employee") n++; (x.children || []).forEach(count); };
+  (function walk(x) {
+    if (dim === "engineers" && x.type === "engineer" && x._id.split("/e:")[1] === key) return count(x);
+    if (dim === "areas" && x.type === "area" && x._id.split("/a:")[1] === key) return count(x);
+    if (dim === "statuses" && x.type === "employee" && x.status === key) { n++; return; }
+    (x.children || []).forEach(walk);
+  })(t);
+  return n;
 }
-function orgFilterState(dim) {
-  const total = org.filterOpts[dim].length;
-  const hidden = org.filterOpts[dim].filter(it => org.filters[dim].has(it.key)).length;
-  return { total, hidden, visible: total - hidden };
-}
-function orgUpdateFilterLabels(panel) {
-  panel.querySelectorAll(".oc-ms").forEach(ms => {
-    const dim = ms.dataset.dim;
-    const s = orgFilterState(dim);
-    ms.querySelector(".oc-ms-state").textContent = s.hidden ? `${s.visible}/${s.total}` : "All";
-    ms.querySelector(".oc-ms-btn").classList.toggle("filtered", s.hidden > 0);
-  });
+/* how many people the chart shows with these filters (the Filters drawer's Show button) */
+function orgPeopleShown(full, f) {
+  const t = orgCloneTree(full);
+  orgPrune(t, f);
+  let n = 0;
+  (function walk(x) { if (x.type === "employee") n++; (x.children || []).forEach(walk); })(t);
+  return n;
 }
 
 function renderOrgChart() {
@@ -1663,13 +1663,10 @@ function renderOrgChart() {
   // forget filter selections whose board/engineer/area is gone from this snapshot
   for (const dim of ["boards", "engineers", "areas"]) {
     const live = new Set(org.filterOpts[dim].map(it => it.key));
-    for (const k of [...org.filters[dim]]) if (!live.has(k)) org.filters[dim].delete(k);
+    org.filters[dim] = org.filters[dim].filter(k => live.has(k));
   }
   orgPrune(full, org.filters);
   org.tree = full;
-
-  const levelOpts = [["board", "Board"], ["engineer", "Engineer"], ["area", "Service area"], ["mission", "Mission"], ["all", "Everything"]]
-    .map(([v, l]) => `<option value="${v}"${v === "mission" ? " selected" : ""}>${l}</option>`).join("");
 
   panel.innerHTML =
     `<div class="oc-wrap">
@@ -1679,18 +1676,6 @@ function renderOrgChart() {
           <button type="button" class="btn oc-view-btn" data-v="chart">${icon("orgchart")}<span>Org chart</span></button>
         </div>
         <div class="oc-spacer"></div>
-        <!-- display:contents on a computer; on a phone this is the Filter sheet -->
-        <div class="oc-filterbox">
-        <span class="oc-flabel">Filter</span>
-        <div class="oc-filters">
-          ${orgFilterDropdown("engineers", "Engineer", org.filterOpts.engineers)}
-          ${orgFilterDropdown("areas", "Service area", org.filterOpts.areas)}
-          ${orgFilterDropdown("statuses", "Standby / Leave", org.filterOpts.statuses)}
-        </div>
-        <label class="oc-levelctl">Show to
-          <select id="oc-level" class="oc-select" data-picker>${levelOpts}</select>
-        </label>
-        </div>
       </div>
       <div class="oc-legend">
         <span class="oc-k"><span class="oc-sw" style="background:var(--chart-permanent)"></span>Permanent</span>
@@ -1731,31 +1716,7 @@ function renderOrgChart() {
     orgRerender();
   };
 
-  // filters — each dropdown toggles its pop, its checkboxes hide/show a dimension
-  panel.querySelectorAll(".oc-ms").forEach(ms => {
-    const dim = ms.dataset.dim;
-    const btn = ms.querySelector(".oc-ms-btn");
-    const pop = ms.querySelector(".oc-ms-pop");
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const willOpen = pop.classList.contains("hidden");
-      panel.querySelectorAll(".oc-ms-pop").forEach(p => p.classList.add("hidden"));
-      pop.classList.toggle("hidden", !willOpen);
-    };
-    pop.onclick = (e) => e.stopPropagation();
-    pop.querySelectorAll("input[type=checkbox]").forEach(cb => {
-      cb.onchange = () => { cb.checked ? org.filters[dim].delete(cb.value) : org.filters[dim].add(cb.value); orgApplyFilters(); };
-    });
-    const all = pop.querySelector("[data-all]"), none = pop.querySelector("[data-none]");
-    if (all) all.onclick = () => { org.filters[dim].clear(); pop.querySelectorAll("input").forEach(c => c.checked = true); orgApplyFilters(); };
-    if (none) none.onclick = () => { org.filterOpts[dim].forEach(it => org.filters[dim].add(it.key)); pop.querySelectorAll("input").forEach(c => c.checked = false); orgApplyFilters(); };
-  });
-  // one document handler closes any open pop on an outside click
-  if (org.closer) document.removeEventListener("click", org.closer);
-  org.closer = (e) => { if (!e.target.closest(".oc-ms")) panel.querySelectorAll(".oc-ms-pop").forEach(p => p.classList.add("hidden")); };
-  document.addEventListener("click", org.closer);
-
-  orgUpdateFilterLabels(panel);
+  renderListFilters("orgchart");   // the Filters button's count, and the drawer when it is open
   orgRenderOutline();
   orgRenderChart();
   orgWirePan();
@@ -1768,7 +1729,7 @@ function orgApplyFilters() {
   const t = buildOrgTree();
   orgPrune(t, org.filters);
   org.tree = t;
-  orgUpdateFilterLabels($("#orgchart-panel"));
+  renderListFilters("orgchart");
   orgRerender();
   renderStats();   // the phone's Filter button carries the count
 }
@@ -2281,12 +2242,13 @@ function buildLangRow(onPick) {
 
 /* The two menus in the banner (boards, account): one open at a time, closed by a
    click anywhere else, Esc, or choosing something. */
-const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
+const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-orgchart-filter-pop", "#orgchart-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
 function closeTopbarMenus() {
   for (const [btn, pop] of TOPBAR_MENUS) {
     $(pop).classList.add("hidden");
     $(btn).setAttribute("aria-expanded", "false");
   }
+  document.body.classList.remove("lf-drawer-open");
 }
 function wireTopbarMenus() {
   for (const [btn, pop] of TOPBAR_MENUS) {
@@ -2296,6 +2258,11 @@ function wireTopbarMenus() {
       closeTopbarMenus();
       $(pop).classList.toggle("hidden", !open);
       $(btn).setAttribute("aria-expanded", String(open));
+      if (open && /^#((emplist|hostlist|missions|orgchart)-)?filter-pop$/.test(pop)) {
+        // a Filters drawer is open: lift toolbar row 1 (a stacking context) over the people panel
+        document.body.classList.add("lf-drawer-open");
+        listFiltersOpened();
+      }
     });
   }
   document.addEventListener("click", (ev) => { if (!ev.target.closest(".tb-dd")) closeTopbarMenus(); });
@@ -2574,7 +2541,7 @@ function clearSelection() {
 }
 
 function closeFilterPops() {
-  for (const p of $$("#filters .ms-pop, #emplist-filters .ms-pop, #hostlist-filters .ms-pop, #missions-filters .ms-pop")) p.classList.add("hidden");
+  for (const p of $$("#filters .ms-pop")) p.classList.add("hidden");
 }
 
 /* phone-only toolbar overflow (see #toolbar-more in styles.css) — a no-op
@@ -3645,7 +3612,7 @@ function renderStats() {
       keys: [],
       bar: [["asg", crew]],
       tiles: [["perm", scope.length, "Boards"], ["oncall", engs.size, "Engineers"], ["asg", missions, "Missions"], ["asg", crew, "Crew"]],
-      filterCount: Object.values(org.filters).filter(f => f.size).length,
+      filterCount: Object.values(org.filters).filter(f => f.length).length,
     });
     return;
   }
@@ -4355,6 +4322,7 @@ function togglePhoneFilter(ev) {
   closePhoneMenus();
   if (open) phoneSheetChrome();
   document.body.classList.toggle("m-filter-open", open);
+  if (open) listFiltersOpened();
   $("#m-filter").setAttribute("aria-expanded", String(open));
 }
 /* The phone's Filter sheet (a board, Manpower, Host, Org Chart) opens from the
@@ -4362,7 +4330,7 @@ function togglePhoneFilter(ev) {
    is the tab's own filter controls; this adds the head and foot to it once (they
    are hidden on a computer, styles.css .m-sheet-head). */
 function phoneSheetChrome() {
-  const box = isOrgChart() ? $("#orgchart-panel .oc-filterbox") : $("#toolbar");
+  const box = $("#toolbar");   // the Org Chart's Filters drawer lives in toolbar row 1 too
   if (!box) return;
   let head = box.querySelector(":scope > .m-sheet-head");
   if (!head) {
@@ -4385,7 +4353,7 @@ function phoneSheetChrome() {
 /* Clear all, in the phone Filter sheet: every filter (and the search) of the tab on screen */
 function clearViewFilters() {
   if (isOrgChart()) {
-    for (const f of Object.values(org.filters)) f.clear();
+    lfReset(LIST_FILTERS.orgchart, false);
     renderOrgChart();
     renderStats();
     return;
@@ -8447,57 +8415,9 @@ function filterOptions(key) {
   return vals.map(v => ({ value: v, label: v }));
 }
 
-function msButtonLabel(key) {
-  const sel = state.filters[key];
-  return `${FILTER_LABELS[key]}: ${sel.length ? sel.length + " selected" : "All"}`;
-}
-/* same text as msButtonLabel (textContent is unchanged), with the value in its own
-   span so "All" can go quiet and a real selection can take the active tint */
-function setMsLabel(btn, key) {
-  const sel = state.filters[key];
-  // textContent stays "Engineer: All" / "Engineer: 2 selected"; inside Filter & sort
-  // the value shows at the right ("All", "2 selected"), on row 1 only the name or count
-  btn.innerHTML = sel.length
-    ? `<span class="ms-name">${FILTER_LABELS[key]}</span><span class="ms-colon">: </span><span class="ms-val">${sel.length}<span class="ms-all"> selected</span></span>`
-    : `<span class="ms-name">${FILTER_LABELS[key]}</span><span class="ms-val ms-all"><span class="ms-colon">: </span>All</span>`;
-  btn.classList.toggle("ms-active", sel.length > 0);
-}
-
-/* build/refresh the multi-select filter dropdowns */
+/* the board's Filter & sort: the filters drawer, Highlighted only and Sort by */
 function renderFilterOptions() {
-  for (const ms of $$("#filters .ms")) {
-    const key = ms.dataset.filter;
-    setMsLabel(ms.querySelector(".ms-btn"), key);
-    const pop = ms.querySelector(".ms-pop");
-    pop.innerHTML = "";
-    const opts = filterOptions(key);
-
-    const clear = document.createElement("div");
-    clear.className = "ms-clear";
-    clear.textContent = "Clear";
-    clear.onclick = () => {
-      state.filters[key] = [];
-      renderFilterOptions();
-      renderMissions();
-    };
-    pop.appendChild(clear);
-
-    for (const o of opts) {
-      const row = document.createElement("label");
-      row.className = "ms-opt";
-      const checked = state.filters[key].includes(o.value) ? "checked" : "";
-      row.innerHTML = `<input type="checkbox" value="${o.value}" ${checked}><span>${o.label}</span>`;
-      row.querySelector("input").onchange = (e) => {
-        const set = new Set(state.filters[key]);
-        e.target.checked ? set.add(o.value) : set.delete(o.value);
-        state.filters[key] = [...set];
-        setMsLabel(ms.querySelector(".ms-btn"), key);   // keep dropdown open
-        updateFilterBadge();
-        renderMissions();
-      };
-      pop.appendChild(row);
-    }
-  }
+  renderListFilters("board");
   // Highlighted only: a switch, not a list, kept as a filter key so Clear, the
   // count on Filter & sort and "matching cards first" treat it like the others.
   // Hidden (and off) on a database without missions.highlight (migration-2026-10-28).
@@ -8517,6 +8437,226 @@ function updateFilterBadge() {
   $("#btn-filter-pop").classList.toggle("ms-active", n > 0);
   const mf = $("#m-filter");
   if (mf) { mf.dataset.count = n ? String(n) : ""; mf.classList.toggle("on", n > 0); }
+}
+
+/* ---------- List filters: one Filters drawer for Manpower, Host and Missions ----------
+   (design/filter-panel-a-variants.html, A4 with A3's button groups.) Every topic is open at
+   once: a short topic (up to four short choices) is a button group, a longer one a row of chips,
+   and a long list of names a search box over tick boxes. Each choice shows how many rows it
+   would leave, given the other filters and the search. On a computer the drawer slides in from
+   the right, under the banner, and leaves the list in view; on a phone the same sections are
+   the Filter sheet. A row of chips above each list says what is on, with × to drop one. */
+const LIST_FILTERS = {
+  emplist: {
+    box: "#emplist-filters", pop: "#emplist-filter-pop", btn: "#btn-emplist-filter-pop", badge: "#emplist-filter-count", chips: "#emplist-active-filters",
+    st: () => state.emplist, labels: () => EMPLIST_FILTER_LABELS,
+    order: ["status", "contract", "terms", "boardId", "areaId", "position", "service"],
+    options: (k) => emplistFilterOptions(k), defaults: { status: ["active"] }, long: [],
+    rows: () => emplistFilteredSorted().length, noun: (n) => plural(n, "person", "people"),
+    redraw: () => { renderEmplistFilterOptions(); renderEmployeeRows(); renderStats(); },
+  },
+  hostlist: {
+    box: "#hostlist-filters", pop: "#hostlist-filter-pop", btn: "#btn-hostlist-filter-pop", badge: "#hostlist-filter-count", chips: "#hostlist-active-filters",
+    st: () => state.hostlist, labels: () => HOSTLIST_FILTER_LABELS,
+    order: ["status", "location", "boardId", "areaId", "empId"],
+    options: (k) => (k === "empId" ? hostlistFilterOptions(k).slice().sort((a, b) => a.label.localeCompare(b.label)) : hostlistFilterOptions(k)),
+    defaults: { status: ["active"] }, long: ["empId"],
+    rows: () => hostlistFilteredSorted().length, noun: (n) => plural(n, "host", "hosts"),
+    redraw: () => { renderHostlistFilterOptions(); renderHostRows(); renderStats(); },
+  },
+  missions: {
+    box: "#missions-filters", pop: "#missions-filter-pop", btn: "#btn-missions-filter-pop", badge: "#missions-filter-count", chips: "#missions-active-filters",
+    st: () => state.missions, labels: () => MISSION_FILTER_LABELS,
+    order: ["shift", "placement", "alerts", "areaId", "engineerId", "customer", "host"],
+    options: (k) => missionFilterOptions(k), defaults: {}, long: ["engineerId", "customer", "host"],
+    rows: () => missionRowsFiltered().length, noun: (n) => plural(n, "mission", "missions"),
+    redraw: () => { renderMissionList(); renderStats(); },
+  },
+};
+/* The board's Filter & sort uses the same drawer. Its filters fade the cards that don't match
+   rather than hide them, so its button says how many match; Highlighted only, Sort by and the
+   names stay below the filters (index.html). */
+LIST_FILTERS.board = {
+  box: "#board-filters", pop: "#filter-pop", btn: "#btn-filter-pop", badge: "#filter-count", chips: null,
+  st: () => state, labels: () => FILTER_LABELS,
+  order: ["shift", "engineer", "host", "customer"],
+  options: (k) => filterOptions(k), defaults: {}, long: ["host", "customer"],
+  rows: () => getPlan().missions.filter(m => !m.hidden && missionMatchesFilters(m)).length,
+  noun: (n) => plural(n, "mission", "missions"), show: (n) => `Done · ${n} match`,
+  color: (k, v) => { if (k !== "engineer") return ""; const e = D().engineers.find(x => x.id === v); return e ? e.color : ""; },
+  redraw: () => { renderFilterOptions(); renderMissions(); },
+};
+/* The Org Chart: the same drawer over its Engineer, Service area and Standby / Leave filters;
+   a choice's count is the people the chart would show. "Show to" sits below the filters. */
+LIST_FILTERS.orgchart = {
+  box: "#orgchart-filters", pop: "#orgchart-filter-pop", btn: "#btn-orgchart-filter-pop", badge: "#orgchart-filter-count", chips: null,
+  st: () => org, labels: () => ({ engineers: "Engineer", areas: "Service area", statuses: "Standby / Leave" }),
+  order: ["statuses", "engineers", "areas"],
+  options: (k) => (org.filterOpts[k] || []).map(it => ({ value: it.key, label: it.name })), defaults: {}, long: [],
+  prepare: () => { org.fullTree = buildOrgTree(); },
+  rows: () => orgPeopleShown(org.fullTree || buildOrgTree(), org.filters), noun: (n) => plural(n, "person", "people"),
+  // a choice counts the people in it (under that engineer, in that area, with that status), not the whole chart
+  count: (k, v, f) => orgPeopleIn(org.fullTree || buildOrgTree(), { ...f, [k]: [v] }, k, v),
+  color: (k, v) => (k === "engineers" ? (D().engineers.find(x => x.id === v) || {}).color || "" : k === "areas" ? lfAreaColor(v) : ""),
+  redraw: () => orgApplyFilters(),
+};
+const lfQuery = { emplist: {}, hostlist: {}, missions: {}, board: {}, orgchart: {} };   // what is typed in a long list's search box
+const LF_SEG_MAX = 4, LF_SEG_LABEL = 18;
+
+/* rows the list would show with these filters in place of the current ones */
+function lfCount(cfg, f) {
+  const st = cfg.st(), keep = st.filters;
+  st.filters = f;
+  try { return cfg.rows(); } finally { st.filters = keep; }
+}
+const lfFilters = (cfg) => cfg.st().filters;
+const lfOnCount = (cfg) => Object.values(lfFilters(cfg)).filter(v => v && v.length).length;
+const lfIsDefault = (cfg) => Object.keys(lfFilters(cfg)).every(k => {
+  const a = lfFilters(cfg)[k], b = cfg.defaults[k] || [];
+  return a.length === b.length && a.every(v => b.includes(v));
+});
+/* Reset to default / Clear all change the arrays in place: the By area chips hold on to this object */
+function lfReset(cfg, toDefault) {
+  const f = lfFilters(cfg);
+  for (const k of Object.keys(f)) f[k] = toDefault ? (cfg.defaults[k] || []).slice() : [];
+}
+const lfShown = (cfg) => !$(cfg.pop).classList.contains("hidden") || document.body.classList.contains("m-filter-open");
+/* names people typed (areas, boards, people, customers, hosts) stay as written in Thai mode */
+const lfIsData = (cfg, k) => cfg.long.includes(k) || ["areaId", "boardId", "engineer", "engineers", "areas"].includes(k);
+const lfAreaColor = (v) => { const a = D().areas.find(x => x.id === v); return a ? a.color : ""; };
+
+/* The badge on the Filters button, the chips above the list, and — when the drawer or the
+   phone sheet is open — the drawer itself (its counts cost a pass over the list per choice,
+   so a closed drawer is drawn when it opens instead) */
+function renderListFilters(tab) {
+  const cfg = LIST_FILTERS[tab];
+  const on = lfOnCount(cfg);
+  $(cfg.badge).textContent = on;
+  $(cfg.badge).classList.toggle("hidden", !on);
+  $(cfg.btn).classList.toggle("ms-active", on > 0);
+  renderListFilterChips(tab);
+  if (lfShown(cfg)) renderListFilterDrawer(tab);
+}
+
+function renderListFilterChips(tab) {
+  const cfg = LIST_FILTERS[tab], box = cfg.chips ? $(cfg.chips) : null;
+  if (!box) return;
+  const f = lfFilters(cfg), labels = cfg.labels();
+  const bits = [];
+  for (const k of cfg.order) {
+    if (!f[k] || !f[k].length) continue;
+    const opts = cfg.options(k);
+    const names = f[k].map(v => (opts.find(o => o.value === v) || { label: v === "__none__" ? "— none —" : v }).label);
+    const shown = names.length > 2 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", ");
+    bits.push(`<span class="lf-pill"><span><span>${escapeHtml(labels[k])}</span>: </span><b${lfIsData(cfg, k) ? " data-no-i18n" : ""}>${escapeHtml(shown)}</b>` +
+      `<button type="button" class="lf-pill-x" data-rm="${k}" aria-label="Remove ${escapeHtml(labels[k])} filter" title="Remove">${icon("close")}</button></span>`);
+  }
+  box.classList.toggle("hidden", !bits.length);
+  if (!bits.length) { box.innerHTML = ""; return; }
+  box.innerHTML = bits.join("") +
+    (lfIsDefault(cfg) ? "" : `<button type="button" class="lf-link" data-reset>Reset to default</button>`) +
+    `<button type="button" class="lf-link" data-clear>Clear all</button>`;
+}
+
+function renderListFilterDrawer(tab) {
+  const cfg = LIST_FILTERS[tab], box = $(cfg.box);
+  if (cfg.prepare) cfg.prepare();
+  const f = lfFilters(cfg), labels = cfg.labels(), q = lfQuery[tab];
+  // keep the caret in a search box that is being typed in across the redraw
+  const act = document.activeElement;
+  const focusKey = act && act.matches && act.matches(`${cfg.box} input[data-q]`) ? act.dataset.q : null;
+  const caret = focusKey ? act.selectionStart : 0;
+  const scroll = box.scrollTop;
+  let html = "";
+  for (const k of cfg.order) {
+    const opts = cfg.options(k);
+    const sel = f[k] || [];
+    const count = (v) => (cfg.count ? cfg.count(k, v, f) : lfCount(cfg, { ...f, [k]: [v] }));
+    const head = `<div class="lf-sec-head"><b>${escapeHtml(labels[k])}</b>` +
+      (sel.length ? `<span class="lf-on"><span>${sel.length} on</span> · <button type="button" class="lf-link" data-rm="${k}">Clear</button></span>` : "") + `</div>`;
+    const dot = (o) => { const c = cfg.color ? cfg.color(k, o.value) : k === "areaId" ? lfAreaColor(o.value) : ""; return c ? `<i class="lf-dot" style="background:${escapeHtml(c)}"></i>` : ""; };
+    let body;
+    if (cfg.long.includes(k)) {
+      const term = (q[k] || "").trim().toLowerCase();
+      const list = opts.filter(o => !term || o.label.toLowerCase().includes(term) || sel.includes(o.value));
+      body = `<input type="search" class="lf-search" data-q="${k}" value="${escapeHtml(q[k] || "")}" placeholder="Search ${escapeHtml(labels[k].toLowerCase())}…" aria-label="Search ${escapeHtml(labels[k])}" autocomplete="off">` +
+        `<div class="lf-list" role="group" aria-label="${escapeHtml(labels[k])}">` +
+        (list.length ? list.map(o => { const n = count(o.value), on = sel.includes(o.value);
+          return `<label class="lf-cb${!n && !on ? " lf-zero" : ""}"><input type="checkbox" data-k="${k}" value="${escapeHtml(o.value)}"${on ? " checked" : ""}>` +
+            `<span data-no-i18n>${escapeHtml(o.label)}</span><small>${n}</small></label>`; }).join("")
+          : `<p class="lf-none">No match</p>`) + `</div>`;
+    } else {
+      const seg = opts.length <= LF_SEG_MAX && opts.every(o => o.label.length <= LF_SEG_LABEL);
+      body = `<div class="${seg ? "lf-seg" : "lf-chips"}" role="group" aria-label="${escapeHtml(labels[k])}">` +
+        opts.map(o => { const n = count(o.value), on = sel.includes(o.value);
+          return `<button type="button" class="lf-opt${!n && !on ? " lf-zero" : ""}" data-k="${k}" data-v="${escapeHtml(o.value)}" aria-pressed="${on}">` +
+            `${dot(o)}<span${lfIsData(cfg, k) ? " data-no-i18n" : ""}>${escapeHtml(o.label)}</span><small>${n}</small></button>`; }).join("") + `</div>`;
+    }
+    html += `<section class="lf-sec" data-filter="${k}">${head}${body}</section>`;
+  }
+  box.innerHTML = html;
+  box.scrollTop = scroll;
+  if (focusKey) { const inp = box.querySelector(`input[data-q="${focusKey}"]`); if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); } }
+  const pop = $(cfg.pop);
+  const show = pop.querySelector(".lf-show");
+  if (show) show.textContent = cfg.show ? cfg.show(cfg.rows()) : "Show " + cfg.noun(cfg.rows());
+  const reset = pop.querySelector(".lf-reset");
+  if (reset) reset.disabled = lfIsDefault(cfg);
+}
+
+/* one set of handlers per tab, on the drawer and on the chip row */
+function wireListFilters() {
+  for (const tab of Object.keys(LIST_FILTERS)) {
+    const cfg = LIST_FILTERS[tab];
+    const change = () => cfg.redraw();
+    const box = $(cfg.box), pop = $(cfg.pop);
+    box.addEventListener("click", (ev) => {
+      // the drawer is redrawn under the click: keep the click from reaching the
+      // page's "click outside closes the menu" handler with a detached target
+      ev.stopPropagation();
+      const opt = ev.target.closest(".lf-opt");
+      const rm = ev.target.closest("[data-rm]");
+      if (opt) {
+        const f = lfFilters(cfg), set = new Set(f[opt.dataset.k]);
+        set.has(opt.dataset.v) ? set.delete(opt.dataset.v) : set.add(opt.dataset.v);
+        f[opt.dataset.k] = [...set];
+        change();
+      } else if (rm) { lfFilters(cfg)[rm.dataset.rm] = []; change(); }
+    });
+    box.addEventListener("change", (ev) => {
+      const cb = ev.target.closest("input[type=checkbox][data-k]");
+      if (!cb) return;
+      const f = lfFilters(cfg), set = new Set(f[cb.dataset.k]);
+      cb.checked ? set.add(cb.value) : set.delete(cb.value);
+      f[cb.dataset.k] = [...set];
+      change();
+    });
+    box.addEventListener("input", (ev) => {
+      const k = ev.target.dataset && ev.target.dataset.q;
+      if (!k) return;
+      lfQuery[tab][k] = ev.target.value;
+      renderListFilterDrawer(tab);
+    });
+    pop.addEventListener("click", (ev) => {
+      if (ev.target.closest(".lf-x, .lf-show")) { ev.stopPropagation(); closeTopbarMenus(); return; }
+      if (ev.target.closest(".lf-reset")) { ev.stopPropagation(); lfReset(cfg, true); change(); }
+    });
+    const chips = cfg.chips ? $(cfg.chips) : null;
+    if (chips) chips.addEventListener("click", (ev) => {
+      const rm = ev.target.closest("[data-rm]");
+      if (rm) lfFilters(cfg)[rm.dataset.rm] = [];
+      else if (ev.target.closest("[data-reset]")) lfReset(cfg, true);
+      else if (ev.target.closest("[data-clear]")) lfReset(cfg, false);
+      else return;
+      change();
+    });
+  }
+}
+/* the Filters button opened its drawer, or the phone's Filter sheet opened on a list tab */
+function listFiltersOpened() {
+  const tab = isEmployeeList() ? "emplist" : isHostList() ? "hostlist" : isMissionList() ? "missions" : isOrgChart() ? "orgchart"
+    : document.body.classList.contains("board-view") ? "board" : null;
+  if (tab) renderListFilterDrawer(tab);
 }
 
 /* ---------- Manpower List tab (all employees, every board, no date scope) ---------- */
@@ -8552,49 +8692,16 @@ function emplistFilterOptions(key) {
   if (key === "status") return [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "resigned", label: "Resigned" }];
   return [];
 }
-function emplistMsLabel(key) {
-  const sel = state.emplist.filters[key];
-  return `${EMPLIST_FILTER_LABELS[key]}: ${sel.length ? sel.length + " selected" : "All"}`;
-}
 
 /* rebuilds the filter dropdown contents/options — call on tab entry or after data changes,
    not on every checkbox click (that would close the popup mid-interaction) */
 function renderEmplistFilterOptions() {
-  for (const ms of $$("#emplist-filters .ms")) {
-    const key = ms.dataset.filter;
-    ms.querySelector(".ms-btn").textContent = emplistMsLabel(key);
-    const pop = ms.querySelector(".ms-pop");
-    pop.innerHTML = "";
-    const clear = document.createElement("div");
-    clear.className = "ms-clear";
-    clear.textContent = "Clear";
-    clear.onclick = () => { state.emplist.filters[key] = []; renderEmplistFilterOptions(); renderEmployeeRows(); };
-    pop.appendChild(clear);
-    for (const o of emplistFilterOptions(key)) {
-      const row = document.createElement("label");
-      row.className = "ms-opt";
-      const checked = state.emplist.filters[key].includes(o.value) ? "checked" : "";
-      row.innerHTML = `<input type="checkbox" value="${o.value}" ${checked}><span>${o.label}</span>`;
-      row.querySelector("input").onchange = (e) => {
-        const set = new Set(state.emplist.filters[key]);
-        e.target.checked ? set.add(o.value) : set.delete(o.value);
-        state.emplist.filters[key] = [...set];
-        ms.querySelector(".ms-btn").textContent = emplistMsLabel(key);   // keep dropdown open
-        renderEmployeeRows();
-      };
-      pop.appendChild(row);
-    }
-  }
+  renderListFilters("emplist");
   // the bulk-edit dropdowns list the same live areas/boards, so keep them in sync too
   $("#emplist-bulk-area").innerHTML = `<option value="">Set service area…</option>` +
     D().areas.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
   $("#emplist-bulk-board").innerHTML = `<option value="">Move to board…</option>` +
     D().boards.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join("");
-  // how many of the six filters are on, shown on the "Filters" button
-  const on = Object.values(state.emplist.filters).filter(v => v && v.length).length;
-  $("#emplist-filter-count").textContent = on;
-  $("#emplist-filter-count").classList.toggle("hidden", !on);
-  $("#btn-emplist-filter-pop").classList.toggle("ms-active", on > 0);
 }
 
 /* Manpower List name display: the Thai name (the app's default), the English name, or both.
@@ -9490,44 +9597,11 @@ function hostlistFilterOptions(key) {
   }
   return [];
 }
-function hostlistMsLabel(key) {
-  const sel = state.hostlist.filters[key];
-  return `${HOSTLIST_FILTER_LABELS[key]}: ${sel.length ? sel.length + " selected" : "All"}`;
-}
 
 /* same contract as renderEmplistFilterOptions: rebuild on tab entry / data
    change, never on a checkbox tick (that would close the popup mid-use) */
 function renderHostlistFilterOptions() {
-  for (const ms of $$("#hostlist-filters .ms")) {
-    const key = ms.dataset.filter;
-    ms.querySelector(".ms-btn").textContent = hostlistMsLabel(key);
-    const pop = ms.querySelector(".ms-pop");
-    pop.innerHTML = "";
-    const clear = document.createElement("div");
-    clear.className = "ms-clear";
-    clear.textContent = "Clear";
-    clear.onclick = () => { state.hostlist.filters[key] = []; renderHostlistFilterOptions(); renderHostRows(); };
-    pop.appendChild(clear);
-    for (const o of hostlistFilterOptions(key)) {
-      const row = document.createElement("label");
-      row.className = "ms-opt";
-      const checked = state.hostlist.filters[key].includes(o.value) ? "checked" : "";
-      row.innerHTML = `<input type="checkbox" value="${escapeHtml(o.value)}" ${checked}><span>${escapeHtml(o.label)}</span>`;
-      row.querySelector("input").onchange = (e) => {
-        const set = new Set(state.hostlist.filters[key]);
-        e.target.checked ? set.add(o.value) : set.delete(o.value);
-        state.hostlist.filters[key] = [...set];
-        ms.querySelector(".ms-btn").textContent = hostlistMsLabel(key);   // keep dropdown open
-        renderHostRows();
-      };
-      pop.appendChild(row);
-    }
-  }
-  // how many filters are on, shown on the "Filters" button (as Manpower does)
-  const on = Object.values(state.hostlist.filters).filter(v => v && v.length).length;
-  $("#hostlist-filter-count").textContent = on;
-  $("#hostlist-filter-count").classList.toggle("hidden", !on);
-  $("#btn-hostlist-filter-pop").classList.toggle("ms-active", on > 0);
+  renderListFilters("hostlist");
 }
 
 function hostlistFilteredSorted() {
@@ -10076,53 +10150,16 @@ function missionFilterOptions(key) {
   if (rows.some(r => !get(r)) || chosen.includes(MISSION_NONE)) out.push({ value: MISSION_NONE, label: "— none —" });
   return out;
 }
-function missionMsLabel(key) {
-  const sel = state.missions.filters[key];
-  return `${MISSION_FILTER_LABELS[key]}: ${sel.length ? sel.length + " selected" : "All"}`;
-}
 function missionFilterCount() {
   return Object.values(state.missions.filters).filter(v => v && v.length).length;
 }
 /* The options are rebuilt only when the choices change (a new board or status, new data), never on
    a tick, which would close the list mid-use; the ticks, labels and count are synced every time. */
-let _missionFilterSig = "";
 function renderMissionFilterOptions() {
-  const st = state.missions;
-  const sig = JSON.stringify(Object.keys(st.filters).map(missionFilterOptions));
-  const rebuild = sig !== _missionFilterSig;
-  _missionFilterSig = sig;
-  for (const ms of $$("#missions-filters .ms")) {
-    const key = ms.dataset.filter;
-    const pop = ms.querySelector(".ms-pop");
-    if (rebuild) {
-      pop.innerHTML = "";
-      const clear = document.createElement("div");
-      clear.className = "ms-clear";
-      clear.textContent = "Clear";
-      clear.onclick = () => { st.filters[key] = []; renderMissionList(); renderStats(); };
-      pop.appendChild(clear);
-      for (const o of missionFilterOptions(key)) {
-        const row = document.createElement("label");
-        row.className = "ms-opt";
-        row.innerHTML = `<input type="checkbox" value="${escapeHtml(o.value)}"><span>${escapeHtml(o.label)}</span>`;
-        row.querySelector("input").onchange = (e) => {
-          const set = new Set(st.filters[key]);
-          e.target.checked ? set.add(o.value) : set.delete(o.value);
-          st.filters[key] = [...set];
-          renderMissionList(); renderStats();
-        };
-        pop.appendChild(row);
-      }
-    }
-    for (const box of pop.querySelectorAll("input[type=checkbox]")) box.checked = st.filters[key].includes(box.value);
-    ms.querySelector(".ms-btn").textContent = missionMsLabel(key);
-  }
-  const on = missionFilterCount();
-  $("#missions-filter-count").textContent = on;
-  $("#missions-filter-count").classList.toggle("hidden", !on);
-  $("#btn-missions-filter-pop").classList.toggle("ms-active", on > 0);
+  renderListFilters("missions");
 }
-function missionRows() {
+/* the rows the filters and the search leave, unsorted (the Filters drawer counts with it) */
+function missionRowsFiltered() {
   const st = state.missions;
   const q = st.search.trim().toLowerCase();
   let rows = missionScopeRows().filter(r => missionRowMatchesFilters(r, st.filters));
@@ -10130,6 +10167,11 @@ function missionRows() {
     rows = rows.filter(r => [...cloud.numberChain(r.number), r.customer, r.host, r.ppe, r.remark, engineerLabelFor(r.engineerId), boardNameOf(r.boardId)]
       .some(x => String(x || "").toLowerCase().includes(q)));
   }
+  return rows;
+}
+function missionRows() {
+  const st = state.missions;
+  const rows = missionRowsFiltered();
   const key = st.sort.key, dir = st.sort.dir;
   // the crew and alert columns sort as zero-padded text, so a number sorts as a number
   const info = (r) => missionInfo(r);
@@ -12188,14 +12230,25 @@ function openColourField(input) {
     if (on) b.innerHTML = icon("check");
     return b;
   };
+  // Settings → Engineers and Service areas pass the colours the others already use (data-taken):
+  // a preset like one of them gets a dot, and its tooltip says whose it is
+  let taken = [];
+  try { taken = JSON.parse(input.dataset.taken || "[]"); } catch { taken = []; }
   const grid = document.createElement("div");
   grid.className = "cf-grid";
   for (const c of FIELD_COLOURS) {
     const b = swatch(c, c === cur);
+    const near = taken.filter(t => coloursNear(t.c, c));
+    if (near.length && c !== cur) {
+      b.classList.add("cf-taken");
+      b.title = `${swHex(c)} · used by ${near.map(t => t.n).join(", ")}`;
+      b.setAttribute("aria-label", b.title);
+    }
     b.onclick = () => pick(c);
     grid.appendChild(b);
   }
   pop.appendChild(grid);
+  if (grid.querySelector(".cf-taken")) pop.appendChild(mkEl("p", "cf-note", "A dot means a colour like it is already in use."));
 
   // Custom: a saturation / brightness square, a hue bar and the hex box. Nothing is
   // applied until "Use this colour" (or Enter in the hex box), like the presets' own tap.
@@ -14368,6 +14421,59 @@ function workWeekHtml(off) {
   return `<span>${label}</span> · <span>${7 - off.length} working ${7 - off.length === 1 ? "day" : "days"}</span>`;
 }
 
+/* ---------- Settings tables: Engineers and Service areas ----------
+   (design/filters-and-settings-options.html, Settings A.) One line per engineer or area,
+   edited where it stands: the colour square opens the app's palette, with the colours the
+   others already use marked; the name is a box in the line. Counts sit in their own columns,
+   and what needs fixing has its fix in the line (Unlink, Move & delete). Edits are staged
+   (sdSet) and saved together with Save changes, as everywhere in Settings. */
+function svTable(cols) {
+  const wrap = document.createElement("div");
+  wrap.className = "sv-table-wrap";
+  const table = document.createElement("table");
+  table.className = "sv-table";
+  table.innerHTML = `<thead><tr>${cols.map(([label, cls]) => `<th${cls ? ` class="${cls}"` : ""}>${label ? `<span>${escapeHtml(label)}</span>` : ""}</th>`).join("")}</tr></thead><tbody></tbody>`;
+  wrap.appendChild(table);
+  return { wrap, body: table.tBodies[0] };
+}
+function svCell(tr, content, cls) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  if (typeof content === "string") td.innerHTML = content; else if (content) td.appendChild(content);
+  tr.appendChild(td);
+  return td;
+}
+/* two colours a person would mistake for each other on a card (a weighted RGB distance) */
+function coloursNear(a, b) {
+  const p = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : null;
+  const x = p(a), y = p(b);
+  if (!x || !y) return false;
+  return Math.sqrt(2 * (x[0] - y[0]) ** 2 + 4 * (x[1] - y[1]) ** 2 + 3 * (x[2] - y[2]) ** 2) < 45;
+}
+/* The colours the others use, for the palette's "taken" marks (openColourField reads data-taken) */
+function svSetTaken(input, items, selfKey) {
+  input.dataset.taken = JSON.stringify(items.filter(i => i.key !== selfKey).map(i => ({ c: i.color, n: i.name })));
+}
+/* "AMATA and FTM look almost the same colour on cards", with a button that opens the second one's palette */
+function svClashNote(box, items, noun) {
+  let note = box.querySelector(":scope > .sv-clash");
+  if (!note) { note = document.createElement("div"); note.className = "sv-clash"; note.setAttribute("role", "status"); box.prepend(note); }
+  let pair = null;
+  for (let i = 0; i < items.length && !pair; i++) for (let j = i + 1; j < items.length; j++) if (coloursNear(items[i].color, items[j].color)) { pair = [items[i], items[j]]; break; }
+  note.classList.toggle("hidden", !pair);
+  if (!pair) { note.innerHTML = ""; return; }
+  note.innerHTML = `${icon("alert")}<span><b data-no-i18n>${escapeHtml(pair[0].name)}</b> <span>and</span> <b data-no-i18n>${escapeHtml(pair[1].name)}</b> <span>look almost the same colour on cards.</span></span>` +
+    `<button type="button" class="btn btn-small">Pick a new colour for <span data-no-i18n>${escapeHtml(pair[1].name)}</span></button>`;
+  note.querySelector("button").onclick = (ev) => {
+    ev.stopPropagation();
+    const inp = box.querySelector(`tr[data-key="${CSS.escape(pair[1].key)}"] input[type=color]`);
+    if (inp) inp.click();
+  };
+  void noun;
+}
+/* open missions on the register, for the Open missions columns */
+function svOpenMissions() { return (D().register || []).filter(r => r.status === "open"); }
+
 function renderEngineerRows() {
   const box = $("#settings-engineers");
   box.innerHTML = "";
@@ -14376,100 +14482,76 @@ function renderEngineerRows() {
     box.innerHTML = `<p class="import-note sv-empty">Nobody has the Engineer role yet. Give somebody that role under <b>Users</b>, or add a manager or admin here.</p>`;
     return;
   }
-  // accounts that could be linked to a record that has none: everyone in the
-  // directory who isn't already an engineer in their own right
   const linkable = D().directory.filter(d => !d.engineerId);
   const baseOf = (key, prop) => () => { const r = engineerPaneRows().find(x => x.key === key); return r ? r[prop] : undefined; };
-
+  const open = svOpenMissions();
+  const items = () => engineerPaneRows().map(r => ({ key: r.key, name: sdVal("engineers", "name|" + r.key, r.name), color: sdVal("engineers", "color|" + r.key, r.color) }));
+  const { wrap, body } = svTable([["Colour", "sv-c-sw"], ["Name"], ["Phone"], ["Account"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
   for (const r of rows) {
     const rec = r.engineer;
-    const ed = document.createElement("div");
-    let row;
-
-    // colour: the swatch is the control; the head's tile follows it
+    const tr = document.createElement("tr");
+    tr.className = "sv-trow";
+    tr.dataset.key = r.key;
+    // colour: the square is the control
     const colour = svColourPick(sdVal("engineers", "color|" + r.key, r.color), `Colour for ${r.name}`, (v) => {
       sdSet("engineers", "color|" + r.key, v, `${r.name} colour`, baseOf(r.key, "color"));
-      row.querySelector(".sv-sq").style.background = v;
-      sdMarkRow(row, "engineers", r.key);
+      sdMarkRow(tr, "engineers", r.key);
+      svClashNote(box, items(), "engineer");
+      for (const inp of box.querySelectorAll("tr[data-key] input[type=color]")) svSetTaken(inp, items(), inp.closest("tr").dataset.key);
     });
-
-    // name: editable only on a record with no account — otherwise it is the account's
-    let nameCtl;
+    svSetTaken(colour.querySelector("input"), items(), r.key);
+    svCell(tr, colour, "sv-c-sw");
+    // name: a box on a record with no account; otherwise the account's name
     if (r.kind === "record") {
-      nameCtl = document.createElement("input");
-      nameCtl.type = "text";
-      nameCtl.maxLength = 80;
-      nameCtl.placeholder = "Name";
-      nameCtl.setAttribute("aria-label", "Engineer name");
-      nameCtl.value = sdVal("engineers", "name|" + r.key, r.name);
-      nameCtl.oninput = () => {
-        sdSet("engineers", "name|" + r.key, nameCtl.value, `${r.name} name`, baseOf(r.key, "name"));
-        sdMarkRow(row, "engineers", r.key);
-      };
+      const name = document.createElement("input");
+      name.type = "text";
+      name.className = "sv-inline";
+      name.maxLength = 80;
+      name.placeholder = "Name";
+      name.setAttribute("aria-label", "Engineer name");
+      name.value = sdVal("engineers", "name|" + r.key, r.name);
+      name.oninput = () => { sdSet("engineers", "name|" + r.key, name.value, `${r.name} name`, baseOf(r.key, "name")); sdMarkRow(tr, "engineers", r.key); };
+      svCell(tr, name);
     } else {
-      nameCtl = document.createElement("div");
-      nameCtl.className = "sv-static";
-      nameCtl.textContent = r.name;
-      if (r.profile && r.profile.fullName) nameCtl.title = r.profile.fullName;
+      const td = svCell(tr, `<b class="sv-tname" data-no-i18n>${escapeHtml(r.name)}</b>`);
+      if (r.profile && r.profile.fullName) td.title = r.profile.fullName;
     }
-
-    // account
+    svCell(tr, r.phone ? `<span class="tnum" data-no-i18n>${escapeHtml(r.phone)}</span>` : `<span class="sv-need">${icon("alert")} No phone</span>`);
+    // account: the role it comes from, a link to pick, or the fix for a stranded record
     const acct = document.createElement("div");
-    acct.className = "sv-static";
-    let acctHint = "";
+    acct.className = "sv-acct";
     if (r.kind === "account") {
-      acct.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span> <span class="st-hint">${r.profile.roleKey === "engineer" ? "from role" : "added manually"}</span>`;
-      acctHint = "Name and phone number come from the account.";
+      acct.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span>` +
+        `<span class="st-hint"${r.profile.roleKey === "engineer" ? ` title="On this list because of the Engineer role. Change the role under Users."` : ""}>${r.profile.roleKey === "engineer" ? "from role" : "added"}</span>`;
     } else if (r.kind === "stranded") {
-      // the account behind this record is not an active engineer any more —
-      // demoted, or disabled. Unlinking is the way back to an ordinary record
-      // that can be renamed and pointed at somebody else.
-      acct.innerHTML = `<span class="st-hint">account is no longer an engineer</span> `;
+      acct.innerHTML = `<span class="sv-need">${icon("alert")} Account is no longer an engineer</span>`;
       const unlink = document.createElement("button");
       unlink.type = "button";
       unlink.className = "btn btn-small";
       unlink.textContent = "Unlink";
       unlink.title = "Keep the engineer record and its colour, but stop reading the name and phone from that account.";
-      unlink.onclick = () => safely(async () => {
-        await cloud.saveEngineerField(rec.id, "profile_id", null);
-        renderSettings();
-      });
+      unlink.onclick = () => safely(async () => { await cloud.saveEngineerField(rec.id, "profile_id", null); renderSettings(); });
       acct.appendChild(unlink);
     } else {
-      acct.className = "";
       const link = document.createElement("select");
       link.dataset.picker = "";
       link.setAttribute("aria-label", `Account for ${r.name}`);
-      link.innerHTML = `<option value="">— no account —</option>` +
+      link.innerHTML = `<option value="">No account</option>` +
         linkable.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.displayName || d.fullName || "?")}</option>`).join("");
       link.value = sdVal("engineers", "link|" + r.key, "");
       link.title = "Link this record to the person's account — their name and phone number then come from it.";
       link.onchange = () => {
-        sdSet("engineers", "link|" + r.key, link.value, `${r.name} account`, () => {
-          const x = engineerPaneRows().find(q => q.key === r.key);
-          return x === undefined ? undefined : "";
-        });
-        sdMarkRow(row, "engineers", r.key);
+        sdSet("engineers", "link|" + r.key, link.value, `${r.name} account`, () => (engineerPaneRows().find(q => q.key === r.key) === undefined ? undefined : ""));
+        sdMarkRow(tr, "engineers", r.key);
       };
       acct.appendChild(link);
-      acctHint = "Link an account and the name and phone number come from it.";
     }
-
-    const fields = document.createElement("div");
-    fields.className = "sv-fields";
-    fields.append(
-      svField("Name", nameCtl, r.kind === "record" ? "Shown on every mission card they run." : ""),
-      svField("Colour", colour, "Marks each mission card this person is responsible for."),
-      svField("Account", acct, acctHint));
-    ed.appendChild(fields);
-
-    // An Engineer-by-role is on this list because of their role: taking them
-    // off it is a role change under Users, not a delete here. Everything else
-    // — an added manager or admin, an unlinked record — can go.
+    svCell(tr, acct);
+    svCell(tr, String(rec ? open.filter(m => m.engineerId === rec.id).length : 0), "sv-c-num tnum");
+    // An Engineer-by-role is here because of the role: taking them off is a role change under Users
     const removable = r.kind !== "account" || (rec && r.profile.roleKey !== "engineer");
-    let del = null;
     if (removable) {
-      del = svDeleteBtn("Delete engineer…", `Remove ${r.name}`);
+      const del = svDeleteBtn("Remove…", `Remove ${r.name}`);
       del.onclick = () => showConfirm("Remove this engineer?",
         `${r.name} will no longer be offered on a mission, and their colour is forgotten. ` +
         `Missions that already name them keep their record of who ran them, but lose the engineer on the card.`,
@@ -14478,27 +14560,15 @@ function renderEngineerRows() {
           for (const k of Object.keys(sdMap("engineers"))) if (k.split("|")[1] === r.key) delete sdMap("engineers")[k];
           renderSettings();
         }));
-    }
-    ed.appendChild(svEditorFoot(del));
-
-    // what the row says about the person: the phone, or the gap where it should be
-    const phone = r.phone
-      ? escapeHtml(r.phone)
-      : `<span class="sv-need">${icon("alert")} ${r.kind === "account" ? "No phone number yet" : "No phone number"}</span>`;
-    const meta = document.createElement("div");
-    meta.className = "sv-row-meta";
-    if (r.kind === "account") {
-      meta.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span>` +
-        (rec ? "" : `<span class="st-hint">no colour yet</span>`);
-    } else if (r.kind === "stranded") {
-      meta.innerHTML = `<span class="sv-need">${icon("alert")} Account no longer an engineer</span>`;
+      svCell(tr, del, "sv-c-act");
     } else {
-      meta.innerHTML = `<span class="st-hint">No account</span>`;
+      svCell(tr, "", "sv-c-act");   // here because of the Engineer role: taking them off is a role change under Users
     }
-    row = svRow("engineers", r.key, { lead: svSwatch(colour.querySelector("input").value), title: r.name, sub: phone, meta, editor: ed });
-    sdMarkRow(row, "engineers", r.key);
-    box.appendChild(row);
+    sdMarkRow(tr, "engineers", r.key);
+    body.appendChild(tr);
   }
+  box.appendChild(wrap);
+  svClashNote(box, items(), "engineer");
 }
 
 /* "Add engineer": for the manager or admin who runs missions themselves.
@@ -14579,77 +14649,106 @@ function renderAreaRows() {
     return;
   }
   const baseOf = (id, prop) => () => { const a = D().areas.find(x => x.id === id); return a ? a[prop] : undefined; };
+  const items = () => D().areas.map(a => ({ key: a.id, name: sdVal("areas", "name|" + a.id, a.name), color: sdVal("areas", "color|" + a.id, a.color) }));
+  const open = svOpenMissions();
+  const { wrap, body } = svTable([["Colour", "sv-c-sw"], ["Name"], ["On cards"], ["People", "sv-c-num"], ["Hosts", "sv-c-num"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
   for (const a of D().areas) {
-    const people = D().employees.filter(e => e.areaId === a.id).length;
+    const people = D().employees.filter(e => e.areaId === a.id);
     const hosts = (D().hosts || []).filter(h => h.areaId === a.id).length;
-    let row;
+    const missions = open.filter(r => missionAreaKey(r) === a.id).length;
+    const tr = document.createElement("tr");
+    tr.className = "sv-trow";
+    tr.dataset.key = a.id;
     const pill = document.createElement("span");
     pill.className = "area-pill";
+    pill.dataset.noI18n = "";
     const paintPill = (name, color) => { pill.textContent = name.trim() || "Area"; pill.style.background = color; pill.style.color = inkOn(color); };
     const name = document.createElement("input");
     name.type = "text";
+    name.className = "sv-inline";
     name.maxLength = 60;
     name.placeholder = "Area name";
     name.setAttribute("aria-label", "Area name");
     name.value = sdVal("areas", "name|" + a.id, a.name);
     const colour = svColourPick(sdVal("areas", "color|" + a.id, a.color), `Colour for ${a.name}`, (v) => {
       sdSet("areas", "color|" + a.id, v, `${a.name} colour`, baseOf(a.id, "color"));
-      row.querySelector(".sv-sq").style.background = v;
       paintPill(name.value, v);
-      sdMarkRow(row, "areas", a.id);
+      sdMarkRow(tr, "areas", a.id);
+      svClashNote(box, items(), "area");
+      for (const inp of box.querySelectorAll("tr[data-key] input[type=color]")) svSetTaken(inp, items(), inp.closest("tr").dataset.key);
     });
+    svSetTaken(colour.querySelector("input"), items(), a.id);
     const colourVal = () => colour.querySelector("input").value;
     paintPill(name.value, colourVal());
     name.oninput = () => {
       sdSet("areas", "name|" + a.id, name.value, `${a.name} name`, baseOf(a.id, "name"));
       paintPill(name.value, colourVal());
-      sdMarkRow(row, "areas", a.id);
+      sdMarkRow(tr, "areas", a.id);
     };
-
-    const ed = document.createElement("div");
-    const fields = document.createElement("div");
-    fields.className = "sv-fields sv-fields-2";
-    fields.append(
-      svField("Name", name),
-      svField("Colour", colour, "The pill shown on employee cards, mission cards and both lists."));
-    ed.appendChild(fields);
-    const del = svDeleteBtn("Delete area…", `Delete ${a.name}`);
+    svCell(tr, colour, "sv-c-sw");
+    svCell(tr, name);
+    svCell(tr, pill);
+    svCell(tr, String(people.length), "sv-c-num tnum");
+    svCell(tr, String(hosts), "sv-c-num tnum");
+    svCell(tr, String(missions), "sv-c-num tnum");
+    // Delete: straight away for an empty area; one that still has people moves them first, here
+    const del = svDeleteBtn(people.length ? "Move & delete…" : "Delete…", people.length ? `Move the people in ${a.name} to another area, then delete it` : `Delete ${a.name}`);
     del.onclick = () => {
-      if (people) {
-        showConfirm("Cannot delete", `${a.name} still has ${people} employee${people === 1 ? "" : "s"}. Reassign them first.`, () => {});
+      if (!people.length) {
+        showConfirm(`Delete ${a.name}?`,
+          `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
+          ` It has no employees, so nobody loses their area. This cannot be undone.`,
+          () => safely(async () => {
+            await cloud.deleteArea(a.id);
+            for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
+            renderSettings();
+          }));
         return;
       }
-      showConfirm(`Delete ${a.name}?`,
-        `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
-        ` It has no employees, so nobody loses their area. This cannot be undone.`,
-        () => safely(async () => {
-          await cloud.deleteArea(a.id);
-          for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
-          renderSettings();
-        }));
+      svAreaMoveRow(tr, a, people, hosts);
     };
-    const foot = svEditorFoot(del);
-    if (people) {
-      const why = document.createElement("small");
-      why.className = "sv-why";
-      why.textContent = `${people} ${people === 1 ? "person uses" : "people use"} this area. Move them first.`;
-      foot.insertBefore(why, foot.querySelector(".grow"));
-    }
-    ed.appendChild(foot);
-
-    const meta = document.createElement("div");
-    meta.className = "sv-row-meta";
-    meta.appendChild(pill);
-    const use = people ? `<span class="st-hint">${icon("lock")} In use</span>` : `<span class="st-hint">Not in use</span>`;
-    meta.insertAdjacentHTML("beforeend", use);
-    row = svRow("areas", a.id, {
-      lead: svSwatch(colourVal()), title: a.name,
-      sub: `<span>${people} ${people === 1 ? "person" : "people"}</span> · <span>${hosts} ${hosts === 1 ? "host" : "hosts"}</span>`,
-      meta, editor: ed,
-    });
-    sdMarkRow(row, "areas", a.id);
-    box.appendChild(row);
+    svCell(tr, del, "sv-c-act");
+    sdMarkRow(tr, "areas", a.id);
+    body.appendChild(tr);
   }
+  box.appendChild(wrap);
+  svClashNote(box, items(), "area");
+}
+/* the line under an area that still has people: pick where they go, then Move and delete */
+function svAreaMoveRow(tr, a, people, hosts) {
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("sv-move")) { next.remove(); return; }
+  const others = D().areas.filter(x => x.id !== a.id);
+  const row = document.createElement("tr");
+  row.className = "sv-move";
+  const td = document.createElement("td");
+  td.colSpan = tr.children.length;
+  if (!others.length) {
+    td.innerHTML = `<span class="sv-why">${escapeHtml(a.name)} is the only area, so its ${people.length} people have nowhere to go. Add another area first.</span>`;
+  } else {
+    td.innerHTML = `<div class="sv-move-in"><span><span>Move its ${people.length} ${people.length === 1 ? "person" : "people"} to</span></span>
+      <select data-picker aria-label="Move the people to">${others.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.name)}</option>`).join("")}</select>
+      <span class="sv-why">${hosts ? `Its ${hosts} host${hosts === 1 ? "" : "s"} will have no area.` : ""}</span>
+      <span class="grow"></span>
+      <button type="button" class="btn btn-small sv-move-cancel">Cancel</button>
+      <button type="button" class="btn btn-small btn-danger sv-move-go">Move and delete ${escapeHtml(a.name)}</button></div>`;
+    td.querySelector(".sv-move-cancel").onclick = () => row.remove();
+    td.querySelector(".sv-move-go").onclick = () => {
+      const to = td.querySelector("select").value;
+      const target = D().areas.find(x => x.id === to);
+      safely(async () => {
+        await cloud.setEmployeesArea(people.map(e => e.id), to);
+        await cloud.deleteArea(a.id);
+        for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
+        renderSettings();
+        toast(`${people.length} ${people.length === 1 ? "person" : "people"} moved to ${target ? target.name : "the other area"}, and ${a.name} deleted.`, "info");
+      });
+    };
+  }
+  row.appendChild(td);
+  tr.after(row);
+  const sel = td.querySelector("select");
+  if (sel) sel.focus();
 }
 
 function openAddAreaModal() {
@@ -15364,7 +15463,7 @@ function orgPptxBoards() {
 function orgPptxScopeText() {
   const lvl = $("#oc-level");
   const show = lvl && lvl.selectedIndex >= 0 ? `Show to: ${lvl.options[lvl.selectedIndex].text}` : "Show to: as expanded on screen";
-  const hidden = ["engineers", "areas", "statuses"].filter(d => orgFilterState(d).hidden).length;
+  const hidden = ["engineers", "areas", "statuses"].filter(d => org.filters[d].length).length;
   return show + (hidden ? ` · ${hidden} filter${hidden === 1 ? "" : "s"} on` : "");
 }
 let pptxDeck = null;
@@ -20990,6 +21089,7 @@ function wireApp() {
   $("#btn-add-board").onclick = openBoardModal;
   $("#btn-add-board-settings").onclick = openBoardModal;
   wireTopbarMenus();
+  wireListFilters();
   wireLeaveTabs();
   $("#form-board").onsubmit = saveBoard;
   $("#btn-signout").onclick = () => settingsGuard(() => safely(() => cloud.signOut()));
@@ -21026,7 +21126,7 @@ function wireApp() {
   };
 
   // multi-select filter dropdowns: toggle open on button click
-  for (const ms of $$("#filters .ms, #emplist-filters .ms, #hostlist-filters .ms, #missions-filters .ms")) {
+  for (const ms of $$("#filters .ms")) {
     ms.querySelector(".ms-btn").onclick = (ev) => {
       ev.stopPropagation();
       const pop = ms.querySelector(".ms-pop");
@@ -21377,8 +21477,7 @@ function wireApp() {
     // close it themselves (addItem), submenu rows deliberately don't.
     if (!ev.target.closest("#context-menu")) hideContextMenu();
     if (!ev.target.closest("#datepicker-pop") && !ev.target.closest("#btn-date")) hideDatePicker();
-    if (!ev.target.closest("#filters .ms") && !ev.target.closest("#emplist-filters .ms")
-        && !ev.target.closest("#hostlist-filters .ms") && !ev.target.closest("#missions-filters .ms")) closeFilterPops();
+    if (!ev.target.closest("#filters .ms")) closeFilterPops();
     if (!ev.target.closest("#toolbar-more")) hideToolbarMore();
     if (!ev.target.closest(".cap-pop")) capClosePop();
   });

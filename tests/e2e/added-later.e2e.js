@@ -51,7 +51,7 @@ async function step(name, fn) {
       const trend = await p.evaluate(async (d) => (await cloud.getUtilizationRange(["b1"], d, d)).b1[d].headcount, PAST);
       await go(PAST, ORGCHART_ID_FOR_TEST);
       await p.waitForSelector("#oc-outline .oc-ol-row");
-      await p.selectOption("#oc-level", "all");
+      await p.evaluate(() => { const s = document.querySelector("#oc-level"); s.value = "all"; s.dispatchEvent(new Event("change")); });   // Show to, in the Filters drawer
       const org = await p.evaluate(() => ({
         people: [...document.querySelectorAll("#oc-outline .oc-ol-row.l-employee .oc-nm")].map((n) => n.textContent.trim()).sort(),
         root: document.querySelector("#oc-outline .oc-ol-row.l-root .oc-cnt").textContent,

@@ -239,15 +239,17 @@ const rect = (p, sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect
       await p.waitForTimeout(300);
       assert.equal((await p.textContent("#m-title")).trim(), "Org Chart");
       for (const sel of ["#m-summary", "#m-filter", "#m-more"]) assert.equal(await visible(p, sel), true, sel + " on Org Chart");
-      assert.equal(await visible(p, ".oc-filterbox"), false, "the filters wait behind Filter");
+      assert.equal(await visible(p, "#orgchart-filters"), false, "the filters wait behind Filter");
       await p.click("#m-more");
       assert.ok((await menuItems(p, "#m-more-menu")).some((x) => /Export/.test(x)), "Export in ⋯");
       await p.click("#m-more");
       await p.click("#m-filter");
-      const sheet = await rect(p, ".oc-filterbox");
+      const sheet = await rect(p, "#toolbar");
       assert.ok(Math.abs(sheet.bottom - 844) < 2, "the sheet sits on the bottom edge");
-      assert.equal((await p.textContent(".oc-filterbox .m-sheet-title")).trim(), "Filter");
-      await p.click(".oc-filterbox .m-sheet-done");
+      assert.equal((await p.textContent("#toolbar .m-sheet-title")).trim(), "Filter");
+      assert.equal(await visible(p, '#orgchart-filters .lf-sec[data-filter="engineers"]'), true, "the Filters drawer's sections are the sheet");
+      assert.equal(await visible(p, "#btn-ov-board"), false, "the board picker stays on the page, not in the sheet");
+      await p.click("#toolbar .m-sheet-done");
       assert.equal(await p.evaluate(() => document.body.classList.contains("m-filter-open")), false, "Done closes it");
       // the board's sheet: same head and foot, from the bottom
       await tapNav(p, "Board");
