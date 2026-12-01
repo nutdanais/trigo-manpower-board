@@ -66,8 +66,10 @@ async function step(name, fn) {
       }, name);
       await menu.waitFor();
     };
-    const profileOpen = () => p.waitForSelector("#modal-profile:not(.hidden) .rp-group");
-    // the fields as "label value" lines (Contract and Contact); who they are, their board and area are in the header
+    // the panel opens on its Overview tab: the facts on top (contract, time with TRIGO, mobile, longest run)
+    const profileOpen = () => p.waitForSelector("#modal-profile:not(.hidden) #profile-body .rp-pane[data-pane=overview] .rp-facts");
+    const showTab = (k) => p.click(`#profile-tab-${k}`);
+    // the fields as "label value" lines (Contract and Contact), in the Details pane; who they are, their board and area are in the header
     const facts = () => p.locator("#profile-body .rp-dl > div").allInnerTexts().then((r) => r.map((x) => x.replace(/\s+/g, " ").trim()));
     const head = () => p.locator("#modal-profile .rp-head").innerText().then((x) => x.replace(/\s+/g, " ").trim());
     const openMore = () => p.click("#btn-profile-more");
@@ -118,6 +120,12 @@ async function step(name, fn) {
       assert.equal(await p.locator("#profile-sub .lt-ar").count(), 1, "the service area");
       assert.equal(await p.locator("#btn-profile-edit").count(), 1);
       assert.equal(await p.locator("#profile-body #form-employee").count(), 0, "the form is not there until asked for");
+      // the tabs: Overview, History, Details; the Overview's facts are the ones read most
+      assert.deepEqual(await p.locator("#profile-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "hosts", "history", "details"]);
+      assert.equal(await p.locator("#profile-tab-overview").getAttribute("aria-selected"), "true");
+      const top = (await p.locator("#profile-body .rp-facts .rp-fact").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+      assert.deepEqual(top.map((x) => x.split(" ")[0]), ["Contract", "With", "Mobile", "Longest"]);
+      assert.ok(top.includes("Mobile 081-234-5678"), JSON.stringify(top));
     });
 
     await step("Edit details: the old Edit employee form, saved from the Profile, which then shows the new details", async () => {
@@ -138,9 +146,18 @@ async function step(name, fn) {
       // the form replaces the whole body, so there is no period switch to press while editing
       await p.fill("#form-employee input[name=trigoId]", "T555");
       await p.fill("#form-employee input[name=phone]", "089-000-1111");
-      assert.equal(await p.locator("#profile-body .ov-prof-bar").count(), 0, "the form is the whole body");
+      assert.equal(await p.locator("#profile-body .rp-pane[data-pane=overview]:not(.hidden)").count(), 0, "the form is the whole body");
+      assert.equal(await p.locator("#profile-tab-details").getAttribute("aria-selected"), "true", "Edit opens the Details tab");
       await p.evaluate(() => renderProfile());
       assert.equal(await p.inputValue("#form-employee input[name=phone]"), "089-000-1111", "what was typed survives the redraw");
+      // the changed fields are marked, and the footer counts them
+      assert.ok(await p.locator("#form-employee label.rp-changed:has(input[name=phone])").count() === 1, "the changed field is marked");
+      assert.match(await p.locator("#form-employee .rp-changes").innerText(), /^2 changes/);
+      // looking at the Overview mid-edit and coming back keeps what was typed
+      await showTab("overview");
+      await p.waitForSelector("#profile-body .rp-pane[data-pane=overview]:not(.hidden) .rp-facts");
+      await showTab("details");
+      assert.equal(await p.inputValue("#form-employee input[name=phone]"), "089-000-1111", "what was typed survives a look at another tab");
       await p.click('#form-employee .seg-pick button[data-v="oncall"]');
       await p.click("#form-employee .pk-btn[aria-label=Position]");
       await p.locator(".pk-pop .pk-opt", { hasText: "Senior Inspector" }).click();
@@ -254,6 +271,8 @@ async function step(name, fn) {
 
     await step("Leave record: stretches, dates, days, by type; the same count as the Leave tile", async () => {
       await p.evaluate(() => openProfile("e1", "90"));
+      await profileOpen();
+      await showTab("history");
       await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-leave .ov-prof-leave-table");
       const rows = (await p.locator(".ov-prof-leave-table tbody tr").allInnerTexts()).map((r) => r.replace(/\s+/g, " ").trim());
       const day = (iso) => p.evaluate((i) => `${fmtDow(i)} ${fmtDate(i)}`, iso);
@@ -270,6 +289,8 @@ async function step(name, fn) {
       assert.equal(tile, "6", "the Leave tile counts the same days");
       // a person with none
       await p.evaluate(() => openProfile("e2", "90"));
+      await profileOpen();
+      await showTab("history");
       await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-leave");
       await p.waitForFunction(() => document.querySelector(".ov-prof-leave .ov-muted:not(.ov-eng-foot-h .ov-muted)"));
       assert.equal((await p.locator(".ov-prof-leave > p").innerText()).trim(), "No leave in this period.");
@@ -284,6 +305,8 @@ async function step(name, fn) {
       db.seed("missions", days.map((d) => ({ id: "p" + d, board_id: "b1", plan_date: d, number: "9" + d.slice(-2), host: "Host Alpha", customer: "Cust Alpha", shift: "day", engineer_id: "eng-1" })));
       db.seed("assignments", days.map((d) => ({ employee_id: "e4", plan_date: d, mission_id: null, zone: "unpaid" })));
       await p.evaluate(() => openProfile("e4", "90"));
+      await profileOpen();
+      await showTab("history");
       await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-leave-table");
       assert.equal(await p.locator(".ov-prof-leave-table tbody tr").count(), 10);
       assert.equal((await p.locator(".ov-prof-lv-sum").innerText()).replace(/\s+/g, " "), "12 leave days");
@@ -291,6 +314,34 @@ async function step(name, fn) {
       assert.equal(await p.locator(".ov-prof-leave-table tbody tr").count(), 12);
       await p.locator(".ov-prof-leave .ov-wl-more").click();
       assert.equal(await p.locator(".ov-prof-leave-table tbody tr").count(), 10, "Show fewer");
+      await p.evaluate(() => closeModal());
+    });
+
+    await step("Hosts: where they worked as a list, by host or by mission; History: worked days over time with a range and a drill-down", async () => {
+      // three days of work at two hosts, on two missions
+      db.seed("deployment_history", [
+        { employee_id: "e1", plan_date: h.addDays(today, -20), board_id: "b1", mission_number: "TSTTH.26.0901", host: "Host Alpha", customer: "Cust Alpha" },
+        { employee_id: "e1", plan_date: h.addDays(today, -13), board_id: "b1", mission_number: "TSTTH.26.0901", host: "Host Alpha", customer: "Cust Alpha" },
+        { employee_id: "e1", plan_date: h.addDays(today, -6), board_id: "b1", mission_number: "TSTTH.26.0902", host: "Host Beta", customer: "Cust Beta" },
+      ]);
+      await p.evaluate(() => openProfile("e1", "90"));
+      await profileOpen();
+      await showTab("hosts");
+      await p.waitForSelector("#profile-body .pw-box .ov-prof-hosts tbody tr");
+      const heads = (await p.locator("#profile-body .pw-box thead th").allTextContents()).map((t) => t.replace(/[▲▼]/g, "").trim());
+      assert.deepEqual(heads, ["Host", "Area", "Days", "Missions", "First day", "Last day"]);
+      await p.click("#profile-body .pw-box [data-by=mission]");
+      await p.waitForSelector("#profile-body .pw-box .pw-missions tbody tr");
+      assert.deepEqual((await p.locator("#profile-body .pw-box thead th").allTextContents()).map((t) => t.replace(/[▲▼]/g, "").trim()), ["Mission", "Host", "Customer", "Days", "First day", "Last day"]);
+      await p.click("#profile-body .pw-box [data-by=host]");
+      await showTab("history");
+      await p.waitForSelector("#profile-body .pw-hist .md-hbar");
+      assert.deepEqual((await p.locator("#profile-body .pw-hist [data-r]").allInnerTexts()).map((t) => t.trim()), ["6W", "3M", "6M", "1Y", "All"]);
+      await p.locator("#profile-body .pw-hist .md-hbar:not(.none)").first().click();
+      await p.waitForSelector("#profile-body .pw-hist .pw-days tr");
+      await p.locator("#profile-body .pw-hist [data-r=all]").click();
+      await p.locator("#profile-body .pw-hist .md-hm-row").first().click();
+      assert.ok(await p.locator("#profile-body .pw-hist .pw-days tr").count() >= 1, "the month's days");
       await p.evaluate(() => closeModal());
     });
 
@@ -344,10 +395,13 @@ async function step(name, fn) {
       const v = await env.openAs(db, h.USERS.v);
       await v.page.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
       await v.page.evaluate(() => openEmployeeModal("e1"));
+      await v.page.waitForSelector("#modal-profile:not(.hidden) #profile-body .rp-facts");
+      await v.page.click("#profile-tab-history");
       await v.page.waitForSelector("#modal-profile:not(.hidden) .ov-prof-leave");
       assert.equal(await v.page.locator("#btn-profile-edit, #btn-profile-move, #btn-profile-more, #btn-profile-active, .ov-prof-note-form, #form-employee").count(), 0);
       assert.equal(await v.page.locator("#profile-acts:not(.hidden)").count(), 0, "no action row at all for a viewer");
-      assert.equal(await v.page.locator("#profile-body .rp-dl > div").count() >= 6, true);
+      await v.page.click("#profile-tab-details");
+      assert.equal(await v.page.locator("#profile-body .rp-pane[data-pane=details]:not(.hidden) .rp-dl > div").count() >= 6, true, "a viewer's Details tab lists every field, read only");
       assert.deepEqual(v.errors, []);
     });
 

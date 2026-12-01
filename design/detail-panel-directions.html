@@ -1,0 +1,1068 @@
+<title>Detail Panel Directions</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a review page. Findings first, then three directions; each direction shows Manpower, Missions and Host
+   side by side as real-width panels, with a Read / Edit switch. Tokens are the app's own (styles.css), light only. */
+:root {
+  --bg:#eef1f4; --panel:#fff; --border:#d8dde4; --line-soft:#e8ecf1; --text:#1f2937; --muted:#6b7280; --faint:#9aa3ae;
+  --primary:#003a66; --primary-dark:#002a4a; --primary-text:#003a66; --bg-soft:#eef1f5; --hover-tint:#eef3fb;
+  --brand-green:#a8c855;
+  --ok-surface:#f7faef; --ok-line:#cfdcae; --ok-text:#4d6810; --ok-dot:#7fa32a;
+  --warn-surface:#fdf8ef; --warn-line:#e0c9a4; --warn-text:#8a4f10; --warn-dot:#d98a00;
+  --danger-surface:#fef2f2; --danger-line:#e6c2be; --danger-text:#a3271f; --danger-dot:#d33a30;
+  --c-worked:#2a78d6; --c-worked-soft:#d6e6fa; --c-leave:#eda100; --c-standby:#e34948; --c-hol:#7c6fd0; --c-off:#e5e8ec;
+  --c-oncall:#eb6834;
+  --area-amata:#5b8fd9; --area-ftm:#4a9fe0; --area-lcb:#c8264f;
+  --r-sm:4px; --r:7px; --r-box:8px; --ctl-h:32px;
+  --font:"Geist","Noto Sans Thai",Arial,sans-serif;
+  color-scheme: light;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 var(--font); }
+.page { max-width:1440px; margin:0 auto; padding-block:28px 80px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size:26px; letter-spacing:-.3px; margin:0 0 6px; text-wrap:balance; }
+h2 { font-size:19px; margin:0 0 4px; letter-spacing:-.2px; text-wrap:balance; }
+h3 { font-size:15px; margin:0 0 6px; }
+.lead { color:var(--muted); margin:0 0 20px; max-width:70ch; }
+.num { font-variant-numeric:tabular-nums; }
+
+/* findings */
+.findings { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; margin:18px 0 34px; }
+.find { background:var(--panel); border:1px solid var(--border); border-radius:var(--r-box); padding:14px 16px; min-width:0; }
+.find h3 { display:flex; gap:8px; align-items:center; }
+.find ul { margin:6px 0 0; padding-left:18px; color:#374151; font-size:13px; }
+.find li { margin:4px 0; }
+.find .also { margin-top:10px; font-size:12px; color:var(--muted); }
+@media (max-width:980px) { .findings { grid-template-columns:1fr; } }
+
+/* direction switcher */
+.dir-nav { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--bg); padding:10px 0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; border-bottom:1px solid var(--border); margin-bottom:18px; }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:21; background:var(--bg); }
+.seg { display:inline-flex; background:var(--panel); border:1px solid var(--border); border-radius:var(--r); padding:2px; gap:2px; }
+.seg button { font:inherit; font-size:13px; font-weight:600; border:0; background:transparent; color:var(--muted); height:28px; padding:0 12px; border-radius:5px; cursor:pointer; transition:background .15s, color .15s; }
+.seg button:hover { background:var(--hover-tint); color:var(--text); }
+.seg button[aria-pressed="true"] { background:var(--primary); color:#fff; }
+.seg button:focus-visible, .btn:focus-visible, .tab:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.dir-nav .spacer { flex:1; }
+.dir-nav .hint { font-size:12px; color:var(--muted); }
+
+.dir-intro { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:20px; margin-bottom:16px; align-items:start; }
+.dir-intro p { margin:4px 0 0; color:#374151; max-width:70ch; }
+.pc { background:var(--panel); border:1px solid var(--border); border-radius:var(--r-box); padding:10px 14px; font-size:13px; }
+.pc b { display:block; font-size:11px; letter-spacing:.4px; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+.pc ul { margin:0 0 6px; padding-left:16px; } .pc li { margin:2px 0; }
+@media (max-width:900px) { .dir-intro { grid-template-columns:1fr; } }
+
+.panels-scroll { overflow-x:auto; padding-bottom:8px; }
+.panels { display:grid; grid-template-columns:repeat(3, 440px); gap:18px; width:max-content; margin:0 auto; }
+.pcol > .cap { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.4px; text-transform:uppercase; margin:0 0 6px 2px; display:flex; justify-content:space-between; }
+.pcol > .cap span { text-transform:none; letter-spacing:0; font-weight:500; }
+
+/* ---------- the panel shell (matches the app's side panel) ---------- */
+.sp { background:var(--panel); border-radius:12px; box-shadow:0 12px 40px rgba(0,30,60,.14); border:1px solid var(--border); overflow:hidden; display:flex; flex-direction:column; height:860px; position:relative; }
+.sp-head { padding:14px 18px 12px; border-bottom:1px solid var(--line-soft); }
+.sp-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sp-title h4 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.2px; }
+.sp-sub { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:4px; font-size:12px; color:var(--muted); }
+.sp-acts { display:flex; gap:6px; margin-top:10px; }
+.sp-body { flex:1; overflow-y:auto; padding:14px 18px 22px; display:flex; flex-direction:column; gap:16px; scrollbar-width:thin; }
+.sp-x { position:absolute; right:14px; top:14px; color:var(--muted); font-size:18px; line-height:1; }
+.sp-foot { border-top:1px solid var(--border); padding:10px 18px; display:flex; gap:8px; align-items:center; background:#fbfcfd; }
+.sp-foot .grow { flex:1; font-size:12px; color:var(--muted); }
+
+.btn { font:inherit; font-size:13px; font-weight:600; height:30px; padding:0 11px; border-radius:var(--r); border:1px solid var(--border); background:var(--panel); color:var(--text); display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:background .15s, transform .1s; white-space:nowrap; }
+.btn:hover { background:var(--hover-tint); } .btn:active { transform:translateY(1px); }
+.btn.pri { background:var(--primary); color:#fff; border-color:var(--primary); } .btn.pri:hover { background:var(--primary-dark); }
+.btn.out { border-color:var(--primary-text); color:var(--primary-text); }
+.btn.sm { height:26px; font-size:12px; padding:0 9px; }
+.btn.ghost { border-color:transparent; background:transparent; color:var(--primary-text); }
+.ic { width:14px; height:14px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+.pill { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; border:1px solid; white-space:nowrap; }
+.pill::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.pill.ok { background:var(--ok-surface); border-color:var(--ok-line); color:var(--ok-text); }
+.pill.warn { background:var(--warn-surface); border-color:var(--warn-line); color:var(--warn-text); }
+.pill.bad { background:var(--danger-surface); border-color:var(--danger-line); color:var(--danger-text); }
+.pill.off { background:#f3f4f6; border-color:#d1d5db; color:#4b5563; }
+.pill.plain::before { display:none; }
+.chip-board { font-size:11px; padding:0 6px; border:1px solid var(--border); border-radius:var(--r-sm); color:#374151; background:#fff; }
+.area { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:#374151; }
+.area::before { content:""; width:8px; height:8px; border-radius:2px; background:var(--a, #999); }
+
+.sec-t { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+.sec-t .r { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:500; }
+.sec-t a, .lnk { color:var(--primary-text); text-decoration:none; font-weight:600; cursor:pointer; }
+.muted { color:var(--muted); } .small { font-size:12px; } .tiny { font-size:11px; }
+.up { color:var(--danger-text); } .down { color:var(--ok-text); }
+.dn-good { color:var(--ok-text); } .up-bad { color:var(--danger-text); }
+
+.alert { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--danger-line); background:var(--danger-surface); color:var(--danger-text); border-radius:var(--r-box); padding:9px 12px; font-size:12.5px; }
+.alert.warn { border-color:var(--warn-line); background:var(--warn-surface); color:var(--warn-text); }
+.alert b { font-weight:700; } .alert .act { margin-left:auto; flex:none; }
+.alert .ic { margin-top:2px; }
+
+/* key/value facts */
+.facts { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 16px; }
+.fact { min-width:0; } .fact .k { font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:5px; } .fact .v { font-weight:600; font-size:13.5px; overflow-wrap:anywhere; }
+.fact .v small { font-weight:400; color:var(--muted); font-size:12px; }
+.iconrow { display:flex; flex-direction:column; gap:7px; }
+.iconrow > div { display:grid; grid-template-columns:18px 92px minmax(0,1fr); gap:6px; align-items:baseline; font-size:13px; }
+.iconrow .ic { color:var(--faint); transform:translateY(2px); }
+.iconrow .k { color:var(--muted); font-size:12px; }
+.iconrow .v { font-weight:600; min-width:0; overflow-wrap:anywhere; }
+.iconrow .v small { font-weight:400; color:var(--muted); }
+
+.box { border:1px solid var(--line-soft); border-radius:var(--r-box); padding:12px; background:#fff; }
+.box.soft { background:#f8fafc; }
+
+/* stacked bar */
+.stack { display:flex; height:14px; border-radius:4px; overflow:hidden; background:var(--c-off); gap:2px; }
+.stack > i { display:block; height:100%; }
+.legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:#374151; margin-top:8px; }
+.legend span { display:inline-flex; align-items:center; gap:5px; }
+.legend span::before { content:""; width:9px; height:9px; border-radius:2px; background:var(--c); }
+.legend b { font-variant-numeric:tabular-nums; }
+
+/* small stat row */
+.stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+.stat { background:var(--bg-soft); border-radius:var(--r); padding:8px 10px; }
+.stat .k { font-size:11px; color:var(--muted); } .stat .v { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+.stat .d { font-size:11px; color:var(--muted); }
+
+/* day strip */
+.days { display:grid; grid-template-columns:repeat(30, minmax(0,1fr)); gap:2px; }
+.days i { aspect-ratio:1/1.6; border-radius:2px; background:var(--c-off); display:block; }
+.days i.w { background:var(--c-worked); } .days i.s { background:var(--c-standby); } .days i.l { background:var(--c-leave); }
+.days i.h { background:var(--c-hol); opacity:.55; } .days i.we { background:transparent; border:1px dashed #d4d9e0; }
+.days-ax { display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:3px; }
+
+/* horizontal bar list */
+.hbars { display:flex; flex-direction:column; gap:7px; }
+.hb { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 44px; gap:8px; align-items:center; font-size:12.5px; }
+.hb .n { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hb .n small { display:block; font-weight:400; color:var(--muted); font-size:11px; }
+.hb .t { height:10px; background:var(--bg-soft); border-radius:3px; overflow:hidden; position:relative; }
+.hb .t i { position:absolute; inset:0 auto 0 0; background:var(--c-worked); border-radius:3px; }
+.hb .t i.exp { background:var(--ok-dot); }
+.hb .t .mark { position:absolute; top:-3px; bottom:-3px; width:0; border-left:1.5px dashed #6b7280; }
+.hb .c { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+
+/* name chips grouped */
+.grp { display:flex; flex-direction:column; gap:10px; }
+.grp-h { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; }
+.grp-h .sw { width:10px; height:10px; border-radius:3px; }
+.grp-h .ct { color:var(--muted); font-weight:500; }
+.names { display:flex; flex-wrap:wrap; gap:4px; }
+.nm { font-size:12px; padding:2px 7px; border-radius:5px; background:var(--bg-soft); border:1px solid transparent; white-space:nowrap; }
+.nm b { font-weight:500; color:var(--muted); font-size:10.5px; margin-left:4px; font-variant-numeric:tabular-nums; }
+.nm.reg { background:#eef5e2; } .nm.mid { background:#e7f0fb; } .nm.new { background:#fff4e0; }
+
+/* avatars */
+.avs { display:grid; grid-template-columns:repeat(11, minmax(0,1fr)); gap:4px; }
+.av { aspect-ratio:1; border-radius:8px; display:grid; place-items:center; font-size:11px; font-weight:700; color:#fff; }
+.av.reg { background:#6f9426; } .av.mid { background:#3f7fd0; } .av.new { background:#d08a12; }
+
+/* table */
+.tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+.tbl th { text-align:left; font-size:11px; color:var(--muted); font-weight:600; padding:6px 6px; border-bottom:1px solid var(--border); }
+.tbl td { padding:7px 6px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+.tbl td.r, .tbl th.r { text-align:right; font-variant-numeric:tabular-nums; }
+.tbl .sub { display:block; color:var(--muted); font-size:11px; }
+
+/* gauge */
+.gauge { display:flex; align-items:center; gap:12px; }
+.ring { --p:70; --c:var(--c-worked); width:78px; height:78px; border-radius:50%; flex:none; background:conic-gradient(var(--c) calc(var(--p)*1%), var(--c-off) 0); display:grid; place-items:center; }
+.ring::after { content:""; width:58px; height:58px; border-radius:50%; background:#fff; grid-area:1/1; }
+.ring span { grid-area:1/1; z-index:1; font-weight:700; font-size:16px; font-variant-numeric:tabular-nums; text-align:center; line-height:1.05; }
+.ring span small { display:block; font-size:10px; font-weight:500; color:var(--muted); }
+
+/* sub-tabs (B) */
+.tabs { display:flex; gap:2px; border-bottom:1px solid var(--border); margin:0 -18px; padding:0 18px; }
+.tab { font:inherit; font-size:13px; font-weight:600; color:var(--muted); background:none; border:0; padding:8px 10px; border-bottom:2px solid transparent; margin-bottom:-1px; cursor:pointer; }
+.tab[aria-selected="true"] { color:var(--primary-text); border-bottom-color:var(--primary); }
+.tab .ct { font-size:11px; background:var(--bg-soft); border-radius:8px; padding:0 6px; margin-left:4px; color:var(--muted); }
+
+/* month calendar (B) */
+.cal { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; }
+.cal .dh { font-size:10.5px; color:var(--muted); text-align:center; }
+.cal .d { aspect-ratio:1.25; border-radius:5px; font-size:11px; display:flex; flex-direction:column; justify-content:space-between; padding:3px 4px; background:var(--bg-soft); color:#374151; font-variant-numeric:tabular-nums; }
+.cal .d.w { background:var(--c-worked); color:#fff; } .cal .d.s { background:#fbe3e3; color:var(--danger-text); box-shadow:inset 0 0 0 1.5px var(--c-standby); }
+.cal .d.h { background:#ece9fa; color:#4a3aa7; } .cal .d.we { background:transparent; color:var(--faint); border:1px dashed #dde2e8; }
+.cal .d.x { visibility:hidden; } .cal .d.today { outline:2px solid var(--primary); outline-offset:1px; }
+.cal .d em { font-style:normal; font-size:9px; opacity:.85; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+/* year heatmap (C) */
+.yh { display:grid; grid-auto-flow:column; grid-template-rows:repeat(5, 9px); gap:2px; }
+.yh i { width:100%; min-width:5px; border-radius:2px; background:var(--c-off); display:block; }
+.yh i.n { background:repeating-linear-gradient(45deg, #f1f3f6 0 2px, #e4e8ed 2px 4px); }
+.yh i.w { background:var(--c-worked); } .yh i.s { background:var(--c-standby); opacity:.85; } .yh i.l { background:var(--c-leave); }
+.yh-ax { display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); font-size:10px; color:var(--muted); margin-top:4px; }
+
+/* swimlane timeline (C) */
+.lane { display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px; align-items:center; font-size:12px; margin:4px 0; }
+.lane .tr { position:relative; height:16px; background:repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #e8ecf1 calc(25% - 1px) 25%); border-radius:3px; }
+.lane .tr i { position:absolute; top:2px; bottom:2px; border-radius:3px; background:var(--c-worked); }
+.lane .tr i.exp { background:var(--ok-dot); }
+.lane-ax { display:grid; grid-template-columns:96px repeat(4, minmax(0,1fr)); gap:0 8px; font-size:10.5px; color:var(--muted); }
+
+/* matrix (C, host) */
+.mx { display:grid; gap:3px; font-size:11.5px; align-items:center; }
+.mx .c { height:18px; border-radius:3px; background:var(--bg-soft); display:grid; place-items:center; font-size:10px; color:#fff; font-weight:600; }
+.mx .c.on { background:var(--ok-dot); } .mx .c.on1 { background:#9fc25a; }
+.mx .c.we { background:transparent; border:1px dashed #dde2e8; }
+.mx .h { font-size:10px; color:var(--muted); text-align:center; }
+.mx .p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* story headline (C) */
+.story { font-size:15px; line-height:1.5; color:#1f2937; text-wrap:pretty; }
+.story b { font-weight:700; } .story .hl { background:linear-gradient(transparent 60%, #d6e6fa 60%); }
+.story .hl-r { background:linear-gradient(transparent 60%, #fbdcdc 60%); }
+
+/* bench meter */
+.bench { display:flex; gap:4px; }
+.bench i { flex:1; height:26px; border-radius:5px; background:var(--bg-soft); border:1.5px dashed #c9d0d8; display:grid; place-items:center; font-style:normal; font-size:10.5px; color:var(--muted); }
+.bench i.on { background:var(--ok-dot); border:0; color:#fff; font-weight:700; }
+.bench i.busy { background:#fff; border:2px solid var(--ok-dot); color:var(--ok-text); font-weight:700; }
+
+.mappin { height:86px; border-radius:var(--r-box); background:
+  linear-gradient(0deg, rgba(255,255,255,.0), rgba(255,255,255,0)),
+  repeating-linear-gradient(0deg, transparent 0 22px, #e3e9ef 22px 23px),
+  repeating-linear-gradient(90deg, transparent 0 30px, #e3e9ef 30px 31px), #f3f6f9;
+  position:relative; border:1px solid var(--line-soft); overflow:hidden; }
+.mappin::before { content:""; position:absolute; left:-10%; top:55%; width:130%; height:9px; background:#fff; transform:rotate(-8deg); box-shadow:0 0 0 1px #dbe2ea; }
+.mappin::after { content:""; position:absolute; left:50%; top:38%; width:16px; height:16px; background:var(--danger-dot); border-radius:50% 50% 50% 0; transform:translate(-50%,-50%) rotate(-45deg); box-shadow:0 2px 6px rgba(0,0,0,.25); }
+.mappin span { position:absolute; left:10px; bottom:8px; font-size:11px; background:#fff; padding:2px 6px; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.12); font-weight:600; color:#374151; }
+
+.empty-add { display:flex; flex-wrap:wrap; gap:6px; }
+.empty-add a { font-size:12px; border:1px dashed #c3ccd6; border-radius:6px; padding:3px 9px; color:var(--primary-text); font-weight:600; cursor:pointer; }
+.empty-add a:hover { background:var(--hover-tint); }
+
+/* ---------- edit mode ---------- */
+.fld { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.fld > span { font-size:12px; font-weight:600; color:#374151; display:flex; gap:6px; align-items:baseline; }
+.fld > span .opt { font-weight:400; color:var(--faint); font-size:11px; }
+.fld > span .req { color:var(--danger-text); }
+.inp { font:inherit; font-size:13px; height:var(--ctl-h); border:1px solid var(--border); border-radius:var(--r); padding:0 10px; background:#fff; color:var(--text); width:100%; display:flex; align-items:center; gap:6px; }
+.inp.ta { height:auto; min-height:52px; padding:7px 10px; align-items:flex-start; }
+.inp.ph { color:var(--faint); }
+.inp.focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(0,58,102,.12); }
+.inp.changed { border-color:#7fa32a; background:#fbfdf6; }
+.inp.err { border-color:var(--danger-dot); background:#fffafa; }
+.help { font-size:11.5px; color:var(--muted); } .help.err { color:var(--danger-text); } .help.ok { color:var(--ok-text); }
+.was { font-size:11px; color:var(--muted); } .was s { color:var(--faint); }
+.fgrid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+.fgrid .full { grid-column:1 / -1; }
+.fcard { border:1px solid var(--line-soft); border-radius:var(--r-box); padding:12px; display:flex; flex-direction:column; gap:12px; }
+.fcard > h5 { margin:0; font-size:12.5px; display:flex; align-items:center; gap:8px; }
+.fcard > h5 .n { width:18px; height:18px; border-radius:50%; background:var(--primary); color:#fff; font-size:10.5px; display:grid; place-items:center; }
+.fcard > h5 .r { margin-left:auto; font-weight:500; color:var(--muted); font-size:11.5px; }
+.fcard.done > h5 .n { background:var(--ok-dot); }
+.fcard.collapsed { padding:10px 12px; }
+.segf { display:flex; background:var(--bg-soft); border-radius:var(--r); padding:2px; gap:2px; }
+.segf b { flex:1; text-align:center; font-size:12.5px; font-weight:600; padding:5px 6px; border-radius:5px; color:var(--muted); }
+.segf b.on { background:#fff; color:var(--primary-text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.tchips { display:flex; flex-wrap:wrap; gap:5px; }
+.tchips b { font-size:12px; font-weight:500; padding:3px 9px; border-radius:999px; border:1px solid var(--border); color:#374151; }
+.tchips b.on { background:var(--primary); border-color:var(--primary); color:#fff; }
+.tchips b.add { border-style:dashed; color:var(--primary-text); }
+.suggest { display:flex; align-items:center; gap:8px; font-size:12px; background:var(--ok-surface); border:1px solid var(--ok-line); color:var(--ok-text); border-radius:6px; padding:6px 9px; }
+.suggest code { font-family:inherit; font-weight:700; color:var(--text); }
+.hostcard { display:flex; gap:10px; align-items:center; border:1px solid var(--line-soft); background:#f8fafc; border-radius:var(--r); padding:8px 10px; font-size:12px; }
+.hostcard .bn { width:30px; height:30px; border-radius:7px; background:var(--primary); color:#fff; display:grid; place-items:center; font-weight:700; font-size:11px; flex:none; }
+.edit-pen { margin-left:auto; color:var(--primary-text); font-size:11.5px; font-weight:600; display:inline-flex; gap:4px; align-items:center; text-transform:none; letter-spacing:0; }
+.inl { border-radius:6px; padding:2px 6px; margin:-2px -6px; box-shadow:inset 0 0 0 1px #c8d3df; background:#fff; }
+.inl.focus { box-shadow:inset 0 0 0 1.5px var(--primary), 0 0 0 3px rgba(0,58,102,.12); }
+.inl.changed { box-shadow:inset 0 0 0 1.5px #7fa32a; background:#fbfdf6; }
+.editing-band { margin:-14px -18px 0; padding:7px 18px; background:#fff8e6; border-bottom:1px solid var(--warn-line); color:var(--warn-text); font-size:12px; display:flex; align-items:center; gap:8px; }
+.preview { border:1px dashed #b7c3d0; border-radius:var(--r-box); padding:10px; background:repeating-linear-gradient(45deg, #fafbfc 0 6px, #f4f6f8 6px 12px); }
+.preview .lbl { font-size:10.5px; font-weight:700; color:var(--muted); letter-spacing:.4px; text-transform:uppercase; margin-bottom:6px; display:flex; gap:6px; }
+.bcard { background:#fff; border:1px solid var(--border); border-radius:7px; padding:8px 10px; box-shadow:0 1px 2px rgba(0,0,0,.05); font-size:12px; }
+.bcard .t { font-weight:700; font-size:13px; display:flex; gap:6px; align-items:center; }
+.bcard .row { display:flex; gap:10px; color:var(--muted); margin-top:3px; flex-wrap:wrap; }
+.diff { display:flex; flex-direction:column; gap:4px; font-size:12px; }
+.diff div { display:grid; grid-template-columns:84px minmax(0,1fr); gap:6px; }
+.diff s { color:var(--faint); } .diff ins { text-decoration:none; color:var(--ok-text); font-weight:600; }
+
+.rec { margin-top:40px; background:var(--panel); border:1px solid var(--border); border-radius:var(--r-box); padding:16px 18px; }
+.rec table { width:100%; border-collapse:collapse; font-size:13px; }
+.rec th, .rec td { text-align:left; padding:8px; border-top:1px solid var(--line-soft); vertical-align:top; }
+.rec th { font-size:12px; color:var(--muted); border-top:0; }
+.rec .wrap { overflow-x:auto; }
+.note { font-size:12px; color:var(--muted); margin-top:10px; max-width:90ch; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3zM12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A17 17 0 013 5a2 2 0 012-2z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7 7-12a7 7 0 10-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/></symbol>
+</svg>
+
+<div class="page">
+  <h1>Detail panels: three directions</h1>
+  <p class="lead">A review of the side panel that opens from the Manpower, Missions and Host tabs, in read mode and in edit mode, with three directions for how it could show more at a glance. Every mockup uses the records from your screenshots: Kidsada (T462), mission 01_LCBTH.26.0014_CO and host Amphinol FCI. Day-by-day patterns that the screenshots don't show are illustrative.</p>
+
+  <h2>What gets in the way today</h2>
+  <div class="findings">
+    <div class="find">
+      <h3>Manpower</h3>
+      <ul>
+        <li>Seven tiles with the same weight, so the main answer (worked 14 of 20) doesn't stand out from Nights 0 and Weekend 0.</li>
+        <li>"Worked : Leave 14 : 0, 0.0%" needs reading twice; the ratio repeats what the Worked and Leave tiles already say.</li>
+        <li>The 12-month chart is mostly empty because the person joined in July, and the 4 bars sit far to the right.</li>
+        <li>Nothing shows <em>which</em> days were standby. The day pattern is the thing a planner wants to see.</li>
+        <li>Contract and contact take the top of the panel, but they are the least-changing facts.</li>
+      </ul>
+    </div>
+    <div class="find">
+      <h3>Missions</h3>
+      <ul>
+        <li>The Notes group is three empty dashes (PPE, Remark, Highlight) that take a full block.</li>
+        <li>33 crew names as a wall of chips: you can't see who is regular on this mission and who is new.</li>
+        <li>The crew-per-day bars have no scale or average line, and "most 54" is only a caption.</li>
+        <li>"People who have worked on it" repeats the same names as the crew list, with a 27d tag on each.</li>
+        <li>First day, latest day and last edited sit at the bottom in a table, away from the crew trend they explain.</li>
+      </ul>
+    </div>
+    <div class="find">
+      <h3>Host</h3>
+      <ul>
+        <li>The alert ("2 of the 2 experienced people are still on the roster, at risk at 2 or fewer") is hard to parse.</li>
+        <li>The four tiles are numbers only. Showing how deep the bench is would answer "can we staff this site?" faster.</li>
+        <li>The people table is good, but the days column has no bar, so 5 vs 1 day reads the same.</li>
+        <li>The empty missions box gives no history: when was the site last staffed, and for which mission?</li>
+      </ul>
+    </div>
+  </div>
+  <div class="find" style="margin:-20px 0 34px">
+    <h3>Edit mode, all three</h3>
+    <ul>
+      <li>Edit swaps the whole panel for a long form, so you lose the context (crew, history) while you edit.</li>
+      <li>Fields are plain inputs: contract type, shift and area are dropdowns, though there are only 2 to 10 choices.</li>
+      <li>Nothing shows what you changed before you press Save, and validation (the wrong mission number) only appears as a note under the field.</li>
+    </ul>
+  </div>
+
+  <div class="dir-nav" role="toolbar" aria-label="Choose direction and mode">
+    <div class="seg" id="dir-seg">
+      <button type="button" data-dir="r" aria-pressed="true">B refined · chosen</button>
+      <button type="button" data-dir="a" aria-pressed="false">A · Clean sheet</button>
+      <button type="button" data-dir="b" aria-pressed="false">B · Overview tabs</button>
+      <button type="button" data-dir="c" aria-pressed="false">C · Story and timeline</button>
+    </div>
+    <div class="seg" id="mode-seg">
+      <button type="button" data-mode="read" aria-pressed="true">Read</button>
+      <button type="button" data-mode="edit" aria-pressed="false">Edit</button>
+    </div>
+    <span class="spacer"></span>
+    <span class="hint">Panels are shown at the app's real width (440px). Scroll inside each one.</span>
+  </div>
+
+  <section id="dir"></section>
+
+  <div class="rec">
+    <h2>How they compare</h2>
+    <div class="wrap">
+    <table>
+      <thead><tr><th></th><th>A · Clean sheet</th><th>B · Overview tabs</th><th>C · Story and timeline</th></tr></thead>
+      <tbody>
+        <tr><th>Idea</th><td>Keep one scrolling panel. Replace tiles with one stacked bar, a day strip and bar lists. Empty fields collapse.</td><td>Split the panel into Overview, History and Details tabs. The Overview tab fits on one screen without scrolling.</td><td>Open with a one-sentence summary, then timelines: a year of days, hosts over time, people by day.</td></tr>
+        <tr><th>Best at</th><td>Fast to read, closest to today, smallest change to build.</td><td>The most visual (calendar, ring, crew grid), and edit becomes a tab, so the overview stays one click away.</td><td>Patterns over time: gaps, streaks, who came when. Edit shows a live preview and a review of changes.</td></tr>
+        <tr><th>Edit mode</th><td>Edit in place: the fields turn into inputs where they are, changed ones turn green with the old value.</td><td>A Details tab with grouped cards, segmented controls, PPE as chips, a host preview and an inline number fix.</td><td>Step cards with a live board-card preview on top, and a list of changes to check before Save.</td></tr>
+        <tr><th>Build effort</th><td>Small. Mostly a new layout for the data the panel already loads.</td><td>Medium. New tab state, and the forms are rebuilt as cards.</td><td>Larger. New timeline charts and a preview that renders the board card.</td></tr>
+        <tr><th>Phone</th><td>Works as is: one column.</td><td>Works well: tabs are a common phone pattern.</td><td>The year heatmap and matrix need a sideways scroll on a phone.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note"><b>My recommendation:</b> A for the read view, with B's edit tab ideas (segmented controls, PPE chips, host preview, inline number fix, and the green changed-field marks). That gives most of the gain for the least build. Directions can be mixed: tell me which parts you like from each.</p>
+  </div>
+</div>
+
+<script>
+/* ---------------- data from the screenshots ---------------- */
+const CREW = ["กฤษณพงศ์ ไชยมูละ","เกียรติสุดา อ่างงาม","ขนิษฐา วรธินา","จรยุทธ เกื้อกูล","จิรัญญา กศพันธ์","ฉลาด มั่นคง","ฐิติมา หวังแยงกลาง","ณัฐฉัตย์ ผ่องแผ้ว","ณัฐรัฐิกาญจน์ มะลิหวล","ดวงใจ ขจรวิชัย","ธนกร สาลีคงชัย","ธิษัมภรณ์ คำผุย","ธิดา เลิศวานิชย์กุล","ธีระศักดิ์ ดวงจิตร","นพดล ปิยะ","นพรัตน์ ชมภูนุช","นันท์วุฒิ อิ่มกมล","นาตยา คล้ายคลี่","นิตยา ชุมพร","บุษบา มาตรวิจิตร","ประกายฟ้า มาพะเนา","พรพรรณ เพ็ชรรินทร์","ไพลิน เบาคำ","ภัทรดนัย ศรีชัยยา","ภานุพงศ์ ทองอยู่","มีศักดิ์ สุขเพิ่ม","เล็ก ดวงดีจรัส","วาสนา ภูโต","วีระพล จบศรี","วีระศักดิ์ บุญอาจ","วาสนา ทองพาทำ","วิชัย คงวงศ์","ศิริพร มีอัชฌาศัย"];
+// days on this mission for each of the 33 (illustrative split: 14 regulars, 13 some, 6 new)
+const CREW_DAYS = CREW.map((_, i) => i < 14 ? 27 - (i % 3) : i < 27 ? 19 - (i % 8) * 2 : 4 - (i % 3));
+const grpOf = d => d >= 20 ? "reg" : d >= 5 ? "mid" : "new";
+// Kidsada's 20 working days, 2 Nov to 1 Dec (W worked, S standby); 23-24 Nov shown as holidays
+const SEQ = "WWWWWSWWSWWSWSWWSSWW".split("");
+// crew per working day, 30 days to 1 Dec (24 with crew)
+const CPD = [0,0,0,0,52,51,52,54,0,50,50,50,50,0,51,51,51,51,51,47,47,47,47,47,47,47,47,46,46,33];
+
+/* calendar days 2 Nov -> 1 Dec with status */
+function periodDays() {
+  const out = []; let k = 0;
+  for (let t = Date.UTC(2026,10,2); t <= Date.UTC(2026,11,1); t += 864e5) {
+    const d = new Date(t), dow = d.getUTCDay(), date = d.getUTCDate(), mon = d.getUTCMonth();
+    let s;
+    if (dow === 0 || dow === 6) s = "we";
+    else if (mon === 10 && (date === 23 || date === 24)) s = "h";
+    else s = SEQ[k++] === "W" ? "w" : "s";
+    out.push({ date, mon, dow, s });
+  }
+  return out;
+}
+const PD = periodDays();
+
+const ic = (n, cls = "") => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+const sh = s => `<span class="muted">${s}</span>`;
+
+/* ---------- shared pieces ---------- */
+function head({ title, pill, sub, acts }) {
+  return `<div class="sp-head"><span class="sp-x" aria-hidden="true">×</span>
+    <div class="sp-title"><h4>${title}</h4>${pill}</div>
+    <div class="sp-sub">${sub}</div>
+    <div class="sp-acts">${acts}</div></div>`;
+}
+const actsRead = (second) => `<button class="btn out sm">${ic("edit")}Edit</button><button class="btn sm">${ic("move")}${second}</button><button class="btn sm">${ic("more")}More</button>`;
+const empHead = (acts) => head({ title: "กฤษฎา สวนมะพลับ", pill: `<span class="pill ok">Active</span>`, sub: `T462 · Kidsada Suanmaplub <span class="chip-board">Non-Rayong</span><span class="area" style="--a:var(--area-amata)">AMATA</span>`, acts: acts ?? actsRead("Move to board") });
+const misHead = (acts) => head({ title: "01_LCBTH.26.0014_CO", pill: `<span class="pill ok">On board</span><span class="pill bad">Wrong number</span>`, sub: `FTM at CO <span class="chip-board">LCB Port</span><span class="area" style="--a:var(--area-ftm)">FTM</span>`, acts: acts ?? actsRead("Move or copy…") });
+const hostHead = (acts) => head({ title: "Amphinol FCI", pill: `<span class="pill ok">Active</span>`, sub: `Host <span class="chip-board">Non-Rayong</span>`, acts: acts ?? `<button class="btn out sm">${ic("edit")}Edit</button><button class="btn sm">${ic("pin")}Open map</button><button class="btn sm">${ic("more")}More</button>` });
+const editActs = `<button class="btn sm" disabled style="opacity:.5">${ic("edit")}Editing</button>`;
+
+function periodSeg() {
+  return `<div class="seg" style="font-size:12px"><button aria-pressed="true" style="height:24px;font-size:11.5px">30D</button><button aria-pressed="false" style="height:24px;font-size:11.5px">90D</button><button aria-pressed="false" style="height:24px;font-size:11.5px">YTD</button></div>`;
+}
+function dayStrip() {
+  return `<div class="days">${PD.map(d => `<i class="${d.s}" title="${d.date} ${d.mon===10?"Nov":"Dec"}"></i>`).join("")}</div>
+  <div class="days-ax"><span>2 Nov</span><span>16 Nov</span><span>1 Dec</span></div>`;
+}
+function workStack() {
+  return `<div class="stack"><i style="flex:14;background:var(--c-worked)"></i><i style="flex:6;background:var(--c-standby)"></i></div>
+  <div class="legend"><span style="--c:var(--c-worked)">Worked <b>14</b> <small class="dn-good">▲1</small></span><span style="--c:var(--c-standby)">Standby <b>6</b> <small class="up-bad">▲2</small></span><span style="--c:var(--c-leave)">Leave <b>0</b></span><span class="muted" style="margin-left:auto">of 20 working days</span></div>`;
+}
+function monthBars({ h = 120, startIdx = 7 } = {}) {
+  // Aug..Nov from the screenshot; shown from the month they joined the board (Jul)
+  const months = ["Jul","Aug","Sep","Oct","Nov","Dec"], v = [0,15,17,14,14,1], avg = [2,14,16,11,10.5,0.5];
+  const W = 400, H = h, pad = { l: 22, r: 6, t: 8, b: 18 }, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, max = 20;
+  const bw = iw / months.length, y = v2 => pad.t + ih - v2 / max * ih;
+  let g = "";
+  for (const t of [0,10,20]) g += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#e8ecf1"/><text x="${pad.l-5}" y="${y(t)+3}" font-size="9.5" text-anchor="end" fill="#6b7280">${t}</text>`;
+  months.forEach((m, i) => {
+    const x = pad.l + i * bw + bw * 0.22, w = bw * 0.56;
+    g += `<rect x="${x}" y="${y(v[i])}" width="${w}" height="${ih - (y(v[i]) - pad.t)}" rx="2" fill="${i===5?"#9cc0ea":"#2a78d6"}"/>`;
+    if (v[i]) g += `<text x="${x+w/2}" y="${y(v[i])-3}" font-size="9.5" text-anchor="middle" fill="#1f2937" font-weight="600">${v[i]}</text>`;
+    g += `<text x="${x+w/2}" y="${H-5}" font-size="9.5" text-anchor="middle" fill="#6b7280">${m}${i===5?" (so far)":""}</text>`;
+  });
+  g += `<polyline fill="none" stroke="#6b7280" stroke-dasharray="3 3" stroke-width="1.3" points="${avg.map((a,i)=>`${pad.l+i*bw+bw/2},${y(a)}`).join(" ")}"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Worked days per month">${g}</svg>`;
+}
+function crewChart({ h = 120, avgLine = true } = {}) {
+  const W = 400, H = h, pad = { l: 22, r: 6, t: 10, b: 18 }, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, max = 60;
+  const bw = iw / CPD.length, y = v => pad.t + ih - v / max * ih;
+  let g = "";
+  for (const t of [0,30,60]) g += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#e8ecf1"/><text x="${pad.l-5}" y="${y(t)+3}" font-size="9.5" text-anchor="end" fill="#6b7280">${t}</text>`;
+  CPD.forEach((v, i) => {
+    const last = i === CPD.length - 1;
+    if (v) g += `<rect x="${pad.l+i*bw+1}" y="${y(v)}" width="${bw-2}" height="${ih-(y(v)-pad.t)}" rx="1.5" fill="${last?"#003a66":"#2a78d6"}"/>`;
+    else g += `<rect x="${pad.l+i*bw+1}" y="${y(0)-2}" width="${bw-2}" height="2" fill="#e34948"/>`;
+  });
+  if (avgLine) g += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(45.7)}" y2="${y(45.7)}" stroke="#6b7280" stroke-dasharray="3 3"/><text x="${W-pad.r}" y="${y(45.7)-4}" font-size="9.5" text-anchor="end" fill="#374151">avg 45.7</text>`;
+  g += `<text x="${pad.l+4*bw+bw/2}" y="${y(54)-4}" font-size="9.5" text-anchor="middle" fill="#1f2937" font-weight="600">54</text>`;
+  g += `<text x="${W-pad.r-bw/2}" y="${y(33)-4}" font-size="9.5" text-anchor="middle" fill="#003a66" font-weight="700">33</text>`;
+  g += `<text x="${pad.l}" y="${H-5}" font-size="9.5" fill="#6b7280">21 Oct</text><text x="${pad.l+4*bw}" y="${H-5}" font-size="9.5" fill="#6b7280">27 Oct, first day</text><text x="${W-pad.r}" y="${H-5}" font-size="9.5" text-anchor="end" fill="#6b7280">1 Dec</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Crew per working day">${g}</svg>`;
+}
+function crewGroups({ max = 99 } = {}) {
+  const groups = [["reg","Regulars","20+ days here","#6f9426"],["mid","Getting to know it","5–19 days","#3f7fd0"],["new","New here","under 5 days","#d08a12"]];
+  return `<div class="grp">${groups.map(([k, t, d, c]) => {
+    const list = CREW.map((n, i) => [n, CREW_DAYS[i]]).filter(([, dd]) => grpOf(dd) === k);
+    const shown = list.slice(0, max);
+    return `<div><div class="grp-h"><span class="sw" style="background:${c}"></span>${t} <span class="ct">${list.length} · ${d}</span></div>
+      <div class="names" style="margin-top:5px">${shown.map(([n, dd]) => `<span class="nm ${k}">${n}<b>${dd}d</b></span>`).join("")}${list.length > shown.length ? `<span class="nm">+${list.length - shown.length}</span>` : ""}</div></div>`;
+  }).join("")}</div>`;
+}
+const HOSTPEOPLE = [
+  { n:"คมกิจ ฉิ่มจิตต์", s:"Non-Rayong", d:5, last:"16 Nov", now:"On AMATA.26.0056", exp:true, free:false },
+  { n:"คมรัตน์ วงศ์คำภู", s:"Non-Rayong", d:5, last:"16 Nov", now:"On AMATA.26.0056", exp:true, free:false },
+  { n:"วรรณภัสสร ภัสรแสงสิทธิ์", s:"Non-Rayong", d:2, last:"11 Nov", now:"On AMATA.26.0054", exp:false, free:false },
+  { n:"สุรชัย พวงเพชร", s:"On-call · Inactive", d:1, last:"10 Nov", now:"Off the roster", exp:false, free:false, off:true },
+];
+
+/* ======================= DIRECTION A: Clean sheet ======================= */
+function A_emp(edit) {
+  const f = (v, cls = "") => edit ? `<span class="inl ${cls}">${v}</span>` : v;
+  return `<div class="sp">${empHead(edit ? editActs : undefined)}<div class="sp-body">
+    ${edit ? `<div class="editing-band">${ic("edit")}Editing. Click any underlined value to change it. Charts stay visible.</div>` : ""}
+    <div class="iconrow">
+      <div>${ic("brief")}<span class="k">Contract</span><span class="v">${f("Permanent")} · ${f("Inspector", edit ? "changed" : "")}${edit ? ` <span class="was">was <s>Technician</s></span>` : ""}</span></div>
+      <div>${ic("cal")}<span class="k">With TRIGO</span><span class="v">${f("1 Sep 2023")} <small>3 years 3 months</small></span></div>
+      <div>${ic("phone")}<span class="k">Mobile</span><span class="v">${f("081-355-4313", edit ? "focus" : "")}</span></div>
+      ${edit ? `<div>${ic("user")}<span class="k">On the board</span><span class="v">${f(`<span class="muted">Add a date</span>`)}</span></div>` : ""}
+    </div>
+    <div>
+      <div class="sec-t">Last 30 days <span class="r">${periodSeg()}</span></div>
+      <div class="box">
+        ${workStack()}
+        <div style="margin-top:12px">${dayStrip()}</div>
+        <div class="legend" style="margin-top:6px"><span style="--c:var(--c-hol)">Holiday</span><span style="--c:transparent;border:1px dashed #c9d0d8;border-radius:2px">Weekend</span></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Longest run</div><div class="v">5 <span class="small muted">days</span></div><div class="d"><span class="down">▼1</span> vs previous</div></div>
+      <div class="stat"><div class="k">Nights</div><div class="v">0</div><div class="d">same as previous</div></div>
+      <div class="stat"><div class="k">Weekend, holiday</div><div class="v">0</div><div class="d"><span class="down">▼1</span> vs previous</div></div>
+    </div>
+    <div>
+      <div class="sec-t">Worked days per month <span class="r small">since joining the board in Jul</span></div>
+      ${monthBars()}
+      <div class="legend"><span style="--c:var(--c-worked)">Kidsada</span><span style="--c:#6b7280">Permanent staff average</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Hosts worked <span class="r"><span class="pill ok plain">1 experienced</span></span></div>
+      <div class="hbars">
+        <div class="hb"><span class="n">TTKL<small>last 1 Dec</small></span><span class="t"><i class="exp" style="width:100%"></i></span><span class="c">85</span></div>
+        <div class="hb"><span class="n">UD Truck (6)<small>last 18 Oct</small></span><span class="t"><i style="width:2.4%"></i><span class="mark" style="left:5.9%" title="5 days = experienced"></span></span><span class="c">2</span></div>
+      </div>
+      <div class="tiny muted" style="margin-top:4px">Green bar: experienced (5+ days). The dashed mark is the 5-day line.</div>
+    </div>
+    <div>
+      <div class="sec-t">Notes</div>
+      ${edit ? `<div class="inp ta ph">e.g. prefers day shifts, needs a safety refresher…</div>` : `<div class="empty-add"><a>+ Add a note</a></div>`}
+    </div>
+    <div class="tiny muted">English name: Kidsada Suanmaplub · Leave record: no leave in this period</div>
+  </div>
+  ${edit ? `<div class="sp-foot"><span class="grow"><b style="color:var(--ok-text)">1 change</b> · Position</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save</button></div>` : ""}
+  </div>`;
+}
+function A_mis(edit) {
+  const f = (v, cls = "") => edit ? `<span class="inl ${cls}">${v}</span>` : v;
+  return `<div class="sp">${misHead(edit ? editActs : undefined)}<div class="sp-body">
+    ${edit ? `<div class="editing-band">${ic("edit")}Editing. Crew and history stay visible while you change the facts.</div>` : ""}
+    ${edit ? `<div class="fld"><span>Mission number <span class="req">*</span></span><div class="inp focus err">01_LCBTH.26.0014_CO</div><div class="suggest">${ic("check")}Etraq format: <code>LCBTH.26.0014</code><a class="lnk" style="margin-left:auto">Use this</a></div></div>`
+      : `<div class="alert">${ic("warn")}<span><b>Wrong number.</b> Not in the Etraq format (LCBTH.26.0014): extra characters at the start and end.</span><a class="lnk act">Fix…</a></div>`}
+    <div class="iconrow">
+      <div>${ic("build")}<span class="k">Customer</span><span class="v">${f("FTM")}</span></div>
+      <div>${ic("pin")}<span class="k">Host</span><span class="v"><a class="lnk">${f("CO")}</a> <small>85 experienced people</small></span></div>
+      <div>${ic("user")}<span class="k">Responsible</span><span class="v">${f("Parinya.A")}</span></div>
+      <div>${ic("clock")}<span class="k">Shift</span><span class="v">${f("Day 08:00–17:00")}</span></div>
+    </div>
+    ${edit ? `<div class="fgrid"><div class="fld full"><span>PPE <span class="opt">optional</span></span><div class="tchips"><b class="on">Safety shoes</b><b class="on">Helmet</b><b>Glasses</b><b>Gloves</b><b>Ear plugs</b><b class="add">+ Other</b></div></div><div class="fld full"><span>Remark <span class="opt">optional</span></span><div class="inp ta ph">Optional notes</div></div></div>`
+      : `<div class="empty-add"><a>+ PPE</a><a>+ Remark</a><a>+ Highlight</a></div>`}
+    <div>
+      <div class="sec-t">Crew on Tue 1 Dec <span class="r"><b class="num" style="font-size:15px;color:var(--text)">33</b> <span class="up-bad small">▼12.7 vs average</span></span></div>
+      ${crewChart()}
+      <div class="legend"><span style="--c:var(--c-worked)">Crew that day</span><span style="--c:var(--c-standby)">No crew (6 days)</span><span style="--c:#6b7280">Average</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Days on board</div><div class="v">24<span class="small muted">/30</span></div><div class="d">working days, 6 weeks</div></div>
+      <div class="stat"><div class="k">Running</div><div class="v">36 <span class="small muted">days</span></div><div class="d">27 Oct → 2 Dec</div></div>
+      <div class="stat"><div class="k">No crew in a row</div><div class="v">0</div><div class="d">up to the latest</div></div>
+    </div>
+    <div>
+      <div class="sec-t">Today's crew by experience here <span class="r"><a>All 76 who worked here</a></span></div>
+      ${crewGroups({ max: 8 })}
+    </div>
+    <div class="tiny muted">Last edited by parinya.artkeaw, Mon 30 Nov 12:35</div>
+  </div>
+  ${edit ? `<div class="sp-foot"><span class="grow up-bad">Fix the number to save</span><button class="btn sm">Cancel</button><button class="btn pri sm" style="opacity:.55">${ic("check")}Save</button></div>` : ""}
+  </div>`;
+}
+function A_host(edit) {
+  const f = (v, cls = "") => edit ? `<span class="inl ${cls}">${v}</span>` : v;
+  return `<div class="sp">${hostHead(edit ? editActs : undefined)}<div class="sp-body">
+    ${edit ? `<div class="editing-band">${ic("edit")}Editing. Click a value to change it.</div>` : `<div class="alert warn">${ic("warn")}<span><b>Thin bench.</b> Only 2 people know this site (5+ days). Both are on AMATA.26.0056 on 1 Dec.</span><a class="lnk act">See who</a></div>`}
+    <div class="iconrow">
+      <div>${ic("pin")}<span class="k">Location</span><span class="v">${f(`<a class="lnk">JWR8+PC ต.คลองสวน อ.บางบ่อ สมุทรปราการ 10560</a>`, edit ? "focus" : "")}</span></div>
+      <div>${ic("map")}<span class="k">Area</span><span class="v">${f(`<span class="muted">No area</span>`, edit ? "changed" : "")}${edit ? ` <span class="was">→ AMATA</span>` : ""}</span></div>
+      <div>${ic("note")}<span class="k">Crew note</span><span class="v">${edit ? f(`<span class="muted">gate, contact, PPE reminder…</span>`) : `<a class="lnk" style="font-weight:600">+ Add a note for the crew</a>`}</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Bench <span class="r small">people with 5+ days here</span></div>
+      <div class="box">
+        <div class="bench"><i class="busy">คก</i><i class="busy">คร</i><i>3rd</i><i>4th</i></div>
+        <div class="legend"><span style="--c:#fff;border:2px solid var(--ok-dot);border-radius:2px">Experienced, busy on 1 Dec</span><span style="--c:var(--ok-dot)">Experienced, free</span><span style="--c:transparent;border:1.5px dashed #c9d0d8;border-radius:2px">Gap to a safe bench of 4</span></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">People ever</div><div class="v">4</div><div class="d">2 experienced</div></div>
+      <div class="stat"><div class="k">Days in all</div><div class="v">13</div><div class="d">10–16 Nov</div></div>
+      <div class="stat"><div class="k">Last worked</div><div class="v" style="font-size:15px">16 Nov</div><div class="d">15 days ago</div></div>
+    </div>
+    <div>
+      <div class="sec-t">People who worked here <span class="r"><div class="seg"><button aria-pressed="true" style="height:22px;font-size:11px">Everyone</button><button aria-pressed="false" style="height:22px;font-size:11px">Free 1 Dec</button></div></span></div>
+      <div class="hbars">${HOSTPEOPLE.map(p => `<div class="hb" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 30px"><span class="n" ${p.off ? 'style="color:var(--muted)"' : ""}>${p.n}<small>${p.now} · last ${p.last}</small></span><span class="t"><i class="${p.exp ? "exp" : ""}" style="width:${p.d / 6 * 100}%"></i><span class="mark" style="left:${5/6*100}%"></span></span><span class="c">${p.d}d</span></div>`).join("")}</div>
+    </div>
+    <div>
+      <div class="sec-t">Missions here</div>
+      <div class="box soft small">No open mission. Last one closed on 16 Nov: <a class="lnk">AMATA.26.00xx</a>, 7 days, 4 people.</div>
+    </div>
+  </div>
+  ${edit ? `<div class="sp-foot"><span class="grow"><b style="color:var(--ok-text)">1 change</b> · Area</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save</button></div>` : ""}
+  </div>`;
+}
+
+/* ======================= DIRECTION B: Overview tabs ======================= */
+function tabs(list, sel) {
+  return `<div class="tabs" role="tablist">${list.map(([t, ct]) => `<button class="tab" role="tab" aria-selected="${t === sel}">${t}${ct != null ? `<span class="ct">${ct}</span>` : ""}</button>`).join("")}</div>`;
+}
+function monthCal() {
+  const heads = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dh">${d}</div>`).join("");
+  const host = i => (i % 7 === 3 ? "UD" : "TTKL");
+  let k = 0;
+  return `<div class="cal">${heads}${PD.map(d => {
+    const lab = d.s === "w" ? `<em>${k++ % 9 === 4 ? "UD" : "TTKL"}</em>` : d.s === "s" ? "<em>standby</em>" : d.s === "h" ? "<em>holiday</em>" : "";
+    return `<div class="d ${d.s} ${d.mon===11?"today":""}"><span>${d.date}</span>${lab}</div>`;
+  }).join("")}</div>`;
+}
+function B_emp(edit) {
+  if (edit) return `<div class="sp">${empHead(editActs)}<div class="sp-body">
+    ${tabs([["Overview"],["History"],["Details"]], "Details")}
+    <div class="fcard"><h5>Who</h5><div class="fgrid">
+      <div class="fld full"><span>Thai name <span class="req">*</span></span><div class="inp">กฤษฎา สวนมะพลับ</div></div>
+      <div class="fld"><span>English name <span class="opt">optional</span></span><div class="inp">Kidsada Suanmaplub</div></div>
+      <div class="fld"><span>TRIGO ID <span class="opt">optional</span></span><div class="inp">T462</div><div class="help ok">${ic("check")} Not used by anyone else</div></div>
+    </div></div>
+    <div class="fcard"><h5>Contract</h5><div class="fgrid">
+      <div class="fld full"><span>Contract type</span><div class="segf"><b class="on">Permanent</b><b>On-call</b></div></div>
+      <div class="fld full"><span>Position</span><div class="tchips"><b class="on">Inspector</b><b>Team Leader</b><b>Technician</b><b>Engineer</b><b class="add">+ Other</b></div></div>
+      <div class="fld"><span>Start date</span><div class="inp">01/09/2023</div><div class="help">3 years 3 months with TRIGO</div></div>
+      <div class="fld"><span>On the board from <span class="opt">optional</span></span><div class="inp ph">dd/mm/yyyy</div><div class="help">Empty: counts from the first day on a mission</div></div>
+    </div></div>
+    <div class="fcard"><h5>Where and how to reach</h5><div class="fgrid">
+      <div class="fld"><span>Board <span class="req">*</span></span><div class="segf"><b class="on">Non-Rayong</b><b>Rayong</b><b>LCB Port</b></div></div>
+      <div class="fld"><span>Mobile number</span><div class="inp changed focus">081-355-4313</div><div class="was">was <s>081-3554313</s></div></div>
+      <div class="fld full"><span>Service area <span class="req">*</span></span><div class="tchips"><b>AAT</b><b class="on">AMATA</b><b>AYT</b><b>BENZ</b><b>ESIE1</b><b>FTM</b><b>LCB</b><b>NPT</b><b>RAYONG</b><b>Wellgrow</b></div></div>
+    </div></div>
+  </div><div class="sp-foot"><span class="grow"><b style="color:var(--ok-text)">1 change</b> · Mobile number</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save</button></div></div>`;
+  return `<div class="sp">${empHead()}<div class="sp-body">
+    ${tabs([["Overview"],["History",4],["Details"]], "Overview")}
+    <div class="gauge">
+      <div class="ring" style="--p:70"><span>14<small>of 20</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Worked 70% of working days</div>
+        <div class="small muted">2 Nov → 1 Dec · 1 more than the previous 30 days</div>
+        <div class="legend"><span style="--c:var(--c-standby)">Standby <b>6</b> <small class="up-bad">▲2</small></span><span style="--c:var(--c-leave)">Leave <b>0</b></span><span style="--c:#1c2430">Nights <b>0</b></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">November, day by day <span class="r">${periodSeg()}</span></div>
+      ${monthCal()}
+      <div class="legend"><span style="--c:var(--c-worked)">Worked (host)</span><span style="--c:#fbe3e3;box-shadow:inset 0 0 0 1.5px var(--c-standby);border-radius:2px">Standby</span><span style="--c:#ece9fa">Holiday</span></div>
+    </div>
+    <div class="box soft">
+      <div class="sec-t" style="margin-bottom:6px">Where Kidsada is strongest</div>
+      <div class="hbars">
+        <div class="hb"><span class="n">TTKL</span><span class="t"><i class="exp" style="width:100%"></i></span><span class="c">85d</span></div>
+        <div class="hb"><span class="n">UD Truck (6)</span><span class="t"><i style="width:2.4%"></i></span><span class="c">2d</span></div>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("brief")}Contract</div><div class="v">Permanent · Inspector</div></div>
+      <div class="fact"><div class="k">${ic("cal")}With TRIGO</div><div class="v">3y 3m <small>since 1 Sep 2023</small></div></div>
+      <div class="fact"><div class="k">${ic("phone")}Mobile</div><div class="v">081-355-4313</div></div>
+      <div class="fact"><div class="k">${ic("clock")}Longest run</div><div class="v">5 days <small>▼1</small></div></div>
+    </div>
+    <div class="small muted">History tab: the 12-month chart, the full hosts table and the leave record. Details tab: every field, ready to edit.</div>
+  </div></div>`;
+}
+function B_mis(edit) {
+  if (edit) return `<div class="sp">${misHead(editActs)}<div class="sp-body">
+    ${tabs([["Overview"],["Crew",33],["History"],["Details"]], "Details")}
+    <div class="fcard"><h5>Number</h5>
+      <div class="fld"><span>Mission number <span class="req">*</span></span><div class="inp err">01_LCBTH.26.0014_CO</div>
+      <div class="help err">${ic("warn")} Not in the Etraq format. The new number replaces it on all 24 days.</div>
+      <div class="suggest">Did you mean <code>LCBTH.26.0014</code>?<a class="lnk" style="margin-left:auto">Use it</a></div></div>
+    </div>
+    <div class="fcard"><h5>Job</h5><div class="fgrid">
+      <div class="fld full"><span>Host <span class="req">*</span></span><div class="inp">CO</div>
+        <div class="hostcard"><span class="bn">CO</span><span><b>CO</b> · LCB Port · FTM<br><span class="muted">85 experienced · 88 people · last worked 2 Dec</span></span></div></div>
+      <div class="fld"><span>Customer <span class="req">*</span></span><div class="inp">FTM</div></div>
+      <div class="fld"><span>Engineer <span class="req">*</span></span><div class="inp">Parinya.A</div></div>
+      <div class="fld full"><span>Shift</span><div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px"><div class="segf"><b class="on">Day</b><b>Night</b></div><div class="inp">08:00</div><div class="inp">17:00</div></div><div class="help">9 hours</div></div>
+    </div></div>
+    <div class="fcard"><h5>For the crew</h5><div class="fgrid">
+      <div class="fld full"><span>PPE <span class="opt">tap to add</span></span><div class="tchips"><b class="on">Safety shoes</b><b class="on">Helmet</b><b class="on">Glasses</b><b>Gloves</b><b>Ear plugs</b><b>Reflective vest</b><b class="add">+ Other</b></div></div>
+      <div class="fld full"><span>Remark <span class="opt">optional</span></span><div class="inp ta ph">Optional notes</div></div>
+    </div></div>
+  </div><div class="sp-foot"><span class="grow up-bad">1 thing to fix: number</span><button class="btn sm">Cancel</button><button class="btn pri sm" style="opacity:.55">${ic("check")}Save</button></div></div>`;
+  const order = CREW.map((n, i) => [n, CREW_DAYS[i]]).sort((a, b) => b[1] - a[1]);
+  return `<div class="sp">${misHead()}<div class="sp-body">
+    <div class="alert">${ic("warn")}<span><b>Wrong number.</b> Should look like LCBTH.26.0014.</span><a class="lnk act">Fix…</a></div>
+    ${tabs([["Overview"],["Crew",33],["History"],["Details"]], "Overview")}
+    <div class="gauge">
+      <div class="ring" style="--p:72;--c:#003a66"><span>33<small>of 46 avg</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">33 crew on Tue 1 Dec</div>
+        <div class="small muted">13 fewer than the 4-week average (45.7). Lowest since the first day.</div>
+        <div class="small" style="margin-top:4px">${ic("clock")} Day 08:00–17:00 · ${ic("user")} Parinya.A</div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">Today's crew <span class="r small">colour = days on this mission</span></div>
+      <div class="avs">${order.map(([n, d]) => `<div class="av ${grpOf(d)}" title="${n} · ${d} days">${n.slice(0, 2)}</div>`).join("")}</div>
+      <div class="legend"><span style="--c:#6f9426">Regular 20+ <b>14</b></span><span style="--c:#3f7fd0">5–19 days <b>13</b></span><span style="--c:#d08a12">New <b>6</b></span></div>
+    </div>
+    <div>
+      <div class="sec-t">Crew per working day <span class="r small">6 weeks</span></div>
+      ${crewChart({ h: 100 })}
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("build")}Customer</div><div class="v">FTM</div></div>
+      <div class="fact"><div class="k">${ic("pin")}Host</div><div class="v"><a class="lnk">CO</a> <small>85 exp.</small></div></div>
+      <div class="fact"><div class="k">${ic("cal")}On board</div><div class="v">24 of 30 days <small>since 27 Oct</small></div></div>
+      <div class="fact"><div class="k">${ic("shield")}PPE</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+    </div>
+  </div></div>`;
+}
+function B_host(edit) {
+  if (edit) return `<div class="sp">${hostHead(editActs)}<div class="sp-body">
+    ${tabs([["Overview"],["People",4],["Missions",1],["Details"]], "Details")}
+    <div class="fcard"><h5>Site</h5><div class="fgrid">
+      <div class="fld full"><span>Host name <span class="req">*</span></span><div class="inp">Amphinol FCI</div></div>
+      <div class="fld full"><span>Location <span class="opt">optional</span></span><div class="inp">JWR8+PC ต.คลองสวน อ.บางบ่อ สมุทรปราการ 10560</div></div>
+      <div class="fld full"><span>Google Maps link <span class="opt">optional</span></span><div class="inp focus changed">https://maps.app.goo.gl/x7Fq…</div><div class="help ok">${ic("check")} Link opens a place: Bang Bo, Samut Prakan</div></div>
+      <div class="fld full"><div class="mappin"><span>Bang Bo · 38 km from the AMATA office</span></div></div>
+    </div></div>
+    <div class="fcard"><h5>Board</h5><div class="fgrid">
+      <div class="fld full"><span>Service area <span class="opt">optional</span></span><div class="tchips"><b>AAT</b><b class="on">AMATA</b><b>AYT</b><b>BENZ</b><b>FTM</b><b>LCB</b><b>NPT</b><b>Wellgrow</b></div><div class="help">The area colour shows on every mission at this host.</div></div>
+    </div></div>
+    <div class="fcard"><h5>For the crew</h5>
+      <div class="fld"><span>Note <span class="opt">optional</span></span><div class="inp ta ph">Gate, contact, PPE reminder…</div></div>
+      <div class="segf"><b class="on">Active</b><b>Archived: no new missions</b></div>
+    </div>
+  </div><div class="sp-foot"><span class="grow"><b style="color:var(--ok-text)">2 changes</b> · Map link, area</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save</button></div></div>`;
+  return `<div class="sp">${hostHead()}<div class="sp-body">
+    ${tabs([["Overview"],["People",4],["Missions",1],["Details"]], "Overview")}
+    <div class="gauge">
+      <div class="ring" style="--p:50;--c:var(--ok-dot)"><span>2<small>of 4 safe</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Bench: 2 experienced</div>
+        <div class="small muted">Both are busy on 1 Dec. Train 2 more to reach a safe bench.</div>
+        <a class="lnk small">Find people to train →</a>
+      </div>
+    </div>
+    <div class="mappin"><span>JWR8+PC · Bang Bo, Samut Prakan</span></div>
+    <div>
+      <div class="sec-t">Who knows this site <span class="r small">most days first</span></div>
+      <table class="tbl"><thead><tr><th>Person</th><th>Days here</th><th>1 Dec</th></tr></thead><tbody>
+      ${HOSTPEOPLE.map(p => `<tr><td><b style="font-weight:600;${p.off?"color:var(--muted)":""}">${p.n}</b><span class="sub">${p.s} · last ${p.last}</span></td>
+        <td style="width:110px"><div class="hb" style="grid-template-columns:minmax(0,1fr) 22px"><span class="t"><i class="${p.exp?"exp":""}" style="width:${p.d/6*100}%"></i></span><span class="c">${p.d}</span></div></td>
+        <td class="small">${p.off ? `<span class="pill off">Off roster</span>` : `<span class="pill warn">Busy</span>`}</td></tr>`).join("")}
+      </tbody></table>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("cal")}Last worked</div><div class="v">16 Nov <small>15 days ago</small></div></div>
+      <div class="fact"><div class="k">${ic("brief")}Missions</div><div class="v">0 open <small>1 closed</small></div></div>
+    </div>
+  </div></div>`;
+}
+
+/* ======================= B REFINED (chosen): B + facts on top + A's crew list + A's month chart ======================= */
+function R_emp(edit) {
+  if (edit) return B_emp(true);
+  return `<div class="sp">${empHead()}<div class="sp-body">
+    ${tabs([["Overview"],["History",4],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("brief")}Contract</div><div class="v">Permanent · Inspector</div></div>
+      <div class="fact"><div class="k">${ic("cal")}With TRIGO</div><div class="v">3y 3m <small>since 1 Sep 2023</small></div></div>
+      <div class="fact"><div class="k">${ic("phone")}Mobile</div><div class="v">081-355-4313</div></div>
+      <div class="fact"><div class="k">${ic("clock")}Longest run</div><div class="v">5 days <small>▼1</small></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:70"><span>14<small>of 20</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Worked 70% of working days</div>
+        <div class="small muted">2 Nov → 1 Dec · 1 more than the previous 30 days</div>
+        <div class="legend"><span style="--c:var(--c-standby)">Standby <b>6</b> <small class="up-bad">▲2</small></span><span style="--c:var(--c-leave)">Leave <b>0</b></span><span style="--c:#1c2430">Nights <b>0</b></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">November, day by day <span class="r">${periodSeg()}</span></div>
+      ${monthCal()}
+      <div class="legend"><span style="--c:var(--c-worked)">Worked (host)</span><span style="--c:#fbe3e3;box-shadow:inset 0 0 0 1.5px var(--c-standby);border-radius:2px">Standby</span><span style="--c:#ece9fa">Holiday</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Worked days per month <span class="r small">since joining the board in Jul</span></div>
+      ${monthBars()}
+      <div class="legend"><span style="--c:var(--c-worked)">Kidsada</span><span style="--c:#6b7280">Permanent staff average</span></div>
+    </div>
+    <div class="box soft">
+      <div class="sec-t" style="margin-bottom:6px">Where Kidsada is strongest</div>
+      <div class="hbars">
+        <div class="hb"><span class="n">TTKL</span><span class="t"><i class="exp" style="width:100%"></i></span><span class="c">85d</span></div>
+        <div class="hb"><span class="n">UD Truck (6)</span><span class="t"><i style="width:2.4%"></i></span><span class="c">2d</span></div>
+      </div>
+    </div>
+    <div class="small muted">History tab: the full hosts table and the leave record. Details tab: every field, ready to edit.</div>
+  </div></div>`;
+}
+function R_mis(edit) {
+  if (edit) return B_mis(true);
+  return `<div class="sp">${misHead()}<div class="sp-body">
+    <div class="alert">${ic("warn")}<span><b>Wrong number.</b> Should look like LCBTH.26.0014.</span><a class="lnk act">Fix…</a></div>
+    ${tabs([["Overview"],["Crew",33],["History"],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact"><div class="k">${ic("build")}Customer</div><div class="v">FTM</div></div>
+      <div class="fact"><div class="k">${ic("pin")}Host</div><div class="v"><a class="lnk">CO</a> <small>85 exp.</small></div></div>
+      <div class="fact"><div class="k">${ic("cal")}On board</div><div class="v">24 of 30 days <small>since 27 Oct</small></div></div>
+      <div class="fact"><div class="k">${ic("shield")}PPE</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:72;--c:#003a66"><span>33<small>of 46 avg</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">33 crew on Tue 1 Dec</div>
+        <div class="small muted">13 fewer than the 4-week average (45.7). Lowest since the first day.</div>
+        <div class="small" style="margin-top:4px">${ic("clock")} Day 08:00–17:00 · ${ic("user")} Parinya.A</div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-t">Crew per working day <span class="r small">6 weeks</span></div>
+      ${crewChart({ h: 100 })}
+    </div>
+    <div>
+      <div class="sec-t">Today's crew by experience here <span class="r"><a>All 76 who worked here</a></span></div>
+      ${crewGroups({ max: 6 })}
+    </div>
+    <div class="tiny muted">Last edited by parinya.artkeaw, Mon 30 Nov 12:35</div>
+  </div></div>`;
+}
+function R_host(edit) {
+  if (edit) return B_host(true);
+  return `<div class="sp">${hostHead()}<div class="sp-body">
+    ${tabs([["Overview"],["People",4],["Missions",1],["Details"]], "Overview")}
+    <div class="facts">
+      <div class="fact" style="grid-column:1 / -1"><div class="k">${ic("pin")}Location</div><div class="v"><a class="lnk" style="font-weight:600">JWR8+PC ต.คลองสวน อ.บางบ่อ สมุทรปราการ 10560</a></div></div>
+      <div class="fact"><div class="k">${ic("cal")}Last worked</div><div class="v">16 Nov <small>15 days ago</small></div></div>
+      <div class="fact"><div class="k">${ic("brief")}Missions</div><div class="v">0 open <small>1 closed</small></div></div>
+      <div class="fact"><div class="k">${ic("map")}Area</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+      <div class="fact"><div class="k">${ic("note")}Crew note</div><div class="v"><a class="lnk" style="font-weight:600">+ Add</a></div></div>
+    </div>
+    <div class="gauge">
+      <div class="ring" style="--p:50;--c:var(--ok-dot)"><span>2<small>of 4 safe</small></span></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:15px">Bench: 2 experienced</div>
+        <div class="small muted">Both are busy on 1 Dec. Train 2 more to reach a safe bench.</div>
+        <a class="lnk small">Find people to train →</a>
+      </div>
+    </div>
+    <div class="mappin"><span>JWR8+PC · Bang Bo, Samut Prakan</span></div>
+    <div>
+      <div class="sec-t">Who knows this site <span class="r small">most days first</span></div>
+      <table class="tbl"><thead><tr><th>Person</th><th>Days here</th><th>1 Dec</th></tr></thead><tbody>
+      ${HOSTPEOPLE.map(p => `<tr><td><b style="font-weight:600;${p.off?"color:var(--muted)":""}">${p.n}</b><span class="sub">${p.s} · last ${p.last}</span></td>
+        <td style="width:110px"><div class="hb" style="grid-template-columns:minmax(0,1fr) 22px"><span class="t"><i class="${p.exp?"exp":""}" style="width:${p.d/6*100}%"></i></span><span class="c">${p.d}</span></div></td>
+        <td class="small">${p.off ? `<span class="pill off">Off roster</span>` : `<span class="pill warn">Busy</span>`}</td></tr>`).join("")}
+      </tbody></table>
+    </div>
+  </div></div>`;
+}
+
+/* ======================= DIRECTION C: Story and timeline ======================= */
+function yearHeat() {
+  // 52 weeks x 5 working days, Dec 2025 -> Nov 2026; not on the board before Jul
+  let cells = "", seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let w = 0; w < 52; w++) for (let d = 0; d < 5; d++) {
+    let c = "n";
+    if (w >= 33) { const r = rnd(); c = r < .72 ? "w" : r < .95 ? "s" : "l"; }
+    if (w >= 48) { const idx = (w - 48) * 5 + d; c = SEQ[idx] ? (SEQ[idx] === "W" ? "w" : "s") : "w"; }
+    cells += `<i class="${c}"></i>`;
+  }
+  return `<div class="yh">${cells}</div><div class="yh-ax">${["Dec","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov"].map(m => `<span>${m}</span>`).join("")}</div>`;
+}
+function C_preview(kind) {
+  if (kind === "emp") return `<div class="preview"><div class="lbl">${ic("check")}Preview on the board</div>
+    <div style="display:flex;gap:8px;align-items:center"><div class="bcard" style="flex:1"><div class="t">กฤษฎา สวนมะพลับ <span class="pill plain ok" style="font-size:10px">Inspector</span></div><div class="row"><span>T462</span><span>081-355-4313</span><span class="area" style="--a:var(--area-amata)">AMATA</span></div></div></div></div>`;
+  if (kind === "mis") return `<div class="preview"><div class="lbl">${ic("check")}Preview: card on the LCB Port board</div>
+    <div class="bcard"><div class="t">LCBTH.26.0014 <span class="pill ok" style="font-size:10px">Fixed</span></div><div class="row"><span>FTM at CO</span><span>Day 08:00–17:00</span><span>${ic("shield")} Shoes, helmet</span></div></div></div>`;
+  return `<div class="preview"><div class="lbl">${ic("check")}Preview: Host list row</div>
+    <div class="bcard"><div class="t">Amphinol FCI <span class="area" style="--a:var(--area-amata)">AMATA</span></div><div class="row"><span>${ic("pin")} JWR8+PC ต.คลองสวน…</span><span>2 experienced</span></div></div></div>`;
+}
+function C_emp(edit) {
+  if (edit) return `<div class="sp">${empHead(editActs)}<div class="sp-body">
+    ${C_preview("emp")}
+    <div class="fcard done collapsed"><h5><span class="n">✓</span>Name and ID <span class="r">กฤษฎา สวนมะพลับ · T462</span></h5></div>
+    <div class="fcard"><h5><span class="n">2</span>Contract</h5><div class="fgrid">
+      <div class="fld"><span>Contract type</span><div class="segf"><b class="on">Permanent</b><b>On-call</b></div></div>
+      <div class="fld"><span>Position</span><div class="inp changed focus">Inspector ▾</div><div class="was">was <s>Technician</s></div></div>
+      <div class="fld"><span>Start date</span><div class="inp">01/09/2023</div><div class="help">3y 3m with TRIGO</div></div>
+      <div class="fld"><span>On the board from</span><div class="inp ph">dd/mm/yyyy</div></div>
+    </div></div>
+    <div class="fcard collapsed"><h5><span class="n">3</span>Contact <span class="r">081-355-4313 · Kidsada Suanmaplub</span></h5></div>
+    <div class="fcard collapsed"><h5><span class="n">4</span>Board and area <span class="r">Non-Rayong · AMATA</span></h5></div>
+    <div class="box soft"><div class="sec-t" style="margin-bottom:6px">Your changes</div>
+      <div class="diff"><div><span class="muted">Position</span><span><s>Technician</s> → <ins>Inspector</ins></span></div></div>
+    </div>
+  </div><div class="sp-foot"><span class="grow">Check the preview, then save</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save 1 change</button></div></div>`;
+  return `<div class="sp">${empHead()}<div class="sp-body">
+    <p class="story" style="margin:0">Kidsada worked <b class="hl">14 of 20 days</b> in the last 30, almost all at <b>TTKL</b>. There were <b class="hl-r">6 standby days</b>, 2 more than the period before. No leave.</p>
+    <div>
+      <div class="sec-t">A year, one square per working day <span class="r">${periodSeg()}</span></div>
+      ${yearHeat()}
+      <div class="legend"><span style="--c:var(--c-worked)">Worked</span><span style="--c:var(--c-standby)">Standby</span><span style="--c:var(--c-leave)">Leave</span><span style="--c:#e4e8ed">Not on the board yet</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Hosts over time</div>
+      <div class="lane-ax"><span></span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span></div>
+      <div class="lane"><span><b>TTKL</b> <span class="muted">85d</span></span><span class="tr"><i class="exp" style="left:3%;width:41%"></i><i class="exp" style="left:47%;width:20%"></i><i class="exp" style="left:72%;width:28%"></i></span></div>
+      <div class="lane"><span><b>UD Truck</b> <span class="muted">2d</span></span><span class="tr"><i style="left:68%;width:2.5%"></i></span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Longest run</div><div class="v">5</div><div class="d"><span class="down">▼1</span></div></div>
+      <div class="stat"><div class="k">Nights</div><div class="v">0</div><div class="d">=</div></div>
+      <div class="stat"><div class="k">Weekend</div><div class="v">0</div><div class="d"><span class="down">▼1</span></div></div>
+    </div>
+    <div>
+      <div class="sec-t">Profile</div>
+      <div class="iconrow">
+        <div>${ic("brief")}<span class="k">Contract</span><span class="v">Permanent · Inspector</span></div>
+        <div>${ic("cal")}<span class="k">With TRIGO</span><span class="v">1 Sep 2023 <small>3y 3m</small></span></div>
+        <div>${ic("phone")}<span class="k">Mobile</span><span class="v">081-355-4313</span></div>
+      </div>
+    </div>
+  </div></div>`;
+}
+function C_mis(edit) {
+  if (edit) return `<div class="sp">${misHead(editActs)}<div class="sp-body">
+    ${C_preview("mis")}
+    <div class="fcard"><h5><span class="n">1</span>Number</h5>
+      <div class="fld"><span>Mission number <span class="req">*</span></span><div class="inp changed">LCBTH.26.0014</div><div class="help ok">${ic("check")} Etraq format. Replaces <s>01_LCBTH.26.0014_CO</s> on all 24 days.</div></div>
+    </div>
+    <div class="fcard collapsed done"><h5><span class="n">✓</span>Job <span class="r">FTM at CO · Parinya.A</span></h5></div>
+    <div class="fcard"><h5><span class="n">3</span>Shift and PPE</h5><div class="fgrid">
+      <div class="fld full"><span>Shift</span><div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px"><div class="segf"><b class="on">Day</b><b>Night</b></div><div class="inp">08:00</div><div class="inp">17:00</div></div></div>
+      <div class="fld full"><span>PPE</span><div class="tchips"><b class="on">Safety shoes</b><b class="on">Helmet</b><b>Glasses</b><b>Gloves</b><b class="add">+ Other</b></div></div>
+    </div></div>
+    <div class="fcard collapsed"><h5><span class="n">4</span>Remark and highlight <span class="r">none</span></h5></div>
+    <div class="box soft"><div class="sec-t" style="margin-bottom:6px">Your changes</div>
+      <div class="diff"><div><span class="muted">Number</span><span><s>01_LCBTH.26.0014_CO</s> → <ins>LCBTH.26.0014</ins></span></div><div><span class="muted">PPE</span><span><s>none</s> → <ins>Safety shoes, Helmet</ins></span></div></div>
+    </div>
+  </div><div class="sp-foot"><span class="grow">Applies to every day of this mission</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save 2 changes</button></div></div>`;
+  // gantt strip: 6 weeks of working days, colour by crew size
+  const cell = v => v === 0 ? "#f6d6d6" : `rgba(42,120,214,${(0.25 + v / 54 * 0.75).toFixed(2)})`;
+  return `<div class="sp">${misHead()}<div class="sp-body">
+    <div class="alert">${ic("warn")}<span><b>Wrong number.</b> Should be LCBTH.26.0014.</span><a class="lnk act">Fix…</a></div>
+    <p class="story" style="margin:0">FTM's job at <b>CO</b> has run for <b>36 days</b> since 27 Oct. Today it has <b class="hl-r">33 crew</b>, down from about 46, and <b class="hl">14 of them are regulars</b> with 20+ days here.</p>
+    <div>
+      <div class="sec-t">Six weeks, one cell per working day <span class="r small">darker = more crew</span></div>
+      <div style="display:grid;grid-template-columns:42px repeat(5,minmax(0,1fr));gap:3px;font-size:10.5px;align-items:center">
+        <span></span>${["Mon","Tue","Wed","Thu","Fri"].map(d => `<span class="muted" style="text-align:center">${d}</span>`).join("")}
+        ${[0,1,2,3,4,5].map(w => `<span class="muted">${["19 Oct","26 Oct","2 Nov","9 Nov","16 Nov","23 Nov"][w]}</span>` + [0,1,2,3,4].map(d => { const v = CPD[w*5+d]; return `<span style="height:22px;border-radius:4px;background:${cell(v)};display:grid;place-items:center;color:${v>40?"#fff":"#374151"};font-weight:600;font-variant-numeric:tabular-nums">${v||"–"}</span>`; }).join("")).join("")}
+      </div>
+      <div class="tiny muted" style="margin-top:4px">Last cell is 1 Dec (33). Red cells are working days with no crew.</div>
+    </div>
+    <div>
+      <div class="sec-t">Crew on 1 Dec by days on this mission</div>
+      <div class="stack" style="height:22px"><i style="flex:14;background:#6f9426"></i><i style="flex:13;background:#3f7fd0"></i><i style="flex:6;background:#d08a12"></i></div>
+      <div class="legend"><span style="--c:#6f9426">Regulars <b>14</b></span><span style="--c:#3f7fd0">5–19 days <b>13</b></span><span style="--c:#d08a12">New <b>6</b></span><a class="lnk" style="margin-left:auto">See names</a></div>
+    </div>
+    <div>
+      <div class="sec-t">Timeline</div>
+      <table class="tbl"><tbody>
+        <tr><td class="muted">27 Oct</td><td>First day, 52 crew</td></tr>
+        <tr><td class="muted">30 Oct</td><td>Peak, 54 crew</td></tr>
+        <tr><td class="muted">23 Nov</td><td>Crew settles at 47</td></tr>
+        <tr><td class="muted">30 Nov</td><td>Edited by parinya.artkeaw, 12:35</td></tr>
+        <tr><td class="muted">1 Dec</td><td><b>33 crew</b>, lowest so far</td></tr>
+      </tbody></table>
+    </div>
+    <div class="iconrow">
+      <div>${ic("user")}<span class="k">Responsible</span><span class="v">Parinya.A</span></div>
+      <div>${ic("clock")}<span class="k">Shift</span><span class="v">Day 08:00–17:00</span></div>
+      <div>${ic("shield")}<span class="k">PPE</span><span class="v"><a class="lnk">+ Add</a></span></div>
+    </div>
+  </div></div>`;
+}
+function C_host(edit) {
+  if (edit) return `<div class="sp">${hostHead(editActs)}<div class="sp-body">
+    ${C_preview("host")}
+    <div class="fcard collapsed done"><h5><span class="n">✓</span>Name <span class="r">Amphinol FCI</span></h5></div>
+    <div class="fcard"><h5><span class="n">2</span>Where</h5><div class="fgrid">
+      <div class="fld full"><span>Location</span><div class="inp">JWR8+PC ต.คลองสวน อ.บางบ่อ สมุทรปราการ 10560</div></div>
+      <div class="fld full"><span>Google Maps link</span><div class="inp ph">https://maps.app.goo.gl/…</div><div class="help">Optional. Paste it to show “Open map” on the panel.</div></div>
+      <div class="fld full"><span>Service area</span><div class="inp changed">AMATA ▾</div><div class="was">was <s>none</s></div></div>
+    </div></div>
+    <div class="fcard collapsed"><h5><span class="n">3</span>Note for the crew <span class="r">none</span></h5></div>
+    <div class="box soft"><div class="sec-t" style="margin-bottom:6px">Your changes</div>
+      <div class="diff"><div><span class="muted">Area</span><span><s>none</s> → <ins>AMATA</ins></span></div></div>
+      <div class="tiny muted" style="margin-top:6px">The AMATA colour will show on 1 closed mission at this host.</div>
+    </div>
+  </div><div class="sp-foot"><span class="grow">Check the preview, then save</span><button class="btn sm">Cancel</button><button class="btn pri sm">${ic("check")}Save 1 change</button></div></div>`;
+  const days = ["10","11","12","13","14","15","16"];
+  const on = [[1,1,1,0,0,1,1],[1,1,1,0,0,1,1],[1,1,0,0,0,0,0],[1,0,0,0,0,0,0]];
+  return `<div class="sp">${hostHead()}<div class="sp-body">
+    <div class="alert warn">${ic("warn")}<span><b>Thin bench.</b> 2 people know this site, and both are busy on 1 Dec.</span><a class="lnk act">Find cover</a></div>
+    <p class="story" style="margin:0">Amphinol FCI was staffed for <b>one week</b>, 10–16 Nov, by <b>4 people</b>. Two of them reached 5 days and now <b class="hl">count as experienced</b>. Nobody has been back since.</p>
+    <div>
+      <div class="sec-t">Who was here, day by day <span class="r small">Nov 2026</span></div>
+      <div class="mx" style="grid-template-columns:minmax(0,1.6fr) repeat(7,minmax(0,1fr))">
+        <span></span>${days.map((d, i) => `<span class="h">${d}<br>${["Tue","Wed","Thu","Fri","Sat","Sun","Mon"][i]}</span>`).join("")}
+        ${HOSTPEOPLE.map((p, r) => `<span class="p" style="${p.off?"color:var(--muted)":""}">${p.n}</span>` + on[r].map((v, i) => `<span class="c ${i===3||i===4?"we":v?(p.exp?"on":"on1"):""}">${v&&!(i===3||i===4)?"✓":""}</span>`).join("")).join("")}
+      </div>
+      <div class="legend"><span style="--c:var(--ok-dot)">Experienced now</span><span style="--c:#9fc25a">Fewer than 5 days</span></div>
+    </div>
+    <div>
+      <div class="sec-t">Bench</div>
+      <div class="bench"><i class="busy">คก</i><i class="busy">คร</i><i>วภ 2/5</i><i>สช 1/5</i></div>
+      <div class="tiny muted" style="margin-top:4px">วรรณภัสสร needs 3 more days to count as experienced.</div>
+    </div>
+    <div class="iconrow">
+      <div>${ic("pin")}<span class="k">Location</span><span class="v"><a class="lnk">JWR8+PC ต.คลองสวน อ.บางบ่อ</a></span></div>
+      <div>${ic("brief")}<span class="k">Missions</span><span class="v">0 open · <a class="lnk">1 closed</a></span></div>
+      <div>${ic("note")}<span class="k">Crew note</span><span class="v"><a class="lnk">+ Add</a></span></div>
+    </div>
+  </div></div>`;
+}
+
+/* ---------------- page wiring ---------------- */
+const DIRS = {
+  r: { name: "B refined · chosen", f: [R_emp, R_mis, R_host],
+    intro: "Direction B with your three changes. The facts block now opens the Overview tab on all three panels, as in A. Missions uses A's crew list grouped by experience on the mission instead of the coloured grid. Manpower adds A's worked-days-per-month chart under the November calendar. Edit mode is B's Details tab, unchanged.",
+    pros: ["The facts you check most are the first thing under the tabs.", "Crew names stay readable, grouped by how well each person knows the mission.", "Manpower shows both this month day by day and the trend since joining."],
+    cons: ["Manpower's Overview is now longer than one screen (calendar plus month chart).", "Missions' Overview scrolls a little because of the crew list."] },
+  a: { name: "A · Clean sheet", f: [A_emp, A_mis, A_host],
+    intro: "Keep one scrolling panel and the current order of things, but make every block answer a question at a glance. Tiles become one stacked bar with the change on it, a 30-day strip shows which days were standby, lists get bars, and empty fields shrink to small “+ Add” links.",
+    pros: ["Closest to today, so the team needs no relearning.", "Smallest build: the panel already loads this data.", "Edit in place keeps the crew and charts in view."],
+    cons: ["Still a long scroll on Missions.", "Fewer new visuals than B or C."] },
+  b: { name: "B · Overview tabs", f: [B_emp, B_mis, B_host],
+    intro: "Split each panel into tabs. Overview fits on one screen: a ring for the headline number, a month calendar for a person, a crew grid coloured by experience for a mission, and a bench ring for a host. History holds the longer charts. Details is the edit form, rebuilt as grouped cards.",
+    pros: ["The most visual, and the first screen needs no scrolling.", "Edit is a tab, so you can flip back to the overview mid-edit.", "Segmented controls and chips replace most dropdowns."],
+    cons: ["One more click to reach history.", "Medium build: tab state per panel."] },
+  c: { name: "C · Story and timeline", f: [C_emp, C_mis, C_host],
+    intro: "Open each panel with one plain sentence that says what matters, then show time: a year of working days for a person, six weeks of crew per day for a mission, and who was at the site day by day for a host. Edit becomes short steps with a live preview of the board card and a list of your changes before Save.",
+    pros: ["Patterns (gaps, streaks, drop-offs) are obvious.", "The sentence gives the answer before any chart.", "Review of changes prevents surprise edits, like a number change on all 24 days."],
+    cons: ["Largest build: new charts and a card preview.", "The summary sentence must be generated with care in Thai and English."] },
+};
+let dir = "r", mode = "read";
+function render() {
+  const D = DIRS[dir], edit = mode === "edit";
+  const caps = [["Manpower", "person"], ["Missions", "mission"], ["Host", "site"]];
+  document.getElementById("dir").innerHTML = `
+    <div class="dir-intro"><div><h2>${D.name}</h2><p>${D.intro}</p></div>
+      <div class="pc"><b>Good</b><ul>${D.pros.map(p => `<li>${p}</li>`).join("")}</ul><b>Watch</b><ul>${D.cons.map(p => `<li>${p}</li>`).join("")}</ul></div></div>
+    <div class="panels-scroll"><div class="panels">${D.f.map((fn, i) => `<div class="pcol"><div class="cap">${caps[i][0]} <span>${edit ? "editing" : "read"}</span></div>${fn(edit)}</div>`).join("")}</div></div>`;
+}
+function wire(segId, key, apply) {
+  const seg = document.getElementById(segId);
+  seg.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    apply(b.dataset[key]); render();
+    try { localStorage.setItem("dpd2-" + key, b.dataset[key]); } catch (_) {}
+  });
+}
+wire("dir-seg", "dir", v => dir = v);
+wire("mode-seg", "mode", v => mode = v);
+try {
+  const d = localStorage.getItem("dpd2-dir"), m = localStorage.getItem("dpd2-mode");
+  if (d && DIRS[d]) { dir = d; document.querySelectorAll("#dir-seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.dir === d)); }
+  if (m === "edit" || m === "read") { mode = m; document.querySelectorAll("#mode-seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === m)); }
+} catch (_) {}
+render();
+</script>

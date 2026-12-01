@@ -197,6 +197,7 @@ async function step(name, fn) {
 
     await step("the Host record lists everyone who worked there with their days, last day and where they are that day; the chips filter", async () => {
       await p.evaluate((h) => openHostRecord(h), M.host);
+      await p.locator("#host-modal-tab-people").click();
       await p.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       const rows = () => p.locator("#hr-people .hr-p-row:not(.hr-p-head)").evaluateAll((rs) => rs.map((r) => ({ id: r.dataset.emp, kind: r.dataset.kind, exp: r.classList.contains("is-exp"),
         days: Number(r.querySelector(".hr-p-days b").textContent), last: r.querySelector(".hr-p-last").textContent.trim(), st: r.querySelector(".hr-p-st").textContent.trim(), assign: r.querySelectorAll(".hr-assign").length })));
@@ -239,6 +240,7 @@ async function step(name, fn) {
     await step("from the Host tab, Assign goes to the person's board", async () => {
       await p.evaluate(() => { D().activeBoardId = HOSTLIST_ID; return refreshAndRender(); });
       await p.evaluate((h) => openHostRecord(h), M.host);
+      await p.locator("#host-modal-tab-people").click();
       await p.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       await p.locator("[data-pf=free]").click();
       const btn = p.locator("#hr-people .hr-assign").first();
@@ -258,6 +260,7 @@ async function step(name, fn) {
       const other = await q.evaluate(() => D().boards.find((b) => !(D().plans[b.id] && D().plans[b.id][state.date])).id);
       const host = await q.evaluate((b) => allHostRows().find((r) => r.boards.length === 1 && r.boards[0].id === b && r.inspectors.length >= 3).name, other);
       await q.evaluate((h) => openHostRecord(h), host);
+      await q.locator("#host-modal-tab-people").click();
       await q.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       const kinds = await q.locator("#hr-people .hr-p-row:not(.hr-p-head)").evaluateAll((rs) => rs.map((r) => r.dataset.kind));
       assert.ok(kinds.includes("busy"), `${host}: ${kinds.join(",")}`);
@@ -283,6 +286,7 @@ async function step(name, fn) {
       await p.waitForTimeout(250);
       await p.locator("#btn-confirm-no").click();
       await p.evaluate((h) => openHostRecord(h), M.host);
+      await p.locator("#host-modal-tab-people").click();
       await p.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       await p.waitForTimeout(300);
       // people's names are data: the demo's are mostly typed in Latin letters, as on the real board, so a tooltip that starts with a name is not a missing translation
@@ -308,6 +312,7 @@ async function step(name, fn) {
       await q.evaluate(() => hideContextMenu());
       const host = await q.evaluate(() => getPlan().missions.find((m) => !m.hidden).host);
       await q.evaluate((h) => openHostRecord(h), host);
+      await q.locator("#host-modal-tab-people").click();
       await q.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       assert.equal(await q.locator("#hr-people .hr-assign").count(), 0);
       assert.deepEqual(v.errors, []);
@@ -320,6 +325,7 @@ async function step(name, fn) {
       const q = ph.page;
       const host = await q.evaluate(() => getPlan().missions.find((m) => !m.hidden).host);
       await q.evaluate((h) => openHostRecord(h), host);
+      await q.locator("#host-modal-tab-people").click();
       await q.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
       const m = await q.evaluate(() => { const body = document.querySelector("#host-detail"); return { body: body.scrollWidth - body.clientWidth, doc: document.documentElement.scrollWidth - innerWidth }; });
       assert.ok(m.body <= 1 && m.doc <= 1, JSON.stringify(m));
