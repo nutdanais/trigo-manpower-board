@@ -301,7 +301,7 @@ const TABS = {
         await vp.keyboard.press("Escape");
         await vp.evaluate(() => hideContextMenu());
       }
-      assert.ok(menus.length >= 5 && menus.every((m) => m[0] === "Open" && m.every((x) => ["Open", "Open map"].includes(x))), "Host: Open and Open map only: " + JSON.stringify(menus));
+      assert.ok(menus.length >= 5 && menus.every((m) => m[0] === "Open" && m.every((x) => ["Open", "Open map", "Show on the map"].includes(x))), "Host: Open, Open map and Show on the map only: " + JSON.stringify(menus));
       assert.ok(menus.some((m) => m.length === 1), "a host with no map link has Open alone");
       assert.deepEqual(v.errors, []);
       await v.ctx.close();

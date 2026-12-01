@@ -27,6 +27,10 @@
   const isShort = (h) => h.missions.some((m) => m.short || m.noCrew);
   const hasPin = (h) => h.lat != null && h.lng != null;
   const radius = (n) => 9 + Math.sqrt(n) * 2.6;
+  /* Marker titles and the text inside markers carry host names, which are data: the marker and label panes
+     are kept out of the page translator (data-no-i18n) and their few words are translated here instead. */
+  const tt = (s) => (root.I18N && root.I18N.t ? root.I18N.t(s) : s);
+  const isEnter = (e) => !!(e && e.originalEvent && (e.originalEvent.key === "Enter" || e.originalEvent.keyCode === 13));
   /* ink on a service-area colour: the same light/dark rule as the app's pills */
   function inkOn(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
@@ -94,23 +98,23 @@
       layer: opts.layer || "crew", shift: "all", sel: null, eng: null, placing: null,
       model: null, fitted: false,
     };
-    container.classList.add("hm", "hm-" + st.mode);
+    container.classList.add("hmap", "hmap-" + st.mode);
     container.innerHTML = `
-      ${st.mode === "full" ? `<div class="hm-bar">
-        <div class="hm-seg" role="group" aria-label="Map layer">${LAYERS.map(([k, l]) => `<button type="button" data-layer="${k}">${l}</button>`).join("")}</div>
-        <div class="hm-seg hm-shift" role="group" aria-label="Shift"><button type="button" data-shift="all">Day + Night</button><button type="button" data-shift="day">Day</button><button type="button" data-shift="night">Night</button></div>
-        <div class="hm-date"><button type="button" class="hm-day" data-day="-1" aria-label="Previous day">‹</button><span class="hm-date-label"></span><button type="button" class="hm-day" data-day="1" aria-label="Next day">›</button></div>
+      ${st.mode === "full" ? `<div class="hmap-bar">
+        <div class="hmap-seg" role="group" aria-label="Map layer">${LAYERS.map(([k, l]) => `<button type="button" data-layer="${k}">${l}</button>`).join("")}</div>
+        <div class="hmap-seg hmap-shift" role="group" aria-label="Shift"><button type="button" data-shift="all">Day + Night</button><button type="button" data-shift="day">Day</button><button type="button" data-shift="night">Night</button></div>
+        <div class="hmap-date"><button type="button" class="hmap-day" data-day="-1" aria-label="Previous day">‹</button><span class="hmap-date-label"></span><button type="button" class="hmap-day" data-day="1" aria-label="Next day">›</button></div>
       </div>` : ""}
-      <div class="hm-body">
-        <div class="hm-mapcol"><div class="hm-map" role="application" aria-label="Map of hosts"></div>
-          <div class="hm-place hidden" role="status"></div>
-          <div class="hm-msg hidden"></div>
+      <div class="hmap-body">
+        <div class="hmap-mapcol"><div class="hmap-map" role="application" aria-label="Map of hosts"></div>
+          <div class="hmap-place hidden" role="status"></div>
+          <div class="hmap-msg hidden"></div>
         </div>
-        ${st.mode === "full" ? `<aside class="hm-side" aria-live="polite"></aside>` : ""}
+        ${st.mode === "full" ? `<aside class="hmap-side" aria-live="polite"></aside>` : ""}
       </div>
-      ${st.mode === "full" ? `<div class="hm-legend"></div>` : ""}`;
+      ${st.mode === "full" ? `<div class="hmap-legend"></div>` : ""}`;
     const $ = (s) => container.querySelector(s);
-    const mapEl = $(".hm-map"), side = $(".hm-side"), placeBar = $(".hm-place"), msg = $(".hm-msg");
+    const mapEl = $(".hmap-map"), side = $(".hmap-side"), placeBar = $(".hmap-place"), msg = $(".hmap-msg");
     let map = null, L = null, layerGroup = null, areaPane = null, placeMarker = null, destroyed = false;
 
     container.addEventListener("click", (ev) => {
@@ -142,15 +146,19 @@
       areaPane.style.zIndex = 350;
       areaPane.style.opacity = "0.28";
       layerGroup = L.layerGroup().addTo(map);
+      for (const pane of ["markerPane", "tooltipPane"]) map.getPane(pane).setAttribute("data-no-i18n", "");
+      if (map.attributionControl) map.attributionControl.getContainer().setAttribute("data-no-i18n", "");
       const Fit = L.Control.extend({ options: { position: "topleft" }, onAdd() {
-        const d = L.DomUtil.create("div", "leaflet-bar hm-fit");
+        const d = L.DomUtil.create("div", "leaflet-bar hmap-fit");
         d.innerHTML = '<a href="#" role="button" title="Show all hosts" aria-label="Show all hosts">⤢</a>';
         L.DomEvent.on(d, "click", (e) => { L.DomEvent.preventDefault(e); fitAll(); });
         L.DomEvent.disableClickPropagation(d);
         return d;
       } });
       map.addControl(new Fit());
-      map.on("zoomend", () => { if (st.layer === "crew") drawMarkers(); });
+      // groups and labels are worked out in screen space: redraw after every zoom (a fit is animated, so the first
+      // drawing is measured at the old zoom)
+      map.on("zoomend", () => drawMarkers());
       map.on("click", (e) => { if (st.placing) movePlace(e.latlng); else if (st.sel && st.mode === "full") { st.sel = null; drawSide(); drawMarkers(); } });
       // the container may have been laid out after the map was made (a tab that just opened): size the map
       // first, then fit the hosts, or the first view is fitted to a box of the wrong size
@@ -211,10 +219,10 @@
       const p = st.placing;
       mapEl.classList.add("is-placing");
       placeBar.classList.remove("hidden");
-      placeBar.innerHTML = `<div class="hm-place-text"><b>${p.latlng ? "Drag the pin or click the map to move it" : "Click the map where this host is"}</b>
-        <span data-no-i18n>${esc(p.name)}</span>${p.latlng ? ` <span class="hm-coords">${p.latlng.lat.toFixed(5)}, ${p.latlng.lng.toFixed(5)}</span>` : ""}</div>
-        <label class="hm-place-paste"><span class="sr-only">Position or Google Maps link</span><input type="text" class="hm-paste" placeholder="or paste 13.0851, 100.9149 or a Google Maps link" autocomplete="off"></label>
-        <div class="hm-place-acts"><button type="button" class="btn btn-small" data-cancel-place>Cancel</button><button type="button" class="btn btn-small btn-primary" data-save-place ${p.latlng ? "" : "disabled"}>Save pin</button></div>`;
+      placeBar.innerHTML = `<div class="hmap-place-text"><b>${p.latlng ? "Drag the pin or click the map to move it" : "Click the map where this host is"}</b>
+        <span data-no-i18n>${esc(p.name)}</span>${p.latlng ? ` <span class="hmap-coords">${p.latlng.lat.toFixed(5)}, ${p.latlng.lng.toFixed(5)}</span>` : ""}</div>
+        <label class="hmap-place-paste"><span class="sr-only">Position or Google Maps link</span><input type="text" class="hmap-paste" placeholder="or paste 13.0851, 100.9149 or a Google Maps link" autocomplete="off"></label>
+        <div class="hmap-place-acts"><button type="button" class="btn btn-small" data-cancel-place>Cancel</button><button type="button" class="btn btn-small btn-primary" data-save-place ${p.latlng ? "" : "disabled"}>Save pin</button></div>`;
       placeBar.querySelector("[data-cancel-place]").onclick = () => stopPlacing();
       placeBar.querySelector("[data-save-place]").onclick = async () => {
         if (!st.placing || !st.placing.latlng || !opts.onSavePin) return;
@@ -224,7 +232,7 @@
         try { await opts.onSavePin(name, { lat: latlng.lat, lng: latlng.lng }); stopPlacing(); }
         catch (e) { btn.disabled = false; }
       };
-      const paste = placeBar.querySelector(".hm-paste");
+      const paste = placeBar.querySelector(".hmap-paste");
       paste.onkeydown = (ev) => {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
@@ -239,7 +247,7 @@
       if (!p.latlng) { if (placeMarker) { placeMarker.remove(); placeMarker = null; } return; }
       if (!placeMarker) {
         placeMarker = L.marker(p.latlng, { draggable: true, autoPan: true, title: p.name, keyboard: true,
-          icon: L.divIcon({ className: "hm-pin-icon", html: '<span class="hm-pin"></span>', iconSize: [26, 34], iconAnchor: [13, 33] }) }).addTo(map);
+          icon: L.divIcon({ className: "hmap-pin-icon", html: '<span class="hmap-pin"></span>', iconSize: [26, 34], iconAnchor: [13, 33] }) }).addTo(map);
         placeMarker.on("dragend", () => { st.placing.latlng = placeMarker.getLatLng(); drawPlace(); });
       } else placeMarker.setLatLng(p.latlng);
     }
@@ -249,11 +257,11 @@
       if (st.mode === "full") {
         container.querySelectorAll("[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layer === st.layer)));
         container.querySelectorAll("[data-shift]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shift === st.shift)));
-        const shiftSeg = $(".hm-shift");
+        const shiftSeg = $(".hmap-shift");
         if (shiftSeg) shiftSeg.classList.toggle("hidden", st.layer !== "crew");
-        const dl = $(".hm-date-label");
+        const dl = $(".hmap-date-label");
         if (dl && st.model) dl.textContent = st.model.dateLabel || "";
-        const days = container.querySelectorAll(".hm-day");
+        const days = container.querySelectorAll(".hmap-day");
         days.forEach((b) => b.classList.toggle("hidden", !opts.onDay));
         drawLegend();
         drawSide();
@@ -264,18 +272,18 @@
     }
 
     function drawLegend() {
-      const lg = $(".hm-legend");
+      const lg = $(".hmap-legend");
       if (!lg) return;
       const items = st.layer === "crew"
-        ? [['<span class="hm-k-bub">6</span>', "People at the host (colour: service area)"], ['<span class="hm-k-night"></span>', "Night share"],
-          ['<span class="hm-k-group">9</span>', "Hosts close together: click to zoom in"], ['<span class="hm-k-bang">!</span>', "Short today"]]
+        ? [['<span class="hmap-k-bub">6</span>', "People at the host (colour: service area)"], ['<span class="hmap-k-night"></span>', "Night share"],
+          ['<span class="hmap-k-group">9</span>', "Hosts close together: click to zoom in"], ['<span class="hmap-k-bang">!</span>', "Short today"]]
         : st.layer === "coverage"
-          ? [['<span class="hm-k-area"></span>', "Service area (people today)"], ['<span class="hm-k-dot"></span>', "Covered"],
-            ['<span class="hm-k-dia"></span>', `At risk: ${st.model ? st.model.riskMax : 2} or fewer experienced`], ['<span class="hm-k-tri"></span>', "Short today"]]
-          : [['<span class="hm-k-line"></span>', "One engineer's hosts that day"], ['<span class="hm-k-split"></span>', "Host shared by two engineers"],
-            ['<span class="hm-k-dash"></span>', "One mission at several hosts"]];
+          ? [['<span class="hmap-k-area"></span>', "Service area (people today)"], ['<span class="hmap-k-dot"></span>', "Covered"],
+            ['<span class="hmap-k-dia"></span>', `At risk: ${st.model ? st.model.riskMax : 2} or fewer experienced`], ['<span class="hmap-k-tri"></span>', "Short today"]]
+          : [['<span class="hmap-k-line"></span>', "One engineer's hosts that day"], ['<span class="hmap-k-split"></span>', "Host shared by two engineers"],
+            ['<span class="hmap-k-dash"></span>', "One mission at several hosts"]];
       lg.innerHTML = items.map(([k, t]) => `<span>${k}${esc(t)}</span>`).join("")
-        + `<span class="hm-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
+        + `<span class="hmap-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
     }
 
     /* permanent name labels, drawn only where they do not overlap one already drawn (zoom in for the rest);
@@ -286,7 +294,7 @@
       const w = String(h.name).length * 6.6 + 14, x = p.x + offset, box = [x, p.y - 9, w, 18];
       if (labelBoxes.some(([X, Y, W, H]) => box[0] < X + W && box[0] + box[2] > X && box[1] < Y + H && box[1] + box[3] > Y)) return;
       labelBoxes.push(box);
-      mk.bindTooltip(esc(h.name), { permanent: true, direction: "right", offset: [offset, 0], className: "hm-label" + (cls ? " " + cls : "") });
+      mk.bindTooltip(esc(h.name), { permanent: true, direction: "right", offset: [offset, 0], className: "hmap-label" + (cls ? " " + cls : "") });
     }
     function drawMarkers() {
       if (!map || !st.model) return;
@@ -299,12 +307,13 @@
 
     function hostTitle(h) {
       const n = people(h, st.shift);
-      return `${h.name}: ${plural(n, "person", "people")}${isShort(h) ? ", short today" : ""}`;
+      return `${h.name}: ${tt(plural(n, "person", "people"))}${isShort(h) ? ", " + tt("short today") : ""}`;
     }
     function addHostMarker(h, icon, title) {
       const mk = L.marker([h.lat, h.lng], { icon, title, keyboard: true, riseOnHover: true, alt: title });
       mk.on("click", (e) => { L.DomEvent.stopPropagation(e); if (st.placing) return; select(h.name); });
-      mk.on("keypress", (e) => { if (e.originalEvent && e.originalEvent.key === "Enter") select(h.name); });
+      // a marker is focusable (keyboard: true); Enter opens it like a click
+      mk.on("keypress", (e) => { if (isEnter(e)) select(h.name); });
       layerGroup.addLayer(mk);
       return mk;
     }
@@ -329,8 +338,8 @@
           const { h, n } = g.items[0], r = radius(n), night = people(h, "night"), sel = st.sel === h.name;
           const c = h.area ? h.area.color : "#cbd5e1";
           const ring = st.shift === "all" && night && n ? `background:conic-gradient(${NIGHT} 0 ${Math.round(night / n * 360)}deg, transparent 0)` : "";
-          const html = `<span class="hm-bub${sel ? " is-sel" : ""}" style="--r:${r}px;--c:${c};--ink:${inkOn(c)}"><span class="hm-ring" style="${ring}"></span><span class="hm-core">${n}</span>${isShort(h) ? '<span class="hm-bang">!</span>' : ""}</span>`;
-          const icon = L.divIcon({ className: "hm-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] });
+          const html = `<span class="hmap-bub${sel ? " is-sel" : ""}" style="--r:${r}px;--c:${c};--ink:${inkOn(c)}"><span class="hmap-ring" style="${ring}"></span><span class="hmap-core">${n}</span>${isShort(h) ? '<span class="hmap-bang">!</span>' : ""}</span>`;
+          const icon = L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] });
           const mk = addHostMarker(h, icon, hostTitle(h));
           if (sel || map.getZoom() >= 12) label(mk, h, r);
         } else {
@@ -342,12 +351,12 @@
           const tot = [...by.values()].reduce((s, v) => s + v, 0);
           let a = 0; const stops = [...by.entries()].map(([col, v]) => { const s = `${col} ${a}deg ${(a += v / tot * 360)}deg`; return s; }).join(",");
           const short = hosts.some(isShort);
-          const html = `<span class="hm-group" style="--r:${r}px;background:conic-gradient(${stops})"><span class="hm-core">${g.n}</span>${short ? '<span class="hm-bang">!</span>' : ""}<span class="hm-count">${hosts.length} hosts</span></span>`;
-          const title = `${hosts.length} hosts, ${plural(g.n, "person", "people")}: ${hosts.map((h) => h.name).join(", ")}. Zoom in`;
-          const mk = L.marker(c, { icon: L.divIcon({ className: "hm-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] }), title, alt: title, keyboard: true, riseOnHover: true });
+          const html = `<span class="hmap-group" style="--r:${r}px;background:conic-gradient(${stops})"><span class="hmap-core">${g.n}</span>${short ? '<span class="hmap-bang">!</span>' : ""}<span class="hmap-count">${esc(tt(`${hosts.length} hosts`))}</span></span>`;
+          const title = `${tt(`${hosts.length} hosts`)}, ${tt(plural(g.n, "person", "people"))}: ${hosts.map((h) => h.name).join(", ")}. ${tt("Zoom in")}`;
+          const mk = L.marker(c, { icon: L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] }), title, alt: title, keyboard: true, riseOnHover: true });
           const zoomIn = () => map.fitBounds(ll.pad(0.4), { maxZoom: 15 });
           mk.on("click", (e) => { L.DomEvent.stopPropagation(e); zoomIn(); });
-          mk.on("keypress", (e) => { if (e.originalEvent && e.originalEvent.key === "Enter") zoomIn(); });
+          mk.on("keypress", (e) => { if (isEnter(e)) zoomIn(); });
           layerGroup.addLayer(mk);
         }
       }
@@ -358,32 +367,38 @@
       const list = visibleHosts().filter(hasPin), riskMax = st.model.riskMax;
       const byArea = new Map();
       for (const h of list) { const k = h.area ? h.area.name : ""; if (!k) continue; (byArea.get(k) || byArea.set(k, { area: h.area, hosts: [] }).get(k)).hosts.push(h); }
+      const areaLabels = [];
       for (const { area, hosts } of byArea.values()) {
         const pts = hosts.map((h) => [h.lat, h.lng]);
         const shape = hull(pts);
         const style = { pane: "hmAreas", color: area.color, fillColor: area.color, fillOpacity: 1, opacity: 1, weight: 34, lineJoin: "round", lineCap: "round", interactive: false };
         layerGroup.addLayer(shape.length >= 2 ? L.polygon(shape, style) : L.circleMarker(shape[0], { ...style, radius: 20, weight: 0 }));
-        const top = hosts.reduce((a, b) => (b.lat > a.lat ? b : a));
-        const lng = hosts.reduce((s, h) => s + h.lng, 0) / hosts.length;
-        const n = hosts.reduce((s, h) => s + people(h), 0);
-        const text = `${area.name} · ${plural(n, "person", "people")}`, p = map.latLngToContainerPoint([top.lat, lng]);
-        const box = [p.x - text.length * 3.4, p.y - 38, text.length * 6.8, 16];
-        if (labelBoxes.some(([X, Y, W, H]) => box[0] < X + W && box[0] + box[2] > X && box[1] < Y + H && box[1] + box[3] > Y)) continue;
-        labelBoxes.push(box);
-        layerGroup.addLayer(L.marker([top.lat, lng], { interactive: false, keyboard: false,
-          icon: L.divIcon({ className: "hm-icon", html: `<span class="hm-area-lbl">${esc(text)}</span>`, iconSize: [0, 0], iconAnchor: [0, 30] }) }));
+        areaLabels.push({ area, hosts });
       }
       const rank = (h) => (h.atRisk ? 2 : isShort(h) ? 1 : 0);
       const toLabel = [];
       for (const h of list.slice().sort((a, b) => rank(a) - rank(b))) {
         const k = rank(h), sel = st.sel === h.name;
-        const shape = k === 2 ? `<span class="hm-dia"></span>` : k === 1 ? '<span class="hm-tri"></span>' : '<span class="hm-dot"></span>';
-        const title = `${h.name}${h.atRisk ? `: at risk, ${h.active} experienced on the roster (${riskMax} or fewer)` : ""}${isShort(h) ? ", short today" : ""}`;
-        const mk = addHostMarker(h, L.divIcon({ className: "hm-icon", html: `<span class="hm-mark${sel ? " is-sel" : ""}">${shape}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), title);
+        const shape = k === 2 ? `<span class="hmap-dia"></span>` : k === 1 ? '<span class="hmap-tri"></span>' : '<span class="hmap-dot"></span>';
+        const title = `${h.name}${h.atRisk ? ": " + tt(`at risk, ${h.active} experienced on the roster (${riskMax} or fewer)`) : ""}${isShort(h) ? ", " + tt("short today") : ""}`;
+        const mk = addHostMarker(h, L.divIcon({ className: "hmap-icon", html: `<span class="hmap-mark${sel ? " is-sel" : ""}">${shape}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), title);
         if (k || sel || map.getZoom() >= 12) toLabel.push([mk, h, k, sel]);
       }
       // the selected host and the ones at risk get their names first
       for (const [mk, h, k] of toLabel.sort((a, b) => (b[3] - a[3]) || (b[2] - a[2]))) label(mk, h, 10, k === 2 ? "is-risk" : "");
+      // the areas' names last: a host's own name matters more where there is room for only one
+      for (const { area, hosts } of areaLabels) {
+        const top = hosts.reduce((a, b) => (b.lat > a.lat ? b : a));
+        const lng = hosts.reduce((s, h) => s + h.lng, 0) / hosts.length;
+        const n = hosts.reduce((s, h) => s + people(h), 0);
+        const text = `${area.name} · ${tt(plural(n, "person", "people"))}`, p = map.latLngToContainerPoint([top.lat, lng]);
+        // where the label draws: centred on the host, its top 30px above it (iconAnchor below)
+        const box = [p.x - text.length * 3.4 - 4, p.y - 32, text.length * 6.8 + 8, 16];
+        if (labelBoxes.some(([X, Y, W, H]) => box[0] < X + W && box[0] + box[2] > X && box[1] < Y + H && box[1] + box[3] > Y)) continue;
+        labelBoxes.push(box);
+        layerGroup.addLayer(L.marker([top.lat, lng], { interactive: false, keyboard: false,
+          icon: L.divIcon({ className: "hmap-icon", html: `<span class="hmap-area-lbl">${esc(text)}</span>`, iconSize: [0, 0], iconAnchor: [0, 30] }) }));
+      }
     }
 
     /* Engineers: one route per engineer, pins split between engineers, dashed multi-host missions */
@@ -398,7 +413,7 @@
         const hs = l.hosts.map((n) => list.find((h) => h.name === n)).filter(Boolean);
         if (hs.length < 2) continue;
         const line = L.polyline(hs.map((h) => [h.lat, h.lng]), { color: "#003a66", weight: 2, dashArray: "6 5", opacity: st.eng ? 0.25 : 1 });
-        line.bindTooltip(esc(l.number), { sticky: true, className: "hm-label" });
+        line.bindTooltip(esc(l.number), { sticky: true, className: "hmap-label" });
         layerGroup.addLayer(line);
       }
       for (const h of list) {
@@ -408,46 +423,46 @@
         const step = 360 / cols.length, bg = cols.length === 1 ? cols[0] : `conic-gradient(${cols.map((c, i) => `${c} ${i * step}deg ${(i + 1) * step}deg`).join(",")})`;
         const dim = st.eng && !ids.includes(String(st.eng)), sel = st.sel === h.name;
         const names = ids.map((id) => h.missions.find((m) => m.engineer && String(m.engineer.id) === id).engineer.name);
-        const mk = addHostMarker(h, L.divIcon({ className: "hm-icon", html: `<span class="hm-eng${sel ? " is-sel" : ""}${dim ? " is-dim" : ""}" style="background:${bg}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
-          `${h.name}${names.length ? ": " + names.join(" and ") : ""}`);
+        const mk = addHostMarker(h, L.divIcon({ className: "hmap-icon", html: `<span class="hmap-eng${sel ? " is-sel" : ""}${dim ? " is-dim" : ""}" style="background:${bg}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+          `${h.name}${names.length ? ": " + names.join(", ") : ""}`);
         if ((st.eng && !dim) || sel || map.getZoom() >= 12) label(mk, h, 8);
       }
     }
 
     /* ---------- the side panel ---------- */
-    const areaPill = (a) => a ? `<span class="hm-area" style="background:${esc(a.color)};color:${inkOn(a.color)}">${esc(a.name)}</span>` : "";
+    const areaPill = (a) => a ? `<span class="hmap-area" style="background:${esc(a.color)};color:${inkOn(a.color)}">${esc(a.name)}</span>` : "";
     function missionRows(h) {
-      return h.missions.filter((m) => st.layer !== "crew" || st.shift === "all" || m.shift === st.shift).map((m) => `<div class="hm-mrow">
-        <span class="hm-mno" data-no-i18n>${esc(m.number)}</span><span class="hm-mcrew">${m.crew ? plural(m.crew, "person", "people") : '<span class="hm-tag bad">No crew</span>'}</span>
-        <span class="hm-msub"><span data-no-i18n>${esc(m.customer)}</span><span class="hm-shift ${m.shift}">${m.shift === "night" ? "Night" : "Day"} ${esc(m.hours)}</span>${m.engineer ? `<span><i class="hm-edot" style="background:${esc(m.engineer.color)}"></i><span data-no-i18n>${esc(m.engineer.name)}</span></span>` : ""}${m.short ? '<span class="hm-tag bad">Not enough manpower</span>' : ""}${m.board && st.model.boardCount > 1 ? `<span class="hm-muted" data-no-i18n>${esc(m.board)}</span>` : ""}</span></div>`).join("");
+      return h.missions.filter((m) => st.layer !== "crew" || st.shift === "all" || m.shift === st.shift).map((m) => `<div class="hmap-mrow">
+        <span class="hmap-mno" data-no-i18n>${esc(m.number)}</span><span class="hmap-mcrew">${m.crew ? plural(m.crew, "person", "people") : '<span class="hmap-tag bad">No crew</span>'}</span>
+        <span class="hmap-msub"><span data-no-i18n>${esc(m.customer)}</span><span class="hmap-shift ${m.shift}">${m.shift === "night" ? "Night" : "Day"} ${esc(m.hours)}</span>${m.engineer ? `<span><i class="hmap-edot" style="background:${esc(m.engineer.color)}"></i><span data-no-i18n>${esc(m.engineer.name)}</span></span>` : ""}${m.short ? '<span class="hmap-tag bad">Not enough manpower</span>' : ""}${m.board && st.model.boardCount > 1 ? `<span class="hmap-muted" data-no-i18n>${esc(m.board)}</span>` : ""}</span></div>`).join("");
     }
     function card(h) {
       const n = people(h, st.layer === "crew" ? st.shift : "all");
       const maps = h.mapsHref || (hasPin(h) && root.HostPin ? root.HostPin.googleMapsAt(h) : "");
-      const exp = h.experienced == null ? "" : `<div class="hm-tiles"><div><b class="${h.atRisk ? "bad" : ""}">${h.active}</b><span>experienced</span></div><div><b>${people(h)}</b><span>out today</span></div><div><b>${h.missions.length}</b><span>missions</span></div></div>
-        ${h.atRisk ? `<div class="hm-alert bad">At risk: ${h.active} active ${h.active === 1 ? "person has" : "people have"} ${st.model.expDays} or more days here.</div>` : ""}`;
-      return `<button type="button" class="hm-back" data-back>← All hosts</button>
-        <div class="hm-card"><h4 data-no-i18n>${esc(h.name)}</h4>
-          <div class="hm-meta">${areaPill(h.area)}${h.boards ? `<span data-no-i18n>${esc(h.boards)}</span>` : ""}<span data-no-i18n>${esc(h.location || "")}</span>${!hasPin(h) ? '<span class="hm-tag warn">Not on map</span>' : h.pinSource === "placed" ? '<span class="hm-muted">pin placed by hand</span>' : ""}</div>
+      const exp = h.experienced == null ? "" : `<div class="hmap-tiles"><div><b class="${h.atRisk ? "bad" : ""}">${h.active}</b><span>experienced</span></div><div><b>${people(h)}</b><span>out today</span></div><div><b>${h.missions.length}</b><span>missions</span></div></div>
+        ${h.atRisk ? `<div class="hmap-alert bad">At risk: ${h.active} active ${h.active === 1 ? "person has" : "people have"} ${st.model.expDays} or more days here.</div>` : ""}`;
+      return `<button type="button" class="hmap-back" data-back>← All hosts</button>
+        <div class="hmap-card"><h4 data-no-i18n>${esc(h.name)}</h4>
+          <div class="hmap-meta">${areaPill(h.area)}${h.boards ? `<span data-no-i18n>${esc(h.boards)}</span>` : ""}<span data-no-i18n>${esc(h.location || "")}</span>${!hasPin(h) ? '<span class="hmap-tag warn">Not on map</span>' : h.pinSource === "placed" ? '<span class="hmap-muted">pin placed by hand</span>' : ""}</div>
           ${exp}
-          ${h.note ? `<div class="hm-alert warn" data-no-i18n>${esc(h.note)}</div>` : ""}
-          <div class="hm-sec"><span>${plural(h.missions.length, "mission", "missions")}</span><span>${plural(n, "person", "people")}</span></div>
-          <div>${missionRows(h) || '<p class="hm-muted">No missions on this day.</p>'}</div>
-          <div class="hm-acts">${maps ? `<a class="btn btn-small btn-primary" href="${esc(maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>` : ""}
+          ${h.note ? `<div class="hmap-alert warn" data-no-i18n>${esc(h.note)}</div>` : ""}
+          <div class="hmap-sec"><span>${plural(h.missions.length, "mission", "missions")}</span><span>${plural(n, "person", "people")}</span></div>
+          <div>${missionRows(h) || '<p class="hmap-muted">No missions on this day.</p>'}</div>
+          <div class="hmap-acts">${maps ? `<a class="btn btn-small btn-primary" href="${esc(maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>` : ""}
             ${opts.canEdit && opts.onSavePin ? `<button type="button" class="btn btn-small" data-place="${esc(h.name)}">${hasPin(h) ? "Move pin" : "Place pin"}</button>` : ""}
             ${opts.onOpenRecord ? `<button type="button" class="btn btn-small" data-record="${esc(h.name)}">Host record</button>` : ""}</div>
         </div>`;
     }
     function row(h, sub, mark, num, label = h.name) {
-      return `<button type="button" class="hm-row${st.sel === h.name ? " is-cur" : ""}" data-host="${esc(h.name)}">${mark}<span class="hm-rname"><span data-no-i18n>${esc(label)}</span><span class="hm-rsub">${sub}</span></span><span class="hm-rnum">${num == null ? "" : num}</span></button>`;
+      return `<button type="button" class="hmap-row${st.sel === h.name ? " is-cur" : ""}" data-host="${esc(h.name)}">${mark}<span class="hmap-rname"><span data-no-i18n>${esc(label)}</span><span class="hmap-rsub">${sub}</span></span><span class="hmap-rnum">${num == null ? "" : num}</span></button>`;
     }
     function notOnMap(hosts) {
       const un = hosts.filter((h) => !hasPin(h));
       if (!un.length) return "";
       const readable = un.filter((h) => h.mapUrl).length;
-      return `<div class="hm-sec"><span>Not on map</span><span>${un.length}</span></div>
-        ${opts.canEdit && opts.onReadLinks && readable ? `<button type="button" class="btn btn-small hm-read" data-read-links>Read pins from ${plural(readable, "link", "links")}</button>` : ""}
-        <div class="hm-rows">${un.map((h) => row(h, h.mapUrl ? "Link has no position" : h.location ? "No Maps link" : "No location yet", '<span class="hm-sw is-empty"></span>',
+      return `<div class="hmap-sec"><span>Not on map</span><span>${un.length}</span></div>
+        ${opts.canEdit && opts.onReadLinks && readable ? `<button type="button" class="btn btn-small hmap-read" data-read-links>Read pins from ${plural(readable, "link", "links")}</button>` : ""}
+        <div class="hmap-rows">${un.map((h) => row(h, h.mapUrl ? "Link has no position" : h.location ? "No Maps link" : "No location yet", '<span class="hmap-sw is-empty"></span>',
           opts.canEdit && opts.onSavePin ? "" : null)).join("")}</div>`;
     }
     function drawSide() {
@@ -459,37 +474,37 @@
         const tot = hosts.reduce((s, h) => s + people(h, st.shift), 0), night = hosts.reduce((s, h) => s + people(h, "night"), 0);
         const max = Math.max(1, ...hosts.map((h) => people(h, st.shift)));
         const sorted = hosts.filter(hasPin).sort((a, b) => people(b, st.shift) - people(a, st.shift) || a.name.localeCompare(b.name));
-        side.innerHTML = `<div class="hm-tiles"><div><b>${tot}</b><span>people out</span></div><div><b>${hosts.length}</b><span>hosts</span></div><div><b>${st.shift === "day" ? "–" : night}</b><span>on night</span></div></div>
-          ${hosts.length ? `<div class="hm-sec"><span>Hosts by people</span><span>${st.shift === "all" ? "Day + Night" : st.shift === "day" ? "Day" : "Night"}</span></div>` : `<p class="hm-muted">No missions on this day${st.model.boardCount === 1 ? " on this board" : ""}.</p>`}
-          <div class="hm-rows">${sorted.map((h) => row(h, `<span class="hm-meter"><i style="width:${people(h, st.shift) / max * 100}%"></i></span>`,
-            `<span class="hm-sw" style="background:${h.area ? esc(h.area.color) : "#cbd5e1"}"></span>`, `${people(h, st.shift)}${isShort(h) ? ' <span class="hm-tag bad">Short</span>' : ""}`)).join("")}</div>
+        side.innerHTML = `<div class="hmap-tiles"><div><b>${tot}</b><span>people out</span></div><div><b>${hosts.length}</b><span>hosts</span></div><div><b>${st.shift === "day" ? "–" : night}</b><span>on night</span></div></div>
+          ${hosts.length ? `<div class="hmap-sec"><span>Hosts by people</span><span>${st.shift === "all" ? "Day + Night" : st.shift === "day" ? "Day" : "Night"}</span></div>` : `<p class="hmap-muted">No missions on this day${st.model.boardCount === 1 ? " on this board" : ""}.</p>`}
+          <div class="hmap-rows">${sorted.map((h) => row(h, `<span class="hmap-meter"><i style="width:${people(h, st.shift) / max * 100}%"></i></span>`,
+            `<span class="hmap-sw" style="background:${h.area ? esc(h.area.color) : "#cbd5e1"}"></span>`, `${people(h, st.shift)}${isShort(h) ? ' <span class="hmap-tag bad">Short</span>' : ""}`)).join("")}</div>
           ${notOnMap(hosts)}`;
       } else if (st.layer === "coverage") {
         const risk = hosts.filter((h) => h.atRisk).sort((a, b) => a.active - b.active || a.name.localeCompare(b.name));
         const short = hosts.filter(isShort);
-        const dia = '<span class="hm-sw hm-sw-dia"></span>', tri = '<span class="hm-sw hm-sw-tri"></span>';
+        const dia = '<span class="hmap-sw hmap-sw-dia"></span>', tri = '<span class="hmap-sw hmap-sw-tri"></span>';
         const known = hosts.some((h) => h.experienced != null);
-        side.innerHTML = `<div class="hm-tiles"><div><b class="bad">${known ? risk.length : "…"}</b><span>at risk</span></div><div><b class="warn">${short.length}</b><span>short today</span></div><div><b>${hosts.filter((h) => !hasPin(h)).length}</b><span>not on map</span></div></div>
-          <div class="hm-sec"><span>At risk · ${st.model.riskMax} or fewer experienced</span><span>${risk.length}</span></div>
-          <div class="hm-rows">${risk.map((h) => row(h, `${h.active} experienced · ${people(h)} out today`, dia, areaPill(h.area))).join("") || `<p class="hm-muted">${known ? "None" : "Reading experience…"}</p>`}</div>
-          <div class="hm-sec"><span>Short today</span><span>${short.length}</span></div>
-          <div class="hm-rows">${short.map((h) => { const m = h.missions.find((x) => x.short || x.noCrew); return row(h, m.short ? `<span data-no-i18n>${esc(m.number)}</span> · Not enough manpower` : `<span data-no-i18n>${esc(m.number)}</span> has no crew`, tri, areaPill(h.area)); }).join("") || '<p class="hm-muted">None</p>'}</div>
-          ${(st.model.loans || []).length ? `<div class="hm-sec"><span>Between boards</span><span>${st.model.loans.reduce((s, l) => s + l.count, 0)}</span></div>${st.model.loans.map((l) => `<p class="hm-note">${plural(l.count, "person", "people")} lent from <span data-no-i18n>${esc(l.from)}</span> to <span data-no-i18n>${esc(l.to)}</span></p>`).join("")}` : ""}
+        side.innerHTML = `<div class="hmap-tiles"><div><b class="bad">${known ? risk.length : "…"}</b><span>at risk</span></div><div><b class="warn">${short.length}</b><span>short today</span></div><div><b>${hosts.filter((h) => !hasPin(h)).length}</b><span>not on map</span></div></div>
+          <div class="hmap-sec"><span>At risk · ${st.model.riskMax} or fewer experienced</span><span>${risk.length}</span></div>
+          <div class="hmap-rows">${risk.map((h) => row(h, `${h.active} experienced · ${people(h)} out today`, dia, areaPill(h.area))).join("") || `<p class="hmap-muted">${known ? "None" : "Reading experience…"}</p>`}</div>
+          <div class="hmap-sec"><span>Short today</span><span>${short.length}</span></div>
+          <div class="hmap-rows">${short.map((h) => { const m = h.missions.find((x) => x.short || x.noCrew); return row(h, m.short ? `<span data-no-i18n>${esc(m.number)}</span> · Not enough manpower` : `<span data-no-i18n>${esc(m.number)}</span> has no crew`, tri, areaPill(h.area)); }).join("") || '<p class="hmap-muted">None</p>'}</div>
+          ${(st.model.loans || []).length ? `<div class="hmap-sec"><span>Between boards</span><span>${st.model.loans.reduce((s, l) => s + l.count, 0)}</span></div>${st.model.loans.map((l) => `<p class="hmap-note">${esc(`${plural(l.count, "person", "people")} lent from ${l.from} to ${l.to}`)}</p>`).join("")}` : ""}
           ${notOnMap(hosts)}`;
       } else {
         const engs = engineersOf(hosts).sort((a, b) => b.spread - a.spread || a.name.localeCompare(b.name));
         const cur = st.eng && engs.find((e) => String(e.id) === String(st.eng));
-        const kmTag = (e) => { const k = Math.round(e.spread); return e.mapped.length < 2 ? `<span class="hm-tag">${e.mapped.length ? "1 site" : "not on map"}</span>` : `<span class="hm-tag ${k >= 60 ? "bad" : k >= 20 ? "warn" : ""}">${k} km</span>`; };
-        side.innerHTML = `<div class="hm-sec"><span>Engineers on this day</span><span>farthest apart</span></div>
-          <div class="hm-rows">${engs.map((e) => `<button type="button" class="hm-row${cur === e ? " is-cur" : ""}" data-eng="${esc(e.id)}" aria-pressed="${cur === e}"><span class="hm-sw" style="background:${esc(e.color)}"></span><span class="hm-rname"><span data-no-i18n>${esc(e.name)}</span><span class="hm-rsub">${plural(e.hosts.length, "host", "hosts")} · ${plural(e.crew, "person", "people")}${e.hosts.length > e.mapped.length ? ` · ${e.hosts.length - e.mapped.length} not on map` : ""}</span></span><span class="hm-rnum">${kmTag(e)}</span></button>`).join("") || '<p class="hm-muted">No missions on this day.</p>'}</div>
-          ${cur ? `<div class="hm-sec"><span data-no-i18n>${esc(cur.name)}</span><button type="button" class="hm-back" data-eng="${esc(cur.id)}">Show all</button></div>
-            <div class="hm-rows">${cur.hosts.map((h) => row(h, h.missions.filter((m) => m.engineer && String(m.engineer.id) === String(cur.id)).map((m) => `<span data-no-i18n>${esc(m.number)}</span> · ${m.shift === "night" ? "Night" : "Day"}`).join(", "),
-              `<span class="hm-sw" style="background:${h.area ? esc(h.area.color) : "#cbd5e1"}"></span>`, h.missions.filter((m) => m.engineer && String(m.engineer.id) === String(cur.id)).reduce((s, m) => s + m.crew, 0))).join("")}</div>`
-            : '<p class="hm-note">Click an engineer to show only their sites. The distance is the straight line between their two farthest hosts that day.</p>'}
-          ${(st.model.links || []).length ? `<div class="hm-sec"><span>One mission, several hosts</span><span>${st.model.links.length}</span></div><div class="hm-rows">${st.model.links.map((l) => {
+        const kmTag = (e) => { const k = Math.round(e.spread); return e.mapped.length < 2 ? `<span class="hmap-tag">${e.mapped.length ? "1 site" : "not on map"}</span>` : `<span class="hmap-tag ${k >= 60 ? "bad" : k >= 20 ? "warn" : ""}">${k} km</span>`; };
+        side.innerHTML = `<div class="hmap-sec"><span>Engineers on this day</span><span>farthest apart</span></div>
+          <div class="hmap-rows">${engs.map((e) => `<button type="button" class="hmap-row${cur === e ? " is-cur" : ""}" data-eng="${esc(e.id)}" aria-pressed="${cur === e}"><span class="hmap-sw" style="background:${esc(e.color)}"></span><span class="hmap-rname"><span data-no-i18n>${esc(e.name)}</span><span class="hmap-rsub">${plural(e.hosts.length, "host", "hosts")} · ${plural(e.crew, "person", "people")}${e.hosts.length > e.mapped.length ? ` · ${e.hosts.length - e.mapped.length} not on map` : ""}</span></span><span class="hmap-rnum">${kmTag(e)}</span></button>`).join("") || '<p class="hmap-muted">No missions on this day.</p>'}</div>
+          ${cur ? `<div class="hmap-sec"><span data-no-i18n>${esc(cur.name)}</span><button type="button" class="hmap-back" data-eng="${esc(cur.id)}">Show all</button></div>
+            <div class="hmap-rows">${cur.hosts.map((h) => row(h, h.missions.filter((m) => m.engineer && String(m.engineer.id) === String(cur.id)).map((m) => `<span data-no-i18n>${esc(m.number)}</span> · ${m.shift === "night" ? "Night" : "Day"}`).join(", "),
+              `<span class="hmap-sw" style="background:${h.area ? esc(h.area.color) : "#cbd5e1"}"></span>`, h.missions.filter((m) => m.engineer && String(m.engineer.id) === String(cur.id)).reduce((s, m) => s + m.crew, 0))).join("")}</div>`
+            : '<p class="hmap-note">Click an engineer to show only their sites. The distance is the straight line between their two farthest hosts that day.</p>'}
+          ${(st.model.links || []).length ? `<div class="hmap-sec"><span>One mission, several hosts</span><span>${st.model.links.length}</span></div><div class="hmap-rows">${st.model.links.map((l) => {
             const hs = l.hosts.map((n) => st.model.hosts.find((h) => h.name === n)).filter(Boolean), mapped = hs.filter(hasPin);
             const d = mapped.length >= 2 ? ` · ${Math.round(spread(mapped))} km` : "";
-            return hs.length ? row(hs[0], `${hs.map((h) => `<span data-no-i18n>${esc(h.name)}</span>`).join(" and ")}${d}`, '<span class="hm-sw is-dash"></span>', "", l.number) : "";
+            return hs.length ? row(hs[0], `${hs.map((h) => `<span data-no-i18n>${esc(h.name)}</span>`).join(" and ")}${d}`, '<span class="hmap-sw is-dash"></span>', "", l.number) : "";
           }).join("")}</div>` : ""}`;
       }
     }
@@ -503,7 +518,7 @@
       get layer() { return st.layer; },
       resize() { if (map) map.invalidateSize(); },
       fit() { fitAll(); },
-      destroy() { destroyed = true; if (map) map.remove(); map = null; container.innerHTML = ""; container.classList.remove("hm", "hm-" + st.mode); },
+      destroy() { destroyed = true; if (map) map.remove(); map = null; container.innerHTML = ""; container.classList.remove("hmap", "hmap-" + st.mode); },
     };
   }
 

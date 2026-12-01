@@ -10207,7 +10207,7 @@ let hostTabMap = null, hostTabMapModel = null, hostTabMapSeq = 0, hostTabMapFocu
 function renderHostMap() {
   const wrap = $("#hostlist-map-wrap");
   if (!window.HostMap) { wrap.textContent = "The map could not be loaded."; return; }
-  if (!hostTabMap || !wrap.querySelector(".hm-body")) {
+  if (!hostTabMap || !wrap.querySelector(".hmap-body")) {
     if (hostTabMap) hostTabMap.destroy();
     hostTabMap = HostMap.mount(wrap, { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => hostTabMapModel) });
   } else hostTabMap.resize();
@@ -10226,10 +10226,13 @@ function renderHostMap() {
 }
 /* open the Host tab's Map on one host (Overview's map, the host form's Place pin) */
 function openHostMapAt(name, { place = false } = {}) {
+  // from the host record or the host form: the panel closes so the map is what is in front
+  if (document.querySelector("#modal-host:not(.hidden)")) closeModal();
   state.hostlist.view = "map";
   try { localStorage.setItem(HOSTLIST_VIEW_KEY, "map"); } catch (e) { /* not remembered */ }
   hostTabMapFocus = { name, place };
-  if (isHostList()) renderHostRows(); else openBoard(HOSTLIST_ID);
+  if (isHostList()) renderHostRows();
+  else { closeBoardMap(); D().activeBoardId = HOSTLIST_ID; refreshAndRender(); }
 }
 
 /* The board's Map button: this board's missions on the day on screen, over the page. */
@@ -10239,20 +10242,20 @@ function openBoardMap() {
   if (!boardId || isNonBoardView() || !window.HostMap) return;
   closeBoardMap();
   const ov = document.createElement("div");
-  ov.className = "hm-overlay";
+  ov.className = "hmap-overlay";
   ov.id = "board-map-overlay";
-  ov.innerHTML = `<div class="hm-overlay-box" role="dialog" aria-modal="true" aria-labelledby="board-map-title">
-    <div class="hm-overlay-head"><h2 id="board-map-title"></h2><button type="button" class="btn btn-small" id="board-map-close">Close</button></div>
-    <div class="hm-overlay-map"></div></div>`;
+  ov.innerHTML = `<div class="hmap-overlay-box" role="dialog" aria-modal="true" aria-labelledby="board-map-title">
+    <div class="hmap-overlay-head"><h2 id="board-map-title"></h2><button type="button" class="btn btn-small" id="board-map-close">Close</button></div>
+    <div class="hmap-overlay-map"></div></div>`;
   document.body.appendChild(ov);
   ov.addEventListener("click", (e) => { if (e.target === ov) closeBoardMap(); });
   ov.querySelector("#board-map-close").onclick = closeBoardMap;
   document.addEventListener("keydown", boardMapKey);
-  boardMapView = HostMap.mount(ov.querySelector(".hm-overlay-map"), { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => boardMapModel) });
+  boardMapView = HostMap.mount(ov.querySelector(".hmap-overlay-map"), { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => boardMapModel) });
   renderBoardMap();
   ov.querySelector("#board-map-close").focus();
 }
-function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hm-place:not(.hidden)")) closeBoardMap(); }
+function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)")) closeBoardMap(); }
 function closeBoardMap() {
   const ov = document.getElementById("board-map-overlay");
   if (boardMapView) boardMapView.destroy();
@@ -10278,14 +10281,18 @@ async function renderBoardMap() {
 
 /* Overview's Host coverage: the coverage layer, small, over the boards in scope. A click on a host opens
    the Host tab's Map on it. */
-let overviewMap = null;
+/* Overview redraws often (every load and filter): the one map box is moved into the new section rather than
+   made again, so the map keeps its view and nothing under the pointer is replaced mid-click. */
+let overviewMap = null, overviewMapBox = null;
 function overviewHostMap(sec, boardIds, todaysHosts) {
   if (!window.HostMap) return;
-  const box = document.createElement("div");
-  box.className = "ov-host-map";
-  sec.appendChild(box);
-  if (overviewMap) overviewMap.destroy();
-  overviewMap = HostMap.mount(box, { mode: "mini", layer: "coverage", onOpenHost: (name) => openHostMapAt(name) });
+  if (!overviewMapBox) {
+    overviewMapBox = document.createElement("div");
+    overviewMapBox.className = "ov-host-map";
+  }
+  sec.appendChild(overviewMapBox);
+  if (!overviewMap) overviewMap = HostMap.mount(overviewMapBox, { mode: "mini", layer: "coverage", onOpenHost: (name) => openHostMapAt(name) });
+  else overviewMap.resize();
   const cov = state.overview.hostCoverage || {};
   overviewMap.update(hostMapModel({ boardIds, date: state.date, names: new Set(todaysHosts.map(h => (hostRecordOf(h) || { name: h }).name).concat(todaysHosts)),
     onlyMissions: true, days: (name) => (cov[name] || {}).days || {} }));

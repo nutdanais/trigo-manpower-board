@@ -2039,7 +2039,8 @@ const cloud = {
     const meaningful = { area_id: !!areaId, archived: !!archived, lat: !!(pin && pin.lat != null) };
     const skipped = [];
     let error;
-    for (let i = 0; i < 3; i++) {
+    // one try per column a database might not have yet (area_id, archived, lat, lng, pin_source), and one more
+    for (let i = 0; i < 6; i++) {
       ({ error } = await sb.from("hosts").upsert(row, { onConflict: "name" }));
       if (!error) break;
       const missing = this._missingColumnFromError(error);
@@ -2063,11 +2064,12 @@ const cloud = {
      reads. Returns { lat, lng, exact } or null — null also when the function is not deployed yet, in
      which case the host simply waits under "Not on map" for a planner to place its pin. */
   async resolveMapLink(url) {
-    if (!window.HostPin || !HostPin.isShortLink(url)) return null;
+    const HP = window.HostPin;
+    if (!HP || !HP.isShortLink(url)) return null;
     try {
       const { data, error } = await sb.functions.invoke("resolve-map-link", { body: { url } });
       if (error || !data || !data.url) return null;
-      return HostPin.fromLink(data.url);
+      return HP.fromLink(data.url);
     } catch (e) {
       return null;
     }
@@ -2192,7 +2194,7 @@ const cloud = {
       if (!toRec || Object.keys(carry).length) {
         let row = { name: to, ...carry, updated_at: new Date().toISOString() };
         let error;
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 6; i++) {
           ({ error } = await sb.from("hosts").upsert(row, { onConflict: "name" }));
           if (!error) break;
           const missing = this._missingColumnFromError(error);
