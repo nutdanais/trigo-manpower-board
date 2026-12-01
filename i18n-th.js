@@ -3908,3 +3908,11 @@ I18N.add({
   "Read {num} pins. Some links could not be read: {a}": "อ่านหมุดได้ {num} รายการ อ่านบางลิงก์ไม่ได้: {a}",
   "Read {num} pin. Some links could not be read: {a}": "อ่านหมุดได้ {num} รายการ อ่านบางลิงก์ไม่ได้: {a}",
 });
+
+/* The Map: the two kinds of 401 from the link reader */
+I18N.add({
+  "The link reader could not confirm your sign-in (401). Its log in Supabase (Edge Functions → resolve-map-link → Logs) says why.": "ตัวอ่านลิงก์ยืนยันการเข้าสู่ระบบของคุณไม่ได้ (401) ดูสาเหตุได้ในบันทึกของ Supabase (Edge Functions → resolve-map-link → Logs)",
+}, {
+  "Supabase refused the call before the link reader ran (401: {a}). Turn Verify JWT off for resolve-map-link and deploy its latest version.": "Supabase ปฏิเสธการเรียกก่อนที่ตัวอ่านลิงก์จะทำงาน (401: {a}) ให้ปิด Verify JWT ของ resolve-map-link และติดตั้งเวอร์ชันล่าสุด",
+  "Supabase refused the call before the link reader ran (401). Turn Verify JWT off for resolve-map-link and deploy its latest version.": "Supabase ปฏิเสธการเรียกก่อนที่ตัวอ่านลิงก์จะทำงาน (401) ให้ปิด Verify JWT ของ resolve-map-link และติดตั้งเวอร์ชันล่าสุด",
+});

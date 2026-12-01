@@ -2078,9 +2078,12 @@ const cloud = {
     if (error) {
       const res = error.context || {}, status = res.status || 0;
       let detail = "";
-      try { detail = (await res.json()).error || ""; } catch (e) { /* not a JSON body */ }
+      try { const t = await res.text(); try { const j = JSON.parse(t); detail = j.error || j.msg || j.message || t; } catch (e) { detail = t; } } catch (e) { /* no body */ }
+      detail = String(detail || "").slice(0, 160);
       if (status === 404) return { pin: null, problem: "The link reader (resolve-map-link) is not deployed in Supabase." };
-      if (status === 401) return { pin: null, problem: "The link reader refused the app (401). In Supabase, turn Verify JWT off for resolve-map-link and deploy its latest version." };
+      // 401 from the function itself (its own sign-in check) or from Supabase's gateway (Verify JWT still on, or the old code)
+      if (status === 401 && /^Sign in to the board/.test(detail)) return { pin: null, problem: "The link reader could not confirm your sign-in (401). Its log in Supabase (Edge Functions → resolve-map-link → Logs) says why." };
+      if (status === 401) return { pin: null, problem: `Supabase refused the call before the link reader ran (401${detail ? ": " + detail : ""}). Turn Verify JWT off for resolve-map-link and deploy its latest version.` };
       return { pin: null, problem: detail || `The link reader failed (${status || "no answer"}).` };
     }
     if (!data || !data.url) return { pin: null, problem: data && data.error ? data.error : null };

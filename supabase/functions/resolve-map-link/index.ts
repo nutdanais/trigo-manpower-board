@@ -103,17 +103,22 @@ async function answer(url: URL): Promise<Response> {
    signed-in user's access token), with the key the app sends beside it. */
 async function signedIn(req: Request): Promise<boolean> {
   const auth = req.headers.get("authorization") || "";
-  if (!/^Bearer\s+\S+/i.test(auth)) return false;
+  if (!/^Bearer\s+\S+/i.test(auth)) { console.log("resolve-map-link: no sign-in token in the request"); return false; }
   const base = Deno.env.get("SUPABASE_URL") || "";
-  const key = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
-  if (!base || !key) return false;
-  try {
-    const res = await fetch(`${base}/auth/v1/user`, { headers: { Authorization: auth, apikey: key } });
-    await res.body?.cancel();
-    return res.ok;
-  } catch {
-    return false;
+  // the key the app sent first, then the project's own: either one lets the sign-in service answer
+  const keys = [req.headers.get("apikey"), Deno.env.get("SUPABASE_ANON_KEY")].filter((k, i, a) => k && a.indexOf(k) === i) as string[];
+  if (!base || !keys.length) { console.log("resolve-map-link: SUPABASE_URL or a key is missing"); return false; }
+  for (const key of keys) {
+    try {
+      const res = await fetch(`${base}/auth/v1/user`, { headers: { Authorization: auth, apikey: key } });
+      const text = await res.text();
+      if (res.ok) return true;
+      console.log(`resolve-map-link: the sign-in service answered ${res.status}: ${text.slice(0, 200)}`);
+    } catch (e) {
+      console.log(`resolve-map-link: the sign-in service could not be reached: ${e}`);
+    }
   }
+  return false;
 }
 
 Deno.serve(async (req) => {

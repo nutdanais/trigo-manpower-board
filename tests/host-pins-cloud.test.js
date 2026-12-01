@@ -98,9 +98,11 @@ test("a short link is followed only when it is one, and a missing function gives
 test("reading a short link says why it failed: the function missing, refusing the app, or Google refusing it", async () => {
   const { cloud, context, sb } = (() => { const db = new FakeDb(); const r = loadCloud({ db }); return r; })();
   context.window.HostPin = require("../host-pin.js");
-  const answer = (status, body) => { sb.functions.invoke = async () => ({ data: null, error: { context: { status, json: async () => body } } }); };
+  const answer = (status, body) => { sb.functions.invoke = async () => ({ data: null, error: { context: { status, text: async () => JSON.stringify(body) } } }); };
   answer(401, { msg: "Invalid JWT" });
-  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /refused the app \(401\)[\s\S]*Verify JWT off/);
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /before the link reader ran \(401: Invalid JWT\)[\s\S]*Verify JWT off/);
+  answer(401, { error: "Sign in to the board to read map links." });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /could not confirm your sign-in[\s\S]*Logs/);
   answer(404, {});
   assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /not deployed/);
   answer(502, { error: "Google refused the request from the server (its unusual-traffic page).", blocked: true });
