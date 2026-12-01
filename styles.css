@@ -8014,6 +8014,131 @@ label.num-opt input[type="radio"] { width: auto; flex: none; margin: 0; accent-c
 /* the Missions list: a mission with several hosts shows the first and "+N" */
 .ml-hosts-more { margin-left: 4px; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
 
+/* ---------- Record panel tabs and Overview (design/detail-panel-directions.html, "B refined") ----------
+   The tab row sits in the header under the actions; the body holds one pane per tab. */
+.rp-tabs { display: flex; gap: 2px; padding: 0 22px; border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.rp-tabs.hidden { display: none; }
+.rp-tab { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 10px 8px; margin-bottom: -1px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; transition: color .15s, border-color .15s; }
+.rp-tab:hover { color: var(--text); }
+.rp-tab[aria-selected="true"] { color: var(--primary-text); border-bottom-color: var(--primary); }
+.rp-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 4px; }
+.rp-tab-n { font-size: 11px; font-weight: 600; background: var(--bg-soft); color: var(--muted); border-radius: 8px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.rp-pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rp-pane.hidden { display: none; }
+.profile-body.is-form > .rp-pane:not(.hidden) { flex: 1 1 auto; min-height: 0; gap: 0; }
+.profile-body.is-form > .rp-pane > form.rp-form { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 640px) { .rp-tabs { padding: 0 12px; } }
+
+/* the facts at the top of an Overview: two columns, an icon each */
+.rp-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.rp-fact { min-width: 0; }
+.rp-fact.wide { grid-column: 1 / -1; }
+.rp-fact dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; margin: 0 0 2px; }
+.rp-fact dt .ic { width: 14px; height: 14px; opacity: .75; }
+.rp-fact dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.rp-fact dd small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.rp-fact dd .lt-act { font-weight: 600; }
+
+/* the headline: a ring and the sentence beside it */
+.rp-sum { display: flex; align-items: center; gap: 14px; }
+.rp-ring { --p: 0; --c: var(--stat-asg); flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(closest-side, var(--panel) 76%, transparent 77% 100%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--bg-soft) 0); }
+.rp-ring-navy { --c: var(--primary); }
+.rp-ring-ok { --c: var(--ok-dot); }
+.rp-ring span { text-align: center; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.rp-ring b { display: block; font-size: 18px; font-weight: 700; }
+.rp-ring small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+.rp-sum-txt { min-width: 0; flex: 1; }
+.rp-sum-t { font-weight: 700; font-size: 15px; }
+.rp-sum-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.rp-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; margin-top: 6px; }
+.rp-key { display: inline-flex; align-items: center; gap: 5px; }
+.rp-key b { font-variant-numeric: tabular-nums; }
+.rp-key > i { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--stat-free); }
+.rp-key-bad { color: var(--danger-text); }
+.k-w { background: var(--stat-asg) !important; }
+.k-w.night { background: var(--night) !important; }
+.k-s, .k-standby { background: var(--stat-standby) !important; }
+.k-l, .k-leave { background: var(--leave-annual) !important; }
+.k-night { background: var(--night) !important; }
+.k-off { background: transparent !important; border: 1px dashed var(--lt-dash); }
+.k-free { background: var(--ok-dot) !important; }
+.k-risk { background: var(--danger-dot) !important; }
+.rp-delta { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.rp-delta.good { color: var(--ok-text); }
+.rp-delta.bad { color: var(--danger-text); }
+
+/* blocks with a heading and a link on the right */
+.rp-block-h { display: flex; align-items: baseline; gap: 8px; }
+.rp-block-r { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.rp-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+/* day by day: a calendar, Monday first */
+.rp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.rp-cal-dh { font-size: 11px; color: var(--muted); text-align: center; }
+.rp-cal-d { min-height: 38px; border-radius: 5px; padding: 3px 5px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg-soft); color: var(--lt-off-text); font-size: 11.5px; min-width: 0; font-variant-numeric: tabular-nums; }
+.rp-cal-d b { font-weight: 600; }
+.rp-cal-d em { font-style: normal; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+.rp-cal-d.k-w { background: var(--stat-asg); color: #fff; border: 0; }
+.rp-cal-d.k-w.night { background: var(--night); }
+.rp-cal-d.k-s { background: var(--danger-tint); color: var(--danger-text); box-shadow: inset 0 0 0 1.5px var(--stat-standby); }
+.rp-cal-d.k-l { background: color-mix(in srgb, var(--z, var(--leave-annual)) 22%, var(--panel)); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--z, var(--leave-annual)); }
+.rp-cal-d.k-off { background: transparent; border: 1px dashed var(--border); color: var(--muted); }
+.rp-cal-d.k-none { background: transparent; color: var(--muted); }
+.rp-cal-d.today { outline: 2px solid var(--primary-text); outline-offset: 1px; }
+.rp-cal-box .rp-keys > .rp-key > i.k-s { box-shadow: none; }
+
+/* names with a bar each */
+.rp-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.rp-bar-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) 44px; gap: 10px; align-items: center; font-size: 13px; }
+.rp-bar-n { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-bar-n small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.rp-bar-n .lt-act { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rp-bar-t { position: relative; height: 10px; border-radius: 3px; background: var(--bg-soft); }
+.rp-bar-t > i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--stat-asg); }
+.rp-bar-t > i.exp { background: var(--ok-dot); }
+.rp-bar-mark { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed var(--muted); }
+.rp-bar-v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-bar-v small { font-weight: 400; color: var(--muted); margin-left: 1px; }
+
+/* the mission's crew chart: the average as a dashed line */
+.md-bars { position: relative; }
+.md-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--muted); pointer-events: none; }
+.md-avg span { position: absolute; right: 0; bottom: 2px; font-size: 11px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--panel) 80%, transparent); padding: 0 3px; border-radius: 3px; }
+
+/* the mission's crew by experience on it */
+.md-exp-g + .md-exp-g { margin-top: 10px; }
+.md-exp-h { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 6px; }
+.md-exp-h > i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok-dot); }
+.md-exp-mid .md-exp-h > i { background: var(--stat-asg); }
+.md-exp-new .md-exp-h > i { background: var(--warn-dot); }
+.md-exp-names { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.md-exp-p { font: inherit; font-size: 12.5px; border: 1px solid transparent; border-radius: 6px; padding: 2px 8px; background: var(--ok-surface); color: var(--text); cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; transition: border-color .15s; }
+.md-exp-p small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.md-exp-mid .md-exp-p { background: var(--hover-tint); }
+.md-exp-new .md-exp-p { background: var(--warn-surface); }
+.md-exp-p:hover { border-color: var(--border); }
+.md-exp-p:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.md-exp-more { background: var(--bg-soft) !important; font-weight: 600; }
+
+/* ---------- Edit, as cards: each group of fields in its own box, what changed marked green ---------- */
+.rp-fields .form-group { margin: 14px 0 0; padding: 10px 14px 4px; border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-box, 8px) var(--r-box, 8px) 0 0; background: var(--panel); }
+.rp-fields .form-group + .rp-grid { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--r-box, 8px) var(--r-box, 8px); padding: 4px 14px 10px; background: var(--panel); }
+.rp-fields label.rp-changed > input, .rp-fields label.rp-changed > textarea, .rp-fields label.rp-changed select,
+.rp-fields label.rp-changed .picker-btn, .rp-fields label.rp-changed .seg { border-color: var(--ok-dot) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok-dot) 18%, transparent); }
+.rp-changes { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--ok-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-changes small { color: var(--muted); }
+.ppe-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: -4px 0 8px; }
+.ppe-chip { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 2px 10px; cursor: pointer; transition: background .15s, border-color .15s; }
+.ppe-chip:hover { background: var(--hover-tint); }
+.ppe-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ppe-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.num-fix { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -2px 0 8px; padding: 6px 10px; border-radius: 6px; font-size: 12.5px; background: var(--ok-surface); border: 1px solid var(--ok-line); color: var(--ok-text); }
+.num-fix.hidden { display: none; }
+.num-fix b { color: var(--text); }
+.num-fix .btn { margin-left: auto; }
+.host-note-more { display: block; color: var(--muted); margin-top: 2px; }
+
 /* ===== List Filters drawer: Manpower, Host and Missions (renderListFilterDrawer in app.js) =====
    A full-height panel from the right, under the banner and toolbar, so the list stays in view
    while you click. Short topics are button groups, longer ones chips, long name lists a search
@@ -8164,3 +8289,52 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 @media (max-width: 640px) {
   body.oc-view.m-filter-open #toolbar-row1 > #ov-board-dd { display: none !important; }   /* the board picker stays on the page */
 }
+
+/* ---------- Mission panel: the Crew tab as a list, the History tab's crew over time ---------- */
+.md-ct-bar, .md-hist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 8px; }
+.md-ct-bar .btn b, .md-hist-bar .btn b { font-variant-numeric: tabular-nums; margin-left: 2px; }
+.md-ct-wrap { max-height: none; }
+.md-ct { font-size: 12.5px; }
+.md-ct th { white-space: nowrap; }
+.md-ct td { vertical-align: top; }
+.md-ct tr.is-now td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.md-ct-sort { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.md-ct-sort.on { color: var(--primary-text); }
+.md-ct-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
+.md-ct-sub { display: block; color: var(--muted); font-size: 11px; }
+.md-ct .md-person { font-weight: 600; text-align: left; }
+.md-ct-days { display: inline-block; width: 44px; height: 6px; border-radius: 3px; background: var(--bg-soft); margin-right: 6px; vertical-align: middle; position: relative; overflow: hidden; }
+.md-ct-days i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ok-dot); }
+.md-ct-days i.mid { background: var(--stat-asg); }
+.md-ct-days i.new { background: var(--warn-dot); }
+.md-ct td.r b { font-variant-numeric: tabular-nums; }
+.md-hist-sum { font-size: 12px; }
+.md-hbars { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--border); }
+.md-hbars.weekly { gap: 1px; }
+.md-hbar { flex: 1 1 0; min-width: 2px; height: max(var(--h), 3px); border: 0; padding: 0; border-radius: 2px 2px 0 0; background: var(--stat-asg); cursor: pointer; transition: opacity .15s; }
+.md-hbar:hover { opacity: .8; }
+.md-hbar.zero { height: 4px; background: var(--stat-leave); }
+.md-hbar.none { height: 2px; background: var(--border); }
+.md-hbar.on { background: var(--primary); outline: 2px solid var(--primary-text); outline-offset: 1px; }
+.md-hbar:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.md-hsel { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-box); background: var(--bg-soft); }
+.md-hsel-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.md-hsel-x { margin-left: auto; }
+.md-hm-h { margin-top: 14px; }
+.md-hm { font-size: 12.5px; }
+.md-hm td.r, .md-hm th.r { font-variant-numeric: tabular-nums; }
+.md-hm-row { cursor: pointer; }
+.md-hm-row:hover td { background: var(--hover-tint); }
+.md-hm-row.on td { background: var(--hover-tint); box-shadow: inset 0 -1px 0 var(--primary); }
+.md-hm-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.md-ct th:first-child, .md-ct td:first-child { padding-left: 10px; }
+/* the Host panel's People tab is a table now: its rows keep the old row classes (tests, filters) but not their grid */
+.hr-p-table tr.hr-p-row { display: table-row; padding: 0; }
+.hr-p-table td.hr-p-who { display: table-cell; }
+.hr-p-table td.hr-p-last { display: table-cell; }
+.hr-p-table .hr-p-exp { display: block; text-align: right; }
+.hr-p-table .hr-p-act { align-items: flex-start; margin-top: 4px; grid-column: auto; }
+.hr-p-table tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
+.pw-days { font-size: 12.5px; margin-top: 6px; background: var(--panel); }
+.pw-days td { padding: 4px 8px; }
+.ov-prof-hosts tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }

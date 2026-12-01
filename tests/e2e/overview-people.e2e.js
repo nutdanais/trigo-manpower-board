@@ -383,7 +383,7 @@ async function step(name, fn) {
     await step("A2: a name in People opens the profile: header, tiles equal the People row, hosts, loans, notes", async () => {
       await showOverview();
       await p.locator(".ov-person-link", { hasText: "Person A" }).click();
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       const facts = await read("#profile-body .rp-dl > div");
       assert.deepEqual(facts.slice(0, 2), ["Contract type Permanent", "Position —"]);
       // who they are, their board and their service area are the header's second line
@@ -405,7 +405,9 @@ async function step(name, fn) {
       assert.deepEqual((await read("#profile-body .rp-alert .lt-al")).sort(), ["14 in a row · still going", "No TRIGO ID"]);
       assert.equal(await p.locator(".ov-prof-chart .chart-column-chart rect.chart-mark").count() > 0, true, "the 12-month chart is drawn");
       assert.equal(await p.locator(".ov-prof-chart .chart-column-chart polyline").count(), 1, "against the average of their contract type");
-      assert.deepEqual(await rowsOf(".ov-prof-hosts").then((r) => r.map((x) => x.slice(0, 2).concat(x[3]))), [["Host Alpha", "6", "experienced"], ["Host Beta", "2", ""]], "experienced from 5 days");
+      // the Hosts tab: a list with a column per detail (Host, Area, Days, Missions, First day, Last day)
+      assert.deepEqual(await rowsOf(".ov-prof-hosts").then((r) => r.map((x) => [x[0], x[2]])), [["Host Alpha", "6experienced"], ["Host Beta", "2"]], "experienced from 5 days");
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".ov-prof-hosts tbody tr")].map((tr) => tr.classList.contains("is-exp"))), [true, false]);
       assert.ok((await read(".ov-prof-note"))[0].startsWith("Prefers day shifts eng.a@example.com"), "the note, read-only");
     });
 
@@ -414,14 +416,14 @@ async function step(name, fn) {
       const people = (await rowsOf(".ov-people-table")).map((r) => ({ name: r[0].replace(" OC", ""), working: Number(r[1]), worked: Number(r[2]) }));
       for (const x of people) {
         await p.evaluate((name) => openProfile(D().employees.find((e) => e.name === name).id, "range"), x.name);
-        await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+        await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
         const t = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".ov-prof-tiles .ov-htile")].map((tl) => [tl.querySelector(".ov-htile-label").textContent, tl.querySelector(".ov-htile-value").textContent])));
         assert.equal(Number(t["Worked"]), x.worked, x.name + " worked");
         assert.ok(String(await p.locator(".ov-prof-bar .ov-muted").textContent()).includes(`${x.working} working days`), x.name + " working days");
         await p.evaluate(() => closeModal());
       }
       await p.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person K").id, "range"));
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       const loanRows = await read("#profile-body .ov-prof-block tbody tr");
       assert.equal(loanRows.filter((x) => /Board One → Board Two/.test(x) && /Training/.test(x)).length, 1, "the loan to Board Two");
       assert.ok((await read("#profile-body .rp-alert .lt-al")).includes("never called in"), "the same flag as in People");
@@ -431,7 +433,7 @@ async function step(name, fn) {
 
     await step("A2: 30D / 90D / YTD / History range; 30D equals Manpower's 30D", async () => {
       await p.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person A").id, "range"));
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       assert.deepEqual(await read(".ov-prof-bar .btn"), ["30D", "90D", "YTD", "History range"]);
       await p.locator(".ov-prof-bar .btn", { hasText: "30D" }).click();
       await p.waitForFunction(() => document.querySelector(".ov-prof-bar .btn.active").textContent === "30D");
@@ -454,7 +456,7 @@ async function step(name, fn) {
         tr.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 10 }));
       });
       await p.locator("#context-menu .ctx-item", { hasText: "Profile" }).click();
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       assert.equal(await p.locator("#profile-title").textContent(), "Person C");
       assert.equal(await p.locator(".ov-prof-bar .btn.active").textContent(), "30D");
       await p.locator("#modal-profile .modal-close").click();
@@ -467,7 +469,7 @@ async function step(name, fn) {
       await v.page.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
       await v.page.waitForTimeout(300);
       await v.page.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person A").id, "30"));
-      await v.page.waitForSelector("#modal-profile:not(.hidden) .rp-dl");
+      await v.page.waitForSelector("#modal-profile:not(.hidden) .rp-facts");
       assert.equal(await v.page.locator(".ov-prof-tiles, .ov-prof-chart, .ov-prof-flags").count(), 0, "no per-person figures");
       assert.equal(await v.page.evaluate(() => state.profile.cache), null, "and nothing fetched for them");
       assert.equal(await v.page.locator("#profile-body .ov-prof-hosts").count(), 1, "the hosts are roster data and still show");
@@ -479,7 +481,7 @@ async function step(name, fn) {
       await showOverview();
       await p.evaluate(() => I18N.setLang("th"));
       await p.waitForTimeout(250);
-      const english = (xs) => xs.filter((x) => /[A-Za-z]{3}/.test(x.replace(/\bOC\b|Person [A-N]|Board (One|Two)|Eng (One|Two)|Host (Alpha|Beta|Gamma)|AREA1|TRIGO ID|eng\.a@example\.com|Prefers day shifts/g, "")));
+      const english = (xs) => xs.filter((x) => /[A-Za-z]{3}/.test(x.replace(/\bOC\b|Person [A-N]|Board (One|Two)|Eng (One|Two)|Host (Alpha|Beta|Gamma)|AREA1|TRIGO( ID)?|eng\.a@example\.com|Prefers day shifts/g, "")));
       assert.deepEqual(english(await read(".ov-period, #ov-people")), [], "Period and People in Thai");
       // titles and aria-labels are translated in place; a chart tooltip is translated when it is shown (read below)
       const labels = () => p.evaluate(() => [...document.querySelectorAll("#ov-people [title], #ov-people [aria-label]")]
@@ -510,7 +512,7 @@ async function step(name, fn) {
       await p.waitForTimeout(120);
       assert.deepEqual(english([(await p.locator("#chart-tip").innerText()).replace(/\s+/g, " ")]), [], "the spread chart's tooltip in Thai");
       await p.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person A").id, "range"));
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       await p.waitForTimeout(250);
       assert.deepEqual(english(await read("#modal-profile")), [], "the profile in Thai");
       const attrs = await p.evaluate(() => [...document.querySelectorAll("#modal-profile [title], #modal-profile [aria-label], #ov-people [title], #ov-people [aria-label]")]
@@ -518,7 +520,9 @@ async function step(name, fn) {
       assert.deepEqual(english(attrs.map((x) => x.replace(/\s+/g, " "))), [], "titles and labels in Thai");
       // chart tooltips are drawn from data-tip-* when pointed at: read what is shown
       const tip = async (sel) => { await p.locator(sel).first().hover(); await p.waitForTimeout(120); return (await p.locator("#chart-tip").innerText()).replace(/\s+/g, " "); };
-      assert.deepEqual(english([await tip("#modal-profile .ov-prof-chart rect.chart-mark"), await tip("#modal-profile .ov-prof-tiles .ov-share")]), [], "the profile chart's tooltip in Thai");
+      const chartTip = await tip("#modal-profile .ov-prof-chart rect.chart-mark");
+      await p.click("#profile-tab-history");   // the tiles are on the History tab
+      assert.deepEqual(english([chartTip, await tip("#modal-profile .ov-prof-tiles .ov-share")]), [], "the profile chart's tooltip in Thai");
       await p.evaluate(() => { closeModal(); I18N.setLang("en"); });
     });
 
@@ -540,7 +544,7 @@ async function step(name, fn) {
       }
       await p.locator(".ov-people-bar .btn").nth(0).click();
       await p.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person A").id, "range"));
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       await p.waitForTimeout(300);
       const box = await p.evaluate(() => { const r = document.querySelector("#modal-profile").getBoundingClientRect(); const b = document.querySelector("#profile-body"); return [Math.round(r.width), Math.round(r.height), b.scrollWidth - b.clientWidth]; });
       assert.deepEqual(box.slice(0, 2), [400, 800], "full screen");

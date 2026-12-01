@@ -197,7 +197,7 @@ async function step(name, fn) {
     await step("the employee profile's deltas follow Compare with too", async () => {
       await showOverview({ compare: "ly" });
       await p.evaluate(() => openProfile(D().employees.find((e) => e.name === "Person C").id, "range"));
-      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles");
+      await p.waitForSelector("#modal-profile:not(.hidden) .ov-prof-tiles", { state: "attached" });
       assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".ov-prof-tiles .ov-htile")].slice(0, 2).map((t) => t.querySelector(".ov-htile-delta").textContent)), ["▲ 5 vs same period last year", "= same period last year"], "Person C worked all five days against none a year ago; no leave either time");
       await p.evaluate(() => closeModal());
     });

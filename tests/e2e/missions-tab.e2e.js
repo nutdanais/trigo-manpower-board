@@ -245,7 +245,7 @@ async function step(name, fn) {
       await p.evaluate(() => closeModal());
       // the Host name opens that host's record (Batch D), over the Missions tab: the Host tab is not switched to
       await row(p, M7).locator(".ml-host-link").click();
-      await p.locator("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-group").waitFor();
+      await p.locator("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-facts").waitFor();
       assert.equal((await p.locator("#host-modal-title").innerText()).trim(), "Host Beta");
       assert.equal(await p.locator("#hostlist-panel:not(.hidden)").count(), 0, "still on the Missions tab");
       await p.evaluate(() => closeModal());
@@ -424,7 +424,7 @@ async function step(name, fn) {
       await p.locator("#form-mission").waitFor();
       assert.equal(await widthOf("#modal-mission"), 760, "the form has the panel's width too");
       await p.evaluate(() => openProfile(D().employees[0].id));
-      await p.locator("#modal-profile:not(.hidden) .rp-group").first().waitFor();
+      await p.locator("#modal-profile:not(.hidden) .rp-facts").first().waitFor();
       assert.equal(await widthOf("#modal-profile"), 760, "the profile and the mission panel are one width");
       await p.evaluate(() => closeModal());
       // a mission with no alert has no box and no Flags line. The seed's 101-103 now carry a Wrong number alert, so a clean
@@ -440,7 +440,7 @@ async function step(name, fn) {
       assert.ok(clean, "some open mission has no alert");
       await row(p, clean).locator("td.ml-first").dblclick();
       await p.locator("#mission-detail:not(.hidden)").waitFor();
-      await p.locator("#mission-detail .ov-htile").first().waitFor();
+      await p.locator("#mission-detail .ov-htile").first().waitFor({ state: "attached" });
       assert.equal(await p.locator("#mission-detail .rp-alert").count(), 0, "no alert, no box: " + clean + " " + await p.locator("#mission-detail .rp-alert").allInnerTexts());
       assert.equal(await p.locator("#mission-detail").innerText().then((t) => /Flags/.test(t)), false);
       await p.evaluate(() => closeModal());
@@ -548,14 +548,39 @@ async function step(name, fn) {
       await row(p, M7).locator("td.ml-first").dblclick();
       await p.locator("#mission-detail:not(.hidden)").waitFor();
       await p.locator("#btn-md-edit").waitFor();
-      // who last edited it, and when
+      // who last edited it, and when (the History tab)
+      await p.locator("#mission-modal-tab-history").click();
+      await p.locator("#mission-detail .rp-pane[data-pane=history]:not(.hidden) .rp-rows").waitFor();
       assert.match(await p.locator("#mission-detail").innerText(), /Last edited[\s\S]*eng\.a/);
-      // the people who have worked on it, with their days
-      await p.locator("#mission-detail .md-person").first().waitFor();
-      const chips = await p.locator("#mission-detail .md-person").allInnerTexts();
-      assert.ok(chips.length >= 2, "both people are listed: " + chips.join(" | "));
-      assert.ok(chips.some((t) => /3d/.test(t)), "the busiest one has 3 days: " + chips.join(" | "));
-      assert.match(await p.locator("#mission-detail").innerText(), /People who have worked on it/);
+      // the people who have worked on it, with their days (the Crew tab)
+      await p.locator("#mission-modal-tab-crew").click();
+      await p.locator("#mission-detail .md-ct-bar [data-f=all]").click();
+      await p.locator("#mission-detail .md-ct tbody tr").first().waitFor();
+      const rows = (await p.locator("#mission-detail .md-ct tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+      assert.ok(rows.length >= 2, "both people are listed: " + rows.join(" | "));
+      const heads = (await p.locator("#mission-detail .md-ct thead th").allInnerTexts()).map((t) => t.replace(/[▲▼]/g, "").trim());
+      for (const h of ["Person", "Position", "Area", "Days here", "First day", "Last day"]) assert.ok(heads.includes(h), h + " column: " + heads.join(", "));
+      const daysCol = heads.indexOf("Days here");
+      const days = await p.locator("#mission-detail .md-ct tbody tr").evaluateAll((trs, i) => trs.map((tr) => Number(tr.children[i].innerText.replace(/\D+/g, ""))), daysCol);
+      assert.equal(days[0], 3, "most days first, the busiest one has 3: " + days.join(","));
+      // a heading sorts: Days here again turns the order round
+      await p.locator('#mission-detail .md-ct-sort[data-sort="days"]').click();
+      const after = await p.locator("#mission-detail .md-ct tbody tr").evaluateAll((trs, i) => trs.map((tr) => Number(tr.children[i].innerText.replace(/\D+/g, ""))), daysCol);
+      assert.deepEqual(after, days.slice().sort((a, b) => a - b), "fewest days first");
+      assert.match(await p.locator("#mission-detail").innerText(), /Everyone who worked on it/);
+      // the History tab: crew over time with a range, a bar opens who was on that day, the months as a table
+      await p.locator("#mission-modal-tab-history").click();
+      await p.locator("#mission-detail .md-hist .md-hbar").first().waitFor();
+      assert.deepEqual((await p.locator("#mission-detail .md-hist-bar [data-r]").allInnerTexts()).map((t) => t.trim()), ["6W", "3M", "6M", "1Y", "All"]);
+      await p.locator("#mission-detail .md-hist-bar [data-r=all]").click();
+      assert.equal(await p.locator("#mission-detail .md-hist-bar [data-r=all][aria-pressed=true]").count(), 1);
+      const staffed = p.locator("#mission-detail .md-hbar:not(.none):not(.zero)");
+      assert.ok(await staffed.count() >= 1, "a bar for a day with crew");
+      await staffed.first().click();
+      await p.locator("#mission-detail .md-hsel .md-exp-p").first().waitFor();
+      assert.ok(await p.locator("#mission-detail .md-hm-row").count() >= 1, "a row per month");
+      await p.locator("#mission-detail .md-hm-row").first().click();
+      assert.match(await p.locator("#mission-detail .md-hsel-h").innerText(), /\d{4}/, "the month's people");
       // Move or copy… lists the other boards, as the card menu does
       await p.click("#btn-md-move");
       await p.locator("#context-menu:not(.hidden)").waitFor();
