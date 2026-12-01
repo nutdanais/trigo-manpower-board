@@ -149,7 +149,7 @@ const Present = (() => {
 
   /* ---------- running ---------- */
   function start(opts) {
-    run = { kind: opts.kind, slides: opts.slides, i: 0, names: opts.names, t0: Date.now(), fs: false, snap: null, snapJson: "", orig: null, home: null, keys: false };
+    run = { kind: opts.kind, slides: opts.slides, i: 0, names: opts.names, t0: Date.now(), fs: false, snap: null, snapJson: "", orig: null, home: null, keys: false, goal: null };
     const b = document.body;
     b.classList.add("presenting", run.kind === "board" ? "presenting-board" : "presenting-overview");
     b.classList.toggle("pres-hide-names", !run.names);
@@ -179,6 +179,10 @@ const Present = (() => {
       const sc = $(".pr-scroll");
       sc.addEventListener("click", onCanvasClick, true);
       sc.addEventListener("scroll", cue, { passive: true });
+      // the presenter's own wheel or finger takes over from an ↑ ↓ scroll that is still on its way
+      const own = () => { if (run) run.goal = null; };
+      sc.addEventListener("wheel", own, { passive: true });
+      sc.addEventListener("touchstart", own, { passive: true });
     }
     draw();
     showBar();
@@ -222,6 +226,7 @@ const Present = (() => {
   function onFs() {
     // Esc in full screen leaves full screen first and the page never sees the key: that is "leave" too
     if (run && run.fs && !document.fullscreenElement) exit();
+    else layout();   // entering full screen (which lands a moment after Present) stops a smooth scroll: layout carries it on
   }
   async function holdAwake() {
     try { if (run && navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (err) { /* asked, not given */ }
@@ -287,6 +292,7 @@ const Present = (() => {
   function jump(i) {
     if (run.kind === "overview") {
       run.i = Math.max(0, Math.min(run.slides.length - 1, i));
+      run.goal = null;
       const sc = $(".pr-scroll");
       if (sc) sc.scrollTop = 0;
       render();   // draws the page again with the new slide showing, so its charts are measured at the stage's width
@@ -351,9 +357,22 @@ const Present = (() => {
       else note("The tiles are on the History and Engineer workload slides.");
     }
   }
+  /* ↑ ↓ scroll the slide smoothly. Where the scroll is headed is kept (run.goal) until it gets there: entering full
+     screen, a resize or a redraw stops a smooth scroll in the browser, and resume() carries it on, so the press is not lost */
   function scrollBy(dir) {
     const sc = $(".pr-scroll");
-    if (sc) sc.scrollBy({ top: dir * Math.round(sc.clientHeight * 0.6), behavior: "smooth" });
+    if (!sc) return;
+    const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    run.goal = Math.max(0, Math.min(max, sc.scrollTop + dir * Math.round(sc.clientHeight * 0.6)));
+    sc.scrollTo({ top: run.goal, behavior: "smooth" });
+  }
+  function resume() {
+    const sc = $(".pr-scroll");
+    if (!run || run.goal == null || !sc) return;
+    const goal = Math.min(run.goal, Math.max(0, sc.scrollHeight - sc.clientHeight));
+    if (Math.abs(sc.scrollTop - goal) <= 1) { run.goal = null; return; }
+    run.goal = goal;
+    sc.scrollTo({ top: goal, behavior: "smooth" });
   }
   function toggleKeys(on) {
     run.keys = on === undefined ? !run.keys : on;
@@ -460,11 +479,13 @@ const Present = (() => {
     fit.style.width = Math.round(BASE_W * k) + "px";
     fit.style.height = Math.round(h * k) + "px";
     cue();
+    resume();
   }
   /* "More below" while the slide scrolls and there is more to see */
   function cue() {
     const sc = $(".pr-scroll"), m = $(".pr-more");
     if (sc && m) m.hidden = !(sc.scrollHeight - sc.clientHeight - sc.scrollTop > 8);
+    if (sc && run && run.goal != null && Math.abs(sc.scrollTop - run.goal) <= 1) run.goal = null;   // the ↑ ↓ scroll got there
   }
   function draw() {
     if (!run) return;
