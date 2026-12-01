@@ -3860,6 +3860,8 @@ I18N.add({
   "Read {num} pin from the links.": "อ่านหมุด {num} รายการจากลิงก์แล้ว",
   "at risk, {num} experienced on the roster ({num2} or fewer)": "เสี่ยง ผู้ชำนาญในรายชื่อ {num} คน ({num2} คนหรือน้อยกว่า)",
   "{a} · Not enough manpower": "{a} · กำลังคนไม่พอ",
+});
+
 /* What's new popup */
 I18N.add({
   "What's new": "มีอะไรใหม่",
