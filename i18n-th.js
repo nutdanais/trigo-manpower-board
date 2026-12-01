@@ -3891,3 +3891,20 @@ I18N.add({
   "{a}. Where each board works today, with its numbers. Click a board's card to show only that board; a site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกการ์ดของบอร์ดเพื่อแสดงเฉพาะบอร์ดนั้น คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
   "{a}. Where each board works today, with its numbers. A site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
 });
+
+/* The Map: why a host's link could not be read */
+I18N.add({
+  "Phone link, not read yet": "ลิงก์จากโทรศัพท์ ยังไม่ได้อ่าน",
+  "The link reader could not be reached.": "ติดต่อตัวอ่านลิงก์ไม่ได้",
+  "The link reader (resolve-map-link) is not deployed in Supabase.": "ยังไม่ได้ติดตั้งตัวอ่านลิงก์ (resolve-map-link) ใน Supabase",
+  "The link reader refused the app (401). In Supabase, turn Verify JWT off for resolve-map-link and deploy its latest version.": "ตัวอ่านลิงก์ปฏิเสธแอป (401) ใน Supabase ให้ปิด Verify JWT ของ resolve-map-link และติดตั้งเวอร์ชันล่าสุด",
+  "Google refused the request.": "Google ปฏิเสธคำขอ",
+  "Google refused the request from the server (its unusual-traffic page).": "Google ปฏิเสธคำขอจากเซิร์ฟเวอร์ (หน้าการใช้งานผิดปกติ)",
+  "Google refused the request (too many requests).": "Google ปฏิเสธคำขอ (คำขอมากเกินไป)",
+  "Sign in to the board to read map links.": "เข้าสู่ระบบบอร์ดเพื่ออ่านลิงก์แผนที่",
+}, {
+  "The link reader failed ({a}).": "ตัวอ่านลิงก์ทำงานไม่สำเร็จ ({a})",
+  "Some links could not be read: {a}": "อ่านบางลิงก์ไม่ได้: {a}",
+  "Read {num} pins. Some links could not be read: {a}": "อ่านหมุดได้ {num} รายการ อ่านบางลิงก์ไม่ได้: {a}",
+  "Read {num} pin. Some links could not be read: {a}": "อ่านหมุดได้ {num} รายการ อ่านบางลิงก์ไม่ได้: {a}",
+});

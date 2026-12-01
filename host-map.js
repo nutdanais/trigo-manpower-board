@@ -522,7 +522,7 @@
       const readable = un.filter((h) => h.mapUrl).length;
       return `<div class="hmap-sec"><span>Not on map</span><span>${un.length}</span></div>
         ${opts.canEdit && opts.onReadLinks && readable ? `<button type="button" class="btn btn-small hmap-read" data-read-links>Read pins from ${plural(readable, "link", "links")}</button>` : ""}
-        <div class="hmap-rows">${un.map((h) => row(h, h.mapUrl ? "Link has no position" : h.location ? "No Maps link" : "No location yet", '<span class="hmap-sw is-empty"></span>',
+        <div class="hmap-rows">${un.map((h) => row(h, h.pinNote ? esc(h.pinNote) : h.mapUrl ? (root.HostPin && root.HostPin.isShortLink(h.mapUrl) ? "Phone link, not read yet" : "Link has no position") : h.location ? "No Maps link" : "No location yet", '<span class="hmap-sw is-empty"></span>',
           opts.canEdit && opts.onSavePin ? "" : null)).join("")}</div>`;
     }
     function drawSide() {
