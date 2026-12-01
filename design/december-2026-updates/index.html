@@ -464,5 +464,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     try { if (localStorage.getItem("dec26-lang") === "en") start = "en"; } catch (e) {}
   }
   setLang(start);
+  // the app's What's new popup opens this page with #th or #en; follow a change of it
+  window.addEventListener("hashchange", function () { if (location.hash === "#th" || location.hash === "#en") setLang(location.hash.slice(1)); });
 })();
 </script>

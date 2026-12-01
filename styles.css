@@ -8338,3 +8338,21 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .pw-days { font-size: 12.5px; margin-top: 6px; background: var(--panel); }
 .pw-days td { padding: 4px 8px; }
 .ov-prof-hosts tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
+
+/* What's new: the month's updates page in a large popup (maybeShowWhatsNew) */
+#modal-whatsnew { width: min(1120px, 96vw); height: min(88vh, 960px); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+#modal-whatsnew.hidden { display: none; }
+#modal-whatsnew h3 { flex: none; }
+#whatsnew-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: #eef1f4; display: block; }
+.whatsnew-foot { flex: none; display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin: 0; padding: 12px 20px; }
+.whatsnew-hide { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.whatsnew-hide.is-locked { color: var(--muted); cursor: not-allowed; }
+.whatsnew-hide input { width: 16px; height: 16px; accent-color: var(--primary); }
+.whatsnew-hint { font-size: 12.5px; color: var(--muted); }
+@media (max-width: 640px) { #modal-whatsnew { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; } .whatsnew-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); } }
+#modal-whatsnew h3 { margin: 0; position: static; padding: 14px 44px 12px 20px; }
+#modal-whatsnew #whatsnew-frame { border-top: 0; }
+#modal-whatsnew label.whatsnew-hide { display: inline-flex; flex-direction: row; margin: 0; }
+#modal-whatsnew label.whatsnew-hide input { width: 16px; height: 16px; margin: 0; padding: 0; flex: none; }
+#modal-whatsnew .whatsnew-foot { margin: 0; }
+#modal-whatsnew h3 { position: relative; }
