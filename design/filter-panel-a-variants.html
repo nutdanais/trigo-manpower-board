@@ -1,0 +1,368 @@
+<title>Filter panel layouts</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one decision page. A switcher of five layouts for the same Filter A behaviour, one
+   clickable app frame below it, then pros/cons. Tokens are the app's own (styles.css), light mode
+   only like the app. One navy accent; status colours are semantic. Radius: 6–8px controls, 12px panels. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #e7ebf0; --text: #1f2937; --muted: #6b7280;
+  --navy: #003a66; --navy-dark: #002a4a; --navy-soft: #eef3fb; --bg-soft: #eef1f5; --blue: #2a78d6; --green: #a8c855;
+  --ok-surface: #f1f7e4; --ok-line: #cfdcae; --ok-text: #4d6810;
+  --warn-surface: #fdf4e3; --warn-line: #e0c9a4; --warn-text: #8a4f10;
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 36px 80px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.5px; text-wrap: balance; }
+h2 { margin: 0; font-size: 21px; letter-spacing: -.3px; }
+p { margin: 0; max-width: 76ch; text-wrap: pretty; }
+.lede { color: var(--muted); font-size: 15.5px; }
+.cap { color: var(--muted); font-size: 13px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.same { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; display: grid; gap: 6px; }
+.same ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13.5px; }
+
+.switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.opt-btn { display: grid; gap: 2px; text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.opt-btn:hover { border-color: #b7c3d1; }
+.opt-btn[aria-pressed="true"] { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.opt-btn .k { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; }
+.opt-btn .n { font-weight: 600; }
+.rec { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--ok-text); background: var(--ok-surface); border: 1px solid var(--ok-line); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
+.seg { display: inline-flex; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--navy); box-shadow: 0 1px 2px rgba(0,42,74,.12); }
+.stage-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+
+/* app frame */
+.app { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative; }
+.app-top { background: var(--navy); color: #fff; padding: 9px 16px; display: flex; gap: 6px; align-items: center; overflow-x: auto; border-bottom: 2px solid var(--green); }
+.app-top .logo { font-weight: 700; margin-right: 12px; white-space: nowrap; }
+.app-top span.t { padding: 5px 10px; border-radius: 6px; font-size: 13px; opacity: .85; white-space: nowrap; }
+.app-top span.t.on { background: #fff; color: var(--navy); opacity: 1; font-weight: 600; }
+.app-body { padding: 12px 16px 16px; display: grid; gap: 10px; min-height: 600px; align-content: start; position: relative; }
+.tb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { background: #f5f8fc; border-color: #b7c3d1; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+.btn.primary:hover { background: var(--navy-dark); }
+.btn.on { border-color: var(--navy); color: var(--navy); background: var(--navy-soft); }
+.btn .badge { background: var(--navy); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; font-weight: 600; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.search { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--panel); min-width: 0; flex: 0 1 230px; color: var(--muted); font-size: 13px; }
+.result { font-size: 13px; color: var(--muted); }
+.result b { color: var(--text); }
+.tablelike { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tablelike .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.tablelike .row:first-child { border-top: 0; color: var(--muted); font-weight: 600; font-size: 12px; background: #f8fafc; }
+.active-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill-x { display: inline-flex; align-items: center; gap: 6px; background: var(--navy-soft); color: var(--navy); border: 1px solid #c7d6e8; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; }
+.pill-x button { border: 0; background: transparent; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; color: var(--navy); line-height: 1; }
+.pill-x button:hover { background: #d5e2f1; }
+.linkbtn { border: 0; background: none; color: var(--navy); font-weight: 500; cursor: pointer; padding: 2px 4px; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); background: #f8fafc; }
+input.fs { border: 1px solid var(--border); border-radius: 7px; padding: 4px 9px; font-size: 13px; width: 100%; max-width: 240px; background: #fff; }
+
+/* shared popover */
+.pop { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,42,74,.16); top: calc(100% + 6px); left: 0; }
+
+/* A1 chips */
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 3px 11px; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
+.chip:hover { border-color: #9fb0c3; }
+.chip small { color: var(--muted); font-size: 11.5px; }
+.chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip[aria-pressed="true"] small { color: #c9d8e6; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.a1 { width: min(640px, calc(100vw - 64px)); max-height: 480px; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.a1 .scroll { overflow-y: auto; padding: 6px 16px 10px; }
+.facet { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.facet:first-child { border-top: 0; }
+.facet > b { font-size: 13px; padding-top: 4px; }
+.a1 .foot { border-radius: 0 0 12px 12px; }
+
+/* A2 checkbox columns */
+.a2 { width: min(900px, calc(100vw - 64px)); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.a2 .cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0; max-height: 420px; overflow-y: auto; }
+.a2 .col { padding: 12px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+.a2 .col h5 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); display: flex; justify-content: space-between; }
+.a2 .col h5 button { font-size: 11.5px; text-transform: none; letter-spacing: 0; }
+.cb { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.cb:hover { background: var(--navy-soft); }
+.cb input { accent-color: var(--navy); width: 15px; height: 15px; margin: 0; }
+.cb small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.cb.zero { color: #a3abb5; }
+.a2 .list { display: grid; gap: 1px; max-height: 170px; overflow-y: auto; }
+.a2 .foot { border-radius: 0 0 12px 12px; }
+
+/* A3 mixed controls */
+.a3 { width: min(600px, calc(100vw - 64px)); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.a3 .scroll { padding: 14px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; max-height: 450px; overflow-y: auto; }
+.a3 .fld { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.a3 .fld.wide { grid-column: 1 / -1; }
+.a3 .fld > b { font-size: 12.5px; }
+.sg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+.sg button { flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid var(--border); background: transparent; padding: 6px 6px; font-size: 12.5px; cursor: pointer; display: grid; justify-items: center; line-height: 1.2; }
+.sg button:first-child { border-left: 0; }
+.sg button small { color: var(--muted); font-size: 11px; }
+.sg button:hover { background: var(--navy-soft); }
+.sg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.sg button[aria-pressed="true"] small { color: #c9d8e6; }
+.tok { border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 4px 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; position: relative; }
+.tok .t { display: inline-flex; align-items: center; gap: 4px; background: var(--navy-soft); color: var(--navy); border-radius: 5px; padding: 1px 3px 1px 7px; font-size: 12.5px; }
+.tok .t button { border: 0; background: none; cursor: pointer; color: var(--navy); padding: 0 3px; }
+.tok input { border: 0; outline: none; flex: 1 1 90px; min-width: 60px; padding: 3px 4px; font-size: 13px; background: transparent; }
+.sugg { display: flex; flex-wrap: wrap; gap: 4px; }
+.sugg button { border: 1px dashed #b7c3d1; background: transparent; border-radius: 5px; padding: 1px 7px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.sugg button:hover { border-style: solid; color: var(--navy); }
+.a3 .foot { border-radius: 0 0 12px 12px; }
+
+/* A4 drawer */
+.scrim { position: absolute; inset: 0; background: rgba(0,42,74,.04); z-index: 4; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(380px, 100%); background: var(--panel); border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgba(0,42,74,.14); z-index: 5; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.drawer .dh { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.drawer .dh b { font-size: 16px; }
+.drawer .dh button.x { border: 0; background: none; font-size: 20px; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; }
+.drawer .dh button.x:hover { background: var(--bg-soft); }
+.drawer .db { overflow-y: auto; padding: 4px 16px 12px; }
+.dsec { border-bottom: 1px solid var(--line); padding: 12px 0; display: grid; gap: 8px; }
+.dsec .sh { display: flex; justify-content: space-between; align-items: baseline; }
+.dsec .sh b { font-size: 13.5px; }
+.dsec .sh span { font-size: 12px; color: var(--navy); font-weight: 600; }
+
+/* A5 inline band */
+.band { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.band .rows { display: grid; }
+.brow { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); align-items: center; }
+.brow:first-child { border-top: 0; }
+.brow > b { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.brow .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.band .foot { border-top: 1px solid var(--line); }
+.band-sum { display: flex; gap: 6px; align-items: center; }
+
+/* verdict */
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.verdict div { border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+.pro { background: var(--ok-surface); border: 1px solid var(--ok-line); }
+.con { background: var(--warn-surface); border: 1px solid var(--warn-line); }
+.verdict b { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.verdict ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.sheet { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; display: grid; gap: 10px; }
+
+@media (max-width: 720px) {
+  .facet, .brow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .a3 .scroll { grid-template-columns: minmax(0, 1fr); }
+  .tablelike .row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .tablelike .row > :nth-child(3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header style="display:grid;gap:10px">
+    <div class="eyebrow">Manpower Board · Filter A · layout options · 1 Dec 2026</div>
+    <h1>Five ways to lay out Filter A</h1>
+    <p class="lede">Each layout does the same job. Pick the one that feels right; you can also mix parts (for example A3's controls inside A4's drawer). Every mockup can be clicked, and the tabs switch between Missions, Manpower and Host. The numbers are samples.</p>
+  </header>
+
+  <div class="same">
+    <b style="font-size:13.5px">The same in every layout</b>
+    <ul>
+      <li>All topics are open at once, so one value takes one click.</li>
+      <li>Each value shows how many rows it matches.</li>
+      <li>The list updates as you click, and the button shows how many will be shown.</li>
+      <li>Once closed, the chips under the toolbar show what is on; × removes one. <b>Reset to default</b> goes back to Status: Active.</li>
+    </ul>
+  </div>
+
+  <div class="switch" role="group" aria-label="Layouts">
+    <button class="opt-btn" data-v="A1" aria-pressed="true"><span class="k">A1</span><span class="n">Chip rows</span><span class="cap">The version you saw first</span></button>
+    <button class="opt-btn" data-v="A2" aria-pressed="false"><span class="k">A2</span><span class="n">Checkbox columns</span><span class="cap">Like Excel's filter, one column per topic</span></button>
+    <button class="opt-btn" data-v="A3" aria-pressed="false"><span class="k">A3</span><span class="n">Form controls</span><span class="cap">Button groups and type-to-add boxes</span></button>
+    <button class="opt-btn" data-v="A4" aria-pressed="false"><span class="k">A4</span><span class="n">Side drawer<span class="rec">Recommended</span></span><span class="cap">Full-height panel from the right</span></button>
+    <button class="opt-btn" data-v="A5" aria-pressed="false"><span class="k">A5</span><span class="n">Open band</span><span class="cap">Opens above the list, no popup</span></button>
+  </div>
+
+  <div class="stage-head">
+    <div class="seg" role="group" aria-label="Tab">
+      <button data-tab="missions" aria-pressed="false">Missions</button>
+      <button data-tab="manpower" aria-pressed="true">Manpower</button>
+      <button data-tab="host" aria-pressed="false">Host</button>
+    </div>
+    <span class="cap" id="hint"></span>
+  </div>
+
+  <div class="app">
+    <div class="app-top"><span class="logo">Manpower Board</span><span class="t">Board</span><span class="t">Overview</span><span class="t">Org Chart</span><span class="t" data-tt="manpower">Manpower</span><span class="t" data-tt="host">Host</span><span class="t" data-tt="missions">Missions</span><span class="t">Capacity</span></div>
+    <div class="app-body" id="body"></div>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+
+  <section class="sheet">
+    <h2>Recommendation</h2>
+    <p><b>A4, the side drawer.</b> It has room for all seven Missions topics without a cramped popup. The long lists (Trigo responsible, Customer, Host, Inspector) get a proper search. The table stays in view on the left, so you see the rows change as you click. It is also the same shape as the phone's Filter sheet, so desktop and phone work alike.</p>
+    <p><b>A3's button groups</b> can go inside the drawer for the short topics (Status, Contract, Shift), which makes them faster still. Say “A4” or “A4 with A3 controls” and I'll build it.</p>
+  </section>
+</main>
+
+<script>
+const AREA = { AAT:"#f0a868", AMATA:"#7fb8ec", AYT:"#a9d47f", BENZ:"#d6b48c", ESIE1:"#8fcf8a", ESIE2:"#f2d16b", FTM:"#86b6e8", LCB:"#e8417a", NPT:"#f3e27a", RAYONG:"#d94c4c", Wellgrow:"#f2b862" };
+const names = ["Parinya.A","Tanakit.K","Jarunee.J","Jirayu.S","Narin.K","Pathum.C","Somsak.P","Sudarat.C","Wipawan.C","Kittipong.R","Anucha.T","Chalida.M","Ratchanee.B","Thanawat.L"];
+const customers = ["Hitachi High-Tech","Denso","AAT","Toyota Gateway","Isuzu","Mitsubishi Motors","Bosch","Michelin","Yazaki","Aisin","Siam Kubota","Fuji Electric","Nidec","Honda","Mazda"];
+const hosts = ["Alps Logistics","Office AMATA(9)","LCB Port","A1","Nikon WH","Kerry Siam Seaport","DHL Bangna","WHA Mega","Leo Global","SCG Logistics","Nippon Express","Yusen WH3"];
+const areaOpts = (m) => Object.keys(AREA).map(k => ({ v:k, l:k, n:m[k], c:AREA[k] })).filter(o => o.n).concat([{ v:"none", l:"No area", n:5, c:"#9aa3ad" }]);
+const TABS = {
+  manpower: { total:284, noun:"people", add:"+ New Employee", ph:"Search name (Thai or English), TRIGO ID or mobile", cols:["Person","Status","Contract"],
+    rows:[["กมลชนก พูลสวัสดิ์ · Team Leader","Active","Permanent"],["กรกช จันทะคัด","Active","On-call · Daily"],["กฤษฎา ภูเขม · Inspector","Active","On-call · Monthly"],["กฤษฎา ม่อมทับคาง","Active","Permanent"]],
+    topics:[
+      { k:"status", l:"Status", def:["active"], o:[{v:"active",l:"Active",n:211},{v:"inactive",l:"Inactive",n:61},{v:"resigned",l:"Resigned",n:12}] },
+      { k:"contract", l:"Contract", o:[{v:"perm",l:"Permanent",n:118},{v:"oncall",l:"On-call",n:166}] },
+      { k:"terms", l:"On-call terms", o:[{v:"d",l:"Daily",n:97},{v:"m",l:"Monthly",n:51},{v:"ns",l:"Not set",n:18}] },
+      { k:"board", l:"Board", o:[{v:"e",l:"Eastern board",n:198},{v:"c",l:"Central board",n:86}] },
+      { k:"area", l:"Service area", o: areaOpts({AAT:7,AMATA:43,AYT:22,BENZ:7,ESIE1:6,ESIE2:5,FTM:20,LCB:136,NPT:16,RAYONG:9,Wellgrow:13}) },
+      { k:"position", l:"Position", o:[{v:"tl",l:"Team Leader",n:24},{v:"si",l:"Senior Inspector",n:31},{v:"in",l:"Inspector",n:188},{v:"dr",l:"Driver",n:9},{v:"no",l:"None",n:32}] },
+      { k:"service", l:"Years of service", o:[{v:"1",l:"Under 1 year",n:92},{v:"2",l:"1–2 years",n:71},{v:"3",l:"2–3 years",n:48},{v:"4",l:"3+ years",n:57},{v:"x",l:"No start date",n:16}] },
+    ] },
+  host: { total:79, noun:"hosts", add:"+ Host", ph:"Search host, location, inspector", cols:["Host","Status","Boards"],
+    rows:[["A1 · No location yet","Active","Eastern"],["Alps Logistics","Active","Eastern"],["DHL Bangna","Active","Central"],["Kerry Siam Seaport","Active","Eastern"]],
+    topics:[
+      { k:"status", l:"Status", def:["active"], o:[{v:"active",l:"Active",n:71},{v:"archived",l:"Archived",n:8}] },
+      { k:"location", l:"Location", o:[{v:"has",l:"Has location",n:58},{v:"no",l:"No location yet",n:21}] },
+      { k:"board", l:"Board", o:[{v:"e",l:"Eastern board",n:54},{v:"c",l:"Central board",n:31}] },
+      { k:"area", l:"Service area", o: areaOpts({AAT:1,AMATA:19,AYT:7,BENZ:3,ESIE1:2,ESIE2:2,FTM:4,LCB:22,NPT:11,RAYONG:1,Wellgrow:4}) },
+      { k:"insp", l:"Inspector", long:true, o: names.map((x,i)=>({v:x,l:x,n:(i*7)%13+2})) },
+    ] },
+  missions: { total:83, noun:"open missions", add:"+ Mission", ph:"Search number, customer, host…", cols:["Mission","Status","Trigo responsible"],
+    rows:[["01_LCBTH.26.0014_C0 · FTM","On board","Parinya.A"],["AMATA.26.0003 · Hitachi High-Tech","On board","Tanakit.K"],["AMATA.26.0004 · Denso","Not started","Jirayu.S"],["LCB.26.0101 · Yazaki","On board","Narin.K"]],
+    topics:[
+      { k:"shift", l:"Shift", o:[{v:"d",l:"Day",n:61},{v:"n",l:"Night",n:22}] },
+      { k:"alerts", l:"Alerts", o:[{v:"wrong",l:"Wrong number",n:14},{v:"temp",l:"Temporary number",n:1},{v:"nocrew",l:"No crew",n:24}] },
+      { k:"placement", l:"Board status", o:[{v:"on",l:"On board",n:52},{v:"hid",l:"Hidden",n:6},{v:"off",l:"Off the board",n:9},{v:"ns",l:"Not started",n:16}] },
+      { k:"area", l:"Service area", o: areaOpts({AAT:3,AMATA:11,AYT:7,BENZ:6,ESIE1:1,ESIE2:1,FTM:2,LCB:35,NPT:16,Wellgrow:1}) },
+      { k:"eng", l:"Trigo responsible", long:true, o: names.map((x,i)=>({v:x,l:x,n:(i*5)%11+1})) },
+      { k:"cust", l:"Customer", long:true, o: customers.map((x,i)=>({v:x,l:x,n:(i*3)%9+1})) },
+      { k:"host", l:"Host", long:true, o: hosts.map((x,i)=>({v:x,l:x,n:(i*4)%7+1})) },
+    ] },
+};
+const S = { v:"A1", tab:"manpower", open:true, sel:{}, q:{}, more:{} };
+const T = () => TABS[S.tab];
+const defaults = () => Object.fromEntries(T().topics.map(t => [t.k, (t.def || []).slice()]));
+function resetTab() { S.sel = defaults(); S.q = {}; S.more = {}; }
+resetTab();
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c]);
+const base = () => S.tab === "missions" ? T().total : T().topics[0].o.reduce((a,o)=>a+o.n,0);
+function shown() { let n = base();
+  for (const t of T().topics) { const s = S.sel[t.k]; if (!s.length) continue;
+    n *= t.o.filter(o => s.includes(o.v)).reduce((a,o)=>a+o.n,0) / t.o.reduce((a,o)=>a+o.n,0); }
+  return Math.round(n); }
+const onCount = () => Object.values(S.sel).filter(v => v.length).length;
+const isOn = (t, o) => S.sel[t.k].includes(o.v);
+const dot = (o) => o.c ? `<i class="dot" style="background:${o.c}"></i>` : "";
+const filtered = (t) => { const q = (S.q[t.k] || "").toLowerCase(); return t.o.filter(o => !q || o.l.toLowerCase().includes(q)); };
+const search = (t, cls = "fs") => `<input class="${cls}" id="q-${S.v}-${t.k}" type="search" placeholder="Search ${esc(t.l.toLowerCase())}…" value="${esc(S.q[t.k]||"")}" data-q="${t.k}">`;
+const chip = (t, o) => `<button class="chip" aria-pressed="${isOn(t,o)}" data-t="${t.k}" data-o="${esc(o.v)}">${dot(o)}${esc(o.l)} <small class="tnum">${o.n}</small></button>`;
+const cb = (t, o) => `<label class="cb"><input type="checkbox" data-t="${t.k}" data-o="${esc(o.v)}" ${isOn(t,o)?"checked":""}>${dot(o)}<span>${esc(o.l)}</span><small class="tnum">${o.n}</small></label>`;
+function chipList(t, lim = 6) {
+  if (!t.long) return `<div class="chips">${t.o.map(o=>chip(t,o)).join("")}</div>`;
+  const opts = filtered(t); const n = S.more[t.k] || S.q[t.k] ? opts.length : lim; const extra = opts.length - n;
+  return `<div style="display:grid;gap:6px">${search(t)}<div class="chips">${opts.slice(0,n).map(o=>chip(t,o)).join("")}${extra>0?`<button class="linkbtn" data-more="${t.k}">+ ${extra} more</button>`:""}</div></div>`;
+}
+const footBtns = () => `<button class="linkbtn" data-reset>Reset to default</button><button class="btn primary small" data-close>Show ${shown()} ${T().noun}</button>`;
+
+/* ----- panels ----- */
+function A1() { return `<div class="pop a1"><div class="scroll">${T().topics.map(t=>`<div class="facet"><b>${esc(t.l)}</b>${chipList(t)}</div>`).join("")}</div><div class="foot">${footBtns()}</div></div>`; }
+function A2() {
+  return `<div class="pop a2"><div class="cols">${T().topics.map(t=>`<div class="col"><h5>${esc(t.l)}${S.sel[t.k].length?`<button class="linkbtn" data-rm="${t.k}">Clear</button>`:""}</h5>${t.long?search(t):""}<div class="list">${filtered(t).map(o=>cb(t,o)).join("")}</div></div>`).join("")}</div><div class="foot">${footBtns()}</div></div>`;
+}
+function A3() {
+  const fld = (t) => {
+    if (!t.long && t.o.length <= 4) return `<div class="fld"><b>${esc(t.l)}</b><div class="sg">${t.o.map(o=>`<button aria-pressed="${isOn(t,o)}" data-t="${t.k}" data-o="${esc(o.v)}">${esc(o.l)}<small class="tnum">${o.n}</small></button>`).join("")}</div></div>`;
+    if (!t.long) return `<div class="fld wide"><b>${esc(t.l)}</b>${chipList(t)}</div>`;
+    const picked = t.o.filter(o => isOn(t,o)); const q = (S.q[t.k] || "").toLowerCase();
+    const sug = t.o.filter(o => !isOn(t,o) && (!q || o.l.toLowerCase().includes(q))).sort((a,b)=>b.n-a.n).slice(0, q ? 8 : 4);
+    return `<div class="fld"><b>${esc(t.l)}</b><div class="tok">${picked.map(o=>`<span class="t">${esc(o.l)}<button aria-label="Remove ${esc(o.l)}" data-t="${t.k}" data-o="${esc(o.v)}">×</button></span>`).join("")}<input id="q-A3-${t.k}" data-q="${t.k}" value="${esc(S.q[t.k]||"")}" placeholder="${picked.length?"Add…":"Type a name…"}"></div><div class="sugg">${sug.map(o=>`<button data-t="${t.k}" data-o="${esc(o.v)}">+ ${esc(o.l)} <span class="tnum">${o.n}</span></button>`).join("")}</div></div>`;
+  };
+  return `<div class="pop a3"><div class="scroll">${T().topics.map(fld).join("")}</div><div class="foot">${footBtns()}</div></div>`;
+}
+function A4() {
+  return `<div class="scrim" data-close></div><aside class="drawer" aria-label="Filters"><div class="dh"><b>Filters</b><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="db">${T().topics.map(t=>`<div class="dsec"><div class="sh"><b>${esc(t.l)}</b>${S.sel[t.k].length?`<span>${S.sel[t.k].length} on · <button class="linkbtn" data-rm="${t.k}" style="font-size:12px;padding:0">clear</button></span>`:""}</div>${t.long?`<div style="display:grid;gap:4px">${search(t)}<div style="display:grid;gap:1px;max-height:190px;overflow-y:auto">${filtered(t).map(o=>cb(t,o)).join("")}</div></div>`:chipList(t)}</div>`).join("")}</div>
+    <div class="foot">${footBtns()}</div></aside>`;
+}
+function A5() {
+  return `<div class="band"><div class="rows">${T().topics.map(t=>`<div class="brow"><b>${esc(t.l)}</b>${t.long?`<div style="display:flex;gap:8px;align-items:center;min-width:0">${search(t).replace('class="fs"','class="fs" style="max-width:170px;flex:none"')}<div class="chips" style="flex-wrap:nowrap;overflow-x:auto">${filtered(t).map(o=>chip(t,o)).join("")}</div></div>`:`<div class="chips">${t.o.map(o=>chip(t,o)).join("")}</div>`}</div>`).join("")}</div>
+    <div class="foot"><span class="band-sum result">Showing <b class="tnum">${shown()}</b> ${T().noun}</span><span style="display:flex;gap:8px;align-items:center"><button class="linkbtn" data-reset>Reset to default</button><button class="btn small" data-close>Hide filters ▴</button></span></div></div>`;
+}
+
+function activeRow() {
+  const bits = [];
+  for (const t of T().topics) { const s = S.sel[t.k]; if (!s.length) continue;
+    const lab = t.o.filter(o => s.includes(o.v)).map(o => o.l);
+    bits.push(`<span class="pill-x">${esc(t.l)}: <b>${esc(lab.length > 2 ? lab.slice(0,2).join(", ") + " +" + (lab.length-2) : lab.join(", "))}</b><button aria-label="Remove ${esc(t.l)}" data-rm="${t.k}">×</button></span>`); }
+  return bits.length ? `<div class="active-row">${bits.join("")}<button class="linkbtn" data-reset>Reset to default</button><button class="linkbtn" data-clear>Clear all</button></div>`
+                     : `<div class="active-row"><span class="result">No filters. Showing everyone.</span></div>`;
+}
+function render() {
+  document.querySelectorAll(".app-top .t[data-tt]").forEach(s => s.classList.toggle("on", s.dataset.tt === S.tab));
+  const n = onCount();
+  const fbtn = `<button class="btn${n ? " on" : ""}" data-toggle aria-expanded="${S.open}">⌕ Filters${n ? ` <span class="badge">${n}</span>` : ""}${S.v === "A5" ? (S.open ? " ▴" : " ▾") : ""}</button>`;
+  const popup = S.open && ["A1","A2","A3"].includes(S.v) ? window[S.v]() : "";
+  const tb = `<div class="tb"><button class="btn primary">${T().add}</button><span class="search">${esc(T().ph)}</span>${fbtn}<button class="btn">☰ Columns</button>${popup}</div>`;
+  const band = S.v === "A5" && S.open ? A5() : "";
+  const table = `<div class="result">Showing <b class="tnum">${shown()}</b> of ${T().total} ${T().noun}</div><div class="tablelike"><div class="row">${T().cols.map(c=>`<span>${c}</span>`).join("")}</div>${T().rows.map(r=>`<div class="row">${r.map(c=>`<span>${esc(c)}</span>`).join("")}</div>`).join("")}</div>`;
+  const drawer = S.v === "A4" && S.open ? A4() : "";
+  document.getElementById("body").innerHTML = tb + band + (S.v === "A5" && S.open ? "" : activeRow()) + table + drawer;
+  document.getElementById("hint").textContent = {
+    A1:"A popup under the Filters button. Each topic is a row of chips.",
+    A2:"A wide popup with one column per topic and tick boxes, like the filter in Excel.",
+    A3:"Short topics are button groups; long lists are type-to-add boxes with the most used names suggested.",
+    A4:"Filters opens a panel on the right, the full height of the page. The list stays visible on the left.",
+    A5:"Filters opens a band above the list, with no popup. It stays open while you work; Hide filters folds it away.",
+  }[S.v];
+  const V = {
+    A1:[["Good",["Compact and easy to scan.","Chips are big, easy click targets."]],["Weak",["Popup covers the list, so you don't see rows change.","Missions is tall (7 topics) and scrolls inside a popup.","Long lists squeeze into a chip row."]]],
+    A2:[["Good",["Familiar from Excel; tick boxes read clearly as multi-select.","Long lists show many names at once, each with a count.","Everything visible with no scrolling on Manpower and Host."]],["Weak",["Very wide (about 900px): covers most of the list.","Columns get busy on Missions; small text."]]],
+    A3:[["Good",["Fastest for short topics: Status and Shift are one tap on a button group.","Long lists stay small: type a name or pick a suggestion.","Reads like a form, so it feels tidy."]],["Weak",["Two kinds of control to learn.","You only see a few suggested names; you have to type for the rest.","Button groups get tight with long labels on a phone."]]],
+    A4:[["Good",["Plenty of height: all topics fit, long lists get a real search and tick list.","The list stays visible, so you see rows change as you click.","Same shape as the phone Filter sheet, so both work alike.","Doesn't fight the toolbar or the Columns popup."]],["Weak",["Covers the right-hand columns of the table while open.","One more surface type in the app (a drawer)."]]],
+    A5:[["Good",["Nothing covers the list; you filter and read side by side.","Can stay open as a standing filter bar for people who filter all day."]],["Weak",["Pushes the table down; on a laptop you may see only a few rows.","Missions' 7 rows take a lot of space; long lists scroll sideways."]]],
+  }[S.v];
+  document.getElementById("verdict").innerHTML = `<div class="pro"><b>${V[0][0]}</b><ul>${V[0][1].map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="con"><b>${V[1][0]}</b><ul>${V[1][1].map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+}
+function toggle(k, v) { const s = new Set(S.sel[k]); s.has(v) ? s.delete(v) : s.add(v); S.sel[k] = [...s]; }
+const body = document.getElementById("body");
+body.addEventListener("click", (e) => {
+  const el = e.target.closest("button, input[type=checkbox], .scrim"); if (!el) return; const d = el.dataset;
+  if ("toggle" in d) S.open = !S.open;
+  else if ("close" in d) S.open = false;
+  else if (d.t) toggle(d.t, d.o);
+  else if (d.rm) S.sel[d.rm] = [];
+  else if ("reset" in d) S.sel = defaults();
+  else if ("clear" in d) for (const k in S.sel) S.sel[k] = [];
+  else if (d.more) S.more[d.more] = true;
+  else return;
+  render();
+});
+body.addEventListener("input", (e) => {
+  const k = e.target.dataset.q; if (!k) return;
+  S.q[k] = e.target.value; const id = e.target.id, pos = e.target.selectionStart;
+  render(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+});
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.v = b.dataset.v; S.open = true;
+  document.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); });
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; resetTab();
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); });
+window.A1 = A1; window.A2 = A2; window.A3 = A3;
+render();
+</script>
