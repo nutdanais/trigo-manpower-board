@@ -3756,3 +3756,21 @@ I18N.add({
   "nobody worked here that day.": "ไม่มีใครปฏิบัติงานที่นี่ในวันนั้น",
   "The history could not be read.": "อ่านประวัติไม่ได้",
 });
+
+/* Profile: the Hosts tab and worked days over time */
+I18N.add({
+  "By host": "ตามโฮสต์",
+  "By mission": "ตามมิชชั่น",
+  "Missions worked, all time": "มิชชั่นที่เคยปฏิบัติงานทั้งหมด",
+  "Worked days over time": "วันทำงานตามช่วงเวลา",
+  "Days worked": "วันที่ทำงาน",
+  "Days worked per week": "วันทำงานต่อสัปดาห์",
+  "Days worked per month": "วันทำงานต่อเดือน",
+  "a bar per week": "หนึ่งแท่งต่อสัปดาห์",
+  "a bar per month": "หนึ่งแท่งต่อเดือน",
+  "Click a bar or a month to see its days.": "คลิกแท่งหรือเดือนเพื่อดูรายวัน",
+  "No days worked.": "ไม่มีวันทำงาน",
+  "worked": "ทำงาน",
+  "Hosts": "โฮสต์",
+  "New hosts": "โฮสต์ใหม่",
+});

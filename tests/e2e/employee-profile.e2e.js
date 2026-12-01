@@ -121,7 +121,7 @@ async function step(name, fn) {
       assert.equal(await p.locator("#btn-profile-edit").count(), 1);
       assert.equal(await p.locator("#profile-body #form-employee").count(), 0, "the form is not there until asked for");
       // the tabs: Overview, History, Details; the Overview's facts are the ones read most
-      assert.deepEqual(await p.locator("#profile-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "history", "details"]);
+      assert.deepEqual(await p.locator("#profile-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "hosts", "history", "details"]);
       assert.equal(await p.locator("#profile-tab-overview").getAttribute("aria-selected"), "true");
       const top = (await p.locator("#profile-body .rp-facts .rp-fact").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
       assert.deepEqual(top.map((x) => x.split(" ")[0]), ["Contract", "With", "Mobile", "Longest"]);
@@ -314,6 +314,34 @@ async function step(name, fn) {
       assert.equal(await p.locator(".ov-prof-leave-table tbody tr").count(), 12);
       await p.locator(".ov-prof-leave .ov-wl-more").click();
       assert.equal(await p.locator(".ov-prof-leave-table tbody tr").count(), 10, "Show fewer");
+      await p.evaluate(() => closeModal());
+    });
+
+    await step("Hosts: where they worked as a list, by host or by mission; History: worked days over time with a range and a drill-down", async () => {
+      // three days of work at two hosts, on two missions
+      db.seed("deployment_history", [
+        { employee_id: "e1", plan_date: h.addDays(today, -20), board_id: "b1", mission_number: "TSTTH.26.0901", host: "Host Alpha", customer: "Cust Alpha" },
+        { employee_id: "e1", plan_date: h.addDays(today, -13), board_id: "b1", mission_number: "TSTTH.26.0901", host: "Host Alpha", customer: "Cust Alpha" },
+        { employee_id: "e1", plan_date: h.addDays(today, -6), board_id: "b1", mission_number: "TSTTH.26.0902", host: "Host Beta", customer: "Cust Beta" },
+      ]);
+      await p.evaluate(() => openProfile("e1", "90"));
+      await profileOpen();
+      await showTab("hosts");
+      await p.waitForSelector("#profile-body .pw-box .ov-prof-hosts tbody tr");
+      const heads = (await p.locator("#profile-body .pw-box thead th").allTextContents()).map((t) => t.replace(/[▲▼]/g, "").trim());
+      assert.deepEqual(heads, ["Host", "Area", "Days", "Missions", "First day", "Last day"]);
+      await p.click("#profile-body .pw-box [data-by=mission]");
+      await p.waitForSelector("#profile-body .pw-box .pw-missions tbody tr");
+      assert.deepEqual((await p.locator("#profile-body .pw-box thead th").allTextContents()).map((t) => t.replace(/[▲▼]/g, "").trim()), ["Mission", "Host", "Customer", "Days", "First day", "Last day"]);
+      await p.click("#profile-body .pw-box [data-by=host]");
+      await showTab("history");
+      await p.waitForSelector("#profile-body .pw-hist .md-hbar");
+      assert.deepEqual((await p.locator("#profile-body .pw-hist [data-r]").allInnerTexts()).map((t) => t.trim()), ["6W", "3M", "6M", "1Y", "All"]);
+      await p.locator("#profile-body .pw-hist .md-hbar:not(.none)").first().click();
+      await p.waitForSelector("#profile-body .pw-hist .pw-days tr");
+      await p.locator("#profile-body .pw-hist [data-r=all]").click();
+      await p.locator("#profile-body .pw-hist .md-hm-row").first().click();
+      assert.ok(await p.locator("#profile-body .pw-hist .pw-days tr").count() >= 1, "the month's days");
       await p.evaluate(() => closeModal());
     });
 

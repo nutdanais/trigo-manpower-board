@@ -8335,3 +8335,6 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hr-p-table .hr-p-exp { display: block; text-align: right; }
 .hr-p-table .hr-p-act { align-items: flex-start; margin-top: 4px; grid-column: auto; }
 .hr-p-table tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
+.pw-days { font-size: 12.5px; margin-top: 6px; background: var(--panel); }
+.pw-days td { padding: 4px 8px; }
+.ov-prof-hosts tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }

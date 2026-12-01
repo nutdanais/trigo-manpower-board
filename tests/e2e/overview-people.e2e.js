@@ -405,7 +405,9 @@ async function step(name, fn) {
       assert.deepEqual((await read("#profile-body .rp-alert .lt-al")).sort(), ["14 in a row · still going", "No TRIGO ID"]);
       assert.equal(await p.locator(".ov-prof-chart .chart-column-chart rect.chart-mark").count() > 0, true, "the 12-month chart is drawn");
       assert.equal(await p.locator(".ov-prof-chart .chart-column-chart polyline").count(), 1, "against the average of their contract type");
-      assert.deepEqual(await rowsOf(".ov-prof-hosts").then((r) => r.map((x) => x.slice(0, 2).concat(x[3]))), [["Host Alpha", "6", "experienced"], ["Host Beta", "2", ""]], "experienced from 5 days");
+      // the Hosts tab: a list with a column per detail (Host, Area, Days, Missions, First day, Last day)
+      assert.deepEqual(await rowsOf(".ov-prof-hosts").then((r) => r.map((x) => [x[0], x[2]])), [["Host Alpha", "6experienced"], ["Host Beta", "2"]], "experienced from 5 days");
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".ov-prof-hosts tbody tr")].map((tr) => tr.classList.contains("is-exp"))), [true, false]);
       assert.ok((await read(".ov-prof-note"))[0].startsWith("Prefers day shifts eng.a@example.com"), "the note, read-only");
     });
 

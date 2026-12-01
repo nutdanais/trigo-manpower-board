@@ -7007,8 +7007,8 @@ function renderProfile() {
 
   // Overview, History, Details. Details is the form for anyone who may edit; it keeps what was typed while the
   // other tabs are looked at, until Save or Cancel (profileShowDetails)
-  if (!["overview", "history", "details"].includes(pr.tab)) pr.tab = "overview";
-  rpTabs("profile", [["overview", "Overview"], ["history", "History"], ["details", "Details"]], pr.tab, (k) => {
+  if (!["overview", "hosts", "history", "details"].includes(pr.tab)) pr.tab = "overview";
+  rpTabs("profile", [["overview", "Overview"], ["hosts", "Hosts", pr.hosts ? new Set(pr.hosts.map(h => h.host)).size : null], ["history", "History"], ["details", "Details"]], pr.tab, (k) => {
     if (k === "details" && canEdit && !pr.editing) { pr.editing = true; pr.focus = "name"; pr.detailsEl = null; }
     pr.tab = k;
     renderProfile();
@@ -7016,7 +7016,7 @@ function renderProfile() {
   const scrollTop = body.scrollTop;
   // putting the form back into the page drops focus from a field being typed in
   const typing = pr.detailsEl && pr.detailsEl.contains(document.activeElement) ? document.activeElement : null;
-  const panes = rpPanes(body, ["overview", "history", "details"], pr.tab);
+  const panes = rpPanes(body, ["overview", "hosts", "history", "details"], pr.tab);
   const ovPane = panes.overview, histPane = panes.history;
   body.classList.toggle("is-form", pr.editing && pr.tab === "details");
   if (pr.editing) {
@@ -7123,38 +7123,19 @@ function renderProfile() {
   }
   const hosts = [...hostDays.values()].map(h => ({ host: h.host, days: h.dates.size, last: h.last }))
     .sort((a, b) => b.days - a.days || b.last.localeCompare(a.last) || a.host.localeCompare(b.host));
-  const hostBox = document.createElement("div");
-  hostBox.className = "ov-prof-block";
-  hostBox.innerHTML = `<div class="ov-eng-foot-h">Hosts worked, all time <span class="ov-muted">${hosts.filter(h => h.days >= needDays).length} experienced (${needDays}+ days) of ${hosts.length}</span></div>`;
-  if (!hosts.length) hostBox.appendChild(Object.assign(document.createElement("p"), { className: "ov-muted", textContent: "No mission history yet." }));
-  else {
-    const shownHosts = pr.hostsAll ? hosts : hosts.slice(0, OV_WL_SHOWN);
-    const wrap = document.createElement("div");
-    wrap.className = "ov-table-wrap";
-    wrap.innerHTML = `<table class="ov-table ov-prof-hosts"><thead><tr><th>Host</th><th class="r">Days</th><th>Last worked</th><th></th></tr></thead><tbody>${
-      shownHosts.map(h => `<tr><td>${sc(h.host)}</td><td class="r">${h.days}</td><td>${escapeHtml(fmtDate(h.last))}</td>
-        <td>${h.days >= needDays ? `<span class="ov-flag ov-flag-ok" title="${needDays} or more days at this host">experienced</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
-    hostBox.appendChild(wrap);
-    if (hosts.length > OV_WL_SHOWN) {
-      const more = document.createElement("button");
-      more.type = "button";
-      more.className = "btn btn-small ov-wl-more";
-      more.textContent = pr.hostsAll ? "Show fewer" : `Show all ${hosts.length}`;
-      more.onclick = () => { pr.hostsAll = !pr.hostsAll; renderProfile(); };
-      hostBox.appendChild(more);
-    }
-  }
   if (pr.hosts) {
-    histPane.appendChild(hostBox);
+    // the Hosts tab: where they have worked, by host or by mission; History: their worked days over time
+    profileWorkList(panes.hosts, e, pr.hosts);
+    histPane.prepend(profileHistoryEl(e, pr.hosts));
     // the Overview's short version: the three hosts they know best, a bar each against the experienced line
     const top = hosts.slice(0, 3);
-    const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="history">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
+    const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="hosts">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
     strong.insertAdjacentHTML("beforeend", top.length
       ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
         + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${needDays}+ days</span></p>`
       : `<p class="ov-muted">No mission history yet.</p>`);
     const go = strong.querySelector("[data-go]");
-    if (go) go.onclick = () => { pr.tab = "history"; renderProfile(); };
+    if (go) go.onclick = () => { pr.tab = "hosts"; renderProfile(); };
     ovPane.appendChild(strong);
   }
 
@@ -7241,6 +7222,119 @@ function profileFacts(e, ctx) {
       ["English name", e.nameEn ? sc(e.nameEn) : emptyCell()],
     ]],
   ]);
+}
+/* The Hosts tab: where the person has worked, all time (deployment_history), as a list with a column per detail,
+   by host or by mission. A heading sorts; a host opens its record, a mission its panel on the Missions tab. */
+const profileWorkView = { by: "host", sort: "days", dir: -1 };
+function profileWorkList(pane, e, rows) {
+  const need = hostExperiencedDays(), v = profileWorkView;
+  const group = (keyOf) => {
+    const by = new Map();
+    for (const r of rows) {
+      const k = keyOf(r);
+      const g = by.get(k) || by.set(k, { key: k, host: r.host, number: r.number, customer: r.customer, dates: new Set(), first: "", last: "", missions: new Set(), hosts: new Set() }).get(k);
+      g.dates.add(r.date); if (r.number) g.missions.add(r.number); if (r.host) g.hosts.add(r.host);
+      if (!g.first || r.date < g.first) g.first = r.date;
+      if (r.date > g.last) { g.last = r.date; g.customer = r.customer || g.customer; }
+    }
+    return [...by.values()].map(g => ({ ...g, days: g.dates.size }));
+  };
+  const draw = () => {
+    const byHost = v.by === "host";
+    const list = byHost ? group(r => r.host) : group(r => r.number || "—");
+    const areaOf = (host) => { const a = hostAreaOf(host); return a || null; };
+    const cols = byHost ? [
+      ["name", "Host", (g) => g.host || ""], ["area", "Area", (g) => { const a = areaOf(g.host); return a ? a.name : ""; }],
+      ["days", "Days", (g) => g.days], ["missions", "Missions", (g) => g.missions.size],
+      ["first", "First day", (g) => g.first], ["last", "Last day", (g) => g.last],
+    ] : [
+      ["name", "Mission", (g) => g.key], ["host", "Host", (g) => [...g.hosts].join(", ")], ["customer", "Customer", (g) => g.customer || ""],
+      ["days", "Days", (g) => g.days], ["first", "First day", (g) => g.first], ["last", "Last day", (g) => g.last],
+    ];
+    const key = cols.find(c => c[0] === v.sort) || cols.find(c => c[0] === "days");
+    list.sort((a, b) => { const x = key[2](a), y = key[2](b); return (x < y ? -1 : x > y ? 1 : 0) * v.dir || b.days - a.days || String(a.key).localeCompare(String(b.key)); });
+    const maxDays = Math.max(1, ...list.map(g => g.days));
+    const th = (c) => `<th${["days", "missions"].includes(c[0]) ? ' class="r"' : ""}><button type="button" class="md-ct-sort${v.sort === c[0] ? " on" : ""}" data-sort="${c[0]}" aria-sort="${v.sort === c[0] ? (v.dir > 0 ? "ascending" : "descending") : "none"}"><span>${escapeHtml(c[1])}</span>${v.sort === c[0] ? `<span aria-hidden="true">${v.dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`;
+    const days = (g, exp) => `<td class="r"><span class="md-ct-days"><i class="${exp ? "" : "mid"}" style="width:${Math.max(4, g.days / maxDays * 100).toFixed(0)}%"></i></span><b>${g.days}</b>${exp ? `<span class="hr-p-exp">experienced</span>` : ""}</td>`;
+    const hostBtn = (h) => h && can("hostlist") ? `<button type="button" class="lt-act pw-host" data-host="${escapeHtml(h)}" data-no-i18n>${escapeHtml(h)}</button>` : h ? `<span data-no-i18n>${escapeHtml(h)}</span>` : emptyCell();
+    const body = list.map(g => byHost
+      ? `<tr class="${g.days >= need ? "is-exp" : ""}"><td>${hostBtn(g.host)}</td><td>${areaOf(g.host) ? areaMarkHtml(areaOf(g.host)) : emptyCell()}</td>${days(g, g.days >= need)}`
+        + `<td class="r" data-no-i18n title="${escapeHtml([...g.missions].sort().join(", "))}">${g.missions.size}</td><td>${escapeHtml(fmtDate(g.first))}</td><td>${escapeHtml(fmtDate(g.last))}</td></tr>`
+      : `<tr><td><b data-no-i18n>${escapeHtml(g.key)}</b></td><td>${[...g.hosts].map(hostBtn).join("<br>")}</td><td>${g.customer ? `<span data-no-i18n>${escapeHtml(g.customer)}</span>` : emptyCell()}</td>${days(g, false)}`
+        + `<td>${escapeHtml(fmtDate(g.first))}</td><td>${escapeHtml(fmtDate(g.last))}</td></tr>`).join("");
+    const nHosts = new Set(rows.map(r => r.host)).size, nMissions = new Set(rows.map(r => r.number || "—")).size;
+    const nExp = group(r => r.host).filter(g => g.days >= need).length;
+    pane.replaceChildren();
+    const box = rpBlockEl(byHost ? "Hosts worked, all time" : "Missions worked, all time", `<span class="ov-muted">${nExp} <span>of</span> ${nHosts} <span>experienced</span> (${need}+ <span>days</span>)</span>`, "pw-box");
+    box.insertAdjacentHTML("beforeend", `<div class="md-ct-bar"><span class="ov-trend-btns" role="group" aria-label="Show">`
+      + `<button type="button" class="btn btn-small${byHost ? " active" : ""}" data-by="host" aria-pressed="${byHost}"><span>By host</span> <b>${nHosts}</b></button>`
+      + `<button type="button" class="btn btn-small${!byHost ? " active" : ""}" data-by="mission" aria-pressed="${!byHost}"><span>By mission</span> <b>${nMissions}</b></button></span></div>`
+      + (list.length ? `<div class="ov-table-wrap md-ct-wrap"><table class="ov-table md-ct${byHost ? " ov-prof-hosts" : " pw-missions"}"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${body}</tbody></table></div>`
+        : `<p class="ov-muted">No mission history yet.</p>`));
+    pane.appendChild(box);
+    for (const b of box.querySelectorAll("[data-by]")) b.onclick = () => { v.by = b.dataset.by; if (!cols.some(c => c[0] === v.sort)) v.sort = "days"; draw(); };
+    for (const b of box.querySelectorAll("[data-sort]")) b.onclick = () => { if (v.sort === b.dataset.sort) v.dir = -v.dir; else { v.sort = b.dataset.sort; v.dir = ["days", "missions", "last"].includes(v.sort) ? -1 : 1; } draw(); };
+    for (const b of box.querySelectorAll(".pw-host")) b.onclick = () => { closeModal(); openHostFromMission({ host: b.dataset.host }); };
+  };
+  draw();
+}
+/* The History tab's top: worked days over a range you choose (a bar per week, per month for a year or more); a click on
+   a bar or a month lists its days with host and mission; the months as a table, newest first. */
+const profileHistView = { range: "3m" };
+function profileHistoryEl(e, rows) {
+  const box = rpBlockEl("Worked days over time", "", "md-hist pw-hist");
+  const byDate = new Map();
+  for (const r of rows) if (!byDate.has(r.date)) byDate.set(r.date, r);
+  const today = todayStr() > state.date ? todayStr() : state.date;
+  const firstDay = [e.addedOn, ...byDate.keys()].filter(Boolean).sort()[0] || today;
+  const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monLabel = (ym) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+  let sel = null;
+  const draw = () => {
+    const rg = MISSION_HIST_RANGES.find(x => x[0] === profileHistView.range) || MISSION_HIST_RANGES[1];
+    const from = rg[2] ? (addDays(today, -(rg[2] - 1)) > firstDay ? addDays(today, -(rg[2] - 1)) : firstDay) : firstDay;
+    const monthly = !rg[2] || rg[2] > 182;
+    const mondayOf = (d) => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+    const buckets = [];
+    for (let d = from; d <= today; d = addDays(d, 1)) {
+      const k = monthly ? d.slice(0, 7) : mondayOf(d);
+      let b = buckets[buckets.length - 1];
+      if (!b || b.key !== k) buckets.push(b = { key: k, days: [], cal: 0 });
+      b.cal++;
+      if (byDate.has(d)) b.days.push(byDate.get(d));
+    }
+    const max = Math.max(monthly ? 1 : 5, ...buckets.map(b => b.days.length));
+    const worked = buckets.reduce((a, b) => a + b.days.length, 0);
+    const label = (b) => monthly ? monLabel(b.key) : `${fmtDayMon(b.key)} – ${fmtDate(addDays(b.key, 6))}`;
+    const bars = buckets.map(b => `<button type="button" class="md-hbar${b.days.length ? "" : " none"}${sel && sel.key === b.key ? " on" : ""}" data-k="${b.key}" style="--h:${(b.days.length / max * 100).toFixed(1)}%" title="${escapeHtml(`${label(b)} · ${b.days.length}`)}" aria-label="${escapeHtml(`${label(b)} · ${b.days.length}`)}"></button>`).join("");
+    // months, newest first
+    const months = new Map(), seenHost = new Set();
+    for (const d of [...byDate.keys()].sort()) {
+      const r = byDate.get(d), ym = d.slice(0, 7);
+      const mo = months.get(ym) || months.set(ym, { ym, days: [], hosts: new Set(), missions: new Set(), newHosts: 0 }).get(ym);
+      mo.days.push(r); if (r.host) { mo.hosts.add(r.host); if (!seenHost.has(r.host)) { seenHost.add(r.host); mo.newHosts++; } } if (r.number) mo.missions.add(r.number);
+    }
+    const monthRows = [...months.values()].reverse().map(mo => `<tr class="md-hm-row${sel && sel.key === mo.ym ? " on" : ""}" data-ym="${mo.ym}" tabindex="0"><td><b>${escapeHtml(monLabel(mo.ym))}</b></td>`
+      + `<td class="r">${mo.days.length}</td><td class="r" data-no-i18n title="${escapeHtml([...mo.hosts].join(", "))}">${mo.hosts.size}</td><td class="r">${mo.missions.size}</td><td class="r">${mo.newHosts ? "+" + mo.newHosts : "0"}</td></tr>`).join("");
+    const selHtml = !sel ? `<p class="rp-note">Click a bar or a month to see its days.</p>`
+      : `<div class="md-hsel"><div class="md-hsel-h"><b>${escapeHtml(sel.label)}</b> <span class="ov-muted">${sel.days.length} ${sel.days.length === 1 ? "day" : "days"} <span>worked</span></span><button type="button" class="lt-act md-hsel-x">Clear</button></div>`
+        + (sel.days.length ? `<table class="ov-table pw-days"><tbody>${sel.days.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<tr><td>${escapeHtml(`${fmtDow(r.date)} ${fmtDate(r.date)}`)}</td><td data-no-i18n>${escapeHtml(r.host || "")}</td><td data-no-i18n>${escapeHtml(r.number || "")}</td></tr>`).join("")}</tbody></table>` : `<p class="ov-muted">No days worked.</p>`) + `</div>`;
+    [...box.children].slice(1).forEach(x => x.remove());
+    box.insertAdjacentHTML("beforeend", `<div class="md-hist-bar"><span class="ov-trend-btns" role="group" aria-label="Range">${MISSION_HIST_RANGES.map(([k, l]) => `<button type="button" class="btn btn-small${rg[0] === k ? " active" : ""}" data-r="${k}" aria-pressed="${rg[0] === k}">${l}</button>`).join("")}</span>`
+      + `<span class="ov-muted md-hist-sum"><span>${escapeHtml(fmtDate(from))} → ${escapeHtml(fmtDate(today))}</span> · <span>Days worked</span> ${worked}</span></div>`
+      + `<div class="md-hbars${monthly ? "" : " weekly"}" role="group" aria-label="${monthly ? "Days worked per month" : "Days worked per week"}">${bars}</div>`
+      + `<div class="md-axis"><span>${escapeHtml(fmtDayMon(from))}</span><span>${monthly ? "a bar per month" : "a bar per week"}</span><span>${escapeHtml(fmtDayMon(today))}</span></div>`
+      + selHtml
+      + (months.size ? `<div class="ov-eng-foot-h rp-block-h md-hm-h"><span>By month</span><span class="rp-block-r ov-muted">newest first</span></div><div class="ov-table-wrap"><table class="ov-table md-hm"><thead><tr><th>Month</th><th class="r">Days worked</th><th class="r">Hosts</th><th class="r">Missions</th><th class="r">New hosts</th></tr></thead><tbody>${monthRows}</tbody></table></div>` : ""));
+    for (const b of box.querySelectorAll("[data-r]")) b.onclick = () => { profileHistView.range = b.dataset.r; sel = null; draw(); };
+    for (const b of box.querySelectorAll(".md-hbar")) b.onclick = () => { const bk = buckets.find(x => x.key === b.dataset.k); sel = sel && sel.key === bk.key ? null : { key: bk.key, label: label(bk), days: bk.days }; draw(); };
+    const pick = (tr) => { const mo = months.get(tr.dataset.ym); sel = sel && sel.key === mo.ym ? null : { key: mo.ym, label: monLabel(mo.ym), days: mo.days }; draw(); };
+    for (const tr of box.querySelectorAll(".md-hm-row")) { tr.onclick = () => pick(tr); tr.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(tr); } }; }
+    const x = box.querySelector(".md-hsel-x");
+    if (x) x.onclick = () => { sel = null; draw(); };
+  };
+  draw();
+  return box;
 }
 /* The facts on top of the Overview: contract, time with TRIGO, mobile and the longest run of the period */
 function profileTopFacts(e, { pos, today, fig }) {
@@ -12956,7 +13050,7 @@ function crewHistoryEl({ rows, firstDay: opened, recent = {}, boardId, view, mis
     const staffedDays = dates.filter(d => byDate.has(d) && byDate.get(d).size);
     const avg = staffedDays.length ? staffedDays.reduce((a, d) => a + byDate.get(d).size, 0) / staffedDays.length : 0;
     const bars = buckets.map(b => {
-      const label = weekly ? `week of ${fmtDate(b.key)}` : `${fmtDow(b.key)} ${fmtDate(b.key)}`;
+      const label = weekly ? `${fmtDayMon(b.key)} – ${fmtDate(addDays(b.key, 6))}` : `${fmtDow(b.key)} ${fmtDate(b.key)}`;
       const tip = weekly ? `${label}: average crew ${b.value.toFixed(1)} on ${b.staffed} ${b.staffed === 1 ? "day" : "days"}` : b.value ? `${label}: ${b.value} crew` : b.zero ? `${label}: on the board, no crew` : `${label}: no crew recorded`;
       const cls = b.value ? "" : b.zero ? " zero" : " none";
       return `<button type="button" class="md-hbar${cls}${sel && sel.key === b.key ? " on" : ""}" data-k="${b.key}" style="--h:${(b.value / max * 100).toFixed(1)}%" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></button>`;
@@ -12988,7 +13082,7 @@ function crewHistoryEl({ rows, firstDay: opened, recent = {}, boardId, view, mis
     for (const b of box.querySelectorAll("[data-r]")) b.onclick = () => { missionHistView.range = b.dataset.r; sel = null; draw(); };
     for (const b of box.querySelectorAll(".md-hbar")) b.onclick = () => {
       const bk = buckets.find(x => x.key === b.dataset.k);
-      sel = sel && sel.key === bk.key ? null : { kind: weekly ? "week" : "day", key: bk.key, label: weekly ? `Week of ${fmtDate(bk.key)}` : `${fmtDow(bk.key)} ${fmtDate(bk.key)}`, ids: bk.ids };
+      sel = sel && sel.key === bk.key ? null : { kind: weekly ? "week" : "day", key: bk.key, label: weekly ? `${fmtDayMon(bk.key)} – ${fmtDate(addDays(bk.key, 6))}` : `${fmtDow(bk.key)} ${fmtDate(bk.key)}`, ids: bk.ids };
       draw();
     };
     const pickMonth = (tr) => { const mo = months.get(tr.dataset.ym); sel = sel && sel.key === mo.ym ? null : { kind: "month", key: mo.ym, label: monLabel(mo.ym), ids: mo.ids }; draw(); };
