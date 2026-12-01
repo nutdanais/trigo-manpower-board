@@ -486,7 +486,7 @@ const state = {
   listCols: { emplist: {}, hostlist: {}, missions: {} },   // the Columns button on the three list tabs: what each person switched on or off (loadListColumns)
   emplist: {                  // Manpower List tab: search/filter/sort, independent of any board or date
     search: "",
-    filters: { contract: [], terms: [], position: [], service: [], areaId: [], boardId: [], status: [] },
+    filters: { contract: [], terms: [], position: [], service: [], areaId: [], boardId: [], status: ["active"] },   // opens on Active people only; Filters → Status shows the rest
     sortKey: "name",
     sortDir: 1,
     issue: null,         // a status chip's narrowing: "trigo" | "area" | "en" (active people missing it), or null
@@ -530,7 +530,7 @@ const state = {
   },
   hostlist: {                 // Host List tab: search/filter/sort over the host directory
     search: "",
-    filters: { areaId: [], boardId: [], empId: [], location: [], status: [] },
+    filters: { areaId: [], boardId: [], empId: [], location: [], status: ["active"] },   // opens on active hosts only; Filters → Status shows Archived
     atRisk: false,       // the "at risk" chip: only the hosts with too few experienced people
     dupOnly: false,      // "Review duplicates" — show only names that look like duplicates of each other
     sortKey: "name",

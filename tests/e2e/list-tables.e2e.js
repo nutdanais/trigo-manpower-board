@@ -104,6 +104,8 @@ const TABS = {
     await step("Manpower: no Status switch; the alert is under the pill; Deactivate and Activate are in the ⋯ menu", async () => {
       await go(p, "emplist");
       assert.equal(await p.locator("#emplist-body .toggle, #emplist-body .el-status input").count(), 0, "no switch in the table");
+      // the list opens on Active people only; show everyone so the row stays in view once it is deactivated
+      await p.evaluate(() => { state.emplist.filters.status = []; renderEmplistFilterOptions(); renderEmployeeRows(); });
       // someone without a TRIGO ID and a service area, active: an amber alert on line 2 of the Status cell
       await p.evaluate(() => { const e = D().employees.find((x) => x.active !== false && x.contract === "permanent"); e.trigoId = ""; e.areaId = null; window.__e = e.id; return refreshAndRender(); });
       const tr = p.locator("#emplist-body tr").filter({ has: p.locator(".lt-name") }).first();
@@ -154,6 +156,7 @@ const TABS = {
 
     await step("Host: Active / Archived pill with the alert under it; \"at risk\" chip counts and filters; no switch", async () => {
       await go(p, "hostlist");
+      assert.deepEqual(await p.evaluate(() => state.hostlist.filters.status), ["active"], "Host opens on active hosts only (Status: Active)");
       assert.equal(await p.locator("#hostlist-body .toggle, #hostlist-body .hl-edit").count(), 0, "no switch and no pencil");
       const risk = await p.locator("#hostlist-body tr td.el-status .lt-al-bad, #hostlist-body tr td.hl-status .lt-al-bad").count();
       assert.ok(risk >= 1, "a red alert on a host that is at risk");
@@ -193,6 +196,8 @@ const TABS = {
 
     await step("Host: the bulk bar archives and reactivates the ticked hosts; the ⋯ menu has Edit, Open map, Archive", async () => {
       await go(p, "hostlist");
+      // the list opens on active hosts only; show archived too so the ticked rows stay in view
+      await p.evaluate(() => { state.hostlist.filters.status = []; renderHostlistFilterOptions(); renderHostRows(); });
       const names = await p.locator("#hostlist-body tr").evaluateAll((trs) => trs.map((t) => t.dataset.host).filter((n) => n !== "Alpha Industry").slice(0, 2));   // Alpha Industry has no location, so no map to open
       for (const n of names) await p.locator(`#hostlist-body tr[data-host="${n}"] .el-check input`).check();
       assert.equal(await p.locator("#hostlist-bulkbar").isVisible(), true);
