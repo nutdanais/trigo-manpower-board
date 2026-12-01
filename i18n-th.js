@@ -3719,7 +3719,7 @@ I18N.add({
 
 /* Mission panel: the Crew tab's list and the History tab's crew over time */
 I18N.add({
-  "Days here": "วันในมิชชั่นนี้",
+  "Days here": "จำนวนวันที่นี่",
   "against the average of the last 4 weeks": "เทียบกับค่าเฉลี่ย 4 สัปดาห์ล่าสุด",
   "At the host": "ที่โฮสต์",
   "This mission": "มิชชั่นนี้",
@@ -3753,4 +3753,6 @@ I18N.add({
   "average crew {a} on {b} days": "ทีมงานเฉลี่ย {a} ใน {b} วัน",
   "average crew {a} on {b} day": "ทีมงานเฉลี่ย {a} ใน {b} วัน",
   "Average crew per week": "ทีมงานเฉลี่ยต่อสัปดาห์",
+  "nobody worked here that day.": "ไม่มีใครปฏิบัติงานที่นี่ในวันนั้น",
+  "The history could not be read.": "อ่านประวัติไม่ได้",
 });

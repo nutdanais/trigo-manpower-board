@@ -11165,7 +11165,7 @@ let hostRecState = { fromRecord: false, tab: "overview", editing: false };   // 
 function hostTabsDraw() {
   const name = state.hostlist.editingHost;
   const show = !!name && hostRecState.fromRecord;
-  const tabs = [["overview", "Overview"], ["people", "People", hostRecState.peopleN], ...(missionsOn() && can("missions") ? [["missions", "Missions", hostRecState.missionsN]] : []), ["details", "Details"]];
+  const tabs = [["overview", "Overview"], ["people", "People", hostRecState.peopleN], ["history", "History"], ...(missionsOn() && can("missions") ? [["missions", "Missions", hostRecState.missionsN]] : []), ["details", "Details"]];
   rpTabs("host-modal", show ? tabs : null, hostRecState.tab, hostPickTab);
 }
 function hostPickTab(k) {
@@ -11238,7 +11238,7 @@ async function renderHostRecord(name) {
   const x = hostExpOf(r);
   hostPanelHead(r);
   body.dataset.host = r.name;
-  if (!["overview", "people", "missions", "details"].includes(hostRecState.tab) || (hostRecState.tab === "details" && canEdit && !hostRecState.editing)) hostRecState.tab = "overview";
+  if (!["overview", "people", "history", "missions", "details"].includes(hostRecState.tab) || (hostRecState.tab === "details" && canEdit && !hostRecState.editing)) hostRecState.tab = "overview";
   hostRecState.peopleN = r.inspectors.length;
 
   // the actions: Edit, Open map and More (Archive / Make active, Merge into another host…, Clear record…)
@@ -11277,7 +11277,7 @@ async function renderHostRecord(name) {
     ["Boards", boards],
     ["Note for the crew", r.note ? `<span data-no-i18n>${escapeHtml(r.note)}</span>` : emptyCell(), true],
   ]]]);
-  const panes = rpPanes(body, ["overview", "people", "missions", "details"], hostRecState.tab);
+  const panes = rpPanes(body, ["overview", "people", "history", "missions", "details"], hostRecState.tab);
   panes.details.append(...fields);
   const addBtn = (id) => canEdit ? `<button type="button" class="lt-act" id="${id}">+ Add</button>` : emptyCell();
   const facts = rpFactsEl([
@@ -11319,14 +11319,32 @@ async function renderHostRecord(name) {
     return { i, e, st, targets, exp: expSet.has(i.id), gone: !!e && empStatus(e) !== "active" };
   });
   const freeN = people.filter(p => p.st.kind === "free").length;
+  // the People tab: a list with a column per detail; first day and missions arrive with the host's history
+  let hist = null;
+  const perPerson = new Map();   // id -> { first, missions: Set }
   const drawPeople = () => {
-    const f = crewState.recFilter;
+    const f = crewState.recFilter, v = hostPeopleView;
     const shown = people.filter(p => f === "all" || (f === "free" && p.st.kind === "free") || (f === "exp" && p.exp));
     const chip = (k, label) => `<button type="button" class="btn btn-small${f === k ? " active" : ""}" data-pf="${k}" aria-pressed="${f === k}">${label}</button>`;
+    const info = (p) => perPerson.get(p.i.id) || { first: "", missions: new Set() };
+    const cols = [
+      ["name", "Person", (p) => p.i.name],
+      ["role", "Position", (p) => (p.e && p.e.contract === "oncall" ? "~" : "") + (p.e && p.e.position && POSITIONS[p.e.position] ? POSITIONS[p.e.position].label : "")],
+      ["area", "Area", (p) => { const a = p.e && D().areas.find(x => x.id === p.e.areaId); return a ? a.name : ""; }],
+      ["days", "Days here", (p) => p.i.days],
+      ["missions", "Missions", (p) => info(p).missions.size],
+      ["first", "First day", (p) => info(p).first || "9999"],
+      ["last", "Last day", (p) => p.i.last || ""],
+      ["st", `On ${dayLabel}`, (p) => ({ free: "0", busy: "1", leave: "2", off: "3" }[p.st.kind] || "4") + p.st.label],
+    ];
+    const key = cols.find(c => c[0] === v.sort) || cols[3];
+    shown.sort((a, b) => { const x = key[2](a), y = key[2](b); return (x < y ? -1 : x > y ? 1 : 0) * v.dir || b.i.days - a.i.days || a.i.name.localeCompare(b.i.name); });
+    const maxDays = Math.max(1, ...people.map(p => p.i.days));
+    const th = (c) => `<th${["days", "missions"].includes(c[0]) ? ' class="r"' : ""}><button type="button" class="md-ct-sort${v.sort === c[0] ? " on" : ""}" data-sort="${c[0]}" aria-sort="${v.sort === c[0] ? (v.dir > 0 ? "ascending" : "descending") : "none"}"><span>${escapeHtml(c[1])}</span>${v.sort === c[0] ? `<span aria-hidden="true">${v.dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`;
     const rows = shown.map(p => {
       const { i, e, st } = p;
-      const board = e ? boardNameOf(st.boardId || e.boardId) : "";
-      const sub = [board && board !== "—" ? `<span data-no-i18n>${escapeHtml(board)}</span>` : "", e && e.contract === "oncall" ? "On-call" : "", p.gone ? EMP_STATUS_LABEL[empStatus(e)] : ""].filter(Boolean).join(" · ");
+      const pos = e && e.position && POSITIONS[e.position] ? POSITIONS[e.position].label : "";
+      const area = e ? D().areas.find(x => x.id === e.areaId) : null;
       const tip = `${i.name}: ${i.days} ${i.days === 1 ? "day" : "days"} at ${r.name}${i.last ? `, last ${fmtDate(i.last)}` : ""}${p.exp ? " · experienced" : ""}${p.gone ? " · not active now" : ""}`;
       const who = seeProfile
         ? `<button type="button" class="lt-act hr-person" data-emp="${escapeHtml(i.id)}" data-no-i18n title="${escapeHtml(tip)}">${escapeHtml(i.name)}</button>`
@@ -11334,24 +11352,46 @@ async function renderHostRecord(name) {
       const twoShifts = new Set(p.targets.map(m => m.number)).size < p.targets.length;
       const acts = p.targets.map(m => `<button type="button" class="lt-act hr-assign" data-emp="${escapeHtml(i.id)}" data-board="${escapeHtml(st.boardId)}" data-mission="${escapeHtml(m.id)}">`
         + `<span>Assign to</span> <span data-no-i18n>${escapeHtml(m.number)}</span>${twoShifts ? ` <span>${m.shift === "night" ? "Night" : "Day"}</span>` : ""}</button>`).join("");
-      return `<div class="hr-p-row${p.exp ? " is-exp" : ""}${p.gone ? " is-gone" : ""}" data-emp="${escapeHtml(i.id)}" data-kind="${st.kind}">`
-        + `<span class="hr-p-who">${who}${sub ? `<small>${sub}</small>` : ""}</span>`
-        + `<span class="hr-p-days"><b>${i.days}</b> <small>${i.days === 1 ? "day" : "days"}</small>${p.exp ? `<span class="hr-p-exp">experienced</span>` : ""}</span>`
-        + `<span class="hr-p-last">${i.last ? escapeHtml(fmtDate(i.last)) : emptyCell()}</span>`
-        + `<span class="hr-p-st hr-st-${st.kind}"><i></i><span>${st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(st.number)}</span>` : escapeHtml(st.label)}</span></span>`
-        + `<span class="hr-p-act">${acts}</span></div>`;
+      const inf = info(p);
+      return `<tr class="hr-p-row${p.exp ? " is-exp" : ""}${p.gone ? " is-gone" : ""}" data-emp="${escapeHtml(i.id)}" data-kind="${st.kind}">`
+        + `<td class="hr-p-who">${who}${e && e.trigoId ? `<small class="md-ct-sub" data-no-i18n>${escapeHtml(e.trigoId)}</small>` : ""}${p.gone ? `<small class="md-ct-sub">${escapeHtml(EMP_STATUS_LABEL[empStatus(e)])}</small>` : ""}</td>`
+        + `<td>${pos ? `<span>${escapeHtml(pos)}</span>` : ""}${e && e.contract === "oncall" ? `${pos ? "<br>" : ""}<small class="md-ct-sub">On-call</small>` : ""}${!pos && !(e && e.contract === "oncall") ? emptyCell() : ""}</td>`
+        + `<td>${area ? areaMarkHtml(area) : emptyCell()}</td>`
+        + `<td class="r hr-p-days"><span class="md-ct-days"><i class="${p.exp ? "" : "mid"}" style="width:${Math.max(4, i.days / maxDays * 100).toFixed(0)}%"></i></span><b>${i.days}</b>${p.exp ? `<span class="hr-p-exp">experienced</span>` : ""}</td>`
+        + `<td class="r"${inf.missions.size ? ` title="${escapeHtml([...inf.missions].sort().join(", "))}"` : ""}>${hist ? inf.missions.size : emptyCell()}</td>`
+        + `<td>${inf.first ? escapeHtml(fmtDate(inf.first)) : emptyCell()}</td>`
+        + `<td class="hr-p-last">${i.last ? escapeHtml(fmtDate(i.last)) : emptyCell()}</td>`
+        + `<td><span class="hr-p-st hr-st-${st.kind}"><i></i><span>${st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(st.number)}</span>` : escapeHtml(st.label)}</span></span>${acts ? `<div class="hr-p-act">${acts}</div>` : ""}</td></tr>`;
     }).join("");
     peopleBox.innerHTML = `<div class="ov-eng-foot-h">People who worked here <span class="ov-muted">days at this host, most days first</span></div>`
       + (people.length
         ? `<div class="hr-p-bar"><span class="ov-trend-btns hr-p-chips" role="group" aria-label="Show">${chip("all", "Everyone")}${chip("free", `Free on ${dayLabel}`)}${chip("exp", "Experienced")}</span>`
           + `<span class="ov-muted hr-p-count">${people.length} ${people.length === 1 ? "person" : "people"} · ${freeN} free on ${dayLabel}</span></div>`
-          + `<div class="hr-p-list" id="hr-people"><div class="hr-p-row hr-p-head" aria-hidden="true"><span>Person</span><span>Days here</span><span>Last worked</span><span>On ${dayLabel}</span><span></span></div>`
-          + (rows || `<p class="ov-muted">Nobody matches.</p>`) + `</div>`
+          + `<div class="ov-table-wrap md-ct-wrap" id="hr-people">`
+          + (rows ? `<table class="ov-table md-ct hr-p-table"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${rows}</tbody></table>` : `<p class="ov-muted">Nobody matches.</p>`) + `</div>`
         : `<p class="ov-muted">Nobody has worked at this host yet.</p>`);
     for (const b of peopleBox.querySelectorAll(".hr-person")) b.onclick = () => openProfile(b.dataset.emp);
     for (const b of peopleBox.querySelectorAll("[data-pf]")) b.onclick = () => { crewState.recFilter = b.dataset.pf; drawPeople(); };
     for (const b of peopleBox.querySelectorAll(".hr-assign")) b.onclick = () => assignFromHostRecord(b.dataset.emp, b.dataset.board, b.dataset.mission);
+    for (const b of peopleBox.querySelectorAll("[data-sort]")) b.onclick = () => { if (v.sort === b.dataset.sort) v.dir = -v.dir; else { v.sort = b.dataset.sort; v.dir = ["days", "missions", "last"].includes(v.sort) ? -1 : 1; } drawPeople(); };
   };
+  // the host's day-by-day history: the People tab's first day and missions, and the History tab
+  const histBox = rpBlockEl("Crew over time", "", "md-hist");
+  histBox.insertAdjacentHTML("beforeend", `<p class="ov-muted">Loading…</p>`);
+  panes.history.appendChild(histBox);
+  cloud.getHostHistory(r.name).then(rows => {
+    if (!stillHere()) return;
+    hist = rows;
+    for (const row of rows) {
+      const x = perPerson.get(row.employee_id) || perPerson.set(row.employee_id, { first: "", missions: new Set() }).get(row.employee_id);
+      if (!x.first || row.plan_date < x.first) x.first = row.plan_date;
+      if (row.mission_number) x.missions.add(row.mission_number);
+    }
+    drawPeople();
+    const boardOf = (r.boards[0] && D().boards.find(b => b.name === r.boards[0].name)) || D().boards.find(b => b.id === D().activeBoardId) || D().boards[0];
+    histBox.replaceWith(crewHistoryEl({ rows, firstDay: null, boardId: boardOf ? boardOf.id : D().activeBoardId, view: hostHistView, missionsCol: true,
+      note: "Grey gaps: nobody worked here that day." }));
+  }).catch(() => { const p = histBox.querySelector("p"); if (p) p.textContent = "The history could not be read."; });
   drawPeople();
   panes.people.appendChild(peopleBox);
 
@@ -12872,12 +12912,22 @@ function missionCrewTable(box, m, crew, people) {
    the board with nobody on it (missionDays). */
 const MISSION_HIST_RANGES = [["6w", "6W", 42], ["3m", "3M", 91], ["6m", "6M", 182], ["1y", "1Y", 365], ["all", "All", null]];
 const missionHistView = { range: "6w" };
+const hostHistView = { range: "3m" };
+const hostPeopleView = { sort: "days", dir: -1 };
 function missionHistoryEl(m, reg, rows, recent, boardId) {
+  return crewHistoryEl({ rows, firstDay: reg.openedOn, recent, boardId, view: missionHistView, missionsCol: false,
+    note: "Grey gaps: no crew recorded. Before the last 6 weeks, a day on the board with nobody on it shows as a gap too." });
+}
+/* The same, for any set of deployment_history rows: opts = { rows, firstDay, recent, boardId, view, missionsCol, note } */
+function crewHistoryEl({ rows, firstDay: opened, recent = {}, boardId, view, missionsCol, note }) {
+  const missionHistView = view;
   const box = rpBlockEl("Crew over time", "", "md-hist");
   const byDate = new Map();
   for (const r of rows) (byDate.get(r.plan_date) || byDate.set(r.plan_date, new Set()).get(r.plan_date)).add(r.employee_id);
   const today = state.date > todayStr() ? state.date : todayStr();
-  const firstDay = [reg.openedOn, ...byDate.keys()].filter(Boolean).sort()[0] || today;
+  const firstDay = [opened, ...byDate.keys()].filter(Boolean).sort()[0] || today;
+  const missionsOn = new Map();   // date -> Set of mission numbers (the host's months count them)
+  for (const r of rows) if (r.mission_number) (missionsOn.get(r.plan_date) || missionsOn.set(r.plan_date, new Set()).get(r.plan_date)).add(r.mission_number);
   const name = (eid) => { const e = D().employees.find(x => x.id === eid); return e ? e.name : "Removed employee"; };
   let sel = null;   // { kind: "day"|"week"|"month", key, label, ids: Map(id -> days) }
   const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -12915,14 +12965,15 @@ function missionHistoryEl(m, reg, rows, recent, boardId) {
     const months = new Map();
     for (const d of [...byDate.keys()].sort()) {
       const ym = d.slice(0, 7), set = byDate.get(d);
-      const mo = months.get(ym) || months.set(ym, { ym, days: 0, crewDays: 0, most: 0, ids: new Map() }).get(ym);
+      const mo = months.get(ym) || months.set(ym, { ym, days: 0, crewDays: 0, most: 0, ids: new Map(), missions: new Set() }).get(ym);
       mo.days++; mo.crewDays += set.size; mo.most = Math.max(mo.most, set.size);
+      for (const n of missionsOn.get(d) || []) mo.missions.add(n);
       for (const eid of set) mo.ids.set(eid, (mo.ids.get(eid) || 0) + 1);
     }
     const seen = new Set(), newIn = new Map();
     for (const ym of [...months.keys()].sort()) { let n = 0; for (const eid of months.get(ym).ids.keys()) if (!seen.has(eid)) { seen.add(eid); n++; } newIn.set(ym, n); }
     const monthRows = [...months.values()].reverse().map(mo => `<tr class="md-hm-row${sel && sel.kind === "month" && sel.key === mo.ym ? " on" : ""}" data-ym="${mo.ym}" tabindex="0">`
-      + `<td><b>${escapeHtml(monLabel(mo.ym))}</b></td><td class="r">${mo.days}</td><td class="r">${(mo.crewDays / mo.days).toFixed(1)}</td><td class="r">${mo.most}</td><td class="r">${mo.ids.size}</td><td class="r">${newIn.get(mo.ym) ? "+" + newIn.get(mo.ym) : "0"}</td></tr>`).join("");
+      + `<td><b>${escapeHtml(monLabel(mo.ym))}</b></td><td class="r">${mo.days}</td><td class="r">${(mo.crewDays / mo.days).toFixed(1)}</td><td class="r">${mo.most}</td><td class="r">${mo.ids.size}</td><td class="r">${newIn.get(mo.ym) ? "+" + newIn.get(mo.ym) : "0"}</td>${missionsCol ? `<td class="r" title="${escapeHtml([...mo.missions].sort().join(", "))}">${mo.missions.size}</td>` : ""}</tr>`).join("");
     const selHtml = !sel ? `<p class="rp-note">Click a bar or a month to see who was on it.</p>`
       : `<div class="md-hsel"><div class="md-hsel-h"><b>${escapeHtml(sel.label)}</b> <span class="ov-muted">${sel.ids.size} ${sel.ids.size === 1 ? "person" : "people"}</span><button type="button" class="lt-act md-hsel-x">Clear</button></div>`
         + `<div class="md-exp-names">${[...sel.ids.entries()].sort((a, b) => b[1] - a[1] || name(a[0]).localeCompare(name(b[0]))).map(([eid, n]) => `<button type="button" class="md-exp-p" data-emp="${escapeHtml(eid)}" data-no-i18n>${escapeHtml(name(eid))}${sel.kind !== "day" ? `<small>${n}d</small>` : ""}</button>`).join("") || `<span class="ov-muted">Nobody on it.</span>`}</div></div>`;
@@ -12931,9 +12982,9 @@ function missionHistoryEl(m, reg, rows, recent, boardId) {
       + `<span class="ov-muted md-hist-sum"><span>${escapeHtml(fmtDate(from))} → ${escapeHtml(fmtDate(today))}</span> · <span>Days with crew</span> ${staffedDays.length} · <span>avg ${avg.toFixed(1)}</span></span></div>`
       + `<div class="md-hbars${weekly ? " weekly" : ""}" role="group" aria-label="${weekly ? "Average crew per week" : "Crew per working day"}">${bars}${avg ? `<b class="md-avg" style="bottom:${Math.min(100, (weekly ? avg : avg) / max * 100).toFixed(1)}%"><span>avg ${avg.toFixed(1)}</span></b>` : ""}</div>`
       + `<div class="md-axis"><span>${escapeHtml(fmtDayMon(from))}</span><span>${weekly ? "a bar per week, average crew" : `most ${max}`}</span><span>${escapeHtml(fmtDayMon(today))}</span></div>`
-      + `<p class="rp-note">Grey gaps: no crew recorded. Before the last 6 weeks, a day on the board with nobody on it shows as a gap too.</p>`
+      + `<p class="rp-note">${escapeHtml(note)}</p>`
       + selHtml
-      + (months.size ? `<div class="ov-eng-foot-h rp-block-h md-hm-h"><span>By month</span><span class="rp-block-r ov-muted">newest first</span></div><div class="ov-table-wrap"><table class="ov-table md-hm"><thead><tr><th>Month</th><th class="r">Days with crew</th><th class="r">Avg crew</th><th class="r">Most</th><th class="r">People</th><th class="r">New</th></tr></thead><tbody>${monthRows}</tbody></table></div>` : ""));
+      + (months.size ? `<div class="ov-eng-foot-h rp-block-h md-hm-h"><span>By month</span><span class="rp-block-r ov-muted">newest first</span></div><div class="ov-table-wrap"><table class="ov-table md-hm"><thead><tr><th>Month</th><th class="r">Days with crew</th><th class="r">Avg crew</th><th class="r">Most</th><th class="r">People</th><th class="r">New</th>${missionsCol ? `<th class="r">Missions</th>` : ""}</tr></thead><tbody>${monthRows}</tbody></table></div>` : ""));
     for (const b of box.querySelectorAll("[data-r]")) b.onclick = () => { missionHistView.range = b.dataset.r; sel = null; draw(); };
     for (const b of box.querySelectorAll(".md-hbar")) b.onclick = () => {
       const bk = buckets.find(x => x.key === b.dataset.k);

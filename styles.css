@@ -8328,3 +8328,10 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .md-hm-row.on td { background: var(--hover-tint); box-shadow: inset 0 -1px 0 var(--primary); }
 .md-hm-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .md-ct th:first-child, .md-ct td:first-child { padding-left: 10px; }
+/* the Host panel's People tab is a table now: its rows keep the old row classes (tests, filters) but not their grid */
+.hr-p-table tr.hr-p-row { display: table-row; padding: 0; }
+.hr-p-table td.hr-p-who { display: table-cell; }
+.hr-p-table td.hr-p-last { display: table-cell; }
+.hr-p-table .hr-p-exp { display: block; text-align: right; }
+.hr-p-table .hr-p-act { align-items: flex-start; margin-top: 4px; grid-column: auto; }
+.hr-p-table tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }

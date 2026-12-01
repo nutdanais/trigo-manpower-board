@@ -1991,6 +1991,17 @@ const cloud = {
     return out;
   },
 
+  /* Who worked at one host, per day: the deployment_history rows [{ employee_id, plan_date, mission_number }] the
+     Host panel's People and History tabs read. [] where the table is not there yet. */
+  async getHostHistory(host) {
+    try {
+      return (await fetchAllPages(() => sb.from("deployment_history").select("employee_id, plan_date, mission_number").in("host", [host]))) || [];
+    } catch (error) {
+      if (this._tableMissing(error)) return [];
+      throw error;
+    }
+  },
+
   /* ---------- host master records (Host List tab) ---------- */
   /* Upsert by NAME, which is this table's key — see migration-2026-09-02-hosts.
      `name` is what ties the row to the missions and deployment_history rows

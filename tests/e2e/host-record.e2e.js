@@ -228,7 +228,25 @@ async function step(name, fn) {
       assert.ok(host, "the demo has an open mission with a host");
       await p.evaluate((h) => openHostRecord(h), host);
       await waitRecord(p, host);
-      assert.deepEqual(await p.locator("#host-modal-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "people", "missions", "details"]);
+      assert.deepEqual(await p.locator("#host-modal-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "people", "history", "missions", "details"]);
+      // People is a list with a column per detail; a heading sorts
+      await p.locator("#host-modal-tab-people").click();
+      await p.waitForSelector("#hr-people .hr-p-table tbody tr");
+      const heads = (await p.locator("#hr-people .hr-p-table thead th").allInnerTexts()).map((t) => t.replace(/[▲▼]/g, "").trim());
+      for (const h of ["Person", "Position", "Area", "Days here", "Missions", "First day", "Last day"]) assert.ok(heads.includes(h), h + ": " + heads.join(", "));
+      await p.waitForFunction(() => [...document.querySelectorAll("#hr-people tbody tr")].some((tr) => /\d/.test(tr.children[4].textContent)), null, { timeout: 5000 });
+      await p.locator('#hr-people .md-ct-sort[data-sort="name"]').click();
+      const names = await p.locator("#hr-people tbody tr .hr-person").allInnerTexts();
+      assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b)), "Person sorts A to Z");
+      await p.locator('#hr-people .md-ct-sort[data-sort="days"]').click();
+      // History: crew at this host over time, a range, who was there on a day, the months
+      await p.locator("#host-modal-tab-history").click();
+      await p.waitForSelector("#host-detail .md-hist .md-hbar");
+      await p.locator("#host-detail .md-hist-bar [data-r=all]").click();
+      await p.locator("#host-detail .md-hbar:not(.none):not(.zero)").first().click();
+      await p.waitForSelector("#host-detail .md-hsel .md-exp-p");
+      assert.ok(await p.locator("#host-detail .md-hm-row").count() >= 1, "a row per month");
+      assert.ok((await p.locator("#host-detail .md-hm thead th").allTextContents()).map((t) => t.trim()).includes("Missions"), "the host's months count its missions");
       await p.locator("#host-modal-tab-missions").click();
       await p.waitForSelector("#host-detail .hr-missions .hr-mission");
       const n = await p.evaluate((h) => (D().register || []).filter((m) => m.host === h && m.status !== "closed").length, host);
