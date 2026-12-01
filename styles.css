@@ -8518,4 +8518,6 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 #modal-whatsnew label.whatsnew-hide { display: inline-flex; flex-direction: row; margin: 0; }
 #modal-whatsnew label.whatsnew-hide input { width: 16px; height: 16px; margin: 0; padding: 0; flex: none; }
 #modal-whatsnew .whatsnew-foot { margin: 0; }
-#modal-whatsnew h3 { position: relative; }
+/* relative for the × button; the shared .modal h3 rule's top: -20px (meant for its sticky title) must not move it
+   20px up out of the popup, so the offset is cleared */
+#modal-whatsnew h3 { position: relative; top: auto; }

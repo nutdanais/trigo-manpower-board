@@ -87,6 +87,20 @@ async function step(name, fn) {
       await p.evaluate(() => I18N.setLang("en"));
     });
 
+    await step("the title bar sits inside the popup, with the page right under it", async () => {
+      // the shared .modal h3 rule's top: -20px once lifted it 20px out of the popup and left a gap above the page
+      await resetStores();
+      await p.evaluate(() => maybeShowWhatsNew());
+      await p.waitForSelector("#modal-whatsnew:not(.hidden)");
+      await frame().locator("h1").waitFor();
+      await p.waitForTimeout(400);   // the popup's opening animation
+      const box = await p.evaluate(() => { const m = document.querySelector("#modal-whatsnew"), h = m.querySelector("h3"), f = m.querySelector("#whatsnew-frame");
+        return { modal: m.getBoundingClientRect().top, title: h.getBoundingClientRect().top, titleEnd: h.getBoundingClientRect().bottom, frame: f.getBoundingClientRect().top }; });
+      assert.ok(Math.abs(box.title - box.modal) < 1, `title at ${box.title}, popup at ${box.modal}`);
+      assert.ok(Math.abs(box.frame - box.titleEnd) < 2, `page at ${box.frame}, title ends at ${box.titleEnd}`);
+      await p.click("#modal-whatsnew .modal-close");
+    });
+
     await step("no page errors", async () => { assert.deepEqual(a.errors, []); });
   } catch (e) {
     failed = true;
