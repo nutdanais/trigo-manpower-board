@@ -2854,21 +2854,29 @@ const cloud = {
      survives the mission being hidden or deleted. Matched by board and any of the mission's numbers (last
      year's too). Returns [{ employeeId, days, last }], most days first. */
   async getMissionPeople(boardId, numbers) {
-    let rows;
+    return this.missionPeopleOf(await this.getMissionHistory(boardId, numbers));
+  },
+  /* The same deployment_history rows, one per person and day, for the mission panel's Crew and History tabs:
+     [{ employee_id, plan_date }]. [] where the table is not there yet. */
+  async getMissionHistory(boardId, numbers) {
     try {
-      rows = await fetchAllPages(() => sb.from("deployment_history").select("employee_id, plan_date")
-        .eq("board_id", boardId).in("mission_number", numbers));
+      return (await fetchAllPages(() => sb.from("deployment_history").select("employee_id, plan_date")
+        .eq("board_id", boardId).in("mission_number", numbers))) || [];
     } catch (error) {
       if (this._tableMissing(error)) return [];
       throw error;
     }
+  },
+  /* rows -> [{ employeeId, days, first, last }], most days first */
+  missionPeopleOf(rows) {
     const by = new Map();
     for (const r of rows || []) {
-      const x = by.get(r.employee_id) || by.set(r.employee_id, { employeeId: r.employee_id, dates: new Set(), last: "" }).get(r.employee_id);
+      const x = by.get(r.employee_id) || by.set(r.employee_id, { employeeId: r.employee_id, dates: new Set(), first: "", last: "" }).get(r.employee_id);
       x.dates.add(r.plan_date);
       if (r.plan_date > x.last) x.last = r.plan_date;
+      if (!x.first || r.plan_date < x.first) x.first = r.plan_date;
     }
-    return [...by.values()].map((x) => ({ employeeId: x.employeeId, days: x.dates.size, last: x.last }))
+    return [...by.values()].map((x) => ({ employeeId: x.employeeId, days: x.dates.size, first: x.first, last: x.last }))
       .sort((a, b) => b.days - a.days || b.last.localeCompare(a.last));
   },
   /* The crew a mission had the last time it had one before `before` (YYYY-MM-DD): the mission's own days on

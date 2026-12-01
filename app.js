@@ -12806,6 +12806,149 @@ function missionPickTab(k) {
   $("#mission-modal-acts").classList.toggle("hidden", mdState.editing || !$("#mission-modal-acts").children.length);
   missionTabsDraw();
 }
+/* The Crew tab: a list with a column per detail, one row per person who has worked on the mission. "On <day>" shows
+   the crew of the day on screen (with anyone placed today who has no history yet), "Everyone" all of them.
+   A column heading sorts; a name opens the profile. */
+const missionCrewView = { filter: "now", sort: "days", dir: -1 };
+function missionCrewTable(box, m, crew, people) {
+  const onNow = new Set(crew.map(e => e.id));
+  const byId = new Map(people.map(x => [x.employeeId, x]));
+  for (const e of crew) if (!byId.has(e.id)) byId.set(e.id, { employeeId: e.id, emp: e, days: 0, first: "", last: "" });
+  const hostRow = m.host && state.hostlist.dir ? hostRowByName(m.host) : null;
+  const hostDays = hostRow ? new Map(hostRow.inspectors.map(i => [i.id, i.days])) : null;
+  const need = hostExperiencedDays();
+  const dayLabel = fmtDayMon(state.date);
+  const rows = [...byId.values()].map(x => {
+    const e = x.emp, st = empDayStatus(e), area = D().areas.find(a => a.id === e.areaId);
+    return { ...x, e, st, area, now: onNow.has(e.id), pos: e.position && POSITIONS[e.position] ? POSITIONS[e.position].label : "", hostD: hostDays ? (hostDays.get(e.id) || 0) : null };
+  });
+  const v = missionCrewView;
+  if (!crew.length && v.filter === "now") v.filter = "all";
+  const cols = [
+    ["name", "Person", (r) => r.e.name],
+    ["role", "Position", (r) => (r.e.contract === "oncall" ? "~" : "") + r.pos],
+    ["area", "Area", (r) => r.area ? r.area.name : ""],
+    ["days", "Days here", (r) => r.days],
+    ...(hostDays ? [["host", "At the host", (r) => r.hostD]] : []),
+    ["first", "First day", (r) => r.first || "9999"],
+    ["last", "Last day", (r) => r.last || ""],
+    ["st", `On ${dayLabel}`, (r) => (r.now ? "0" : r.st.kind === "busy" ? "1" : r.st.kind === "free" ? "2" : "3") + r.st.label],
+  ];
+  const draw = () => {
+    const list = rows.filter(r => v.filter === "all" || r.now);
+    const key = cols.find(c => c[0] === v.sort) || cols[3];
+    list.sort((a, b) => { const x = key[2](a), y = key[2](b); return (x < y ? -1 : x > y ? 1 : 0) * v.dir || b.days - a.days || a.e.name.localeCompare(b.e.name); });
+    const maxDays = Math.max(1, ...rows.map(r => r.days));
+    const th = (c) => `<th${["days", "host"].includes(c[0]) ? ' class="r"' : ""}><button type="button" class="md-ct-sort${v.sort === c[0] ? " on" : ""}" data-sort="${c[0]}" aria-sort="${v.sort === c[0] ? (v.dir > 0 ? "ascending" : "descending") : "none"}"><span>${escapeHtml(c[1])}</span>${v.sort === c[0] ? `<span aria-hidden="true">${v.dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`;
+    const stHtml = (r) => r.now ? `<span class="hr-p-st hr-st-busy"><i></i><span>This mission</span></span>`
+      : `<span class="hr-p-st hr-st-${r.st.kind}"><i></i><span>${r.st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(r.st.number)}</span>` : escapeHtml(r.st.label)}</span></span>`;
+    const body = list.map(r => `<tr class="${r.now ? "is-now" : ""}">`
+      + `<td><button type="button" class="lt-act md-person" data-emp="${escapeHtml(r.e.id)}" data-no-i18n>${escapeHtml(r.e.name)}</button>${r.e.trigoId ? `<small class="md-ct-sub" data-no-i18n>${escapeHtml(r.e.trigoId)}</small>` : ""}</td>`
+      + `<td>${r.pos ? `<span>${escapeHtml(r.pos)}</span>` : ""}${r.e.contract === "oncall" ? `${r.pos ? "<br>" : ""}<small class="md-ct-sub">On-call</small>` : ""}${!r.pos && r.e.contract !== "oncall" ? emptyCell() : ""}</td>`
+      + `<td>${r.area ? areaMarkHtml(r.area) : emptyCell()}</td>`
+      + `<td class="r"><span class="md-ct-days"><i class="${r.days >= MISSION_REGULAR_DAYS ? "reg" : r.days >= need ? "mid" : "new"}" style="width:${Math.max(4, r.days / maxDays * 100).toFixed(0)}%"></i></span><b>${r.days}</b></td>`
+      + (hostDays ? `<td class="r">${r.hostD}${r.hostD >= need ? ` <span class="hr-p-exp">experienced</span>` : ""}</td>` : "")
+      + `<td>${r.first ? escapeHtml(fmtDayMon(r.first)) : emptyCell()}</td>`
+      + `<td>${r.last ? escapeHtml(fmtDayMon(r.last)) : emptyCell()}</td>`
+      + `<td>${stHtml(r)}</td></tr>`).join("");
+    const nNow = rows.filter(r => r.now).length;
+    box.querySelectorAll(".md-ct-bar, .ov-table-wrap, p").forEach(x => x.remove());
+    box.insertAdjacentHTML("beforeend", `<div class="md-ct-bar"><span class="ov-trend-btns" role="group" aria-label="Show">`
+      + `<button type="button" class="btn btn-small${v.filter === "now" ? " active" : ""}" data-f="now" aria-pressed="${v.filter === "now"}"${nNow ? "" : " disabled"}><span>On ${escapeHtml(dayLabel)}</span> <b>${nNow}</b></button>`
+      + `<button type="button" class="btn btn-small${v.filter === "all" ? " active" : ""}" data-f="all" aria-pressed="${v.filter === "all"}"><span>Everyone who worked on it</span> <b>${rows.length}</b></button></span></div>`
+      + (list.length ? `<div class="ov-table-wrap md-ct-wrap"><table class="ov-table md-ct"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${body}</tbody></table></div>`
+        : `<p class="ov-muted">Nobody has been placed on this mission yet.</p>`)
+      + `<p class="rp-note"><span>Days here: days on this mission, all time</span>${hostDays ? ` · <span>At the host: days at ${escapeHtml(m.host)}, any mission</span>` : ""}</p>`);
+    for (const b of box.querySelectorAll(".md-person")) b.onclick = () => openProfile(b.dataset.emp);
+    for (const b of box.querySelectorAll("[data-f]")) b.onclick = () => { v.filter = b.dataset.f; draw(); };
+    for (const b of box.querySelectorAll("[data-sort]")) b.onclick = () => { if (v.sort === b.dataset.sort) v.dir = -v.dir; else { v.sort = b.dataset.sort; v.dir = ["days", "host", "last"].includes(v.sort) ? -1 : 1; } draw(); };
+  };
+  draw();
+}
+
+/* The History tab: crew per working day over a range you choose (6 weeks to all time; past six months a bar is a
+   week), a click on a bar lists who was on it, and the months as a table, newest first, a click on a month lists its
+   people. Read from deployment_history (who worked on it, per day); the last six weeks also know the days it was on
+   the board with nobody on it (missionDays). */
+const MISSION_HIST_RANGES = [["6w", "6W", 42], ["3m", "3M", 91], ["6m", "6M", 182], ["1y", "1Y", 365], ["all", "All", null]];
+const missionHistView = { range: "6w" };
+function missionHistoryEl(m, reg, rows, recent, boardId) {
+  const box = rpBlockEl("Crew over time", "", "md-hist");
+  const byDate = new Map();
+  for (const r of rows) (byDate.get(r.plan_date) || byDate.set(r.plan_date, new Set()).get(r.plan_date)).add(r.employee_id);
+  const today = state.date > todayStr() ? state.date : todayStr();
+  const firstDay = [reg.openedOn, ...byDate.keys()].filter(Boolean).sort()[0] || today;
+  const name = (eid) => { const e = D().employees.find(x => x.id === eid); return e ? e.name : "Removed employee"; };
+  let sel = null;   // { kind: "day"|"week"|"month", key, label, ids: Map(id -> days) }
+  const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monLabel = (ym) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+  const draw = () => {
+    const rg = MISSION_HIST_RANGES.find(r => r[0] === missionHistView.range) || MISSION_HIST_RANGES[0];
+    const from = rg[2] ? (addDays(today, -(rg[2] - 1)) > firstDay ? addDays(today, -(rg[2] - 1)) : firstDay) : firstDay;
+    // the days: working days of the board, plus any other day somebody worked on it
+    const dates = [];
+    for (let d = from; d <= today; d = addDays(d, 1)) if (!isNonWorkingDate(d, boardId) || byDate.has(d)) dates.push(d);
+    const weekly = dates.length > 130;
+    const mondayOf = (d) => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+    const buckets = [];
+    for (const d of dates) {
+      const k = weekly ? mondayOf(d) : d;
+      let b = buckets[buckets.length - 1];
+      if (!b || b.key !== k) buckets.push(b = { key: k, dates: [], crewDays: 0, staffed: 0, ids: new Map(), zero: 0, off: 0 });
+      b.dates.push(d);
+      const set = byDate.get(d);
+      if (set && set.size) { b.staffed++; b.crewDays += set.size; for (const eid of set) b.ids.set(eid, (b.ids.get(eid) || 0) + 1); }
+      else if (recent[d] && !recent[d].hidden) b.zero++;
+      else b.off++;
+    }
+    for (const b of buckets) b.value = weekly ? (b.staffed ? b.crewDays / b.staffed : 0) : b.crewDays;
+    const max = Math.max(1, ...buckets.map(b => b.value));
+    const staffedDays = dates.filter(d => byDate.has(d) && byDate.get(d).size);
+    const avg = staffedDays.length ? staffedDays.reduce((a, d) => a + byDate.get(d).size, 0) / staffedDays.length : 0;
+    const bars = buckets.map(b => {
+      const label = weekly ? `week of ${fmtDate(b.key)}` : `${fmtDow(b.key)} ${fmtDate(b.key)}`;
+      const tip = weekly ? `${label}: average crew ${b.value.toFixed(1)} on ${b.staffed} ${b.staffed === 1 ? "day" : "days"}` : b.value ? `${label}: ${b.value} crew` : b.zero ? `${label}: on the board, no crew` : `${label}: no crew recorded`;
+      const cls = b.value ? "" : b.zero ? " zero" : " none";
+      return `<button type="button" class="md-hbar${cls}${sel && sel.key === b.key ? " on" : ""}" data-k="${b.key}" style="--h:${(b.value / max * 100).toFixed(1)}%" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></button>`;
+    }).join("");
+    // months, newest first
+    const months = new Map();
+    for (const d of [...byDate.keys()].sort()) {
+      const ym = d.slice(0, 7), set = byDate.get(d);
+      const mo = months.get(ym) || months.set(ym, { ym, days: 0, crewDays: 0, most: 0, ids: new Map() }).get(ym);
+      mo.days++; mo.crewDays += set.size; mo.most = Math.max(mo.most, set.size);
+      for (const eid of set) mo.ids.set(eid, (mo.ids.get(eid) || 0) + 1);
+    }
+    const seen = new Set(), newIn = new Map();
+    for (const ym of [...months.keys()].sort()) { let n = 0; for (const eid of months.get(ym).ids.keys()) if (!seen.has(eid)) { seen.add(eid); n++; } newIn.set(ym, n); }
+    const monthRows = [...months.values()].reverse().map(mo => `<tr class="md-hm-row${sel && sel.kind === "month" && sel.key === mo.ym ? " on" : ""}" data-ym="${mo.ym}" tabindex="0">`
+      + `<td><b>${escapeHtml(monLabel(mo.ym))}</b></td><td class="r">${mo.days}</td><td class="r">${(mo.crewDays / mo.days).toFixed(1)}</td><td class="r">${mo.most}</td><td class="r">${mo.ids.size}</td><td class="r">${newIn.get(mo.ym) ? "+" + newIn.get(mo.ym) : "0"}</td></tr>`).join("");
+    const selHtml = !sel ? `<p class="rp-note">Click a bar or a month to see who was on it.</p>`
+      : `<div class="md-hsel"><div class="md-hsel-h"><b>${escapeHtml(sel.label)}</b> <span class="ov-muted">${sel.ids.size} ${sel.ids.size === 1 ? "person" : "people"}</span><button type="button" class="lt-act md-hsel-x">Clear</button></div>`
+        + `<div class="md-exp-names">${[...sel.ids.entries()].sort((a, b) => b[1] - a[1] || name(a[0]).localeCompare(name(b[0]))).map(([eid, n]) => `<button type="button" class="md-exp-p" data-emp="${escapeHtml(eid)}" data-no-i18n>${escapeHtml(name(eid))}${sel.kind !== "day" ? `<small>${n}d</small>` : ""}</button>`).join("") || `<span class="ov-muted">Nobody on it.</span>`}</div></div>`;
+    [...box.children].slice(1).forEach(x => x.remove());   // all but the block's own heading
+    box.insertAdjacentHTML("beforeend", `<div class="md-hist-bar"><span class="ov-trend-btns" role="group" aria-label="Range">${MISSION_HIST_RANGES.map(([k, l]) => `<button type="button" class="btn btn-small${rg[0] === k ? " active" : ""}" data-r="${k}" aria-pressed="${rg[0] === k}">${l}</button>`).join("")}</span>`
+      + `<span class="ov-muted md-hist-sum"><span>${escapeHtml(fmtDate(from))} → ${escapeHtml(fmtDate(today))}</span> · <span>Days with crew</span> ${staffedDays.length} · <span>avg ${avg.toFixed(1)}</span></span></div>`
+      + `<div class="md-hbars${weekly ? " weekly" : ""}" role="group" aria-label="${weekly ? "Average crew per week" : "Crew per working day"}">${bars}${avg ? `<b class="md-avg" style="bottom:${Math.min(100, (weekly ? avg : avg) / max * 100).toFixed(1)}%"><span>avg ${avg.toFixed(1)}</span></b>` : ""}</div>`
+      + `<div class="md-axis"><span>${escapeHtml(fmtDayMon(from))}</span><span>${weekly ? "a bar per week, average crew" : `most ${max}`}</span><span>${escapeHtml(fmtDayMon(today))}</span></div>`
+      + `<p class="rp-note">Grey gaps: no crew recorded. Before the last 6 weeks, a day on the board with nobody on it shows as a gap too.</p>`
+      + selHtml
+      + (months.size ? `<div class="ov-eng-foot-h rp-block-h md-hm-h"><span>By month</span><span class="rp-block-r ov-muted">newest first</span></div><div class="ov-table-wrap"><table class="ov-table md-hm"><thead><tr><th>Month</th><th class="r">Days with crew</th><th class="r">Avg crew</th><th class="r">Most</th><th class="r">People</th><th class="r">New</th></tr></thead><tbody>${monthRows}</tbody></table></div>` : ""));
+    for (const b of box.querySelectorAll("[data-r]")) b.onclick = () => { missionHistView.range = b.dataset.r; sel = null; draw(); };
+    for (const b of box.querySelectorAll(".md-hbar")) b.onclick = () => {
+      const bk = buckets.find(x => x.key === b.dataset.k);
+      sel = sel && sel.key === bk.key ? null : { kind: weekly ? "week" : "day", key: bk.key, label: weekly ? `Week of ${fmtDate(bk.key)}` : `${fmtDow(bk.key)} ${fmtDate(bk.key)}`, ids: bk.ids };
+      draw();
+    };
+    const pickMonth = (tr) => { const mo = months.get(tr.dataset.ym); sel = sel && sel.key === mo.ym ? null : { kind: "month", key: mo.ym, label: monLabel(mo.ym), ids: mo.ids }; draw(); };
+    for (const tr of box.querySelectorAll(".md-hm-row")) { tr.onclick = () => pickMonth(tr); tr.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pickMonth(tr); } }; }
+    for (const b of box.querySelectorAll(".md-hsel .md-exp-p")) b.onclick = () => openProfile(b.dataset.emp);
+    const x = box.querySelector(".md-hsel-x");
+    if (x) x.onclick = () => { sel = null; draw(); };
+  };
+  draw();
+  return box;
+}
 /* The Overview's crew, grouped by days on this mission (all time): regulars (20 or more), people getting to know it
    (the experienced line, Settings -> Host experience, up to 19) and people new to it. A name opens their profile. */
 const MISSION_REGULAR_DAYS = 20;
@@ -12824,7 +12967,7 @@ function missionCrewByExperience(box, crew, people, seeAll) {
     box.querySelectorAll(".md-exp-g, p").forEach(x => x.remove());
     const h = box.querySelector(".rp-block-h");
     if (!h.querySelector(".rp-block-r") && people.length) {
-      h.insertAdjacentHTML("beforeend", `<span class="rp-block-r"><button type="button" class="lt-act md-exp-all">All ${people.length} who worked on it</button></span>`);
+      h.insertAdjacentHTML("beforeend", `<span class="rp-block-r"><button type="button" class="lt-act md-exp-all"><span>Everyone who worked on it</span> (${people.length})</button></span>`);
       h.querySelector(".md-exp-all").onclick = seeAll;
     }
     for (const [k, label, range, list] of groups) {
@@ -13018,7 +13161,6 @@ function editMissionDetails(focus = "number") {
   missionTabsDraw();
   $("#form-mission")[focus].focus();
 }
-const MISSION_PEOPLE_CAP = 12;   // names shown before "+N more", as on the Host tab
 /* The mission panel, read: the header (number, status, "Customer at Host", board, area, and the actions Edit,
    Move or copy… and More), the alert box when the mission has an alert, the fields in two groups (Job, Notes), the
    four crew tiles, then its history: the crew on the day, the crew per day, the people who have worked on it, and a
@@ -13138,37 +13280,21 @@ async function renderMissionDetail() {
     panes.history.appendChild(box);
   };
 
-  // who has worked on it, all time, with the days (the Host tab's "Inspectors deployed", for one mission), as person chips
+  // who has worked on it, all time (deployment_history, one row per person and day): the Crew tab's list, the
+  // Overview's crew by experience and the History tab's chart and months all read the same rows
   const addPeople = () => {
     if (forecast) { addList(); return; }
-    const box = document.createElement("div");
-    box.className = "ov-prof-block";
-    box.innerHTML = `<div class="ov-eng-foot-h">People who have worked on it <span class="ov-muted">days on this mission, all time</span></div><p class="ov-muted">Loading…</p>`;
+    const box = rpBlockEl("Crew", "", "md-crew-box");
+    box.insertAdjacentHTML("beforeend", `<p class="ov-muted">Loading…</p>`);
     panes.crew.appendChild(box);
-    const onNow = new Set(crew.map(e => e.id));
-    // the Overview's crew, grouped by how well each person knows this mission (days on it, all time)
     const expBox = crew.length ? rpBlockEl("Crew by experience on this mission", "", "md-exp") : null;
     if (expBox) { expBox.insertAdjacentHTML("beforeend", `<p class="ov-muted">Loading…</p>`); panes.overview.appendChild(expBox); }
-    cloud.getMissionPeople(boardId, cloud.numberChain(m.number)).then(list => {
+    cloud.getMissionHistory(boardId, cloud.numberChain(m.number)).then(rows => {
       if (state.editingMissionId !== id || $("#mission-detail").classList.contains("hidden")) return;
-      const people = list.map(x => ({ ...x, emp: D().employees.find(e => e.id === x.employeeId) })).filter(x => x.emp);
-      const draw = (all) => {
-        const shown = all ? people : people.slice(0, MISSION_PEOPLE_CAP);
-        const chips = shown.map(x => `<button type="button" class="lt-pc md-person${onNow.has(x.employeeId) ? " now" : ""}" data-emp="${escapeHtml(x.employeeId)}" data-no-i18n`
-          + ` title="${escapeHtml(`${x.emp.name}: ${x.days} ${x.days === 1 ? "day" : "days"} on ${m.number}, last ${fmtDate(x.last)}`)}">${escapeHtml(x.emp.name)} <small>${x.days}d</small></button>`).join("");
-        const rest = people.length - shown.length;
-        const more = rest > 0 ? `<button type="button" class="lt-act" data-more="1">+${rest} more</button>`
-          : (all && people.length > MISSION_PEOPLE_CAP ? `<button type="button" class="lt-act" data-more="0">Show less</button>` : "");
-        box.querySelector("p, .rp-people") && box.querySelector("p, .rp-people").remove();
-        box.insertAdjacentHTML("beforeend", people.length
-          ? `<div class="rp-people" title="${people.length} ${people.length === 1 ? "person has" : "people have"} worked on this mission">${chips}${more}</div>`
-          : `<p class="ov-muted">Nobody has been placed on this mission yet.</p>`);
-        for (const b of box.querySelectorAll(".md-person")) b.onclick = () => openProfile(b.dataset.emp);
-        const mb = box.querySelector("[data-more]");
-        if (mb) mb.onclick = () => draw(mb.dataset.more === "1");
-      };
-      draw(false);
+      const people = cloud.missionPeopleOf(rows).map(x => ({ ...x, emp: D().employees.find(e => e.id === x.employeeId) })).filter(x => x.emp);
+      missionCrewTable(box, m, crew, people);
       if (expBox) missionCrewByExperience(expBox, crew, people, () => missionPickTab("crew"));
+      if (reg) panes.history.prepend(missionHistoryEl(m, reg, rows, actv ? (missionDays(reg) || {}) : {}, boardId));
       addList();
     }).catch(() => { const p = box.querySelector("p"); if (p) p.textContent = "The people list could not be read."; if (expBox) expBox.remove(); addList(); });
   };
@@ -13199,25 +13325,9 @@ async function renderMissionDetail() {
     pct: avg ? Math.min(100, crew.length / avg * 100) : (crew.length ? 100 : 0), big: crew.length, small: avg != null ? `<span>avg</span> ${avg.toFixed(1)}` : "", tone: "navy",
     title: `<span>Crew on ${escapeHtml(dayText)}</span>`,
     sub: diff == null ? "" : diff === 0 ? `<span>Same as the average of the last 4 weeks</span>`
-      : `<span>${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than the average of the last 4 weeks</span>`,
+      : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} <span>against the average of the last 4 weeks</span>`,
   }), facts.nextSibling);
 
-  const crewBox = document.createElement("div");
-  crewBox.className = "ov-prof-block";
-  crewBox.innerHTML = `<div class="ov-eng-foot-h">Crew on ${escapeHtml(dayText)} <span class="ov-muted">${crew.length}${missionFromList.prevDate ? ` · <span>its latest day on the board</span>` : ""}</span></div>`;
-  if (!crew.length) crewBox.appendChild(Object.assign(document.createElement("p"), { className: "ov-muted", textContent: "Nobody is on this mission on this day." }));
-  else {
-    const row = document.createElement("div");
-    row.className = "md-crew";
-    for (const e of sortEmployeesDisplay(crew)) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "btn btn-small"; b.textContent = e.name; b.dataset.noI18n = "";
-      b.onclick = () => openProfile(e.id);
-      row.appendChild(b);
-    }
-    crewBox.appendChild(row);
-  }
-  panes.crew.prepend(crewBox);
 
   // crew per working day: a bar each, amber when nobody was on it, hatched when it was hidden, a gap when it was not on the board
   const dates = working.slice();
