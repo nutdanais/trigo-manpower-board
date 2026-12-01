@@ -11958,14 +11958,25 @@ function openColourField(input) {
     if (on) b.innerHTML = icon("check");
     return b;
   };
+  // Settings → Engineers and Service areas pass the colours the others already use (data-taken):
+  // a preset like one of them gets a dot, and its tooltip says whose it is
+  let taken = [];
+  try { taken = JSON.parse(input.dataset.taken || "[]"); } catch { taken = []; }
   const grid = document.createElement("div");
   grid.className = "cf-grid";
   for (const c of FIELD_COLOURS) {
     const b = swatch(c, c === cur);
+    const near = taken.filter(t => coloursNear(t.c, c));
+    if (near.length && c !== cur) {
+      b.classList.add("cf-taken");
+      b.title = `${swHex(c)} · used by ${near.map(t => t.n).join(", ")}`;
+      b.setAttribute("aria-label", b.title);
+    }
     b.onclick = () => pick(c);
     grid.appendChild(b);
   }
   pop.appendChild(grid);
+  if (grid.querySelector(".cf-taken")) pop.appendChild(mkEl("p", "cf-note", "A dot means a colour like it is already in use."));
 
   // Custom: a saturation / brightness square, a hue bar and the hex box. Nothing is
   // applied until "Use this colour" (or Enter in the hex box), like the presets' own tap.
@@ -13979,6 +13990,59 @@ function workWeekHtml(off) {
   return `<span>${label}</span> · <span>${7 - off.length} working ${7 - off.length === 1 ? "day" : "days"}</span>`;
 }
 
+/* ---------- Settings tables: Engineers and Service areas ----------
+   (design/filters-and-settings-options.html, Settings A.) One line per engineer or area,
+   edited where it stands: the colour square opens the app's palette, with the colours the
+   others already use marked; the name is a box in the line. Counts sit in their own columns,
+   and what needs fixing has its fix in the line (Unlink, Move & delete). Edits are staged
+   (sdSet) and saved together with Save changes, as everywhere in Settings. */
+function svTable(cols) {
+  const wrap = document.createElement("div");
+  wrap.className = "sv-table-wrap";
+  const table = document.createElement("table");
+  table.className = "sv-table";
+  table.innerHTML = `<thead><tr>${cols.map(([label, cls]) => `<th${cls ? ` class="${cls}"` : ""}>${label ? `<span>${escapeHtml(label)}</span>` : ""}</th>`).join("")}</tr></thead><tbody></tbody>`;
+  wrap.appendChild(table);
+  return { wrap, body: table.tBodies[0] };
+}
+function svCell(tr, content, cls) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  if (typeof content === "string") td.innerHTML = content; else if (content) td.appendChild(content);
+  tr.appendChild(td);
+  return td;
+}
+/* two colours a person would mistake for each other on a card (a weighted RGB distance) */
+function coloursNear(a, b) {
+  const p = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : null;
+  const x = p(a), y = p(b);
+  if (!x || !y) return false;
+  return Math.sqrt(2 * (x[0] - y[0]) ** 2 + 4 * (x[1] - y[1]) ** 2 + 3 * (x[2] - y[2]) ** 2) < 45;
+}
+/* The colours the others use, for the palette's "taken" marks (openColourField reads data-taken) */
+function svSetTaken(input, items, selfKey) {
+  input.dataset.taken = JSON.stringify(items.filter(i => i.key !== selfKey).map(i => ({ c: i.color, n: i.name })));
+}
+/* "AMATA and FTM look almost the same colour on cards", with a button that opens the second one's palette */
+function svClashNote(box, items, noun) {
+  let note = box.querySelector(":scope > .sv-clash");
+  if (!note) { note = document.createElement("div"); note.className = "sv-clash"; note.setAttribute("role", "status"); box.prepend(note); }
+  let pair = null;
+  for (let i = 0; i < items.length && !pair; i++) for (let j = i + 1; j < items.length; j++) if (coloursNear(items[i].color, items[j].color)) { pair = [items[i], items[j]]; break; }
+  note.classList.toggle("hidden", !pair);
+  if (!pair) { note.innerHTML = ""; return; }
+  note.innerHTML = `${icon("alert")}<span><b data-no-i18n>${escapeHtml(pair[0].name)}</b> <span>and</span> <b data-no-i18n>${escapeHtml(pair[1].name)}</b> <span>look almost the same colour on cards.</span></span>` +
+    `<button type="button" class="btn btn-small">Pick a new colour for <span data-no-i18n>${escapeHtml(pair[1].name)}</span></button>`;
+  note.querySelector("button").onclick = (ev) => {
+    ev.stopPropagation();
+    const inp = box.querySelector(`tr[data-key="${CSS.escape(pair[1].key)}"] input[type=color]`);
+    if (inp) inp.click();
+  };
+  void noun;
+}
+/* open missions on the register, for the Open missions columns */
+function svOpenMissions() { return (D().register || []).filter(r => r.status === "open"); }
+
 function renderEngineerRows() {
   const box = $("#settings-engineers");
   box.innerHTML = "";
@@ -13987,100 +14051,76 @@ function renderEngineerRows() {
     box.innerHTML = `<p class="import-note sv-empty">Nobody has the Engineer role yet. Give somebody that role under <b>Users</b>, or add a manager or admin here.</p>`;
     return;
   }
-  // accounts that could be linked to a record that has none: everyone in the
-  // directory who isn't already an engineer in their own right
   const linkable = D().directory.filter(d => !d.engineerId);
   const baseOf = (key, prop) => () => { const r = engineerPaneRows().find(x => x.key === key); return r ? r[prop] : undefined; };
-
+  const open = svOpenMissions();
+  const items = () => engineerPaneRows().map(r => ({ key: r.key, name: sdVal("engineers", "name|" + r.key, r.name), color: sdVal("engineers", "color|" + r.key, r.color) }));
+  const { wrap, body } = svTable([["Colour", "sv-c-sw"], ["Name"], ["Phone"], ["Account"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
   for (const r of rows) {
     const rec = r.engineer;
-    const ed = document.createElement("div");
-    let row;
-
-    // colour: the swatch is the control; the head's tile follows it
+    const tr = document.createElement("tr");
+    tr.className = "sv-trow";
+    tr.dataset.key = r.key;
+    // colour: the square is the control
     const colour = svColourPick(sdVal("engineers", "color|" + r.key, r.color), `Colour for ${r.name}`, (v) => {
       sdSet("engineers", "color|" + r.key, v, `${r.name} colour`, baseOf(r.key, "color"));
-      row.querySelector(".sv-sq").style.background = v;
-      sdMarkRow(row, "engineers", r.key);
+      sdMarkRow(tr, "engineers", r.key);
+      svClashNote(box, items(), "engineer");
+      for (const inp of box.querySelectorAll("tr[data-key] input[type=color]")) svSetTaken(inp, items(), inp.closest("tr").dataset.key);
     });
-
-    // name: editable only on a record with no account — otherwise it is the account's
-    let nameCtl;
+    svSetTaken(colour.querySelector("input"), items(), r.key);
+    svCell(tr, colour, "sv-c-sw");
+    // name: a box on a record with no account; otherwise the account's name
     if (r.kind === "record") {
-      nameCtl = document.createElement("input");
-      nameCtl.type = "text";
-      nameCtl.maxLength = 80;
-      nameCtl.placeholder = "Name";
-      nameCtl.setAttribute("aria-label", "Engineer name");
-      nameCtl.value = sdVal("engineers", "name|" + r.key, r.name);
-      nameCtl.oninput = () => {
-        sdSet("engineers", "name|" + r.key, nameCtl.value, `${r.name} name`, baseOf(r.key, "name"));
-        sdMarkRow(row, "engineers", r.key);
-      };
+      const name = document.createElement("input");
+      name.type = "text";
+      name.className = "sv-inline";
+      name.maxLength = 80;
+      name.placeholder = "Name";
+      name.setAttribute("aria-label", "Engineer name");
+      name.value = sdVal("engineers", "name|" + r.key, r.name);
+      name.oninput = () => { sdSet("engineers", "name|" + r.key, name.value, `${r.name} name`, baseOf(r.key, "name")); sdMarkRow(tr, "engineers", r.key); };
+      svCell(tr, name);
     } else {
-      nameCtl = document.createElement("div");
-      nameCtl.className = "sv-static";
-      nameCtl.textContent = r.name;
-      if (r.profile && r.profile.fullName) nameCtl.title = r.profile.fullName;
+      const td = svCell(tr, `<b class="sv-tname" data-no-i18n>${escapeHtml(r.name)}</b>`);
+      if (r.profile && r.profile.fullName) td.title = r.profile.fullName;
     }
-
-    // account
+    svCell(tr, r.phone ? `<span class="tnum" data-no-i18n>${escapeHtml(r.phone)}</span>` : `<span class="sv-need">${icon("alert")} No phone</span>`);
+    // account: the role it comes from, a link to pick, or the fix for a stranded record
     const acct = document.createElement("div");
-    acct.className = "sv-static";
-    let acctHint = "";
+    acct.className = "sv-acct";
     if (r.kind === "account") {
-      acct.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span> <span class="st-hint">${r.profile.roleKey === "engineer" ? "from role" : "added manually"}</span>`;
-      acctHint = "Name and phone number come from the account.";
+      acct.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span>` +
+        `<span class="st-hint"${r.profile.roleKey === "engineer" ? ` title="On this list because of the Engineer role. Change the role under Users."` : ""}>${r.profile.roleKey === "engineer" ? "from role" : "added"}</span>`;
     } else if (r.kind === "stranded") {
-      // the account behind this record is not an active engineer any more —
-      // demoted, or disabled. Unlinking is the way back to an ordinary record
-      // that can be renamed and pointed at somebody else.
-      acct.innerHTML = `<span class="st-hint">account is no longer an engineer</span> `;
+      acct.innerHTML = `<span class="sv-need">${icon("alert")} Account is no longer an engineer</span>`;
       const unlink = document.createElement("button");
       unlink.type = "button";
       unlink.className = "btn btn-small";
       unlink.textContent = "Unlink";
       unlink.title = "Keep the engineer record and its colour, but stop reading the name and phone from that account.";
-      unlink.onclick = () => safely(async () => {
-        await cloud.saveEngineerField(rec.id, "profile_id", null);
-        renderSettings();
-      });
+      unlink.onclick = () => safely(async () => { await cloud.saveEngineerField(rec.id, "profile_id", null); renderSettings(); });
       acct.appendChild(unlink);
     } else {
-      acct.className = "";
       const link = document.createElement("select");
       link.dataset.picker = "";
       link.setAttribute("aria-label", `Account for ${r.name}`);
-      link.innerHTML = `<option value="">— no account —</option>` +
+      link.innerHTML = `<option value="">No account</option>` +
         linkable.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.displayName || d.fullName || "?")}</option>`).join("");
       link.value = sdVal("engineers", "link|" + r.key, "");
       link.title = "Link this record to the person's account — their name and phone number then come from it.";
       link.onchange = () => {
-        sdSet("engineers", "link|" + r.key, link.value, `${r.name} account`, () => {
-          const x = engineerPaneRows().find(q => q.key === r.key);
-          return x === undefined ? undefined : "";
-        });
-        sdMarkRow(row, "engineers", r.key);
+        sdSet("engineers", "link|" + r.key, link.value, `${r.name} account`, () => (engineerPaneRows().find(q => q.key === r.key) === undefined ? undefined : ""));
+        sdMarkRow(tr, "engineers", r.key);
       };
       acct.appendChild(link);
-      acctHint = "Link an account and the name and phone number come from it.";
     }
-
-    const fields = document.createElement("div");
-    fields.className = "sv-fields";
-    fields.append(
-      svField("Name", nameCtl, r.kind === "record" ? "Shown on every mission card they run." : ""),
-      svField("Colour", colour, "Marks each mission card this person is responsible for."),
-      svField("Account", acct, acctHint));
-    ed.appendChild(fields);
-
-    // An Engineer-by-role is on this list because of their role: taking them
-    // off it is a role change under Users, not a delete here. Everything else
-    // — an added manager or admin, an unlinked record — can go.
+    svCell(tr, acct);
+    svCell(tr, String(rec ? open.filter(m => m.engineerId === rec.id).length : 0), "sv-c-num tnum");
+    // An Engineer-by-role is here because of the role: taking them off is a role change under Users
     const removable = r.kind !== "account" || (rec && r.profile.roleKey !== "engineer");
-    let del = null;
     if (removable) {
-      del = svDeleteBtn("Delete engineer…", `Remove ${r.name}`);
+      const del = svDeleteBtn("Remove…", `Remove ${r.name}`);
       del.onclick = () => showConfirm("Remove this engineer?",
         `${r.name} will no longer be offered on a mission, and their colour is forgotten. ` +
         `Missions that already name them keep their record of who ran them, but lose the engineer on the card.`,
@@ -14089,27 +14129,15 @@ function renderEngineerRows() {
           for (const k of Object.keys(sdMap("engineers"))) if (k.split("|")[1] === r.key) delete sdMap("engineers")[k];
           renderSettings();
         }));
-    }
-    ed.appendChild(svEditorFoot(del));
-
-    // what the row says about the person: the phone, or the gap where it should be
-    const phone = r.phone
-      ? escapeHtml(r.phone)
-      : `<span class="sv-need">${icon("alert")} ${r.kind === "account" ? "No phone number yet" : "No phone number"}</span>`;
-    const meta = document.createElement("div");
-    meta.className = "sv-row-meta";
-    if (r.kind === "account") {
-      meta.innerHTML = `<span class="role-pill role-${escapeHtml(r.profile.roleKey || "none")}">${escapeHtml(roleLabel(r.profile.roleKey))}</span>` +
-        (rec ? "" : `<span class="st-hint">no colour yet</span>`);
-    } else if (r.kind === "stranded") {
-      meta.innerHTML = `<span class="sv-need">${icon("alert")} Account no longer an engineer</span>`;
+      svCell(tr, del, "sv-c-act");
     } else {
-      meta.innerHTML = `<span class="st-hint">No account</span>`;
+      svCell(tr, "", "sv-c-act");   // here because of the Engineer role: taking them off is a role change under Users
     }
-    row = svRow("engineers", r.key, { lead: svSwatch(colour.querySelector("input").value), title: r.name, sub: phone, meta, editor: ed });
-    sdMarkRow(row, "engineers", r.key);
-    box.appendChild(row);
+    sdMarkRow(tr, "engineers", r.key);
+    body.appendChild(tr);
   }
+  box.appendChild(wrap);
+  svClashNote(box, items(), "engineer");
 }
 
 /* "Add engineer": for the manager or admin who runs missions themselves.
@@ -14190,77 +14218,106 @@ function renderAreaRows() {
     return;
   }
   const baseOf = (id, prop) => () => { const a = D().areas.find(x => x.id === id); return a ? a[prop] : undefined; };
+  const items = () => D().areas.map(a => ({ key: a.id, name: sdVal("areas", "name|" + a.id, a.name), color: sdVal("areas", "color|" + a.id, a.color) }));
+  const open = svOpenMissions();
+  const { wrap, body } = svTable([["Colour", "sv-c-sw"], ["Name"], ["On cards"], ["People", "sv-c-num"], ["Hosts", "sv-c-num"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
   for (const a of D().areas) {
-    const people = D().employees.filter(e => e.areaId === a.id).length;
+    const people = D().employees.filter(e => e.areaId === a.id);
     const hosts = (D().hosts || []).filter(h => h.areaId === a.id).length;
-    let row;
+    const missions = open.filter(r => missionAreaKey(r) === a.id).length;
+    const tr = document.createElement("tr");
+    tr.className = "sv-trow";
+    tr.dataset.key = a.id;
     const pill = document.createElement("span");
     pill.className = "area-pill";
+    pill.dataset.noI18n = "";
     const paintPill = (name, color) => { pill.textContent = name.trim() || "Area"; pill.style.background = color; pill.style.color = inkOn(color); };
     const name = document.createElement("input");
     name.type = "text";
+    name.className = "sv-inline";
     name.maxLength = 60;
     name.placeholder = "Area name";
     name.setAttribute("aria-label", "Area name");
     name.value = sdVal("areas", "name|" + a.id, a.name);
     const colour = svColourPick(sdVal("areas", "color|" + a.id, a.color), `Colour for ${a.name}`, (v) => {
       sdSet("areas", "color|" + a.id, v, `${a.name} colour`, baseOf(a.id, "color"));
-      row.querySelector(".sv-sq").style.background = v;
       paintPill(name.value, v);
-      sdMarkRow(row, "areas", a.id);
+      sdMarkRow(tr, "areas", a.id);
+      svClashNote(box, items(), "area");
+      for (const inp of box.querySelectorAll("tr[data-key] input[type=color]")) svSetTaken(inp, items(), inp.closest("tr").dataset.key);
     });
+    svSetTaken(colour.querySelector("input"), items(), a.id);
     const colourVal = () => colour.querySelector("input").value;
     paintPill(name.value, colourVal());
     name.oninput = () => {
       sdSet("areas", "name|" + a.id, name.value, `${a.name} name`, baseOf(a.id, "name"));
       paintPill(name.value, colourVal());
-      sdMarkRow(row, "areas", a.id);
+      sdMarkRow(tr, "areas", a.id);
     };
-
-    const ed = document.createElement("div");
-    const fields = document.createElement("div");
-    fields.className = "sv-fields sv-fields-2";
-    fields.append(
-      svField("Name", name),
-      svField("Colour", colour, "The pill shown on employee cards, mission cards and both lists."));
-    ed.appendChild(fields);
-    const del = svDeleteBtn("Delete area…", `Delete ${a.name}`);
+    svCell(tr, colour, "sv-c-sw");
+    svCell(tr, name);
+    svCell(tr, pill);
+    svCell(tr, String(people.length), "sv-c-num tnum");
+    svCell(tr, String(hosts), "sv-c-num tnum");
+    svCell(tr, String(missions), "sv-c-num tnum");
+    // Delete: straight away for an empty area; one that still has people moves them first, here
+    const del = svDeleteBtn(people.length ? "Move & delete…" : "Delete…", people.length ? `Move the people in ${a.name} to another area, then delete it` : `Delete ${a.name}`);
     del.onclick = () => {
-      if (people) {
-        showConfirm("Cannot delete", `${a.name} still has ${people} employee${people === 1 ? "" : "s"}. Reassign them first.`, () => {});
+      if (!people.length) {
+        showConfirm(`Delete ${a.name}?`,
+          `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
+          ` It has no employees, so nobody loses their area. This cannot be undone.`,
+          () => safely(async () => {
+            await cloud.deleteArea(a.id);
+            for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
+            renderSettings();
+          }));
         return;
       }
-      showConfirm(`Delete ${a.name}?`,
-        `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
-        ` It has no employees, so nobody loses their area. This cannot be undone.`,
-        () => safely(async () => {
-          await cloud.deleteArea(a.id);
-          for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
-          renderSettings();
-        }));
+      svAreaMoveRow(tr, a, people, hosts);
     };
-    const foot = svEditorFoot(del);
-    if (people) {
-      const why = document.createElement("small");
-      why.className = "sv-why";
-      why.textContent = `${people} ${people === 1 ? "person uses" : "people use"} this area. Move them first.`;
-      foot.insertBefore(why, foot.querySelector(".grow"));
-    }
-    ed.appendChild(foot);
-
-    const meta = document.createElement("div");
-    meta.className = "sv-row-meta";
-    meta.appendChild(pill);
-    const use = people ? `<span class="st-hint">${icon("lock")} In use</span>` : `<span class="st-hint">Not in use</span>`;
-    meta.insertAdjacentHTML("beforeend", use);
-    row = svRow("areas", a.id, {
-      lead: svSwatch(colourVal()), title: a.name,
-      sub: `<span>${people} ${people === 1 ? "person" : "people"}</span> · <span>${hosts} ${hosts === 1 ? "host" : "hosts"}</span>`,
-      meta, editor: ed,
-    });
-    sdMarkRow(row, "areas", a.id);
-    box.appendChild(row);
+    svCell(tr, del, "sv-c-act");
+    sdMarkRow(tr, "areas", a.id);
+    body.appendChild(tr);
   }
+  box.appendChild(wrap);
+  svClashNote(box, items(), "area");
+}
+/* the line under an area that still has people: pick where they go, then Move and delete */
+function svAreaMoveRow(tr, a, people, hosts) {
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("sv-move")) { next.remove(); return; }
+  const others = D().areas.filter(x => x.id !== a.id);
+  const row = document.createElement("tr");
+  row.className = "sv-move";
+  const td = document.createElement("td");
+  td.colSpan = tr.children.length;
+  if (!others.length) {
+    td.innerHTML = `<span class="sv-why">${escapeHtml(a.name)} is the only area, so its ${people.length} people have nowhere to go. Add another area first.</span>`;
+  } else {
+    td.innerHTML = `<div class="sv-move-in"><span><span>Move its ${people.length} ${people.length === 1 ? "person" : "people"} to</span></span>
+      <select data-picker aria-label="Move the people to">${others.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.name)}</option>`).join("")}</select>
+      <span class="sv-why">${hosts ? `Its ${hosts} host${hosts === 1 ? "" : "s"} will have no area.` : ""}</span>
+      <span class="grow"></span>
+      <button type="button" class="btn btn-small sv-move-cancel">Cancel</button>
+      <button type="button" class="btn btn-small btn-danger sv-move-go">Move and delete ${escapeHtml(a.name)}</button></div>`;
+    td.querySelector(".sv-move-cancel").onclick = () => row.remove();
+    td.querySelector(".sv-move-go").onclick = () => {
+      const to = td.querySelector("select").value;
+      const target = D().areas.find(x => x.id === to);
+      safely(async () => {
+        await cloud.setEmployeesArea(people.map(e => e.id), to);
+        await cloud.deleteArea(a.id);
+        for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
+        renderSettings();
+        toast(`${people.length} ${people.length === 1 ? "person" : "people"} moved to ${target ? target.name : "the other area"}, and ${a.name} deleted.`, "info");
+      });
+    };
+  }
+  row.appendChild(td);
+  tr.after(row);
+  const sel = td.querySelector("select");
+  if (sel) sel.focus();
 }
 
 function openAddAreaModal() {

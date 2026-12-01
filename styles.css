@@ -8088,3 +8088,38 @@ label.num-opt input[type="radio"] { width: auto; flex: none; margin: 0; accent-c
 /* toolbar row 1 holds the Filters drawers and is a stacking context (z-index 2): while one is
    open it goes over the board's people panel (50) and the demo strip (99) */
 body.lf-drawer-open #toolbar-row1 { z-index: 101; }
+
+/* ===== Settings tables: Engineers and Service areas (renderEngineerRows / renderAreaRows) =====
+   One line each, edited where it stands. The colour square opens the palette; the name is a
+   quiet box that shows its edge on hover and focus; counts are right-aligned numbers. */
+.sv-table-wrap { overflow-x: auto; }
+.sv-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13.5px; }
+.sv-table th { padding: 9px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--bg-soft); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sv-table td { padding: 7px 12px; border-top: 1px solid var(--border); vertical-align: middle; }
+.sv-table tbody tr:first-child td { border-top: 0; }
+.sv-table .sv-c-sw { width: 52px; }
+.sv-table .sv-c-num { text-align: right; width: 1%; white-space: nowrap; }
+.sv-table .sv-c-act { text-align: right; width: 1%; white-space: nowrap; }
+.sv-table tr.st-dirty > td { background: var(--warn-surface); }
+.sv-table tr.st-dirty > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.sv-table .sw-pick { display: inline-flex; padding: 0; border: 0; background: none; }
+.sv-table .sw-pick b { display: none; }
+.sv-table .sw-pick input[type=color] { width: 28px; height: 28px; border-radius: 7px; cursor: pointer; }
+.sv-table .sw-pick input[type=color]:hover { box-shadow: 0 0 0 3px var(--hover-tint); }
+.sv-inline { width: 100%; max-width: 220px; height: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r); background: transparent; font-weight: 600; color: var(--text); }
+.sv-inline:hover { border-color: var(--border); }
+.sv-inline:focus { border-color: var(--primary-text); background: var(--panel); outline: none; }
+.sv-tname { font-weight: 600; padding-left: 9px; }
+.sv-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sv-acct select { max-width: 200px; }
+.sv-table .sv-del { white-space: nowrap; }
+.sv-move td { background: var(--danger-tint); border-top: 0; }
+.sv-move-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.sv-move-in .grow { flex: 1; }
+.sv-clash { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 12px 4px; padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: var(--r); background: var(--warn-surface); color: var(--warn-text); font-size: 13px; }
+.sv-clash > .ic { width: 15px; height: 15px; flex: none; }
+.sv-clash > span { flex: 1 1 240px; }
+/* the palette: a preset another engineer or area already uses */
+.cf-sw.cf-taken { position: relative; }
+.cf-sw.cf-taken::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(255, 255, 255, .9); box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
+.cf-note { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); grid-column: 1 / -1; }
