@@ -1303,6 +1303,7 @@ function render() {
   $("#btn-reset-board").classList.toggle("hidden", fc ? !(planEdit && planEmpty) : !boardEdit);
   $("#btn-forecast-copy").classList.toggle("hidden", !(fc && planEdit && !planEmpty));
   $("#ov-board-dd").classList.toggle("hidden", !(ov || org) || D().boards.length < 2);
+  $("#orgchart-filter-dd").classList.toggle("hidden", !org);
   document.body.classList.toggle("ov-view", ov);
   document.body.classList.toggle("el-view", eml);
   document.body.classList.toggle("hl-view", hl);
@@ -1388,12 +1389,11 @@ const org = {
   collapsed: new Set(),     // node _id -> children hidden
   seeded: false,            // first paint collapses missions + pools
   pz: { scale: 1, tx: 24, ty: 24, fitted: false },   // org-chart canvas transform
-  // keys the user hid. statuses: "standby" or a leave zone key — who in each
-  // board's Standby / Leave pool is left out of the chart
-  filters: { boards: new Set(), engineers: new Set(), areas: new Set(), statuses: new Set() },
+  // what the Filters drawer keeps, as on the lists: [] = everyone. statuses: "standby", a leave
+  // zone key or "lent" — who in each board's Standby / Leave pool stays in the chart
+  filters: { boards: [], engineers: [], areas: [], statuses: [] },
   filterOpts: { boards: [], engineers: [], areas: [], statuses: [] },   // what's available to filter this render
   tree: null,               // the filtered tree currently on screen (both views read it)
-  closer: null,             // document click handler that closes open filter pops
 };
 const ORG_LEVELS = {
   board:    ["board"],
@@ -1594,10 +1594,12 @@ function orgFilterOptions(fullTree) {
   }
   // Lent out (employee_loans) only on a day someone is lent out, or while it
   // is unticked (so it can always be ticked back)
-  const lentToo = statusCount.get("lent") > 0 || org.filters.statuses.has("lent");
+  const lentToo = statusCount.get("lent") > 0 || org.filters.statuses.includes("lent");
   const statuses = ["standby", ...LEAVE_ZONES, ...(lentToo ? ["lent"] : [])].map(key => ({
-    key, name: `${key === "standby" ? "Standby" : key === "lent" ? "Lent out" : ZONE_LABELS[key]} (${statusCount.get(key) || 0})`,
+    key, name: key === "standby" ? "Standby" : key === "lent" ? "Lent out" : ZONE_LABELS[key],
   }));
+  // nobody from the pools: only the crew on missions (no one has this status, so picking it alone empties them)
+  statuses.push({ key: "__none__", name: "None, missions only" });
   return {
     boards,
     engineers: [...engMap].map(([key, name]) => ({ key, name })),
@@ -1605,50 +1607,48 @@ function orgFilterOptions(fullTree) {
     statuses,
   };
 }
-/* Drop the boards / engineers / service areas / standby-leave statuses the user has hidden. Mutates the
-   passed tree; counts recompute from what's left, so the visible tallies match
-   the visible tree. Engineers emptied by an area filter are dropped too. */
+/* Keep only the boards / engineers / service areas / standby-leave statuses the Filters drawer
+   picked ([] = all of them). Mutates the passed tree; counts recompute from what's left, so the
+   visible tallies match the visible tree. Engineers emptied by an area filter are dropped too. */
 function orgPrune(tree, f) {
-  tree.children = tree.children.filter(b => !f.boards.has(b._id.slice(2)));
+  const keep = (list, k) => !list.length || list.includes(k);
+  tree.children = tree.children.filter(b => keep(f.boards, b._id.slice(2)));
   for (const b of tree.children) {
-    b.children = b.children.filter(n => n.type !== "engineer" || !f.engineers.has(n._id.split("/e:")[1]));
+    b.children = b.children.filter(n => n.type !== "engineer" || keep(f.engineers, n._id.split("/e:")[1]));
     for (const e of b.children) {
       if (e.type !== "engineer") continue;
-      e.children = e.children.filter(a => !(a.type === "area" && f.areas.has(a._id.split("/a:")[1])));
+      e.children = e.children.filter(a => !(a.type === "area" && !keep(f.areas, a._id.split("/a:")[1])));
     }
-    // the Standby / Leave pool keeps only the statuses still ticked, and goes
-    // when nobody is left in it
+    // the Standby / Leave pool keeps only the statuses picked, and goes when nobody is left in it
     for (const n of b.children) {
-      if (n.type === "bucket") n.children = n.children.filter(e => !f.statuses.has(e.status));
+      if (n.type === "bucket") n.children = n.children.filter(e => keep(f.statuses, e.status));
     }
     b.children = b.children.filter(n => (n.type !== "engineer" && n.type !== "bucket") || n.children.length);
   }
 }
-function orgFilterDropdown(dim, label, items) {
-  const hidden = org.filters[dim];
-  const rows = items.map(it =>
-    `<label><input type="checkbox" value="${escapeHtml(it.key)}" ${hidden.has(it.key) ? "" : "checked"}>${escapeHtml(it.name)}</label>`
-  ).join("");
-  return `<div class="oc-ms" data-dim="${dim}">
-      <button type="button" class="btn oc-ms-btn">${label}: <b class="oc-ms-state"></b></button>
-      <div class="oc-ms-pop hidden">
-        <div class="oc-ms-actions"><button type="button" data-all>All</button><button type="button" data-none>None</button></div>
-        ${rows || '<div class="oc-hint" style="padding:6px">none today</div>'}
-      </div>
-    </div>`;
+/* a copy of the tree whose child lists can be pruned without touching the original */
+function orgCloneTree(n) { return { ...n, children: (n.children || []).map(orgCloneTree) }; }
+/* the people inside one engineer, service area or Standby / Leave status once these filters apply */
+function orgPeopleIn(full, f, dim, key) {
+  const t = orgCloneTree(full);
+  orgPrune(t, f);
+  let n = 0;
+  const count = (x) => { if (x.type === "employee") n++; (x.children || []).forEach(count); };
+  (function walk(x) {
+    if (dim === "engineers" && x.type === "engineer" && x._id.split("/e:")[1] === key) return count(x);
+    if (dim === "areas" && x.type === "area" && x._id.split("/a:")[1] === key) return count(x);
+    if (dim === "statuses" && x.type === "employee" && x.status === key) { n++; return; }
+    (x.children || []).forEach(walk);
+  })(t);
+  return n;
 }
-function orgFilterState(dim) {
-  const total = org.filterOpts[dim].length;
-  const hidden = org.filterOpts[dim].filter(it => org.filters[dim].has(it.key)).length;
-  return { total, hidden, visible: total - hidden };
-}
-function orgUpdateFilterLabels(panel) {
-  panel.querySelectorAll(".oc-ms").forEach(ms => {
-    const dim = ms.dataset.dim;
-    const s = orgFilterState(dim);
-    ms.querySelector(".oc-ms-state").textContent = s.hidden ? `${s.visible}/${s.total}` : "All";
-    ms.querySelector(".oc-ms-btn").classList.toggle("filtered", s.hidden > 0);
-  });
+/* how many people the chart shows with these filters (the Filters drawer's Show button) */
+function orgPeopleShown(full, f) {
+  const t = orgCloneTree(full);
+  orgPrune(t, f);
+  let n = 0;
+  (function walk(x) { if (x.type === "employee") n++; (x.children || []).forEach(walk); })(t);
+  return n;
 }
 
 function renderOrgChart() {
@@ -1663,13 +1663,10 @@ function renderOrgChart() {
   // forget filter selections whose board/engineer/area is gone from this snapshot
   for (const dim of ["boards", "engineers", "areas"]) {
     const live = new Set(org.filterOpts[dim].map(it => it.key));
-    for (const k of [...org.filters[dim]]) if (!live.has(k)) org.filters[dim].delete(k);
+    org.filters[dim] = org.filters[dim].filter(k => live.has(k));
   }
   orgPrune(full, org.filters);
   org.tree = full;
-
-  const levelOpts = [["board", "Board"], ["engineer", "Engineer"], ["area", "Service area"], ["mission", "Mission"], ["all", "Everything"]]
-    .map(([v, l]) => `<option value="${v}"${v === "mission" ? " selected" : ""}>${l}</option>`).join("");
 
   panel.innerHTML =
     `<div class="oc-wrap">
@@ -1679,18 +1676,6 @@ function renderOrgChart() {
           <button type="button" class="btn oc-view-btn" data-v="chart">${icon("orgchart")}<span>Org chart</span></button>
         </div>
         <div class="oc-spacer"></div>
-        <!-- display:contents on a computer; on a phone this is the Filter sheet -->
-        <div class="oc-filterbox">
-        <span class="oc-flabel">Filter</span>
-        <div class="oc-filters">
-          ${orgFilterDropdown("engineers", "Engineer", org.filterOpts.engineers)}
-          ${orgFilterDropdown("areas", "Service area", org.filterOpts.areas)}
-          ${orgFilterDropdown("statuses", "Standby / Leave", org.filterOpts.statuses)}
-        </div>
-        <label class="oc-levelctl">Show to
-          <select id="oc-level" class="oc-select" data-picker>${levelOpts}</select>
-        </label>
-        </div>
       </div>
       <div class="oc-legend">
         <span class="oc-k"><span class="oc-sw" style="background:var(--chart-permanent)"></span>Permanent</span>
@@ -1731,31 +1716,7 @@ function renderOrgChart() {
     orgRerender();
   };
 
-  // filters — each dropdown toggles its pop, its checkboxes hide/show a dimension
-  panel.querySelectorAll(".oc-ms").forEach(ms => {
-    const dim = ms.dataset.dim;
-    const btn = ms.querySelector(".oc-ms-btn");
-    const pop = ms.querySelector(".oc-ms-pop");
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const willOpen = pop.classList.contains("hidden");
-      panel.querySelectorAll(".oc-ms-pop").forEach(p => p.classList.add("hidden"));
-      pop.classList.toggle("hidden", !willOpen);
-    };
-    pop.onclick = (e) => e.stopPropagation();
-    pop.querySelectorAll("input[type=checkbox]").forEach(cb => {
-      cb.onchange = () => { cb.checked ? org.filters[dim].delete(cb.value) : org.filters[dim].add(cb.value); orgApplyFilters(); };
-    });
-    const all = pop.querySelector("[data-all]"), none = pop.querySelector("[data-none]");
-    if (all) all.onclick = () => { org.filters[dim].clear(); pop.querySelectorAll("input").forEach(c => c.checked = true); orgApplyFilters(); };
-    if (none) none.onclick = () => { org.filterOpts[dim].forEach(it => org.filters[dim].add(it.key)); pop.querySelectorAll("input").forEach(c => c.checked = false); orgApplyFilters(); };
-  });
-  // one document handler closes any open pop on an outside click
-  if (org.closer) document.removeEventListener("click", org.closer);
-  org.closer = (e) => { if (!e.target.closest(".oc-ms")) panel.querySelectorAll(".oc-ms-pop").forEach(p => p.classList.add("hidden")); };
-  document.addEventListener("click", org.closer);
-
-  orgUpdateFilterLabels(panel);
+  renderListFilters("orgchart");   // the Filters button's count, and the drawer when it is open
   orgRenderOutline();
   orgRenderChart();
   orgWirePan();
@@ -1768,7 +1729,7 @@ function orgApplyFilters() {
   const t = buildOrgTree();
   orgPrune(t, org.filters);
   org.tree = t;
-  orgUpdateFilterLabels($("#orgchart-panel"));
+  renderListFilters("orgchart");
   orgRerender();
   renderStats();   // the phone's Filter button carries the count
 }
@@ -2281,7 +2242,7 @@ function buildLangRow(onPick) {
 
 /* The two menus in the banner (boards, account): one open at a time, closed by a
    click anywhere else, Esc, or choosing something. */
-const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
+const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-orgchart-filter-pop", "#orgchart-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
 function closeTopbarMenus() {
   for (const [btn, pop] of TOPBAR_MENUS) {
     $(pop).classList.add("hidden");
@@ -2297,7 +2258,7 @@ function wireTopbarMenus() {
       closeTopbarMenus();
       $(pop).classList.toggle("hidden", !open);
       $(btn).setAttribute("aria-expanded", String(open));
-      if (open && /^#((emplist|hostlist|missions)-)?filter-pop$/.test(pop)) {
+      if (open && /^#((emplist|hostlist|missions|orgchart)-)?filter-pop$/.test(pop)) {
         // a Filters drawer is open: lift toolbar row 1 (a stacking context) over the people panel
         document.body.classList.add("lf-drawer-open");
         listFiltersOpened();
@@ -3651,7 +3612,7 @@ function renderStats() {
       keys: [],
       bar: [["asg", crew]],
       tiles: [["perm", scope.length, "Boards"], ["oncall", engs.size, "Engineers"], ["asg", missions, "Missions"], ["asg", crew, "Crew"]],
-      filterCount: Object.values(org.filters).filter(f => f.size).length,
+      filterCount: Object.values(org.filters).filter(f => f.length).length,
     });
     return;
   }
@@ -4369,7 +4330,7 @@ function togglePhoneFilter(ev) {
    is the tab's own filter controls; this adds the head and foot to it once (they
    are hidden on a computer, styles.css .m-sheet-head). */
 function phoneSheetChrome() {
-  const box = isOrgChart() ? $("#orgchart-panel .oc-filterbox") : $("#toolbar");
+  const box = $("#toolbar");   // the Org Chart's Filters drawer lives in toolbar row 1 too
   if (!box) return;
   let head = box.querySelector(":scope > .m-sheet-head");
   if (!head) {
@@ -4392,7 +4353,7 @@ function phoneSheetChrome() {
 /* Clear all, in the phone Filter sheet: every filter (and the search) of the tab on screen */
 function clearViewFilters() {
   if (isOrgChart()) {
-    for (const f of Object.values(org.filters)) f.clear();
+    lfReset(LIST_FILTERS.orgchart, false);
     renderOrgChart();
     renderStats();
     return;
@@ -8302,7 +8263,21 @@ LIST_FILTERS.board = {
   color: (k, v) => { if (k !== "engineer") return ""; const e = D().engineers.find(x => x.id === v); return e ? e.color : ""; },
   redraw: () => { renderFilterOptions(); renderMissions(); },
 };
-const lfQuery = { emplist: {}, hostlist: {}, missions: {}, board: {} };   // what is typed in a long list's search box
+/* The Org Chart: the same drawer over its Engineer, Service area and Standby / Leave filters;
+   a choice's count is the people the chart would show. "Show to" sits below the filters. */
+LIST_FILTERS.orgchart = {
+  box: "#orgchart-filters", pop: "#orgchart-filter-pop", btn: "#btn-orgchart-filter-pop", badge: "#orgchart-filter-count", chips: null,
+  st: () => org, labels: () => ({ engineers: "Engineer", areas: "Service area", statuses: "Standby / Leave" }),
+  order: ["statuses", "engineers", "areas"],
+  options: (k) => (org.filterOpts[k] || []).map(it => ({ value: it.key, label: it.name })), defaults: {}, long: [],
+  prepare: () => { org.fullTree = buildOrgTree(); },
+  rows: () => orgPeopleShown(org.fullTree || buildOrgTree(), org.filters), noun: (n) => plural(n, "person", "people"),
+  // a choice counts the people in it (under that engineer, in that area, with that status), not the whole chart
+  count: (k, v, f) => orgPeopleIn(org.fullTree || buildOrgTree(), { ...f, [k]: [v] }, k, v),
+  color: (k, v) => (k === "engineers" ? (D().engineers.find(x => x.id === v) || {}).color || "" : k === "areas" ? lfAreaColor(v) : ""),
+  redraw: () => orgApplyFilters(),
+};
+const lfQuery = { emplist: {}, hostlist: {}, missions: {}, board: {}, orgchart: {} };   // what is typed in a long list's search box
 const LF_SEG_MAX = 4, LF_SEG_LABEL = 18;
 
 /* rows the list would show with these filters in place of the current ones */
@@ -8324,7 +8299,7 @@ function lfReset(cfg, toDefault) {
 }
 const lfShown = (cfg) => !$(cfg.pop).classList.contains("hidden") || document.body.classList.contains("m-filter-open");
 /* names people typed (areas, boards, people, customers, hosts) stay as written in Thai mode */
-const lfIsData = (cfg, k) => cfg.long.includes(k) || ["areaId", "boardId", "engineer"].includes(k);
+const lfIsData = (cfg, k) => cfg.long.includes(k) || ["areaId", "boardId", "engineer", "engineers", "areas"].includes(k);
 const lfAreaColor = (v) => { const a = D().areas.find(x => x.id === v); return a ? a.color : ""; };
 
 /* The badge on the Filters button, the chips above the list, and — when the drawer or the
@@ -8362,6 +8337,7 @@ function renderListFilterChips(tab) {
 
 function renderListFilterDrawer(tab) {
   const cfg = LIST_FILTERS[tab], box = $(cfg.box);
+  if (cfg.prepare) cfg.prepare();
   const f = lfFilters(cfg), labels = cfg.labels(), q = lfQuery[tab];
   // keep the caret in a search box that is being typed in across the redraw
   const act = document.activeElement;
@@ -8372,7 +8348,7 @@ function renderListFilterDrawer(tab) {
   for (const k of cfg.order) {
     const opts = cfg.options(k);
     const sel = f[k] || [];
-    const count = (v) => lfCount(cfg, { ...f, [k]: [v] });
+    const count = (v) => (cfg.count ? cfg.count(k, v, f) : lfCount(cfg, { ...f, [k]: [v] }));
     const head = `<div class="lf-sec-head"><b>${escapeHtml(labels[k])}</b>` +
       (sel.length ? `<span class="lf-on"><span>${sel.length} on</span> · <button type="button" class="lf-link" data-rm="${k}">Clear</button></span>` : "") + `</div>`;
     const dot = (o) => { const c = cfg.color ? cfg.color(k, o.value) : k === "areaId" ? lfAreaColor(o.value) : ""; return c ? `<i class="lf-dot" style="background:${escapeHtml(c)}"></i>` : ""; };
@@ -8455,7 +8431,7 @@ function wireListFilters() {
 }
 /* the Filters button opened its drawer, or the phone's Filter sheet opened on a list tab */
 function listFiltersOpened() {
-  const tab = isEmployeeList() ? "emplist" : isHostList() ? "hostlist" : isMissionList() ? "missions"
+  const tab = isEmployeeList() ? "emplist" : isHostList() ? "hostlist" : isMissionList() ? "missions" : isOrgChart() ? "orgchart"
     : document.body.classList.contains("board-view") ? "board" : null;
   if (tab) renderListFilterDrawer(tab);
 }
@@ -15032,7 +15008,7 @@ function orgPptxBoards() {
 function orgPptxScopeText() {
   const lvl = $("#oc-level");
   const show = lvl && lvl.selectedIndex >= 0 ? `Show to: ${lvl.options[lvl.selectedIndex].text}` : "Show to: as expanded on screen";
-  const hidden = ["engineers", "areas", "statuses"].filter(d => orgFilterState(d).hidden).length;
+  const hidden = ["engineers", "areas", "statuses"].filter(d => org.filters[d].length).length;
   return show + (hidden ? ` · ${hidden} filter${hidden === 1 ? "" : "s"} on` : "");
 }
 let pptxDeck = null;

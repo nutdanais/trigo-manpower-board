@@ -37,7 +37,7 @@ async function step(name, fn) {
     };
 
     await step("the panel says how many slides and previews each one", async () => {
-      await p.selectOption("#oc-level", "all");
+      await p.evaluate(() => { const s = document.querySelector("#oc-level"); s.value = "all"; s.dispatchEvent(new Event("change")); });   // Show to, in the Filters drawer
       await open();
       assert.match(await p.textContent("#pptx-summary"), /^2 slides, one per board\. Board One: 1 slide; Board Two: 1 slide\./);
       assert.equal(await p.locator("#pptx-preview .pptx-thumb svg").count(), 2);
@@ -59,7 +59,7 @@ async function step(name, fn) {
 
     await step("one board picked and Show to Mission: one slide, no crew", async () => {
       await p.evaluate(() => setOvBoard("b1"));
-      await p.selectOption("#oc-level", "mission");
+      await p.evaluate(() => { const s = document.querySelector("#oc-level"); s.value = "mission"; s.dispatchEvent(new Event("change")); });
       await open();
       assert.match(await p.textContent("#pptx-summary"), /^1 slide, one per board\. Board One: 1 slide\./);
       const names = await p.evaluate(() => pptxDeck.slides[0].boxes.map((b) => b.node.type));

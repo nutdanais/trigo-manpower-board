@@ -7,6 +7,7 @@
        would leave, and the list follows each click;
      - the chips above the list say what is on; × drops one; Reset to default and Clear all;
      - the board's Filter & sort is the same drawer, and its filters fade cards rather than hide them;
+     - so is the Org Chart's, where a choice counts the people in it, with "Show to" below the filters;
      - Settings → Service areas and Engineers are tables edited where they stand; a colour from
        the palette is staged and saved; the palette marks the colours the others use;
      - two areas with nearly the same colour get a warning;
@@ -136,6 +137,24 @@ async function step(name, fn) {
       assert.ok(await p.locator("#missions-grid .mission-card.dimmed").count() > 0, "the day missions are faded");
       await p.click("#filter-pop .lf-reset");
       assert.equal(await p.isVisible("#filter-count"), false);
+      await p.keyboard.press("Escape");
+    });
+
+    await step("the Org Chart has the same drawer: a choice counts the people in it, and Show to sits below", async () => {
+      await go("__orgchart__");
+      await p.waitForSelector("#oc-outline .oc-ol-row");
+      assert.equal(await p.isVisible("#btn-orgchart-filter-pop"), true, "a Filters button next to the board picker");
+      await p.click("#btn-orgchart-filter-pop");
+      assert.deepEqual(await p.locator("#orgchart-filters .lf-sec").evaluateAll((ss) => ss.map((x) => x.dataset.filter)), ["statuses", "engineers", "areas"]);
+      assert.equal(await p.isVisible("#orgchart-filter-pop #oc-level"), true, "Show to is in the drawer");
+      const eng = p.locator('#orgchart-filters .lf-sec[data-filter="engineers"] .lf-opt').first();
+      const n = Number(await eng.locator("small").innerText());
+      await eng.click();
+      const crew = await p.evaluate(() => { let k = 0; (function w(x) { if (x.type === "engineer") (function c(y) { if (y.type === "employee") k++; y.children.forEach(c); })(x); else x.children.forEach(w); })(org.tree); return k; });
+      assert.equal(crew, n, "the count is the people under that engineer");
+      assert.equal((await p.innerText("#orgchart-filter-count")).trim(), "1");
+      await p.click("#orgchart-filter-pop .lf-reset");
+      assert.equal(await p.isVisible("#orgchart-filter-count"), false);
       await p.keyboard.press("Escape");
     });
 

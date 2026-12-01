@@ -3642,4 +3642,6 @@ I18N.add({
   "Its {n} host will have no area.": "โฮสต์ {n} แห่งจะไม่มีพื้นที่",
   "Move and delete {a}": "ย้ายแล้วลบ {a}",
   "The colour is the pill shown on employee cards, mission cards and the lists. Click a colour or a name to change it. An area that still has people moves them to another area before it is deleted.": "สีคือป้ายที่แสดงบนการ์ดพนักงาน การ์ดมิชชั่น และรายการต่าง ๆ คลิกที่สีหรือชื่อเพื่อแก้ไข พื้นที่ที่ยังมีคนอยู่จะย้ายคนไปพื้นที่อื่นก่อนลบ",
+  "None, missions only": "ไม่มี แสดงเฉพาะในมิชชั่น",
+  "Show to": "แสดงถึง",
 });

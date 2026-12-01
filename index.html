@@ -529,6 +529,26 @@
       <button type="button" id="btn-ov-board" class="btn" aria-haspopup="menu" aria-expanded="false" title="Board shown on the dashboard"><span class="ovb-cap">Board</span><span class="ovb-label">All boards</span><span class="ovb-count"></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"></use></svg></button>
       <div id="ov-board-menu" class="tb-pop hidden" role="menu" aria-label="Board shown on the dashboard"></div>
     </div>
+    <!-- Org Chart: the same Filters drawer as the lists (renderListFilterDrawer), with "Show to" below the filters -->
+    <div id="orgchart-filter-dd" class="tb-dd hidden">
+      <button type="button" id="btn-orgchart-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the chart"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="orgchart-filter-count" class="fcount hidden"></span></button>
+      <div id="orgchart-filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filters">
+        <div class="lf-head"><b>Filters</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+        <div class="lf-scroll">
+          <div id="orgchart-filters" class="lf-body"></div>
+          <label class="filter-sort oc-levelctl"><span>Show to</span>
+            <select id="oc-level" class="oc-select" data-picker>
+              <option value="board">Board</option>
+              <option value="engineer">Engineer</option>
+              <option value="area">Service area</option>
+              <option value="mission" selected>Mission</option>
+              <option value="all">Everything</option>
+            </select>
+          </label>
+        </div>
+        <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Reset</button><button type="button" class="btn btn-primary lf-show">Show</button></div>
+      </div>
+    </div>
     <!-- Copy from confirmed… (a forecast day) / Copy from weekday… (a holiday): sits
          left of New Mission, which stays the one filled button (release review 12) -->
     <button id="btn-import-mission" class="btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg> <span id="import-mission-label">Copy from weekday…</span></button>

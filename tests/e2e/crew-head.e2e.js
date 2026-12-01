@@ -210,7 +210,7 @@ async function step(name, fn) {
       assert.equal(lead("s101"), "e3");
       await p.click(".tab-orgchart");
       await p.waitForSelector("#oc-outline .oc-ol-row");
-      await p.selectOption("#oc-level", "all");
+      await p.evaluate(() => { const s = document.querySelector("#oc-level"); s.value = "all"; s.dispatchEvent(new Event("change")); });   // Show to, in the Filters drawer
       const row = (name) => p.locator("#oc-outline .oc-ol-row.l-employee", { hasText: name });
       await row("Person C").locator(".oc-chip.oc-lead").waitFor();
       assert.equal((await row("Person C").locator(".oc-chip.oc-lead").innerText()).trim(), "Leader");

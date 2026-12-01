@@ -46,60 +46,62 @@ async function step(name, fn) {
     // Org Chart, everything expanded so every person is a row in the outline
     await p.click(".tab-orgchart");
     await p.waitForSelector("#oc-outline .oc-ol-row");
-    await p.selectOption("#oc-level", "all");
+    // "Show to" sits in the Filters drawer, under the filters
+    const showTo = (v) => p.evaluate((x) => { const s = document.querySelector("#oc-level"); s.value = x; s.dispatchEvent(new Event("change")); }, v);
+    await showTo("all");
     const people = () => p.locator("#oc-outline .oc-ol-row.l-employee").count();
     const pools = () => p.locator("#oc-outline .oc-ol-row.l-bucket").count();
-    const statusDrop = p.locator('.oc-ms[data-dim="statuses"]');
-    const statusLabel = async () => (await statusDrop.locator(".oc-ms-btn").innerText()).replace(/\s+/g, " ").trim();
-    const toggle = async (key) => {
-      if (!(await statusDrop.locator(".oc-ms-pop").isVisible())) await statusDrop.locator(".oc-ms-btn").click();
-      await statusDrop.locator(`input[value="${key}"]`).click();
-    };
+    const sec = p.locator('#orgchart-filters .lf-sec[data-filter="statuses"]');
+    const openDrawer = async () => { if (!(await p.isVisible("#orgchart-filter-pop"))) await p.click("#btn-orgchart-filter-pop"); };
+    const pick = async (key) => { await openDrawer(); await sec.locator(`.lf-opt[data-v="${key}"]`).click(); };
 
     await step("by default the chart includes everyone on standby and leave", async () => {
       // 4 on missions + Board One's pool (annual, sick, 2 on-call standby) + Board Two's 2 standby
       assert.equal(await people(), 10);
       assert.equal(await pools(), 2);
-      assert.equal(await statusLabel(), "Standby / Leave: All");
+      assert.equal(await p.isVisible("#orgchart-filter-count"), false, "no filter on");
     });
 
-    await step("the filter lists standby and every leave type with today's count", async () => {
-      await statusDrop.locator(".oc-ms-btn").click();
-      const labels = await statusDrop.locator(".oc-ms-pop label").allInnerTexts();
-      assert.deepEqual(labels.map((s) => s.trim()), [
-        "Standby (4)", "Annual Leave (1)", "Sick Leave (1)", "Business Leave (0)", "Unpaid Leave (0)", "Exchange Working Day (0)",
+    await step("the Filters drawer lists standby and every leave type with today's count", async () => {
+      await openDrawer();
+      const labels = await sec.locator(".lf-opt").evaluateAll((bs) => bs.map((b) => b.querySelector("span").textContent + " " + b.querySelector("small").textContent));
+      assert.deepEqual(labels, [
+        "Standby 4", "Annual Leave 1", "Sick Leave 1", "Business Leave 0", "Unpaid Leave 0", "Exchange Working Day 0", "None, missions only 0",
       ]);
     });
 
-    await step("leaving out standby keeps the people on leave", async () => {
-      await toggle("standby");
+    await step("keeping only the leave types leaves out standby", async () => {
+      await pick("annual");
+      await pick("sick");
       assert.equal(await people(), 6);
       assert.equal(await pools(), 1, "Board Two's pool was all standby, so it goes");
-      assert.equal(await statusLabel(), "Standby / Leave: 5/6");
+      assert.match(await sec.locator(".lf-on").innerText(), /^2 on/);
+      assert.equal((await p.innerText("#orgchart-filter-count")).trim(), "1");
     });
 
-    await step("leaving out the leave types too shows only the people on missions", async () => {
-      await toggle("annual");
-      await toggle("sick");
+    await step("None, missions only shows only the people on missions", async () => {
+      await sec.locator(".lf-sec-head [data-rm]").click();
+      await pick("__none__");
       assert.equal(await people(), 4);
       assert.equal(await pools(), 0);
       // the root's crew count follows what is shown
       assert.match(await p.locator("#oc-outline .oc-ol-row.l-root .oc-cnt").innerText(), /· 4 crew$/);
     });
 
-    await step("All brings everyone back", async () => {
-      await statusDrop.locator("[data-all]").click();
+    await step("Clear brings everyone back", async () => {
+      await sec.locator(".lf-sec-head [data-rm]").click();
       assert.equal(await people(), 10);
       assert.equal(await pools(), 2);
     });
 
     await step("the choice survives a change of day", async () => {
-      await statusDrop.locator("[data-none]").click();
+      await pick("__none__");
       assert.equal(await people(), 4);
+      await p.keyboard.press("Escape");
       await p.evaluate((d) => { state.date = d; return refreshAndRender(); }, h.nextWorking(SRC));
       await p.evaluate((d) => { state.date = d; return refreshAndRender(); }, SRC);
       await p.waitForSelector("#oc-outline .oc-ol-row");
-      await p.selectOption("#oc-level", "all");
+      await showTo("all");
       assert.equal(await people(), 4);
       assert.equal(await pools(), 0);
     });
