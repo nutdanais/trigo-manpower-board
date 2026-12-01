@@ -9,11 +9,17 @@
 // Google's page for that place and returns the position its preview map is centred on (lat, lng).
 //
 // Only Google's short-link hosts are followed, and only to Google addresses, so this cannot be
-// used to fetch anything else. Signed-in users only: Supabase checks the caller's token before the
-// function runs (the default "Verify JWT" setting; leave it on).
+// used to fetch anything else. Signed-in users only: the function asks Supabase's sign-in service
+// (/auth/v1/user) whether the caller's token belongs to a signed-in user, and refuses it otherwise.
 //
 // Deploy it from the Supabase dashboard (Edge Functions → Deploy a new function → name it
-// resolve-map-link → paste this file) or with `supabase functions deploy resolve-map-link`.
+// resolve-map-link → paste this file) or with `supabase functions deploy resolve-map-link
+// --no-verify-jwt`. Turn **Verify JWT off** for it (the function's Details / Settings): a project
+// that signs its tokens with the newer signing keys has that gateway check refuse every call with a
+// 401 before this code runs, and the function makes the same check itself in a way that works with
+// both kinds of keys. A project on Supabase's newer API keys may also only let a function be called
+// with its publishable key (sb_publishable_…) in the apikey header: then the app's key in config.js
+// (the Netlify environment variable) must be the publishable key, not the older anon key (eyJ…).
 // There are no secrets to configure, and no Google key is needed.
 //
 // Until it is deployed the app still works: a short link is saved as before, and the host waits
@@ -86,7 +92,7 @@ async function answer(url: URL): Promise<Response> {
         page = next;
         continue;
       }
-      if (!res.ok) { await res.body?.cancel(); break; }
+      if (!res.ok) { await res.body?.cancel(); if (res.status === 429) return json({ url: url.toString(), error: "Google refused the request (too many requests).", blocked: true }); break; }
       const html = (await res.text()).slice(0, 3_000_000);
       const at = fromPage(html);
       if (at) return json({ url: url.toString(), lat: at[0], lng: at[1], from: "page" });
@@ -96,9 +102,32 @@ async function answer(url: URL): Promise<Response> {
   return json({ url: url.toString() });
 }
 
+/* Is the caller signed in? Supabase's sign-in service answers for the token the app sends (the
+   signed-in user's access token), with the key the app sends beside it. */
+async function signedIn(req: Request): Promise<boolean> {
+  const auth = req.headers.get("authorization") || "";
+  if (!/^Bearer\s+\S+/i.test(auth)) { console.log("resolve-map-link: no sign-in token in the request"); return false; }
+  const base = Deno.env.get("SUPABASE_URL") || "";
+  // the key the app sent first, then the project's own: either one lets the sign-in service answer
+  const keys = [req.headers.get("apikey"), Deno.env.get("SUPABASE_ANON_KEY")].filter((k, i, a) => k && a.indexOf(k) === i) as string[];
+  if (!base || !keys.length) { console.log("resolve-map-link: SUPABASE_URL or a key is missing"); return false; }
+  for (const key of keys) {
+    try {
+      const res = await fetch(`${base}/auth/v1/user`, { headers: { Authorization: auth, apikey: key } });
+      const text = await res.text();
+      if (res.ok) return true;
+      console.log(`resolve-map-link: the sign-in service answered ${res.status}: ${text.slice(0, 200)}`);
+    } catch (e) {
+      console.log(`resolve-map-link: the sign-in service could not be reached: ${e}`);
+    }
+  }
+  return false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+  if (!(await signedIn(req))) return json({ error: "Sign in to the board to read map links." }, 401);
 
   let body: { url?: unknown };
   try { body = await req.json(); } catch { return json({ error: "Send { url }." }, 400); }
@@ -122,6 +151,8 @@ Deno.serve(async (req) => {
     let next: URL;
     try { next = new URL(loc, current); } catch { return json({ error: "Google sent an address that could not be read." }, 502); }
     if (!isGoogle(next)) return json({ error: "The link did not lead to Google Maps." }, 400);
+    // Google's "unusual traffic" page: it refuses this server, not the link
+    if (/\/sorry\//.test(next.pathname)) return json({ error: "Google refused the request from the server (its unusual-traffic page).", blocked: true }, 502);
     current = next;
     // a full Maps address (or the consent page carrying it): read it, or the place's page when it holds no position
     if (!isShortLink(current)) return answer(current);

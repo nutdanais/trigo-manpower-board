@@ -2064,17 +2064,34 @@ const cloud = {
      reads. Returns { lat, lng, exact } or null — null also when the function is not deployed yet, in
      which case the host simply waits under "Not on map" for a planner to place its pin. */
   async resolveMapLink(url) {
+    return (await this.readMapLink(url)).pin;
+  },
+  /* The same, saying why when there is no pin: { pin, problem } where problem is null (read, or the link
+     holds no position) or a sentence for the planner: the function is missing, refused the app, or Google
+     refused it. Read pins shows it, so a failure is not mistaken for a link without a position. */
+  async readMapLink(url) {
     const HP = window.HostPin;
-    if (!HP || !HP.isShortLink(url)) return null;
-    try {
-      const { data, error } = await sb.functions.invoke("resolve-map-link", { body: { url } });
-      if (error || !data || !data.url) return null;
-      // read from Google's page for the place when its address holds no position (a link shared from the phone)
-      if (data.lat != null && data.lng != null && HP.valid(Number(data.lat), Number(data.lng))) return { lat: Number(data.lat), lng: Number(data.lng), exact: false };
-      return HP.fromLink(data.url);
-    } catch (e) {
-      return null;
+    if (!HP || !HP.isShortLink(url)) return { pin: null, problem: null };
+    let data = null, error = null;
+    try { ({ data, error } = await sb.functions.invoke("resolve-map-link", { body: { url } })); }
+    catch (e) { return { pin: null, problem: "The link reader could not be reached." }; }
+    if (error) {
+      const res = error.context || {}, status = res.status || 0;
+      let detail = "";
+      try { const t = await res.text(); try { const j = JSON.parse(t); detail = j.error || j.msg || j.message || t; } catch (e) { detail = t; } } catch (e) { /* no body */ }
+      detail = String(detail || "").slice(0, 160);
+      if (status === 404) return { pin: null, problem: "The link reader (resolve-map-link) is not deployed in Supabase." };
+      // 401 from the function itself (its own sign-in check) or from Supabase's gateway (Verify JWT still on, or the old code)
+      if (status === 401 && /^Sign in to the board/.test(detail)) return { pin: null, problem: "The link reader could not confirm your sign-in (401). Its log in Supabase (Edge Functions → resolve-map-link → Logs) says why." };
+      // the app's key is the older anon key (eyJ…), and the function only accepts the newer kind (sb_publishable_…)
+      if (status === 401 && /apikey header|INVALID_API_KEY|publishable/i.test(detail)) return { pin: null, problem: "The link reader only accepts the publishable key (sb_publishable_…), and the app still uses the older anon key. Put the publishable key in the app's Supabase key on Netlify." };
+      if (status === 401) return { pin: null, problem: `Supabase refused the call before the link reader ran (401${detail ? ": " + detail : ""}). Turn Verify JWT off for resolve-map-link and deploy its latest version.` };
+      return { pin: null, problem: detail || `The link reader failed (${status || "no answer"}).` };
     }
+    if (!data || !data.url) return { pin: null, problem: data && data.error ? data.error : null };
+    // read from Google's page for the place when its address holds no position (a link shared from the phone)
+    if (data.lat != null && data.lng != null && HP.valid(Number(data.lat), Number(data.lng))) return { pin: { lat: Number(data.lat), lng: Number(data.lng), exact: false }, problem: null };
+    return { pin: HP.fromLink(data.url), problem: data.blocked ? data.error || "Google refused the request." : null };
   },
 
   /* Fold a duplicate or misspelled host into the real one. The host name lives

@@ -10095,6 +10095,7 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
         name: canon, area: area ? { name: area.name, color: area.color } : null,
         lat: rec && rec.lat != null ? rec.lat : null, lng: rec && rec.lng != null ? rec.lng : null, pinSource: rec ? rec.pinSource : null,
         location: rec ? rec.location : "", mapUrl: rec ? rec.mapUrl : "", mapsHref: hostMapHref(rec), note: rec ? rec.note : "",
+        pinNote: pinReadProblems.get(canon) || "",
         archived: !!(rec && rec.archived), missions: [], boardSet: new Set(), boardIdSet: new Set(),
       });
     }
@@ -10175,15 +10176,30 @@ async function saveHostPin(name, at, source = "placed") {
 }
 /* "Read pins from N links": every host in view with a Maps link and no pin. A full link is read here; a
    short link goes through the resolve-map-link function. What holds no position is left for Place pin. */
+/* what a Read pins found wrong with a host's link this session (name -> sentence), shown in Not on map */
+const pinReadProblems = new Map();
 async function readPinsFromLinks(hosts) {
   const todo = hosts.filter(h => h.lat == null && safeHttpUrl(h.mapUrl));
   let read = 0, none = 0;
+  const problems = [];
   for (const h of todo) {
-    const at = HostPin.fromLink(h.mapUrl) || await cloud.resolveMapLink(h.mapUrl);
-    if (!at) { none++; continue; }
+    let at = HostPin.fromLink(h.mapUrl), problem = null;
+    if (!at) ({ pin: at, problem } = await cloud.readMapLink(h.mapUrl));
+    if (problem) { pinReadProblems.set(h.name, problem); problems.push(problem); }
+    if (!at) {
+      if (!problem) { none++; pinReadProblems.set(h.name, "Link has no position"); }
+      // the same refusal for every link (the function missing or refusing the app): say it once, stop asking
+      if (problems.length >= 3 && problems.every(p => p === problems[0])) break;
+      continue;
+    }
+    pinReadProblems.delete(h.name);
     try { await saveHostPin(h.name, at, "link"); read++; } catch (e) { if (e && e.message === "migration") return; throw e; }
   }
   await refreshAndRender();
+  if (problems.length) {
+    toast(`${read ? `Read ${plural(read, "pin", "pins")}. ` : ""}Some links could not be read: ${problems[0]}`, "warn", { duration: 12000 });
+    return;
+  }
   toast(read && none ? `Read ${plural(read, "pin", "pins")}. ${plural(none, "link holds", "links hold")} no position: place ${none === 1 ? "that host" : "those hosts"} by hand.`
     : read ? `Read ${plural(read, "pin", "pins")} from the links.` : `${plural(none, "link holds", "links hold")} no position: place ${none === 1 ? "that host" : "those hosts"} by hand.`, read ? "success" : "info");
 }

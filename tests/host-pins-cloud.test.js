@@ -94,3 +94,25 @@ test("a short link is followed only when it is one, and a missing function gives
   assert.equal(await cloud.resolveMapLink("https://www.google.com/maps/search/?api=1&query=X"), null);
   assert.equal(await cloud.resolveMapLink("https://maps.app.goo.gl/abc"), null, "the test client has no functions: null, not an error");
 });
+
+test("reading a short link says why it failed: the function missing, refusing the app, or Google refusing it", async () => {
+  const { cloud, context, sb } = (() => { const db = new FakeDb(); const r = loadCloud({ db }); return r; })();
+  context.window.HostPin = require("../host-pin.js");
+  const answer = (status, body) => { sb.functions.invoke = async () => ({ data: null, error: { context: { status, text: async () => JSON.stringify(body) } } }); };
+  answer(401, { msg: "Invalid JWT" });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /before the link reader ran \(401: Invalid JWT\)[\s\S]*Verify JWT off/);
+  answer(401, { source: "@supabase/server", code: "INVALID_API_KEY", message: '[@supabase/server] The apikey header matched no key configured for auth mode(s): "publishable", "secret".' });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /only accepts the publishable key[\s\S]*Netlify/);
+  answer(401, { error: "Sign in to the board to read map links." });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /could not confirm your sign-in[\s\S]*Logs/);
+  answer(404, {});
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /not deployed/);
+  answer(502, { error: "Google refused the request from the server (its unusual-traffic page).", blocked: true });
+  assert.match((await cloud.readMapLink("https://maps.app.goo.gl/abc")).problem, /unusual-traffic/);
+  sb.functions.invoke = async () => ({ data: { url: "https://www.google.com/maps/place/X/@13.9,101.5,15z/data=!3d13.909413!4d101.568096" }, error: null });
+  // (objects made inside the test's VM: compared as JSON)
+  assert.equal(JSON.stringify(await cloud.readMapLink("https://maps.app.goo.gl/abc")), JSON.stringify({ pin: { lat: 13.909413, lng: 101.568096, exact: true }, problem: null }));
+  assert.equal(JSON.stringify(await cloud.resolveMapLink("https://maps.app.goo.gl/abc")), JSON.stringify({ lat: 13.909413, lng: 101.568096, exact: true }));
+  sb.functions.invoke = async () => ({ data: { url: "https://www.google.com/maps?q=Somewhere&ftid=0x1:0x2" }, error: null });
+  assert.equal(JSON.stringify(await cloud.readMapLink("https://maps.app.goo.gl/abc")), JSON.stringify({ pin: null, problem: null }), "no position, no problem");
+});
