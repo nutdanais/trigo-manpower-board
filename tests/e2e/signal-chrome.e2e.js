@@ -120,8 +120,7 @@ async function step(name, fn) {
       assert.equal(await p.isVisible("#filter-count"), false);
       await p.click("#btn-filter-pop");
       assert.equal(await p.isVisible("#filter-pop"), true);
-      await p.click('#filter-pop .ms[data-filter="engineer"] .ms-btn');
-      await p.click('#filter-pop .ms[data-filter="engineer"] .ms-opt input >> nth=0');
+      await p.click('#board-filters .lf-sec[data-filter="engineer"] .lf-opt >> nth=0');   // the drawer: every filter open at once
       assert.equal((await p.textContent("#filter-count")).trim(), "1");
       assert.equal(await p.locator("#missions-grid .mission-card.dimmed").count(), 1, "the non-matching mission is dimmed");
       await p.click("body", { position: { x: 700, y: 700 } });
@@ -254,7 +253,7 @@ async function step(name, fn) {
       await tab("Manpower"); await p.waitForTimeout(400);
       assert.deepEqual(await p.evaluate(() => [...document.querySelector("#row1-end").children].filter((e) => !e.classList.contains("hidden")).map((e) => e.id).slice(-2)), ["btn-emplist-bulk", "btn-export"], "Manpower row 1 ends Bulk edit, Export");
       await p.click("#btn-emplist-filter-pop");
-      assert.equal(await p.isVisible("#emplist-filters .ms[data-filter=status] .ms-btn"), true, "the six filters live in the Filters popover");
+      assert.equal(await p.isVisible("#emplist-filters .lf-sec[data-filter=status] .lf-seg"), true, "the filters live in the Filters drawer; Status is a button group");
       await p.click("#btn-emplist-filter-pop");
       await p.evaluate(() => { D().employees[0].trigoId = "T1"; renderStats(); renderEmployeeRows(); });
       const all = await p.locator("#emplist-table tbody tr").count();
