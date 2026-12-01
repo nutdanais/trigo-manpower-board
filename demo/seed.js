@@ -78,9 +78,25 @@ const HOST_ROWS = [
   ["Pluak Daeng Plastics", "Pluak Daeng, Rayong", "a-ryg", "Badge at main gate"],
   ["Map Ta Phut Steel", "Map Ta Phut, Rayong", "a-mtp", ""],
 ];
-const HOSTS = HOST_ROWS.map(([name, location, area_id, note], i) => ({
-  id: "h" + (i + 1), name, location, area_id, note, map_url: location ? maps(name + " " + location) : "", archived: false,
-}));
+/* Where each host is (approximate spots at the demo's town names). Most pins were read from a full Google
+   Maps link, as most real links are; Kodama's was placed by hand; Hirota and Sumida has only a search link
+   and Alpha Industry no location at all, so the Map's "Not on map" list has something to show. */
+const PINS = {
+  "Office AMATA(9)": [13.430, 101.020], "TTKM": [13.446, 101.001], "TBKS(9)": [13.409, 101.046], "MCT(9)": [13.453, 101.036],
+  "Eastern Toyoda(9)": [13.419, 101.004], "Fortune Parts(S)": [14.230, 100.590], "Sertec Ayutthaya": [14.320, 100.650],
+  "KWC คลองส่งน้ำ (6)": [13.720, 100.772], "Kodama คลองส่งน้ำ (6)": [13.711, 100.788, "placed"], "NSM นิวสมไทย": [13.600, 100.712],
+  "UT Truck (6)": [13.641, 100.682], "Denko (5)": [13.584, 100.690], "Benz Logistics": [13.656, 100.659], "Tigra W/H Ladkrabang": [13.731, 100.754],
+  "MKTH": [13.0851, 100.9149], "Sakuda": [13.070, 100.931], "YOSHEN ศรีราชา": [13.160, 100.952],
+  "Siam Auto Parts": [12.975, 101.215], "Rayong Precision": [12.850, 101.180], "Eastern Seaboard Motors": [12.992, 101.240],
+  "Pluak Daeng Plastics": [12.958, 101.194], "Map Ta Phut Steel": [12.700, 101.160],
+};
+const placeLink = (name, lat, lng) => `https://www.google.com/maps/place/${encodeURIComponent(name)}/@${lat},${lng},17z/data=!3m1!4b1!3d${lat}!4d${lng}`;
+const HOSTS = HOST_ROWS.map(([name, location, area_id, note], i) => {
+  const p = PINS[name];
+  const map_url = !location ? "" : p && p[2] !== "placed" ? placeLink(name, p[0], p[1]) : maps(name + " " + location);
+  return { id: "h" + (i + 1), name, location, area_id, note, map_url, archived: false,
+    lat: p ? p[0] : null, lng: p ? p[1] : null, pin_source: p ? p[2] || "link" : null };
+});
 
 /* first names and surnames, Thai script and Latin spelling. The real board holds a mix: most people typed in Latin
    letters, some in Thai script (the card shows the Thai name field; the English name field is only filled for Thai script). */

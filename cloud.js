@@ -632,7 +632,11 @@ const cloud = {
       this.data.hosts = (data || []).map((h) => ({
         id: h.id, name: h.name, location: h.location || "", mapUrl: h.map_url || "",
         areaId: h.area_id || "", archived: !!h.archived, note: h.note || "",
+        // the pin on the Map (migration-2026-12-01-host-pins.sql): null until read from the link or placed
+        lat: h.lat == null ? null : Number(h.lat), lng: h.lng == null ? null : Number(h.lng), pinSource: h.pin_source || null,
       }));
+      // false on a database that has not run the pins migration (select * returns no lat column)
+      this.data.hostPinsReady = !(data || []).length || "lat" in data[0];
     } catch (e) {
       if (!this._tableMissing(e)) console.warn("hosts table unavailable (run migration-2026-09-02-hosts.sql):", e.message || e);
       this.data.hosts = [];
@@ -2016,7 +2020,9 @@ const cloud = {
      the user actually set is reported — dropping a null nobody asked for is
      not worth a warning — and app.js turns what is left into a warning toast,
      because silently losing something they typed would be worse. */
-  async saveHost({ name, location, mapUrl, areaId, archived, note }) {
+  /* `pin` is optional: { lat, lng, pinSource } (all null clears the pin) or undefined to leave it as
+     it is — an upsert only writes the columns it is given, so every older caller keeps the pin. */
+  async saveHost({ name, location, mapUrl, areaId, archived, note, pin }) {
     const clean = String(name || "").trim();
     if (!clean) throw new Error("A host needs a name.");
     let row = {
@@ -2028,8 +2034,9 @@ const cloud = {
       note: String(note || "").trim() || null,
       updated_at: new Date().toISOString(),
     };
+    if (pin !== undefined && pin !== null) Object.assign(row, { lat: pin.lat, lng: pin.lng, pin_source: pin.pinSource });
     // a dropped column only matters to the user if it carried a real value
-    const meaningful = { area_id: !!areaId, archived: !!archived };
+    const meaningful = { area_id: !!areaId, archived: !!archived, lat: !!(pin && pin.lat != null) };
     const skipped = [];
     let error;
     for (let i = 0; i < 3; i++) {
@@ -2049,6 +2056,21 @@ const cloud = {
     }
     await this._loadHosts();
     return { skipped };
+  },
+
+  /* A short link from the phone's Share button (maps.app.goo.gl/…) carries no position in its text;
+     the resolve-map-link function follows it and returns the full address, which HostPin.fromLink
+     reads. Returns { lat, lng, exact } or null — null also when the function is not deployed yet, in
+     which case the host simply waits under "Not on map" for a planner to place its pin. */
+  async resolveMapLink(url) {
+    if (!window.HostPin || !HostPin.isShortLink(url)) return null;
+    try {
+      const { data, error } = await sb.functions.invoke("resolve-map-link", { body: { url } });
+      if (error || !data || !data.url) return null;
+      return HostPin.fromLink(data.url);
+    } catch (e) {
+      return null;
+    }
   },
 
   /* Fold a duplicate or misspelled host into the real one. The host name lives
@@ -2163,6 +2185,8 @@ const cloud = {
       if (fromRec.mapUrl && !(toRec && toRec.mapUrl)) carry.map_url = fromRec.mapUrl;
       if (fromRec.areaId && !(toRec && toRec.areaId)) carry.area_id = fromRec.areaId;
       if (fromRec.note && !(toRec && toRec.note)) carry.note = fromRec.note;
+      // the kept host keeps its own pin; it takes the other one's only when it has none
+      if (fromRec.lat != null && !(toRec && toRec.lat != null)) Object.assign(carry, { lat: fromRec.lat, lng: fromRec.lng, pin_source: fromRec.pinSource });
       // the winner may have no record at all yet (a host known only from its
       // missions) — then the merge creates one out of the loser's details
       if (!toRec || Object.keys(carry).length) {
@@ -2212,6 +2236,7 @@ const cloud = {
       if (p.note !== undefined) o.note = nz(p.note);
       if (p.areaId !== undefined) o.area_id = p.areaId || null;
       if (p.archived !== undefined) o.archived = !!p.archived;
+      if (p.pin !== undefined) Object.assign(o, { lat: p.pin ? p.pin.lat : null, lng: p.pin ? p.pin.lng : null, pin_source: p.pin ? p.pin.pinSource : null });
       return o;
     };
     const jobs = [
