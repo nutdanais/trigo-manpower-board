@@ -1021,6 +1021,7 @@
     <div class="rp-head">
       <h3><span class="rp-t1"><span id="mission-modal-title" class="rp-title">New Mission</span><span id="mission-modal-status" class="rp-status"></span></span><small id="mission-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="mission-modal-acts" class="rp-acts hidden"></div>
+      <div id="mission-modal-tabs" class="rp-tabs hidden"></div>
     </div>
     <div id="mission-detail" class="profile-body hidden"></div>
     <form id="form-mission" class="rp-form">
@@ -1040,6 +1041,7 @@
         <label id="mission-prefix-row" class="hidden">Site code <span class="req" aria-hidden="true">*</span> <input name="sitecode" list="mission-prefix-options" autocomplete="off" spellcheck="false" maxlength="5" placeholder="e.g. BANGN"></label>
         <datalist id="mission-prefix-options"></datalist>
         <p id="mission-number-note" class="import-note rp-full hidden" aria-live="polite"></p>
+        <p id="mission-number-fix" class="num-fix rp-full hidden"><span>Did you mean</span> <b id="mission-number-sug" data-no-i18n></b>? <button type="button" class="btn btn-small" id="btn-mission-number-sug">Use it</button></p>
         <!-- Host is a search over the Host list: the datalist is filled by
              renderMissionHostOptions() so the browser's own type-ahead filters
              it, and #mission-host-note says live whether what's typed is a known
@@ -1076,6 +1078,7 @@
       <div class="form-group">Notes</div>
       <div class="rp-grid">
         <label class="rp-full">PPE (required equipment) <span class="opt">optional</span> <input name="ppe" placeholder="e.g. Safety shoes, helmet, glasses"></label>
+        <div id="mission-ppe-chips" class="ppe-chips rp-full" role="group" aria-label="Common PPE: tap to add or remove"></div>
         <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="Optional notes"></textarea></label>
       </div>
       </div>
@@ -1162,6 +1165,7 @@
     <div class="rp-head">
       <h3><span class="rp-t1"><span id="profile-title" class="rp-title" data-no-i18n>Profile</span><span id="profile-status" class="rp-status"></span></span><small id="profile-sub" class="h3-sub rp-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="profile-acts" class="rp-acts hidden"></div>
+      <div id="profile-tabs" class="rp-tabs hidden"></div>
     </div>
     <div id="profile-body" class="profile-body"></div>
   </div>
@@ -1193,6 +1197,7 @@
     <div class="rp-head">
       <h3><span class="rp-t1"><span id="host-modal-title" class="rp-title">Host</span><span id="host-modal-status" class="rp-status"></span></span><small id="host-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="host-modal-acts" class="rp-acts hidden"></div>
+      <div id="host-modal-tabs" class="rp-tabs hidden"></div>
     </div>
     <div id="host-detail" class="profile-body rp-body hidden"></div>
     <form id="form-host" class="rp-form">

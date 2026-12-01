@@ -248,7 +248,7 @@ async function step(name, fn) {
       await p.evaluate(() => closeModal());
       // the Host name opens that host's record (Batch D), over the Missions tab: the Host tab is not switched to
       await row(p, M7).locator(".ml-host-link").click();
-      await p.locator("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-group").waitFor();
+      await p.locator("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-facts").waitFor();
       assert.equal((await p.locator("#host-modal-title").innerText()).trim(), "Host Beta");
       assert.equal(await p.locator("#hostlist-panel:not(.hidden)").count(), 0, "still on the Missions tab");
       await p.evaluate(() => closeModal());
@@ -427,7 +427,7 @@ async function step(name, fn) {
       await p.locator("#form-mission").waitFor();
       assert.equal(await widthOf("#modal-mission"), 760, "the form has the panel's width too");
       await p.evaluate(() => openProfile(D().employees[0].id));
-      await p.locator("#modal-profile:not(.hidden) .rp-group").first().waitFor();
+      await p.locator("#modal-profile:not(.hidden) .rp-facts").first().waitFor();
       assert.equal(await widthOf("#modal-profile"), 760, "the profile and the mission panel are one width");
       await p.evaluate(() => closeModal());
       // a mission with no alert has no box and no Flags line. The seed's 101-103 now carry a Wrong number alert, so a clean
@@ -443,7 +443,7 @@ async function step(name, fn) {
       assert.ok(clean, "some open mission has no alert");
       await row(p, clean).locator("td.ml-first").dblclick();
       await p.locator("#mission-detail:not(.hidden)").waitFor();
-      await p.locator("#mission-detail .ov-htile").first().waitFor();
+      await p.locator("#mission-detail .ov-htile").first().waitFor({ state: "attached" });
       assert.equal(await p.locator("#mission-detail .rp-alert").count(), 0, "no alert, no box: " + clean + " " + await p.locator("#mission-detail .rp-alert").allInnerTexts());
       assert.equal(await p.locator("#mission-detail").innerText().then((t) => /Flags/.test(t)), false);
       await p.evaluate(() => closeModal());
@@ -551,9 +551,12 @@ async function step(name, fn) {
       await row(p, M7).locator("td.ml-first").dblclick();
       await p.locator("#mission-detail:not(.hidden)").waitFor();
       await p.locator("#btn-md-edit").waitFor();
-      // who last edited it, and when
+      // who last edited it, and when (the History tab)
+      await p.locator("#mission-modal-tab-history").click();
+      await p.locator("#mission-detail .rp-pane[data-pane=history]:not(.hidden) .rp-rows").waitFor();
       assert.match(await p.locator("#mission-detail").innerText(), /Last edited[\s\S]*eng\.a/);
-      // the people who have worked on it, with their days
+      // the people who have worked on it, with their days (the Crew tab)
+      await p.locator("#mission-modal-tab-crew").click();
       await p.locator("#mission-detail .md-person").first().waitFor();
       const chips = await p.locator("#mission-detail .md-person").allInnerTexts();
       assert.ok(chips.length >= 2, "both people are listed: " + chips.join(" | "));

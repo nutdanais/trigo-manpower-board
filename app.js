@@ -6724,6 +6724,122 @@ function rpButton(id, label, ic, fn, cls = "btn") {
   b.onclick = fn;
   return b;
 }
+/* ---------- Record panel tabs (design/detail-panel-directions.html, "B refined") ----------
+   Each record panel (Profile, Mission, Host) has a tab row under its actions: Overview first, the longer history next,
+   Details last. Details is where the record is edited: Edit opens it, and the form keeps what was typed while
+   another tab is looked at. The panes are drawn together; only the chosen one shows. */
+/* the tab row #<prefix>-tabs: tabs = [[key, label, count?]], or null to hide the row (a new record has no tabs) */
+function rpTabs(prefix, tabs, sel, onPick) {
+  const row = $(`#${prefix}-tabs`);
+  if (!row) return;
+  row.classList.toggle("hidden", !tabs);
+  if (!tabs) { row.replaceChildren(); return; }
+  row.setAttribute("role", "tablist");
+  row.replaceChildren(...tabs.map(([k, label, n]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "rp-tab"; b.id = `${prefix}-tab-${k}`; b.dataset.tab = k;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(k === sel));
+    b.innerHTML = `<span>${escapeHtml(label)}</span>${n != null ? `<span class="rp-tab-n">${n}</span>` : ""}`;
+    b.onclick = () => onPick(k);
+    return b;
+  }));
+}
+/* a count that is only known once something has loaded (a Missions or Crew tab) */
+function rpTabCount(prefix, key, n) {
+  const b = $(`#${prefix}-tab-${key}`);
+  if (!b) return;
+  let s = b.querySelector(".rp-tab-n");
+  if (n == null) { if (s) s.remove(); return; }
+  if (!s) b.appendChild(s = Object.assign(document.createElement("span"), { className: "rp-tab-n" }));
+  s.textContent = n;
+}
+/* one pane per tab in a panel body; returns { key: pane } */
+function rpPanes(body, keys, sel) {
+  const panes = {};
+  for (const k of keys) {
+    const p = document.createElement("div");
+    p.className = "rp-pane"; p.dataset.pane = k;
+    p.setAttribute("role", "tabpanel");
+    p.classList.toggle("hidden", k !== sel);
+    panes[k] = p;
+  }
+  body.replaceChildren(...Object.values(panes));
+  return panes;
+}
+/* the facts at the top of an Overview, two columns with an icon each: items = [{ icon, label, html, wide }] */
+function rpFactsEl(items) {
+  const dl = document.createElement("dl");
+  dl.className = "rp-facts";
+  dl.innerHTML = items.filter(Boolean).map(f => `<div class="rp-fact${f.wide ? " wide" : ""}"><dt>${f.icon ? icon(f.icon) : ""}<span>${escapeHtml(f.label)}</span></dt><dd>${f.html}</dd></div>`).join("");
+  return dl;
+}
+/* the headline of an Overview: a ring with the number, and the sentence beside it. pct 0-100; tone "asg", "navy" or "ok" */
+function rpSummaryEl({ pct, big, small, tone = "asg", title, sub = "", extra = "" }) {
+  const el = document.createElement("div");
+  el.className = "rp-sum";
+  const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  el.innerHTML = `<div class="rp-ring rp-ring-${tone}" style="--p:${p}" aria-hidden="true"><span><b>${escapeHtml(String(big))}</b>${small ? `<small>${small}</small>` : ""}</span></div>`
+    + `<div class="rp-sum-txt"><div class="rp-sum-t">${title}</div>${sub ? `<div class="rp-sum-sub">${sub}</div>` : ""}${extra}</div>`;
+  return el;
+}
+/* a list of names with a bar each: rows = [{ nameHtml, subHtml, value, max, exp, valueHtml }]; the dashed mark is the
+   experienced line (hostExperiencedDays) when `mark` is given */
+function rpBarsHtml(rows, mark = null) {
+  return `<div class="rp-bars">${rows.map(r => {
+    const w = r.max ? Math.max(2, Math.min(100, r.value / r.max * 100)) : 0;
+    const m = mark && r.max ? Math.min(100, mark / r.max * 100) : null;
+    return `<div class="rp-bar-row"><span class="rp-bar-n">${r.nameHtml}${r.subHtml ? `<small>${r.subHtml}</small>` : ""}</span>`
+      + `<span class="rp-bar-t"><i class="${r.exp ? "exp" : ""}" style="width:${w.toFixed(1)}%"></i>${m != null && m < 100 ? `<b class="rp-bar-mark" style="left:${m.toFixed(1)}%"></b>` : ""}</span>`
+      + `<span class="rp-bar-v">${r.valueHtml != null ? r.valueHtml : r.value}</span></div>`;
+  }).join("")}</div>`;
+}
+/* a block with a small heading (and a link or note on the right) */
+function rpBlockEl(heading, rightHtml = "", cls = "") {
+  const box = document.createElement("div");
+  box.className = "ov-prof-block rp-block" + (cls ? " " + cls : "");
+  box.innerHTML = `<div class="ov-eng-foot-h rp-block-h"><span>${escapeHtml(heading)}</span>${rightHtml ? `<span class="rp-block-r">${rightHtml}</span>` : ""}</div>`;
+  return box;
+}
+/* Edit, marked as you go: each field that differs from what the form opened with gets a green edge, and the footer
+   counts the changes. Call it once the form is filled; it reads the values again then. */
+function rpTrackChanges(form, on = true) {
+  if (!on) {
+    form._rpTrack = null;
+    for (const l of form.querySelectorAll(".rp-changed")) l.classList.remove("rp-changed");
+    const n = form.querySelector(".rp-changes");
+    if (n) n.textContent = "";
+    return;
+  }
+  const fieldVal = (el) => (el.type === "checkbox" ? String(el.checked) : el.type === "radio" ? (el.checked ? el.value : "") : el.value.trim());
+  const fields = [...form.querySelectorAll("input[name], select[name], textarea[name]")].filter(el => el.type !== "radio");
+  for (const el of fields) el.dataset.orig = fieldVal(el);
+  let note = form.querySelector(".rp-changes");
+  if (!note) {
+    note = Object.assign(document.createElement("span"), { className: "rp-changes" });
+    note.setAttribute("aria-live", "polite");
+    const spacer = form.querySelector(".rp-foot .toolbar-spacer");
+    if (spacer) spacer.replaceWith(note); else (form.querySelector(".rp-foot") || form).prepend(note);
+  }
+  const update = () => {
+    const changed = [];
+    for (const el of fields) {
+      const lab = el.closest("label");
+      const on = el.dataset.orig !== fieldVal(el);
+      if (lab) lab.classList.toggle("rp-changed", on);
+      if (on && lab) changed.push(((lab.childNodes[0] && lab.childNodes[0].textContent) || el.name).trim());
+    }
+    note.innerHTML = changed.length ? `<b>${changed.length}</b> <span>${changed.length === 1 ? "change" : "changes"}</span> <small data-no-i18n>· ${escapeHtml(changed.join(", "))}</small>` : "";
+  };
+  form._rpTrack = update;
+  if (!form._rpTrackWired) {
+    form._rpTrackWired = true;
+    form.addEventListener("input", () => form._rpTrack && form._rpTrack());
+    form.addEventListener("change", () => form._rpTrack && form._rpTrack());
+  }
+  update();
+}
+
 /* the More ⋯ button and the menu under it. items: [{ id, label, icon, danger, fn(anchor) }] or "-" for a rule.
    A second click, a click elsewhere or Escape closes it; the menu lives in the header's action row, so it stays put
    while the body scrolls. */
@@ -6803,6 +6919,7 @@ async function openProfile(id, period, opts = {}) {
   pr.hosts = null; pr.notes = null; pr.hostsAll = false; pr.leaveAll = false;
   pr.cache = null;   // the figures are read fresh: leave and missions may have changed since the last time
   pr.editing = !!opts.edit && can("emplist", "edit");
+  pr.tab = pr.editing ? "details" : "overview";
   pr.focus = pr.editing ? opts.focus || null : null;
   pr.detailsEl = null; pr.noteDraft = "";
   const e = D().employees.find(x => x.id === id);
@@ -6820,7 +6937,7 @@ async function openProfile(id, period, opts = {}) {
 /* back to the read-only Details after a save, a deactivation or a cancelled edit */
 function profileShowDetails() {
   const pr = state.profile;
-  pr.editing = false; pr.focus = null; pr.detailsEl = null;
+  pr.editing = false; pr.focus = null; pr.detailsEl = null; pr.tab = "overview";
   openModal("#modal-profile");   // a confirm in between may have closed it
   renderProfile();
 }
@@ -6883,7 +7000,7 @@ function profileHead(e, ctx) {
   const canEdit = can("emplist", "edit");
   acts.classList.toggle("hidden", pr.editing || !canEdit);
   if (pr.editing || !canEdit) return;
-  acts.appendChild(rpButton("btn-profile-edit", "Edit", "edit", () => { pr.editing = true; pr.focus = "name"; pr.detailsEl = null; renderProfile(); }, "btn btn-edit"));
+  acts.appendChild(rpButton("btn-profile-edit", "Edit", "edit", () => { pr.editing = true; pr.tab = "details"; pr.focus = "name"; pr.detailsEl = null; renderProfile(); }, "btn btn-edit"));
   // On a board people are lent to another board for a few days; moving them for good is the Manpower List's
   // (the right-click menu's rule). Someone who is off the roster has no board to move from.
   const lending = !isNonBoardView() && !isForecastView() && feat().loans && D().boards.length > 1;
@@ -6918,35 +7035,45 @@ function renderProfile() {
   const loanTo = loanNow ? (D().boards.find(b => b.id === loanNow.toBoardId) || {}).name : "";
   const sc = (v) => `<span data-no-i18n>${escapeHtml(v)}</span>`;
   profileHead(e, { board, area, loanNow, loanTo });
+  const canEdit = can("emplist", "edit");
 
+  // Overview, History, Details. Details is the form for anyone who may edit; it keeps what was typed while the
+  // other tabs are looked at, until Save or Cancel (profileShowDetails)
+  if (!["overview", "history", "details"].includes(pr.tab)) pr.tab = "overview";
+  rpTabs("profile", [["overview", "Overview"], ["history", "History"], ["details", "Details"]], pr.tab, (k) => {
+    if (k === "details" && canEdit && !pr.editing) { pr.editing = true; pr.focus = "name"; pr.detailsEl = null; }
+    pr.tab = k;
+    renderProfile();
+  });
   const scrollTop = body.scrollTop;
-  // Edit turns the panel into the form: the same header, the form in place of the body, Save and Cancel pinned
+  // putting the form back into the page drops focus from a field being typed in
+  const typing = pr.detailsEl && pr.detailsEl.contains(document.activeElement) ? document.activeElement : null;
+  const panes = rpPanes(body, ["overview", "history", "details"], pr.tab);
+  const ovPane = panes.overview, histPane = panes.history;
+  body.classList.toggle("is-form", pr.editing && pr.tab === "details");
   if (pr.editing) {
-    body.classList.add("is-form");
-    // putting the form back into the page drops focus from a field being typed in
-    const typing = pr.detailsEl && pr.detailsEl.contains(document.activeElement) ? document.activeElement : null;
-    body.replaceChildren(profileForm(e));
-    if (typing && typing.isConnected) typing.focus({ preventScroll: true });
-    if (pr.focus) {
+    // Edit: the form in the Details pane, Save and Cancel pinned at the bottom of the panel
+    panes.details.appendChild(profileForm(e));
+    if (typing && typing.isConnected && pr.tab === "details") typing.focus({ preventScroll: true });
+    if (pr.focus && pr.tab === "details") {
       const f = pr.detailsEl && pr.detailsEl[pr.focus];
       pr.focus = null;
       if (f) requestAnimationFrame(() => { ((f._pk && f._pk.btn) || (f._dp && f._dp.btn) || f).focus(); });
     }
-    return;
+  } else {
+    panes.details.append(...profileFacts(e, { pos, today }));
   }
-  body.classList.remove("is-form");
   let from, to, fig = null;
   if (showFigures) {
     [from, to] = profileRange(pr.period);
     fig = profileFigures(pr.id, pr.cache.hist, from, to);
   }
-  const canEdit = can("emplist", "edit");
   const alertBox = rpAlertBox(employeeAlerts(e, fig ? fig.row.share : null, fig ? fig.row : null).map(a => ({ ...a,
-    fix: a.focus && canEdit ? { label: a.fixLabel, fn: () => { pr.editing = true; pr.focus = a.focus; pr.detailsEl = null; renderProfile(); } } : null })));
-  body.replaceChildren(...[alertBox, ...profileFacts(e, { pos, today })].filter(Boolean));
+    fix: a.focus && canEdit ? { label: a.fixLabel, fn: () => { pr.editing = true; pr.tab = "details"; pr.focus = a.focus; pr.detailsEl = null; renderProfile(); } } : null })));
+  ovPane.append(...[alertBox, profileTopFacts(e, { pos, today, fig })].filter(Boolean));
 
   if (!can("ov.history")) {
-    body.appendChild(Object.assign(document.createElement("p"), { className: "ov-htile-help", textContent: "Worked, leave and nights are shown to roles that can see Overview History." }));
+    histPane.appendChild(Object.assign(document.createElement("p"), { className: "ov-htile-help", textContent: "Worked, leave and nights are shown to roles that can see Overview History." }));
   } else if (showFigures) {
     const cur = fig.row, prev = fig.prev;
     // period switch
@@ -6967,7 +7094,9 @@ function renderProfile() {
       seg.appendChild(b);
     }
     bar.appendChild(seg);
-    body.appendChild(bar);
+    ovPane.appendChild(bar);
+    ovPane.appendChild(profileSummary(e, fig));
+    ovPane.appendChild(profileCalendar(e, pr.cache.hist, from, to, pr.hosts));
 
     // tiles, each against the period before (History's historyDelta)
     const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
@@ -6987,18 +7116,21 @@ function renderProfile() {
     tile({ label: "Weekend and holiday days", value: fig.off, sub: "worked outside working days", delta: historyDelta({ key: "p-off", suffix: "" }, fig.off, prev.working || fig.prevOff ? fig.prevOff : null) });
     tile({ label: "Longest run", value: cur.run ? cur.run.len : 0, sub: cur.run ? `days in a row${cur.run.ongoing ? " · still going" : ""}` : "days in a row",
       delta: historyDelta({ key: "p-run", suffix: "" }, cur.run ? cur.run.len : 0, prev.working ? (prev.run ? prev.run.len : 0) : null) });
-    body.appendChild(tiles);
-    body.appendChild(Object.assign(document.createElement("p"), { className: "ov-htile-help",
+    histPane.appendChild(tiles);
+    histPane.appendChild(Object.assign(document.createElement("p"), { className: "ov-htile-help",
       textContent: "Worked, leave and standby count planned working days. Days in a row count calendar days, weekends included." }));
 
-    body.appendChild(profileLeaveRecord(pr.id, pr.cache.hist, from, to));
+    histPane.appendChild(profileLeaveRecord(pr.id, pr.cache.hist, from, to));
 
-    // twelve months against the average of their contract type
-    const months = profileMonths(pr.id, pr.cache.hist);
+    // worked days per month against the average of their contract type: the last 12 months, from the first month
+    // they were on a board (no empty run of months before they joined)
+    const all = profileMonths(pr.id, pr.cache.hist);
+    const firstOn = all.findIndex(m => m.working > 0 || m.worked > 0);
+    const months = firstOn < 0 ? all : all.slice(Math.min(firstOn, all.length - 3));
     const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const chart = document.createElement("div");
     chart.className = "ov-hchart ov-prof-chart";
-    chart.innerHTML = `<div class="ov-hchart-head"><b>Last 12 months, worked and leave per month</b></div>`;
+    chart.innerHTML = `<div class="ov-hchart-head ov-hchart-head-row"><b>Worked days per month</b>${months.length < all.length ? `<span class="ov-muted"><span>since joining the board in</span> <span>${escapeHtml(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][Number(months[0].month.slice(5, 7)) - 1] + " " + months[0].month.slice(0, 4))}</span></span>` : `<span class="ov-muted">last 12 months</span>`}</div>`;
     const type = e.contract === "oncall" ? "on-call" : "permanent";
     ovChartAgainstAverage(chart, pendingCharts, {
       legend: [{ label: "Worked days", color: "var(--chart-assigned)" }, { label: "Leave days", color: "var(--leave-annual)" }, { label: `Average worked, ${type} staff`, color: "var(--muted)" }],
@@ -7008,9 +7140,9 @@ function renderProfile() {
       dayTotals: months.map(m => `${m.working} working ${m.working === 1 ? "day" : "days"} · average worked ${m.avgWorked} · average leave ${m.avgLeave}`),
       yMax: Charts.niceMax(months.flatMap(m => [m.worked + m.leave, m.avgWorked])),
     });
-    body.appendChild(chart);
+    ovPane.appendChild(chart);
   } else {
-    body.appendChild(Object.assign(document.createElement("p"), { className: "ov-muted", textContent: "Loading…" }));
+    ovPane.appendChild(Object.assign(document.createElement("p"), { className: "ov-muted", textContent: "Loading…" }));
   }
 
   // hosts worked, all time (deployment_history), experienced at hostExperiencedDays() days
@@ -7044,7 +7176,19 @@ function renderProfile() {
       hostBox.appendChild(more);
     }
   }
-  if (pr.hosts) body.appendChild(hostBox);
+  if (pr.hosts) {
+    histPane.appendChild(hostBox);
+    // the Overview's short version: the three hosts they know best, a bar each against the experienced line
+    const top = hosts.slice(0, 3);
+    const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="history">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
+    strong.insertAdjacentHTML("beforeend", top.length
+      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `last ${escapeHtml(fmtDate(h.last))}`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
+        + `<p class="rp-note">Green: experienced, ${needDays} or more days at the host.</p>`
+      : `<p class="ov-muted">No mission history yet.</p>`);
+    const go = strong.querySelector("[data-go]");
+    if (go) go.onclick = () => { pr.tab = "history"; renderProfile(); };
+    ovPane.appendChild(strong);
+  }
 
   // loans
   const loans = feat().loans ? (D().loans || []).filter(l => l.employeeId === e.id).sort((a, b) => b.startDate.localeCompare(a.startDate)) : [];
@@ -7054,7 +7198,7 @@ function renderProfile() {
     box.className = "ov-prof-block";
     box.innerHTML = `<div class="ov-eng-foot-h">Loans</div><div class="ov-table-wrap"><table class="ov-table"><thead><tr><th>From → to</th><th>Dates</th><th>Note</th></tr></thead><tbody>${
       loans.map(l => `<tr><td>${sc(bn(e.boardId))} → <b>${sc(bn(l.toBoardId))}</b></td><td>${escapeHtml(l.startDate === l.endDate ? fmtDayMon(l.startDate) : `${fmtDayMon(l.startDate)} – ${fmtDayMon(l.endDate)}`)}</td><td>${l.note ? sc(l.note) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
-    body.appendChild(box);
+    histPane.appendChild(box);
   }
 
   // notes: for anyone who can edit the roster, who can add one and delete one
@@ -7078,7 +7222,7 @@ function renderProfile() {
     form.note.oninput = () => { pr.noteDraft = form.note.value; };
     form.onsubmit = (ev) => { ev.preventDefault(); profileAddNote(form.note.value.trim()); };
     box.appendChild(form);
-    body.appendChild(box);
+    ovPane.appendChild(box);
   }
 
   for (const fill of pendingCharts) fill();
@@ -7130,6 +7274,84 @@ function profileFacts(e, ctx) {
     ]],
   ]);
 }
+/* The facts on top of the Overview: contract, time with TRIGO, mobile and the longest run of the period */
+function profileTopFacts(e, { pos, today, fig }) {
+  const terms = e.contract === "oncall" && oncallTermsOf(e) ? ` <span class="ct-chip ct-chip-${oncallTermsOf(e)}">${ONCALL_TERMS_LABEL[oncallTermsOf(e)]}</span>` : "";
+  const run = fig && fig.row.run ? fig.row.run : null;
+  const prevRun = fig && fig.prev.working ? (fig.prev.run ? fig.prev.run.len : 0) : null;
+  return rpFactsEl([
+    { icon: "clipboard", label: "Contract", html: `<span>${e.contract === "oncall" ? "On-call" : "Permanent"}</span>${terms}${pos ? ` · <span>${escapeHtml(pos.label)}</span>` : ""}` },
+    { icon: "calendar", label: "With TRIGO", html: e.startDate ? `${escapeHtml(ManpowerXlsx.serviceLength(e.startDate, today))} <small>since ${escapeHtml(fmtDate(e.startDate))}</small>` : emptyCell() },
+    { icon: "person", label: "Mobile", html: e.phone ? telLink(e.phone) : emptyCell() },
+    { icon: "clock", label: "Longest run", html: fig ? `${run ? run.len : 0} <span>${(run ? run.len : 0) === 1 ? "day" : "days"}</span>${run && run.ongoing ? ` <small>still going</small>` : ""}${rpDeltaHtml(run ? run.len : 0, prevRun, 0)}` : emptyCell() },
+  ]);
+}
+/* ▲2 / ▼1 against the period before; good = +1 when up is good, -1 when up is bad, 0 when neither */
+function rpDeltaHtml(cur, prev, good) {
+  if (prev == null) return "";
+  const d = Math.round((cur - prev) * 10) / 10;
+  if (!d) return ` <small class="rp-delta" title="Same as the period before">=</small>`;
+  const cls = !good ? "" : (d > 0) === (good > 0) ? " good" : " bad";
+  return ` <small class="rp-delta${cls}" title="Against the period before">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</small>`;
+}
+/* The headline of the Overview: worked out of the working days as a ring, standby, leave and nights beside it */
+function profileSummary(e, fig) {
+  const cur = fig.row, prev = fig.prev, pw = prev.working ? prev : null;
+  const oncall = e.contract === "oncall";
+  const pct = cur.working ? cur.worked / cur.working * 100 : 0;
+  const chip = (cls, label, v, pv, good) => `<span class="rp-key"><i class="${cls}"></i><span>${label}</span> <b>${v}</b>${rpDeltaHtml(v, pv, good)}</span>`;
+  return rpSummaryEl({
+    pct, big: cur.worked, small: `<span>of</span> ${cur.working}`, tone: "asg",
+    title: `<span>Worked ${Math.round(pct)}% of working days</span>`,
+    sub: `<span>${cur.worked} of ${cur.working} working days</span>${rpDeltaHtml(cur.worked, pw ? pw.worked : null, 1)}`,
+    extra: `<div class="rp-keys">${chip("k-standby", oncall ? "Not called in" : "Standby", cur.other, pw ? pw.other : null, -1)}${chip("k-leave", "Leave", cur.leave, pw ? pw.leave : null, -1)}${chip("k-night", "Nights", cur.nights, pw ? pw.nights : null, 0)}</div>`,
+  });
+}
+/* Day by day: the last five weeks of the period (or the whole period when it is shorter) as a calendar, Monday
+   first. A worked day names its host; a standby, leave, weekend or holiday day says so; a day the person was on no
+   board is blank. Read from the same day records as the figures (historyDayRec), so it counts what they count. */
+function profileCalendar(e, hist, from, to, hostRows) {
+  const boards = D().boards, id = e.id;
+  const start = addDays(to, -34) > from ? addDays(to, -34) : from;
+  const hostOn = new Map();
+  for (const r of hostRows || []) if (!hostOn.has(r.date)) hostOn.set(r.date, r.host);
+  const oncall = e.contract === "oncall";
+  const days = [];
+  for (let d = start; d <= to; d = addDays(d, 1)) {
+    const rec = historyDayRec(d, boards, hist);
+    const workedOff = boards.some(b => hist[b.id] && hist[b.id][d] && hist[b.id][d].workEmp && hist[b.id][d].workEmp[id]);
+    let kind = "none", label = "", tip = "";
+    const when = `${fmtDow(d)} ${fmtDate(d)}`;
+    if (rec && rec.workEmp[id] || workedOff) {
+      kind = rec && rec.nightEmp[id] ? "w night" : "w";
+      label = hostOn.get(d) || "";
+      tip = `${when}: worked${label ? " at " + label : ""}${rec && rec.nightEmp[id] ? ", night" : ""}`;
+    } else if (rec && rec.leaveEmp[id]) {
+      const z = rec.leaveEmp[id];
+      kind = "l"; label = ZONE_LABELS[z] || "Leave";
+      tip = `${when}: leave, ${label}`;
+      days.push({ d, kind, label, tip, zone: z });
+      continue;
+    } else if (rec && rec.roster[id]) {
+      kind = "s"; label = oncall ? "Not called in" : "Standby"; tip = `${when}: ${oncall ? "not called in" : "standby"}`;
+    } else if (isNonWorkingDate(d, e.boardId)) {
+      kind = "off"; tip = `${when}: weekend or holiday`;
+    } else {
+      tip = `${when}: not on a planned board`;
+    }
+    days.push({ d, kind, label, tip });
+  }
+  const box = rpBlockEl("Day by day", `<span class="ov-muted">${escapeHtml(fmtDayMon(start))} → ${escapeHtml(fmtDayMon(to))}</span>`, "rp-cal-box");
+  const lead = (new Date(start + "T00:00:00Z").getUTCDay() + 6) % 7;
+  const heads = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="rp-cal-dh">${x}</span>`).join("");
+  const cells = days.map(x => `<span class="rp-cal-d k-${x.kind}${x.d === todayStr() ? " today" : ""}"${x.zone ? ` style="--z:var(--leave-${x.zone})"` : ""} title="${escapeHtml(x.tip)}">`
+    + `<b>${Number(x.d.slice(8, 10))}</b>${x.label ? `<em${x.kind.startsWith("w") ? " data-no-i18n" : ""}>${escapeHtml(x.label)}</em>` : ""}</span>`).join("");
+  const has = (k) => days.some(x => x.kind.split(" ").includes(k));
+  const key = [["w", "Worked"], ["night", "Night"], ["s", oncall ? "Not called in" : "Standby"], ["l", "Leave"], ["off", "Weekend or holiday"]].filter(([k]) => k === "w" || has(k))
+    .map(([k, l]) => `<span class="rp-key"><i class="k-${k === "night" ? "w night" : k}"></i><span>${l}</span></span>`).join("");
+  box.insertAdjacentHTML("beforeend", `<div class="rp-cal">${heads}${"<span></span>".repeat(lead)}${cells}</div><div class="rp-keys">${key}</div>`);
+  return box;
+}
 /* The form that edits them, kept between redraws (pr.detailsEl) so a period switch or a late load while it is open
    does not wipe what was typed. Its footer is pinned at the bottom of the panel: Deactivate… in red on the left
    (for someone who is active), Cancel and Save on the right. */
@@ -7146,6 +7368,7 @@ function profileForm(e) {
     off.onclick = profileDeactivate;
     form.querySelector(".rp-foot").prepend(off);
   }
+  rpTrackChanges(form);
   pr.detailsEl = form;
   return form;
 }
@@ -10895,7 +11118,32 @@ function crewAllNewToHost(m, crew) {
    the header (the name, the status, "Host" with its boards and its service area, and the actions), the alert box, the
    Site fields, the key numbers, the people who worked here and the missions at this host. Edit swaps the form in; Save
    or Cancel come back to the record. A new host goes straight to the form. */
-let hostRecState = { fromRecord: false };   // true while the form was opened on an existing host: Cancel and Save return to its record
+let hostRecState = { fromRecord: false, tab: "overview", editing: false };   // fromRecord: the form was opened on an existing host: Cancel and Save return to its record
+/* the tab row of an existing host: Overview, People, Missions, Details (the form, for a role that may edit) */
+function hostTabsDraw() {
+  const name = state.hostlist.editingHost;
+  const show = !!name && hostRecState.fromRecord;
+  const tabs = [["overview", "Overview"], ["people", "People", hostRecState.peopleN], ...(missionsOn() && can("missions") ? [["missions", "Missions", hostRecState.missionsN]] : []), ["details", "Details"]];
+  rpTabs("host-modal", show ? tabs : null, hostRecState.tab, hostPickTab);
+}
+function hostPickTab(k) {
+  const name = state.hostlist.editingHost;
+  if (!name) return;
+  if (k === "details" && can("hostlist", "edit")) {
+    if (!hostRecState.editing) { openHostModal(name); return; }
+    hostRecState.tab = "details";
+    setHostView("form");
+    hostTabsDraw();
+    return;
+  }
+  hostRecState.tab = k;
+  const fromForm = !$("#form-host").classList.contains("hidden");
+  if (fromForm) setHostView("detail");
+  if (fromForm && $("#host-detail").dataset.host !== name) { safely(() => renderHostRecord(name)); return; }
+  for (const p of $$("#host-detail > .rp-pane")) p.classList.toggle("hidden", p.dataset.pane !== k);
+  $("#host-modal-acts").classList.toggle("hidden", hostRecState.editing || !$("#host-modal-acts").children.length);
+  hostTabsDraw();
+}
 function hostPanelHead(r) {
   if (!r) { rpFillHead("host-modal", { title: "New Host" }); return; }
   const boards = r.boards.map(b => boardChipHtml(b.name, `${b.name} — ${b.missions} mission${b.missions === 1 ? "" : "s"} for this host`)).join("");
@@ -10924,7 +11172,7 @@ async function openHostRecord(name) {
   if (!r) { toast(`${name} is not in the Host list.`, "warn"); return; }
   state.hostlist.editingHost = r.name;
   state.hostlist.returnToMission = false;
-  hostRecState = { fromRecord: true };
+  hostRecState = { fromRecord: true, tab: "overview", editing: false };
   $("#modal-host .modal-close").onclick = closeModal;
   hostPanelHead(r);
   setHostView("detail");
@@ -10947,6 +11195,9 @@ async function renderHostRecord(name) {
   const rec = D().hosts.find(h => h.name === r.name) || null;
   const x = hostExpOf(r);
   hostPanelHead(r);
+  body.dataset.host = r.name;
+  if (!["overview", "people", "missions", "details"].includes(hostRecState.tab) || (hostRecState.tab === "details" && canEdit && !hostRecState.editing)) hostRecState.tab = "overview";
+  hostRecState.peopleN = r.inspectors.length;
 
   // the actions: Edit, Open map and More (Archive / Make active, Merge into another host…, Clear record…)
   const acts = $("#host-modal-acts");
@@ -10962,14 +11213,15 @@ async function renderHostRecord(name) {
     if (rec) more.push("-", { id: "btn-hr-clear", label: "Clear record…", icon: "trash", danger: true, fn: () => deleteHostRecord() });
     acts.appendChild(rpMoreButton(more, "btn-hr-more"));
   }
-  acts.classList.toggle("hidden", !acts.children.length);
+  acts.classList.toggle("hidden", hostRecState.editing || !acts.children.length);
+  hostTabsDraw();
 
   // what needs a look, with its one fix
   const peopleBox = document.createElement("div");
   peopleBox.className = "ov-prof-block hr-people-box";
   const alertBox = rpAlertBox(hostAlerts(r).map(a => ({ ...a,
     fix: a.kind === "noloc" && canEdit ? { label: "+ Add location", fn: () => openHostModal(r.name, { focus: "location" }) }
-      : a.kind === "risk" ? { label: "See who", fn: () => peopleBox.scrollIntoView({ block: "start", behavior: "smooth" }) } : null })));
+      : a.kind === "risk" ? { label: "See who", fn: () => hostPickTab("people") } : null })));
 
   const locText = r.location || (safeHttpUrl(r.mapUrl) ? "Open in Google Maps" : "");
   const where = !locText ? emptyCell()
@@ -10983,7 +11235,21 @@ async function renderHostRecord(name) {
     ["Boards", boards],
     ["Note for the crew", r.note ? `<span data-no-i18n>${escapeHtml(r.note)}</span>` : emptyCell(), true],
   ]]]);
-  body.replaceChildren(...[alertBox, ...fields].filter(Boolean));
+  const panes = rpPanes(body, ["overview", "people", "missions", "details"], hostRecState.tab);
+  panes.details.append(...fields);
+  const addBtn = (id) => canEdit ? `<button type="button" class="lt-act" id="${id}">+ Add</button>` : emptyCell();
+  const facts = rpFactsEl([
+    { icon: "pin", label: "Location", html: locText ? where : addBtn("btn-hr-add-loc"), wide: true },
+    { icon: "calendar", label: "Last worked", html: r.lastWorked ? `${escapeHtml(fmtDate(r.lastWorked))} <small>${Math.max(0, Math.round((Date.parse(todayStr()) - Date.parse(r.lastWorked)) / 864e5))} <span>days ago</span></small>` : emptyCell() },
+    { icon: "clipboard", label: "Missions", html: `<span id="hr-mcount">${emptyCell()}</span>` },
+    { icon: "area", label: "Service area", html: r.area ? areaMarkHtml(r.area) : addBtn("btn-hr-add-area") },
+    { icon: "inbox", label: "Note for the crew", html: r.note ? `<span data-no-i18n>${escapeHtml(r.note)}</span>` : addBtn("btn-hr-add-note"), wide: !!r.note && r.note.length > 36 },
+  ]);
+  for (const [id, focus] of [["btn-hr-add-loc", "location"], ["btn-hr-add-area", "areaId"], ["btn-hr-add-note", "note"]]) {
+    const b = facts.querySelector("#" + id);
+    if (b) b.onclick = () => openHostModal(r.name, { focus });
+  }
+  panes.overview.append(...[alertBox, facts].filter(Boolean));
 
   // key numbers: the only cards (the same numbers as the Skills matrix row of this host)
   const tiles = document.createElement("div");
@@ -10994,7 +11260,7 @@ async function renderHostRecord(name) {
   tile({ label: "People", value: r.inspectors.length, sub: "ever worked here" });
   tile({ label: "Days", value: r.deployedDays, sub: "in all" });
   tile({ label: "Last worked", value: r.lastWorked ? escapeHtml(fmtDate(r.lastWorked)) : "—", sub: "" });
-  body.appendChild(tiles);
+  panes.people.appendChild(tiles);
 
   // Everyone who has worked here, most days first: their days, their last day, where they are on the day on
   // screen, and Assign for someone who is free while this host has a mission on their board that day.
@@ -11045,19 +11311,45 @@ async function renderHostRecord(name) {
     for (const b of peopleBox.querySelectorAll(".hr-assign")) b.onclick = () => assignFromHostRecord(b.dataset.emp, b.dataset.board, b.dataset.mission);
   };
   drawPeople();
-  body.appendChild(peopleBox);
+  panes.people.appendChild(peopleBox);
+
+  // the Overview: the bench (experienced people, and how many of them are free on the day), then who knows the site
+  const expFree = people.filter(p => p.exp && p.st.kind === "free").length;
+  panes.overview.appendChild(rpSummaryEl({
+    pct: r.inspectors.length ? x.experienced.length / r.inspectors.length * 100 : 0, big: x.experienced.length,
+    small: `<span>of</span> ${r.inspectors.length}`, tone: "ok",
+    title: `<span>${x.experienced.length} experienced</span>`,
+    sub: `<span>${need}+ days here, of ${r.inspectors.length} people who worked here</span>`,
+    extra: `<div class="rp-keys"><span class="rp-key"><i class="k-free"></i><span>Free on ${escapeHtml(dayLabel)}</span> <b>${expFree}</b></span>`
+      + (x.atRisk ? `<span class="rp-key rp-key-bad"><i class="k-risk"></i><span>At risk: ${x.active.length} still on the roster</span></span>` : "") + `</div>`,
+  }));
+  const top = people.slice(0, 5);
+  const knows = rpBlockEl("Who knows this site", people.length > top.length ? `<button type="button" class="lt-act" data-go="people">All ${people.length} people</button>` : `<span class="ov-muted">most days first</span>`, "hr-knows");
+  knows.insertAdjacentHTML("beforeend", top.length
+    ? rpBarsHtml(top.map(p => ({
+      nameHtml: seeProfile ? `<button type="button" class="lt-act hr-person-ov" data-emp="${escapeHtml(p.i.id)}" data-no-i18n>${escapeHtml(p.i.name)}</button>` : `<span data-no-i18n>${escapeHtml(p.i.name)}</span>`,
+      subHtml: p.st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
+      value: p.i.days, max: top[0].i.days, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
+      + `<p class="rp-note">Green: experienced, ${need} or more days here. The dashed line is ${need} days.</p>`
+    : `<p class="ov-muted">Nobody has worked at this host yet.</p>`);
+  for (const b of knows.querySelectorAll(".hr-person-ov")) b.onclick = () => openProfile(b.dataset.emp);
+  const go = knows.querySelector("[data-go]");
+  if (go) go.onclick = () => hostPickTab("people");
+  panes.overview.appendChild(knows);
 
   // the missions at this host: the open ones from the register, then a "Closed (N)" line that expands
   if (!(missionsOn() && can("missions"))) return;
   const box = document.createElement("div");
   box.className = "ov-prof-block hr-missions";
   box.innerHTML = `<div class="ov-eng-foot-h">Missions at this host</div><p class="ov-muted">Loading…</p>`;
-  body.appendChild(box);
+  panes.missions.appendChild(box);
   await ensureMissionActivityLoaded();
   if (!stillHere()) return;
   const key = missionText(r.name).toLowerCase();
   const mine = (D().register || []).filter(m => missionText(m.host).toLowerCase() === key);
   const open = mine.filter(m => m.status !== "closed").sort((a, b) => a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
+  hostRecState.missionsN = mine.length;
+  rpTabCount("host-modal", "missions", mine.length);
   const closed = mine.filter(m => m.status === "closed").sort((a, b) => String(b.closedOn || "").localeCompare(String(a.closedOn || "")) || a.number.localeCompare(b.number));
   const line = (m) => {
     const b = document.createElement("button");
@@ -11070,6 +11362,8 @@ async function renderHostRecord(name) {
     return b;
   };
   box.querySelector("p").remove();
+  const mc = body.querySelector("#hr-mcount");
+  if (mc) mc.innerHTML = `${open.length} <span>open</span> <small>${closed.length} <span>closed</span></small>`;
   const list = document.createElement("div");
   list.className = "hr-m-list";
   if (open.length) list.append(...open.map(line));
@@ -11127,7 +11421,7 @@ function openHostModal(name, opts = {}) {
   const row = name ? hostRowByName(name) : null;
   state.hostlist.editingHost = name || null;
   state.hostlist.returnToMission = !!opts.returnToMission;
-  hostRecState = { fromRecord: !!name };
+  hostRecState = { ...hostRecState, fromRecord: !!name, tab: "details", editing: !!name };
   const form = $("#form-host");
   form.reset();
   // the same header as the record's, without the action row
@@ -11146,6 +11440,8 @@ function openHostModal(name, opts = {}) {
   renderHostMergeSection(name);
   $("#host-merge").open = !!opts.merge;
   $("#modal-host .modal-close").onclick = hostLeaveForm;
+  hostTabsDraw();
+  if (name) rpTrackChanges(form); else rpTrackChanges(form, false);
   openModal("#modal-host");
   if (opts.merge) { const m = $("#host-merge"); m.scrollIntoView({ block: "center" }); $("#host-merge-target").focus({ preventScroll: true }); }
   else if (opts.focus && form[opts.focus]) { try { form[opts.focus].focus({ preventScroll: true }); } catch (e) { /* a picker: no cursor */ } }
@@ -12220,6 +12516,12 @@ function updateMissionHostNote() {
     if (area) {
       note.className = "import-note host-note-ok";
       setIconLabel(note, "check", `${rec.name} — ${area.name}` + (rec.archived ? " · archived host" : ""));
+      // what the planner will want to know about the site: how many people know it
+      const row = state.hostlist.dir ? hostRowByName(rec.name) : null;
+      if (row) {
+        const x = hostExpOf(row);
+        note.insertAdjacentHTML("beforeend", ` <small class="host-note-more"><span>${x.experienced.length} experienced</span> · <span>${row.inspectors.length} people</span>${row.lastWorked ? ` · <span>last worked ${escapeHtml(fmtDate(row.lastWorked))}</span>` : ""}</small>`);
+      }
     } else {
       note.className = "import-note host-note-gap";
       setIconLabel(note, "info", "No service area set for this host yet. Add it in the Host list."
@@ -12417,8 +12719,9 @@ function openMissionModal(missionId, opts = {}) {
   // an existing mission on the confirmed board opens read-first (the Manpower profile's idea); the card's
   // "Edit mission" and everything new, duplicated or on a forecast day go straight to the form
   const detailView = !!missionId && !opts.edit && !isForecastView();
-  mdState = { fromDetail: detailView };
+  mdState = { fromDetail: detailView, tab: "overview", editing: false, crewN: null };
   setMissionView(detailView ? "detail" : "form");
+  missionTabsDraw();
   setMissionFormTitle();
   openModal("#modal-mission");
   if (detailView) renderMissionDetail();
@@ -12428,7 +12731,63 @@ function openMissionModal(missionId, opts = {}) {
    A double click on a mission (a board card, a Missions row) opens this panel: the mission's facts, what
    needs a look, how it has been staffed and who is on it that day. Hide and Close mission sit in the
    Details header; Edit details swaps the form in, and Save or Cancel come back here. */
-let mdState = { fromDetail: false };
+let mdState = { fromDetail: false, tab: "overview", editing: false, crewN: null };
+/* the tab row of an existing mission opened read-first; a new mission, or one opened straight in the form, has none */
+function missionTabsDraw() {
+  const show = !!state.editingMissionId && mdState.fromDetail;
+  rpTabs("mission-modal", show ? [["overview", "Overview"], ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
+}
+/* a tab: Details opens the form (what was typed is kept until Save or Cancel); the others show their pane */
+function missionPickTab(k) {
+  const canPlan = isForecastView() ? can("forecast", "edit") : can("board", "edit");
+  if (k === "details" && canPlan) {
+    if (!mdState.editing) { guardEdit(() => editMissionDetails()); return; }
+    mdState.tab = "details";
+    setMissionView("form");
+    missionTabsDraw();
+    return;
+  }
+  mdState.tab = k;
+  if (!$("#form-mission").classList.contains("hidden")) setMissionView("detail");
+  for (const p of $$("#mission-detail > .rp-pane")) p.classList.toggle("hidden", p.dataset.pane !== k);
+  $("#mission-modal-acts").classList.toggle("hidden", mdState.editing || !$("#mission-modal-acts").children.length);
+  missionTabsDraw();
+}
+/* The Overview's crew, grouped by days on this mission (all time): regulars (20 or more), people getting to know it
+   (the experienced line, Settings -> Host experience, up to 19) and people new to it. A name opens their profile. */
+const MISSION_REGULAR_DAYS = 20;
+const MISSION_EXP_SHOWN = 6;
+function missionCrewByExperience(box, crew, people, seeAll) {
+  const need = hostExperiencedDays();
+  const daysOf = new Map(people.map(x => [x.employeeId, x.days]));
+  const rows = sortEmployeesDisplay(crew).map(e => ({ e, days: daysOf.get(e.id) || 0 })).sort((a, b) => b.days - a.days);
+  const groups = [
+    ["reg", "Regulars", `${MISSION_REGULAR_DAYS}+ days`, rows.filter(r => r.days >= MISSION_REGULAR_DAYS)],
+    ["mid", "Getting to know it", `${need}–${MISSION_REGULAR_DAYS - 1} days`, rows.filter(r => r.days >= need && r.days < MISSION_REGULAR_DAYS)],
+    ["new", "New here", need > 1 ? `0–${need - 1} days` : "0 days", rows.filter(r => r.days < need)],
+  ].filter(g => g[3].length);
+  const open = new Set();
+  const draw = () => {
+    box.querySelectorAll(".md-exp-g, p").forEach(x => x.remove());
+    const h = box.querySelector(".rp-block-h");
+    if (!h.querySelector(".rp-block-r") && people.length) {
+      h.insertAdjacentHTML("beforeend", `<span class="rp-block-r"><button type="button" class="lt-act md-exp-all">All ${people.length} who worked on it</button></span>`);
+      h.querySelector(".md-exp-all").onclick = seeAll;
+    }
+    for (const [k, label, range, list] of groups) {
+      const shown = open.has(k) ? list : list.slice(0, MISSION_EXP_SHOWN);
+      const g = document.createElement("div");
+      g.className = `md-exp-g md-exp-${k}`;
+      g.innerHTML = `<div class="md-exp-h"><i></i><b>${escapeHtml(label)}</b> <span class="ov-muted">${list.length} · ${escapeHtml(range)}</span></div><div class="md-exp-names">`
+        + shown.map(r => `<button type="button" class="md-exp-p" data-emp="${escapeHtml(r.e.id)}" data-no-i18n title="${escapeHtml(`${r.e.name}: ${r.days} ${r.days === 1 ? "day" : "days"} on this mission`)}">${escapeHtml(r.e.name)}<small>${r.days}d</small></button>`).join("")
+        + (list.length > shown.length ? `<button type="button" class="md-exp-p md-exp-more" data-g="${k}">+${list.length - shown.length}</button>` : "") + `</div>`;
+      box.appendChild(g);
+    }
+    for (const b of box.querySelectorAll(".md-exp-p[data-emp]")) b.onclick = () => openProfile(b.dataset.emp);
+    for (const b of box.querySelectorAll(".md-exp-more")) b.onclick = () => { open.add(b.dataset.g); draw(); };
+  };
+  draw();
+}
 /* The header of the mission panel, in read and in edit alike: the number, the status pill, "Customer at Host" with the
    board and the host's service area under it. A new mission has no number yet, so it is "New Mission" alone. */
 function missionPanelHead(m) {
@@ -12497,6 +12856,51 @@ function fillMissionForm(src, missionId, opts = {}) {
   form.number.placeholder = `e.g. ${MissionNumber.EXAMPLE}`;
   renderMissionPrefixOptions(D().activeBoardId);
   updateMissionNumberMode();
+  renderPpeChips();
+  rpTrackChanges(form, !!missionId);
+}
+/* PPE as tap-to-add chips under the box: the items missions on this board name most, then the usual ones. The box
+   stays the truth (a comma list); a chip adds its item or takes it out. */
+const PPE_COMMON = ["Safety shoes", "Helmet", "Safety glasses", "Gloves", "Ear plugs", "Reflective vest"];
+function ppeItems(text) { return String(text || "").split(/[,،;\n]+/).map(x => x.trim()).filter(Boolean); }
+function renderPpeChips() {
+  const box = $("#mission-ppe-chips"), input = $("#form-mission").ppe;
+  if (!box) return;
+  const count = new Map();
+  for (const m of getPlan().missions || []) for (const it of ppeItems(m.ppe)) { const k = it.toLowerCase(); const c = count.get(k) || { label: it, n: 0 }; c.n++; count.set(k, c); }
+  for (const it of PPE_COMMON) if (!count.has(it.toLowerCase())) count.set(it.toLowerCase(), { label: it, n: 0 });
+  const opts = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 8).map(c => c.label);
+  const draw = () => {
+    const have = new Set(ppeItems(input.value).map(x => x.toLowerCase()));
+    box.replaceChildren(...opts.map(label => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ppe-chip" + (have.has(label.toLowerCase()) ? " on" : "");
+      b.setAttribute("aria-pressed", String(have.has(label.toLowerCase())));
+      b.textContent = label;
+      b.onclick = () => {
+        const items = ppeItems(input.value);
+        const i = items.findIndex(x => x.toLowerCase() === label.toLowerCase());
+        if (i >= 0) items.splice(i, 1); else items.push(label);
+        input.value = items.join(", ");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      return b;
+    }));
+  };
+  input.oninput = draw;
+  draw();
+}
+/* a wrong mission number that holds a right one (01_LCBTH.26.0014_CO holds LCBTH.26.0014): that one, else null */
+function missionNumberSuggestion(typed) {
+  const t = MissionNumber.tidy(typed);
+  if (!t || MissionNumber.check(t).ok) return null;
+  for (const m of t.matchAll(/([A-Z0-9]+)\.([0-9]{2})\.([0-9]{4})/g)) {
+    for (let i = 0; i < m[1].length; i++) {
+      const c = MissionNumber.check(`${m[1].slice(i)}.${m[2]}.${m[3]}`);
+      if (c.ok) return c.number;
+    }
+  }
+  return null;
 }
 /* "etraq" or "temp": how a new mission gets its number */
 function missionNumberMode() {
@@ -12536,6 +12940,16 @@ function updateMissionNumberNote() {
   note.textContent = text;
   note.classList.toggle("hidden", !text);
   note.classList.toggle("fix-bad", bad);
+  // the right number inside a wrong one, offered as one tap
+  const fix = $("#mission-number-fix");
+  if (fix) {
+    const sug = missionsOn() && missionNumberMode() !== "temp" ? missionNumberSuggestion(form.number.value) : null;
+    fix.classList.toggle("hidden", !sug);
+    if (sug) {
+      $("#mission-number-sug").textContent = sug;
+      $("#btn-mission-number-sug").onclick = () => { form.number.value = sug; form.number.dispatchEvent(new Event("input", { bubbles: true })); updateMissionNumberNote(); form.number.focus(); };
+    }
+  }
 }
 function editMissionDetails(focus = "number") {
   // "Edit today's board?" and the like are confirms that close the panel (and, from the Missions tab, leave the
@@ -12545,8 +12959,10 @@ function editMissionDetails(focus = "number") {
   const m = getPlan().missions.find(x => x.id === state.editingMissionId);
   if (!m) return;
   fillMissionForm(m, m.id);
+  mdState.editing = true; mdState.tab = "details";
   setMissionView("form");
   setMissionFormTitle();
+  missionTabsDraw();
   $("#form-mission")[focus].focus();
 }
 const MISSION_PEOPLE_CAP = 12;   // names shown before "+N more", as on the Host tab
@@ -12614,7 +13030,7 @@ async function renderMissionDetail() {
       : a.fixNumber && reg.status === "open" && can("missions", "edit") ? { label: "Fix number…", fn: () => openFixNumberModal(reg.number) }
       : a.kinds.includes("noEngineer") && canPlan ? { label: "+ Add responsible", fn: () => guardEdit(() => editMissionDetails("engineer")) } : null })));
 
-  const hostLink = m.host && can("hostlist") ? `<button type="button" class="ml-host-link" id="btn-md-host">${escapeHtml(m.host)}</button>` : m.host ? escapeHtml(m.host) : emptyCell();
+  const hostLink = m.host && can("hostlist") ? `<button type="button" class="ml-host-link" id="btn-md-host-d">${escapeHtml(m.host)}</button>` : m.host ? escapeHtml(m.host) : emptyCell();
   const fields = rpGroupEls([
     ["Job", [
       ["Customer", m.customer ? escapeHtml(m.customer) : emptyCell()],
@@ -12628,9 +13044,31 @@ async function renderMissionDetail() {
       ...(!forecast && feat().highlight ? [["Highlight", m.highlight ? `<span${m.highlight === "other" && m.highlightNote ? " data-no-i18n" : ""}>${escapeHtml(highlightLabel(m))}</span>` : emptyCell()]] : []),
     ]],
   ]);
-  const hostBtn = fields[0].querySelector("#btn-md-host");
-  if (hostBtn) hostBtn.onclick = () => { closeModal(); openHostFromMission({ host: m.host }); };
-  body.replaceChildren(...[alertBox, ...fields].filter(Boolean));
+  // Overview, Crew, History, Details (missionTabsDraw); Details is the form for a role that may plan
+  if (!["overview", "crew", "history", "details"].includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
+  mdState.crewN = crew.length;
+  missionTabsDraw();
+  const panes = rpPanes(body, ["overview", "crew", "history", "details"], mdState.tab);
+  panes.details.append(...fields);
+  const hostRow = m.host && state.hostlist.dir ? hostRowByName(m.host) : null;
+  const hostExp = hostRow ? hostExpOf(hostRow).experienced.length : null;
+  const factHost = m.host && can("hostlist") ? `<button type="button" class="ml-host-link" id="btn-md-host">${escapeHtml(m.host)}</button>` : m.host ? `<span data-no-i18n>${escapeHtml(m.host)}</span>` : emptyCell();
+  const addPpe = canPlan ? `<button type="button" class="lt-act" id="btn-md-add-ppe">+ Add</button>` : emptyCell();
+  const facts = rpFactsEl([
+    { icon: "site", label: "Customer", html: m.customer ? `<span data-no-i18n>${escapeHtml(m.customer)}</span>` : emptyCell() },
+    { icon: "pin", label: "Host", html: factHost + (hostExp != null ? ` <small>${hostExp} <span>experienced</span></small>` : "") },
+    { icon: "person", label: "Trigo responsible", html: eng ? `<span data-no-i18n>${escapeHtml(eng.name)}</span>` : (canPlan ? `<button type="button" class="lt-act" id="btn-md-add-eng">+ Add</button>` : emptyCell()) },
+    { icon: night ? "moon" : "sun", label: "Shift", html: `<span>${night ? "Night" : "Day"}</span> <small>${escapeHtml(m.startTime)}–${escapeHtml(m.endTime)}</small>` },
+    { icon: "calendar", label: "On board", html: `<span id="md-onboard">${reg && reg.openedOn ? `<small>since ${escapeHtml(fmtDate(reg.openedOn))}</small>` : emptyCell()}</span>` },
+    { icon: "hardhat", label: "PPE", html: m.ppe ? `<span data-no-i18n>${escapeHtml(m.ppe)}</span>` : addPpe, wide: (m.ppe || "").length > 36 },
+    !forecast && feat().highlight && m.highlight ? { icon: "star", label: "Highlight", html: `<span${m.highlight === "other" && m.highlightNote ? " data-no-i18n" : ""}>${escapeHtml(highlightLabel(m))}</span>`, wide: true } : null,
+  ]);
+  panes.overview.append(...[alertBox, facts].filter(Boolean));
+  for (const hb of [fields[0].querySelector("#btn-md-host-d"), facts.querySelector("#btn-md-host")]) if (hb) hb.onclick = () => { closeModal(); openHostFromMission({ host: m.host }); };
+  const ppeBtn = facts.querySelector("#btn-md-add-ppe");
+  if (ppeBtn) ppeBtn.onclick = () => guardEdit(() => editMissionDetails("ppe"));
+  const engBtn = facts.querySelector("#btn-md-add-eng");
+  if (engBtn) engBtn.onclick = () => guardEdit(() => editMissionDetails("engineer"));
 
   // the short list at the very end: when it was on the board and who last touched it
   const earlier = reg ? cloud.numberChain(m.number).slice(0, -1) : [];
@@ -12644,7 +13082,7 @@ async function renderMissionDetail() {
     const box = document.createElement("div");
     box.className = "ov-prof-block";
     box.innerHTML = `<div class="ov-eng-foot-h">On the board</div><div class="rp-rows">${rows.map(([l, v]) => `<div><span>${escapeHtml(l)}</span><b>${v}</b></div>`).join("")}</div>`;
-    body.appendChild(box);
+    panes.history.appendChild(box);
   };
 
   // who has worked on it, all time, with the days (the Host tab's "Inspectors deployed", for one mission), as person chips
@@ -12653,8 +13091,11 @@ async function renderMissionDetail() {
     const box = document.createElement("div");
     box.className = "ov-prof-block";
     box.innerHTML = `<div class="ov-eng-foot-h">People who have worked on it <span class="ov-muted">days on this mission, all time</span></div><p class="ov-muted">Loading…</p>`;
-    body.appendChild(box);
+    panes.crew.appendChild(box);
     const onNow = new Set(crew.map(e => e.id));
+    // the Overview's crew, grouped by how well each person knows this mission (days on it, all time)
+    const expBox = crew.length ? rpBlockEl("Crew by experience on this mission", "", "md-exp") : null;
+    if (expBox) { expBox.insertAdjacentHTML("beforeend", `<p class="ov-muted">Loading…</p>`); panes.overview.appendChild(expBox); }
     cloud.getMissionPeople(boardId, cloud.numberChain(m.number)).then(list => {
       if (state.editingMissionId !== id || $("#mission-detail").classList.contains("hidden")) return;
       const people = list.map(x => ({ ...x, emp: D().employees.find(e => e.id === x.employeeId) })).filter(x => x.emp);
@@ -12674,8 +13115,9 @@ async function renderMissionDetail() {
         if (mb) mb.onclick = () => draw(mb.dataset.more === "1");
       };
       draw(false);
+      if (expBox) missionCrewByExperience(expBox, crew, people, () => missionPickTab("crew"));
       addList();
-    }).catch(() => { const p = box.querySelector("p"); if (p) p.textContent = "The people list could not be read."; addList(); });
+    }).catch(() => { const p = box.querySelector("p"); if (p) p.textContent = "The people list could not be read."; if (expBox) expBox.remove(); addList(); });
   };
 
   // the crew facts need the mission register and the last six weeks of days (not on a forecast day)
@@ -12694,7 +13136,18 @@ async function renderMissionDetail() {
   tile({ label: "Avg crew / week", value: summary && summary.avgCrew != null ? summary.avgCrew.toFixed(1) : "—", sub: "per working day, last 4 weeks" });
   tile({ label: "Days on board", value: onBoardDays, sub: `of ${working.length} working days in 6 weeks` });
   tile({ label: "No crew in a row", value: summary ? summary.noCrewDays + (summary.noCrewCapped ? "+" : "") : 0, sub: "working days, up to the latest" });
-  body.appendChild(tiles);
+  panes.history.prepend(tiles);
+  const ob = body.querySelector("#md-onboard");
+  if (ob) ob.innerHTML = `${onBoardDays} <span>of</span> ${working.length} <span>days</span>${reg.openedOn ? ` <small>since ${escapeHtml(fmtDate(reg.openedOn))}</small>` : ""}`;
+  // the headline: the crew on the day against the average of the last four weeks
+  const avg = summary && summary.avgCrew != null ? summary.avgCrew : null;
+  const diff = avg != null ? Math.round((crew.length - avg) * 10) / 10 : null;
+  panes.overview.insertBefore(rpSummaryEl({
+    pct: avg ? Math.min(100, crew.length / avg * 100) : (crew.length ? 100 : 0), big: crew.length, small: avg != null ? `<span>avg</span> ${avg.toFixed(1)}` : "", tone: "navy",
+    title: `<span>Crew on ${escapeHtml(dayText)}</span>`,
+    sub: diff == null ? "" : diff === 0 ? `<span>Same as the average of the last 4 weeks</span>`
+      : `<span>${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than the average of the last 4 weeks</span>`,
+  }), facts.nextSibling);
 
   const crewBox = document.createElement("div");
   crewBox.className = "ov-prof-block";
@@ -12711,7 +13164,7 @@ async function renderMissionDetail() {
     }
     crewBox.appendChild(row);
   }
-  body.appendChild(crewBox);
+  panes.crew.prepend(crewBox);
 
   // crew per working day: a bar each, amber when nobody was on it, hatched when it was hidden, a gap when it was not on the board
   const dates = working.slice();
@@ -12727,9 +13180,10 @@ async function renderMissionDetail() {
   const chart = document.createElement("div");
   chart.className = "ov-prof-block";
   chart.innerHTML = `<div class="ov-eng-foot-h">Crew per working day <span class="ov-muted">last 6 weeks</span></div>
-    <div class="md-bars" role="img" aria-label="${escapeHtml(window.I18N ? I18N.t("Crew per working day, last 6 weeks") : "Crew per working day, last 6 weeks")}">${bars}</div>
+    <div class="md-bars" role="img" aria-label="${escapeHtml(window.I18N ? I18N.t("Crew per working day, last 6 weeks") : "Crew per working day, last 6 weeks")}">${bars}${avg != null && avg > 0 ? `<b class="md-avg" style="bottom:${Math.min(100, avg / maxCrew * 100).toFixed(1)}%"><span>avg ${avg.toFixed(1)}</span></b>` : ""}</div>
     <div class="md-axis"><span>${escapeHtml(dates.length ? fmtDayMon(dates[0]) : "")}</span><span>most ${maxCrew}</span><span>${escapeHtml(dates.length ? fmtDayMon(dates[dates.length - 1]) : "")}</span></div>`;
-  body.appendChild(chart);
+  const expNow = panes.overview.querySelector(".md-exp");
+  panes.overview.insertBefore(chart, expNow || null);
   addPeople();
 }
 
@@ -12855,6 +13309,7 @@ function saveMission(ev) {
       state.editingMissionId = editingId;
       openModal("#modal-mission");
       await cloud.ensurePlanLoaded(boardId, state.date);
+      mdState.editing = false; mdState.tab = "overview";
       setMissionView("detail");
       await renderMissionDetail();
       return;
@@ -20857,7 +21312,7 @@ function wireApp() {
   $("#btn-add-mission-list").onclick = openNewMissionFromList;
   $("#btn-mission-cancel").onclick = () => {
     // Edit details, then Cancel: back to the detail; a new mission just closes
-    if (mdState.fromDetail && state.editingMissionId) { setMissionView("detail"); renderMissionDetail(); }
+    if (mdState.fromDetail && state.editingMissionId) { mdState.editing = false; mdState.tab = "overview"; setMissionView("detail"); renderMissionDetail(); }
     else closeModal();
   };
   $("#mission-board").onchange = () => safely(async () => {

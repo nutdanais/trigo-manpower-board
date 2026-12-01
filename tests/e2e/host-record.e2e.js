@@ -62,7 +62,9 @@ async function step(name, fn) {
     await p.waitForTimeout(400);
   };
   const waitRecord = async (p, name) => {
-    await p.waitForSelector("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-group");
+    // the record opens on its Overview tab, the facts on top; the field list is in the Details pane
+    await p.waitForSelector("#modal-host:not(.hidden) #host-detail:not(.hidden) .rp-pane[data-pane=overview]:not(.hidden) .rp-facts");
+    await p.waitForSelector("#host-detail .rp-pane[data-pane=details] .rp-group", { state: "attached" });
     if (name) assert.equal((await p.locator("#host-modal-title").innerText()).trim(), name);
   };
   /* the numbers the Skills matrix shows for one host, from the same code that draws it */
@@ -112,7 +114,7 @@ async function step(name, fn) {
       for (const n of names) {
         await p.evaluate((x) => openHostRecord(x), n);
         await waitRecord(p, n);
-        await p.waitForSelector("#host-detail .hr-missions .ov-muted, #host-detail .hr-missions .hr-m-list", { timeout: 5000 }).catch(() => {});
+        await p.waitForSelector("#host-detail .hr-missions .ov-muted, #host-detail .hr-missions .hr-m-list", { state: "attached", timeout: 5000 }).catch(() => {});
         const mx = await matrixRow(p, n);
         const tiles = await p.locator("#host-detail .ov-htile").evaluateAll((ts) => ts.map((t) => ({ label: t.querySelector(".ov-htile-label").textContent.trim(), value: t.querySelector(".ov-htile-value").textContent.trim() })));
         assert.deepEqual(tiles.map((t) => t.label), ["Experienced", "People", "Days", "Last worked"], n);
@@ -226,6 +228,8 @@ async function step(name, fn) {
       assert.ok(host, "the demo has an open mission with a host");
       await p.evaluate((h) => openHostRecord(h), host);
       await waitRecord(p, host);
+      assert.deepEqual(await p.locator("#host-modal-tabs .rp-tab").evaluateAll((b) => b.map((x) => x.dataset.tab)), ["overview", "people", "missions", "details"]);
+      await p.locator("#host-modal-tab-missions").click();
       await p.waitForSelector("#host-detail .hr-missions .hr-mission");
       const n = await p.evaluate((h) => (D().register || []).filter((m) => m.host === h && m.status !== "closed").length, host);
       assert.equal(await p.locator("#host-detail .hr-missions .hr-m-list:not(.hidden) .hr-mission").count(), n, "one line per open mission");
@@ -256,6 +260,7 @@ async function step(name, fn) {
       const host = await p.evaluate(() => { const r = (D().register || []).find((m) => m.status !== "closed" && m.host); r.status = "closed"; r.closedOn = todayStr(); return r.host; });
       await p.evaluate((h) => openHostRecord(h), host);
       await waitRecord(p, host);
+      await p.locator("#host-modal-tab-missions").click();
       const toggle = p.locator("#host-detail .hr-m-closed");
       await toggle.waitFor();
       assert.match(await toggle.innerText(), /^Closed \(\d+\)$/);
@@ -351,13 +356,18 @@ async function step(name, fn) {
       await goHosts(q);
       await q.evaluate(() => openHostRecord("Siam Auto Parts"));
       await waitRecord(q, "Siam Auto Parts");
-      await q.waitForSelector("#host-detail .hr-missions .hr-mission");
-      const m = await q.evaluate(() => {
+      await q.waitForSelector("#host-detail .hr-missions .hr-mission", { state: "attached" });
+      const measure = () => q.evaluate(() => {
         const el = document.querySelector("#modal-host"), body = document.querySelector("#host-detail");
         return { w: el.getBoundingClientRect().width, vw: innerWidth, bodyScroll: body.scrollWidth - body.clientWidth, doc: document.documentElement.scrollWidth - innerWidth };
       });
-      assert.equal(Math.round(m.w), m.vw, "full screen");
-      assert.ok(m.bodyScroll <= 1 && m.doc <= 1, JSON.stringify(m));
+      // every tab: the Overview, the People and the Missions
+      for (const tab of ["overview", "people", "missions"]) {
+        await q.locator(`#host-modal-tab-${tab}`).click();
+        const m = await measure();
+        assert.equal(Math.round(m.w), m.vw, "full screen");
+        assert.ok(m.bodyScroll <= 1 && m.doc <= 1, tab + " " + JSON.stringify(m));
+      }
       await q.locator("#btn-hr-edit").click();
       await q.waitForSelector("#form-host:not(.hidden)");
       const foot = await q.locator("#form-host .rp-foot").boundingBox();
