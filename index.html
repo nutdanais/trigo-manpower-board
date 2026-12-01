@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-01d">
+<link rel="stylesheet" href="styles.css?v=2026-12-01e">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-01d"></script>
+<script src="version.js?v=2026-12-01e"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -1860,6 +1860,19 @@
     </form>
   </div>
 
+  <!-- What's new: the month's updates page, shown once per sign-in until the person ticks "Don't show this again"
+       (which unlocks at the end of the page). maybeShowWhatsNew in app.js; the page is design/<month>-updates/. -->
+  <div class="modal hidden" id="modal-whatsnew" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
+    <h3><span id="whatsnew-title">What's new</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <iframe id="whatsnew-frame" title="What's new" loading="eager"></iframe>
+    <div class="modal-actions whatsnew-foot">
+      <label class="whatsnew-hide" id="whatsnew-hide-row"><input type="checkbox" id="whatsnew-hide" disabled> <span>Don't show this again</span></label>
+      <span class="whatsnew-hint" id="whatsnew-hint">Scroll to the end to choose not to see this again.</span>
+      <span class="toolbar-spacer"></span>
+      <button type="button" class="btn btn-primary" id="btn-whatsnew-close">Close</button>
+    </div>
+  </div>
+
   <div class="modal hidden" id="modal-confirm">
     <h3><span id="confirm-title">Confirm</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="confirm-message"></p>
@@ -1882,22 +1895,22 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-01d"></script>
-<script src="i18n-th.js?v=2026-12-01d"></script>
-<script src="planning.js?v=2026-12-01d"></script>
-<script src="employee-id.js?v=2026-12-01d"></script>
-<script src="mission-number.js?v=2026-12-01d"></script>
-<script src="mission-activity.js?v=2026-12-01d"></script>
+<script src="i18n.js?v=2026-12-01e"></script>
+<script src="i18n-th.js?v=2026-12-01e"></script>
+<script src="planning.js?v=2026-12-01e"></script>
+<script src="employee-id.js?v=2026-12-01e"></script>
+<script src="mission-number.js?v=2026-12-01e"></script>
+<script src="mission-activity.js?v=2026-12-01e"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-01d"></script>
-<script src="cloud.js?v=2026-12-01d"></script>
-<script src="charts.js?v=2026-12-01d"></script>
-<script src="xlsx-export.js?v=2026-12-01d"></script>
-<script src="orgchart-pptx.js?v=2026-12-01d"></script>
-<script src="bulk-edit.js?v=2026-12-01d"></script>
-<script src="app.js?v=2026-12-01d"></script>
-<script src="report.js?v=2026-12-01d"></script>
-<script src="present.js?v=2026-12-01d"></script>
+<script src="demo/demo-gate.js?v=2026-12-01e"></script>
+<script src="cloud.js?v=2026-12-01e"></script>
+<script src="charts.js?v=2026-12-01e"></script>
+<script src="xlsx-export.js?v=2026-12-01e"></script>
+<script src="orgchart-pptx.js?v=2026-12-01e"></script>
+<script src="bulk-edit.js?v=2026-12-01e"></script>
+<script src="app.js?v=2026-12-01e"></script>
+<script src="report.js?v=2026-12-01e"></script>
+<script src="present.js?v=2026-12-01e"></script>
 </body>
 </html>

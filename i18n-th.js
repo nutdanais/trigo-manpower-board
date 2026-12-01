@@ -3774,3 +3774,10 @@ I18N.add({
   "Hosts": "โฮสต์",
   "New hosts": "โฮสต์ใหม่",
 });
+
+/* What's new popup */
+I18N.add({
+  "What's new": "มีอะไรใหม่",
+  "Don't show this again": "ไม่ต้องแสดงอีก",
+  "Scroll to the end to choose not to see this again.": "เลื่อนลงจนสุดเพื่อเลือกไม่ต้องแสดงอีก",
+});

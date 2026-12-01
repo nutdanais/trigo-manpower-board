@@ -42,6 +42,14 @@ Using a free account (rather than the anonymous "Drop" page) means you get a
 2. In Netlify: open your site → **Deploys** tab → drag the `deploy` folder onto the
    page again. The same URL updates in place. Everyone gets the new version on refresh.
 
+### What's new after sign-in
+
+After someone signs in, the app shows the month's updates page in a popup, in the language they use in the app. Each
+person sees it once per browser session until they scroll to the end and tick **Don't show this again**. The page is
+`design/december-2026-updates/`, and `build-deploy.ps1` copies it into the `deploy` folder. For next month, make the
+new page, point `WHATS_NEW` near the top of the What's new section in `app.js` at it (a new `id` shows it again to
+everyone), and change the folder in `build-deploy.ps1`.
+
 ## Fastest, no account (just to preview it live)
 
 Go to https://app.netlify.com/drop and drag the `deploy` folder on. You get an instant
