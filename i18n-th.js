@@ -3664,7 +3664,9 @@ I18N.add({
   "Hosts worked": "โฮสต์ที่เคยปฏิบัติงาน",
   "All {a} hosts": "โฮสต์ทั้งหมด {a}",
   "last {a}": "ล่าสุด {a}",
-  "Green: experienced, {a} or more days at the host.": "สีเขียว: ชำนาญ ปฏิบัติงานที่โฮสต์ {a} วันขึ้นไป",
+  "last worked": "ปฏิบัติงานล่าสุด",
+  "Green bars are experienced people": "แถบสีเขียวคือผู้ชำนาญ",
+  "The dashed line is {a} days": "เส้นประคือ {a} วัน",
   "worked": "ทำงาน",
   "worked, night": "ทำงาน กะกลางคืน",
   "worked at {a}": "ทำงานที่ {a}",
@@ -3716,5 +3718,4 @@ I18N.add({
   "Who knows this site": "ผู้ที่รู้จักไซต์นี้",
   "All {a} people": "ทั้งหมด {a} คน",
   "most days first": "เรียงตามจำนวนวันมากสุด",
-  "Green: experienced, {a} or more days here. The dashed line is {b} days.": "สีเขียว: ชำนาญ ปฏิบัติงานที่นี่ {a} วันขึ้นไป เส้นประคือ {b} วัน",
 });

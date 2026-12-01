@@ -7150,8 +7150,8 @@ function renderProfile() {
     const top = hosts.slice(0, 3);
     const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="history">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
     strong.insertAdjacentHTML("beforeend", top.length
-      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `last ${escapeHtml(fmtDate(h.last))}`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
-        + `<p class="rp-note">Green: experienced, ${needDays} or more days at the host.</p>`
+      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
+        + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${needDays}+ days</span></p>`
       : `<p class="ov-muted">No mission history yet.</p>`);
     const go = strong.querySelector("[data-go]");
     if (go) go.onclick = () => { pr.tab = "history"; renderProfile(); };
@@ -7293,7 +7293,7 @@ function profileCalendar(e, hist, from, to, hostRows) {
     if (rec && rec.workEmp[id] || workedOff) {
       kind = rec && rec.nightEmp[id] ? "w night" : "w";
       label = hostOn.get(d) || "";
-      tip = `${when}: worked${label ? " at " + label : ""}${rec && rec.nightEmp[id] ? ", night" : ""}`;
+      tip = `${when}: worked${rec && rec.nightEmp[id] ? ", night" : ""}${label ? " · " + label : ""}`;
     } else if (rec && rec.leaveEmp[id]) {
       const z = rec.leaveEmp[id];
       kind = "l"; label = ZONE_LABELS[z] || "Leave";
@@ -11372,7 +11372,7 @@ async function renderHostRecord(name) {
       nameHtml: seeProfile ? `<button type="button" class="lt-act hr-person-ov" data-emp="${escapeHtml(p.i.id)}" data-no-i18n>${escapeHtml(p.i.name)}</button>` : `<span data-no-i18n>${escapeHtml(p.i.name)}</span>`,
       subHtml: p.st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
       value: p.i.days, max: top[0].i.days, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
-      + `<p class="rp-note">Green: experienced, ${need} or more days here. The dashed line is ${need} days.</p>`
+      + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${need}+ days</span> · <span>The dashed line is ${need} days</span></p>`
     : `<p class="ov-muted">Nobody has worked at this host yet.</p>`);
   for (const b of knows.querySelectorAll(".hr-person-ov")) b.onclick = () => openProfile(b.dataset.emp);
   const go = knows.querySelector("[data-go]");
