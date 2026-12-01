@@ -1,0 +1,455 @@
+<title>Overview Map Options</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Design collateral, not app code: where and how a map goes on the Overview so each board, and several
+   boards together, can be read on it. Tokens copied from styles.css (and the board colours from the
+   Overview's own chart palette, --chart-cat-1 / -2) so the mockups read like the app. Light only, like the app.
+   Layout: one reading column; one shared board selector drives all three mockups, as the Overview's
+   own selector drives every section on the page. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
+  --primary: #003a66; --hover-tint: #eef3fb; --brand-green: #a8c855;
+  --b1: #2a78d6; --b2: #eb6834;            /* board 1 and board 2: Charts.catColor(0) and (1), as in By board */
+  --bad: #a3271f; --bad-bg: #fde8e7; --bad-dot: #d64545; --warn: #8a4f10; --warn-bg: #fdf3e1; --warn-dot: #e8960c; --ok: #4d6810; --ok-bg: #f1f7e2;
+  --land: #f7f8f6; --water: #d3e3ef; --water-line: #b9d0e2; --road: #ffffff; --road-case: #d5dbe1;
+  --font-ui: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 38px; }
+h1 { font-size: 28px; letter-spacing: -.4px; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: 21px; letter-spacing: -.2px; line-height: 1.25; text-wrap: balance; }
+h3 { font-size: 15px; line-height: 1.3; }
+p, li { max-width: 76ch; }
+.lede { color: var(--muted); margin-top: 6px; font-size: 15px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+.part { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 70px; }
+.part-head { display: grid; gap: 4px; }
+code { font-size: 12px; background: var(--line); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; display: grid; gap: 10px; min-width: 0; }
+.box ol, .box ul { padding-left: 20px; display: grid; gap: 6px; }
+.tag { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; }
+.tag.navy { background: var(--primary); color: #fff; }
+.tag.bad { background: var(--bad-bg); color: var(--bad); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+
+/* the shared board selector, sticky like the Overview's own */
+.selector { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: rgba(238, 241, 244, .94); backdrop-filter: blur(6px); padding-block: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--border); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 21; background: var(--bg); }
+.selector .lbl { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tick { font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 12px 4px 8px; cursor: pointer; color: var(--text); min-height: 32px; }
+.tick .box-i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--muted); display: grid; place-items: center; }
+.tick[aria-pressed="true"] .box-i { background: var(--primary); border-color: var(--primary); }
+.tick[aria-pressed="true"] .box-i::after { content: ""; width: 8px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.tick .dot { width: 9px; height: 9px; border-radius: 50%; }
+.selector .note { font-size: 12px; color: var(--muted); }
+
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+nav.toc a { font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 11px; }
+
+/* the page skeleton (where each option goes) */
+.skel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .skel-row { grid-template-columns: minmax(0, 1fr); } }
+.skel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 5px; align-content: start; }
+.skel h3 { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.sk { border-radius: 6px; background: #f3f5f7; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); padding: 5px 8px; }
+.sk.map { background: var(--water); border: 1.5px dashed var(--primary); color: var(--primary); font-weight: 700; padding: 10px 8px; }
+.sk.grp { background: transparent; border: 0; padding: 4px 0 0; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; font-size: 10.5px; }
+.sk2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+/* option frames */
+.opt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.opt-letter { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 700; font-size: 15px; align-self: center; }
+.mock { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-width: 0; box-shadow: 0 1px 2px rgba(0,58,102,.06), 0 6px 18px rgba(0,58,102,.06); }
+.mock-head { padding: 12px 14px 8px; display: grid; gap: 2px; border-bottom: 1px solid var(--line); }
+.mock-head h3 { display: flex; gap: 8px; align-items: center; }
+.mock-head p { font-size: 12.5px; color: var(--muted); }
+.mapbox { position: relative; background: var(--water); min-width: 0; }
+.mapbox svg { display: block; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.k-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .facts { grid-template-columns: minmax(0, 1fr); } }
+.fact { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 4px; align-content: start; }
+.fact b { font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.fact p { font-size: 13px; }
+
+/* A: By board table beside the map */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.tbl-wrap { overflow-x: auto; border-right: 1px solid var(--border); }
+@media (max-width: 860px) { .tbl-wrap { border-right: 0; border-bottom: 1px solid var(--border); } }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 700; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.brow { cursor: pointer; }
+tr.brow:hover, tr.brow.is-on { background: var(--hover-tint); }
+tr.brow.is-on td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+tr.total td { font-weight: 700; background: #f8fafb; }
+.bname { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.util { display: inline-flex; align-items: center; gap: 6px; }
+.util i { display: block; width: 46px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.util i b { display: block; height: 100%; background: var(--primary); opacity: .6; }
+.hint { font-size: 12px; color: var(--muted); padding: 8px 10px; }
+
+/* B: board cards on the map */
+.bcard { position: absolute; transform: translate(-50%, -100%); background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 6px 9px; font-size: 11.5px; line-height: 1.35; white-space: nowrap; cursor: pointer; text-align: left; font-family: inherit; color: var(--text); }
+.bcard:hover { box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.bcard b.n { font-size: 12.5px; display: block; }
+.bcard .row { display: flex; gap: 8px; color: var(--muted); }
+.bcard .row b { color: var(--text); font-variant-numeric: tabular-nums; }
+.bcard .alerts { display: flex; gap: 4px; margin-top: 3px; }
+.bcard.is-dim { opacity: .45; }
+@media (max-width: 600px) { .bcard { font-size: 10.5px; padding: 4px 7px; } .bcard b.n { font-size: 11.5px; } }
+
+/* C: one map per board */
+.viewseg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: #f6f8fa; }
+.viewseg button { font: inherit; font-size: 12px; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: 3px 10px; border-radius: 999px; cursor: pointer; min-height: 28px; }
+.viewseg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.viewseg button:disabled { opacity: .4; cursor: not-allowed; }
+.multi { display: grid; gap: 1px; background: var(--border); }
+.multi.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .multi.n2 { grid-template-columns: minmax(0, 1fr); } }
+.cell { background: var(--panel); min-width: 0; display: grid; }
+.cell-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px; font-size: 12.5px; border-top: 3px solid var(--c); }
+.cell-head b { font-size: 13.5px; }
+.cell-head .num { color: var(--muted); }
+.cell-head .num strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.cmp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border); border-top: 1px solid var(--border); }
+@media (max-width: 600px) { .cmp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cmp > div { background: var(--panel); padding: 8px 10px; display: grid; gap: 2px; font-size: 12px; }
+.cmp b { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.cmp span { font-variant-numeric: tabular-nums; }
+.cmp .d { font-weight: 700; }
+
+/* SVG text */
+.t-town { font: 500 10.5px var(--font-ui); fill: #7b8794; }
+.t-big { font: 600 11px var(--font-ui); fill: #6a7784; letter-spacing: .4px; }
+.t-sea { font: italic 500 12px var(--font-ui); fill: #7c9bb5; letter-spacing: 1.5px; }
+.t-num { font: 700 10.5px var(--font-ui); fill: #fff; }
+.t-lbl { font: 600 10.5px var(--font-ui); fill: #1f2937; paint-order: stroke; stroke: rgba(255,255,255,.95); stroke-width: 3.5px; stroke-linejoin: round; }
+.t-small { font: 600 9.5px var(--font-ui); fill: #3d4a57; }
+.t-shield { font: 700 8.5px var(--font-ui); fill: #fff; }
+
+.decide { display: grid; gap: 10px; }
+.q { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: grid; gap: 6px; }
+.q h3 { display: flex; gap: 8px; align-items: baseline; }
+.q h3 .n { color: var(--muted); }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opts span { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; background: #fff; }
+.opts span.rec { border-color: var(--primary); color: var(--primary); font-weight: 600; background: var(--hover-tint); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="part-head">
+    <span class="eyebrow">Design proposal · Overview</span>
+    <h1>A map on the Overview, for one board or several</h1>
+    <p class="lede">Three ways to put the boards on the Overview's map, each following the Overview's own board selector. Tick one board or several in the bar below: all three mockups change with it, the way every section of the Overview does.</p>
+  </header>
+
+  <div class="selector" role="group" aria-label="Boards shown">
+    <span class="lbl">Boards</span>
+    <div class="ticks" id="ticks"></div>
+    <span class="note" id="scope-note"></span>
+  </div>
+
+  <nav class="toc" aria-label="Sections"><a href="#where">Where on the page</a><a href="#opt-a">A · Beside By board</a><a href="#opt-b">B · Boards on the map</a><a href="#opt-c">C · One map per board</a><a href="#decide">Decide</a></nav>
+
+  <section class="part">
+    <div class="box">
+      <h2>My recommendation</h2>
+      <ol>
+        <li><b>B · Boards on the map</b>, as a section of its own right after the KPI tiles, before <b>By board</b>. It answers both questions at a glance: where each board works today, and how each board is doing, in one card per board on its own sites.</li>
+        <li>It follows the board selector, like every other section. A click on a board's card shows only that board, exactly as a click on a <b>By board</b> row does today, and the map zooms in to its hosts.</li>
+        <li>The map keeps the Host tab's three layers (<b>Crew today · Coverage · Engineers</b>), so the small map now in <b>Host coverage</b> can go: one map on the page, not two.</li>
+        <li>When several boards are ticked, the Period's <b>Combined / Side by side</b> switch also applies to it: Side by side is <b>C</b>, one map per board.</li>
+      </ol>
+      <p class="small muted">Sample data: the demo's boards, hosts and missions (<code>demo/seed.js</code>). Headcount and Utilized are example figures. The base map is a sketch; the app uses OpenStreetMap.</p>
+    </div>
+  </section>
+
+  <section class="part" id="where">
+    <div class="part-head"><span class="eyebrow">Placement</span><h2>Where on the Overview</h2>
+      <p class="muted">The Overview today, top to bottom, with each option in place (dashed).</p></div>
+    <div class="skel-row">
+      <div class="skel"><h3>A <span class="tag">beside By board</span></h3>
+        <div class="sk">Board selector</div><div class="sk">Needs attention</div><div class="sk">KPI tiles</div>
+        <div class="sk2"><div class="sk">By board</div><div class="sk map">Map</div></div>
+        <div class="sk grp">In detail</div><div class="sk2"><div class="sk">By engineer</div><div class="sk">By service area</div></div><div class="sk2"><div class="sk">Shifts</div><div class="sk">Host coverage</div></div>
+        <div class="sk grp">Period</div><div class="sk">History · People · Engineer workload</div></div>
+      <div class="skel" style="border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)"><h3>B <span class="tag navy">Recommended</span></h3>
+        <div class="sk">Board selector</div><div class="sk">Needs attention</div><div class="sk">KPI tiles</div>
+        <div class="sk map">Boards on the map (full width)</div>
+        <div class="sk">By board</div>
+        <div class="sk grp">In detail</div><div class="sk2"><div class="sk">By engineer</div><div class="sk">By service area</div></div><div class="sk2"><div class="sk">Shifts</div><div class="sk">Host coverage (list only)</div></div>
+        <div class="sk grp">Period</div><div class="sk">History · People · Engineer workload</div></div>
+      <div class="skel"><h3>C <span class="tag">in detail</span></h3>
+        <div class="sk">Board selector</div><div class="sk">Needs attention</div><div class="sk">KPI tiles</div><div class="sk">By board</div>
+        <div class="sk grp">In detail</div><div class="sk2"><div class="sk">By engineer</div><div class="sk">By service area</div></div><div class="sk2"><div class="sk">Shifts</div><div class="sk">Host coverage</div></div>
+        <div class="sk map">Where: one map per board (Combined / Side by side)</div>
+        <div class="sk grp">Period</div><div class="sk">History · People · Engineer workload</div></div>
+    </div>
+  </section>
+
+  <!-- A -->
+  <section class="part" id="opt-a">
+    <div class="opt-head"><span class="opt-letter">A</span><h2>Beside By board</h2><span class="muted">The table you know, with the map next to it.</span></div>
+    <div class="mock">
+      <div class="mock-head"><h3>By board</h3><p id="a-sub"></p></div>
+      <div class="split">
+        <div class="tbl-wrap"><table><thead><tr><th>Board</th><th>Utilized</th><th>Missions</th><th>Out</th><th>Short</th><th>At risk</th></tr></thead><tbody id="a-body"></tbody></table>
+          <p class="hint">Point at a row to light up that board's sites; click it to show only that board.</p></div>
+        <div class="mapbox"><svg id="mapA" viewBox="0 0 560 470" role="img" aria-label="Map of the boards' hosts, coloured by board"></svg></div>
+      </div>
+      <div class="legend" id="legA"></div>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>Each board</b><p>A row and its sites light up together. The row keeps the exact numbers.</p></div>
+      <div class="fact"><b>Several boards</b><p>Every site in its board's colour, the same colour as the row's dot.</p></div>
+      <div class="fact"><b>Good for</b><p>Little change to the page: one section gets wider.</p></div>
+      <div class="fact"><b>Trade-off</b><p>The map is half a section wide, so close sites crowd; on a phone it falls under the table.</p></div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="part" id="opt-b">
+    <div class="opt-head"><span class="opt-letter">B</span><h2>Boards on the map</h2><span class="muted">Each board's card sits on its own sites.</span></div>
+    <div class="mock">
+      <div class="mock-head"><h3>Boards on the map <span class="tag">Crew today</span></h3><p id="b-sub"></p></div>
+      <div class="mapbox" id="boxB"><svg id="mapB" viewBox="0 0 1000 560" role="img" aria-label="Map with each board's area and a card of its numbers"></svg></div>
+      <div class="legend" id="legB"></div>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>Each board</b><p>Its areas are shaded in its colour, with a card: Utilized, people out, missions, and red or amber chips for short and at-risk sites.</p></div>
+      <div class="fact"><b>Several boards</b><p>Every ticked board has its shade and card on one map. Click a card to show only that board: the map zooms in and the hosts appear.</p></div>
+      <div class="fact"><b>Good for</b><p>Managers opening the Overview: the first thing they see is where every board is working today and which one needs a look.</p></div>
+      <div class="fact"><b>Trade-off</b><p>A new full-width section near the top pushes By board down by about 360 px. On a phone it could open folded.</p></div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="part" id="opt-c">
+    <div class="opt-head"><span class="opt-letter">C</span><h2>One map per board</h2><span class="muted">Side by side, like the Period's charts.</span></div>
+    <div class="mock">
+      <div class="mock-head"><h3 style="justify-content:space-between;flex-wrap:wrap">Where <span class="viewseg" role="group" aria-label="View"><button type="button" data-v="together" aria-pressed="false">Combined</button><button type="button" data-v="side" aria-pressed="true">Side by side</button><button type="button" data-v="vs" aria-pressed="false">A vs B</button></span></h3><p id="c-sub"></p></div>
+      <div id="cBody"></div>
+      <div class="legend" id="legC"></div>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>Each board</b><p>Each board's own map, zoomed to its own sites, with its numbers on top.</p></div>
+      <div class="fact"><b>Several boards</b><p>Combined puts them on one map; A vs B adds a row of differences under the two maps.</p></div>
+      <div class="fact"><b>Good for</b><p>Comparing two boards that work far apart, each readable at its own zoom.</p></div>
+      <div class="fact"><b>Trade-off</b><p>Small maps; with three or more boards it becomes a grid. It sits lower on the page, in In detail.</p></div>
+    </div>
+  </section>
+
+  <section class="part" id="decide">
+    <div class="part-head"><span class="eyebrow">Decide</span><h2>What I need from you</h2><p class="muted">My recommendation is outlined in each row.</p></div>
+    <div class="decide">
+      <div class="q"><h3><span class="n">1</span>Which way?</h3><div class="opts"><span class="rec">B, with C as its Side by side</span><span>A</span><span>B only</span><span>C only</span></div></div>
+      <div class="q"><h3><span class="n">2</span>Where on the page?</h3><div class="opts"><span class="rec">After the KPI tiles, before By board</span><span>In detail, after Host coverage</span><span>Its own Present slide as well</span></div></div>
+      <div class="q"><h3><span class="n">3</span>The small map in Host coverage</h3><div class="opts"><span class="rec">Remove it: the new map's Coverage layer replaces it</span><span>Keep both</span></div></div>
+      <div class="q"><h3><span class="n">4</span>On a phone</h3><div class="opts"><span class="rec">Folded to one line ("Map · 2 boards · 131 out"), open on tap</span><span>Always open</span></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  /* ---------- sample data (demo/seed.js) ---------- */
+  const BOARDS = [
+    { id: 1, name: "Non-Rayong", color: "#2a78d6", headcount: 124, util: 90 },
+    { id: 2, name: "Rayong", color: "#eb6834", headcount: 26, util: 76 },
+  ];
+  // [name, board, area, lat, lng, people today, short today, at risk]
+  const H = [
+    ["Office AMATA(9)", 1, "AMATA", 13.430, 101.020, 1, 0, 1], ["TTKM", 1, "AMATA", 13.446, 101.001, 8, 0, 0], ["TBKS(9)", 1, "AMATA", 13.409, 101.046, 2, 0, 1],
+    ["MCT(9)", 1, "AMATA", 13.453, 101.036, 6, 0, 0], ["Eastern Toyoda(9)", 1, "AMATA", 13.419, 101.004, 2, 0, 1],
+    ["Fortune Parts(S)", 1, "AYT", 14.230, 100.590, 1, 0, 0], ["Sertec Ayutthaya", 1, "AYT", 14.320, 100.650, 16, 0, 0],
+    ["KWC คลองส่งน้ำ (6)", 1, "NPT", 13.720, 100.772, 1, 0, 0], ["Kodama คลองส่งน้ำ (6)", 1, "NPT", 13.711, 100.788, 2, 0, 0], ["Tigra W/H Ladkrabang", 1, "NPT", 13.731, 100.754, 4, 1, 0],
+    ["NSM นิวสมไทย", 1, "NPT", 13.600, 100.712, 6, 0, 0], ["UT Truck (6)", 1, "NPT", 13.641, 100.682, 10, 0, 0],
+    ["Denko (5)", 1, "BENZ", 13.584, 100.690, 2, 0, 0], ["Benz Logistics", 1, "BENZ", 13.656, 100.659, 1, 0, 1],
+    ["MKTH", 1, "LCB", 13.0851, 100.9149, 38, 0, 0], ["Sakuda", 1, "LCB", 13.070, 100.931, 1, 0, 1], ["YOSHEN ศรีราชา", 1, "LCB", 13.160, 100.952, 7, 0, 0], ["Hirota and Sumida", 1, "LCB", 13.186, 100.966, 2, 0, 1],
+    ["Siam Auto Parts", 2, "RYG", 12.975, 101.215, 4, 1, 0], ["Rayong Precision", 2, "RYG", 12.850, 101.180, 5, 0, 0], ["Eastern Seaboard Motors", 2, "RYG", 12.992, 101.240, 3, 0, 0],
+    ["Pluak Daeng Plastics", 2, "RYG", 12.958, 101.194, 4, 1, 0], ["Map Ta Phut Steel", 2, "MTP", 12.700, 101.160, 3, 0, 1],
+  ].map(([name, board, area, lat, lng, n, short, risk]) => ({ name, board, area, lat, lng, n, short: !!short, risk: !!risk }));
+  const MISSIONS = { 1: 35, 2: 7 };
+  const stat = (b) => { const hs = H.filter((h) => h.board === b.id); return { out: hs.reduce((s, h) => s + h.n, 0), hosts: hs.length, short: hs.filter((h) => h.short).length, risk: hs.filter((h) => h.risk).length, missions: MISSIONS[b.id] }; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+  /* ---------- the shared board selector ---------- */
+  let ticked = new Set([1, 2]), focus = null, viewC = "side";
+  const ticks = document.getElementById("ticks");
+  function drawTicks() {
+    const all = ticked.size === BOARDS.length;
+    ticks.innerHTML = `<button type="button" class="tick" data-b="all" aria-pressed="${all}"><span class="box-i"></span>All boards</button>`
+      + BOARDS.map((b) => `<button type="button" class="tick" data-b="${b.id}" aria-pressed="${ticked.has(b.id)}"><span class="box-i"></span><span class="dot" style="background:${b.color}"></span>${b.name}</button>`).join("");
+    document.getElementById("scope-note").textContent = ticked.size === 1 ? "One board: the maps zoom in to it" : `${ticked.size} boards: each in its own colour`;
+  }
+  ticks.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-b]"); if (!t) return;
+    if (t.dataset.b === "all") ticked = new Set(BOARDS.map((b) => b.id));
+    else { const id = +t.dataset.b; if (ticked.has(id) && ticked.size > 1) ticked.delete(id); else ticked.add(id); }
+    focus = null; renderAll();
+  });
+  const only = (id) => { ticked = new Set([id]); focus = null; renderAll(); document.getElementById("ticks").scrollIntoView({ block: "nearest" }); };
+
+  /* ---------- base map sketch ---------- */
+  const COAST = [[13.42, 97.0], [13.47, 99.4], [13.52, 100.25], [13.545, 100.45], [13.53, 100.58], [13.52, 100.70], [13.48, 100.85], [13.50, 100.95], [13.40, 100.975], [13.30, 100.92], [13.20, 100.915],
+    [13.12, 100.905], [13.08, 100.88], [12.93, 100.868], [12.80, 100.89], [12.68, 100.90], [12.62, 100.95], [12.675, 101.06], [12.672, 101.15], [12.64, 101.28], [12.665, 101.45], [12.6, 103.5]];
+  const RIVERS = [[[14.45, 100.54], [14.35, 100.57], [14.10, 100.55], [13.95, 100.50], [13.80, 100.505], [13.72, 100.51], [13.68, 100.535], [13.62, 100.56], [13.535, 100.585]],
+    [[13.85, 101.45], [13.72, 101.15], [13.62, 101.07], [13.50, 100.955]]];
+  const ROADS = [{ n: "7", p: [[13.735, 100.62], [13.71, 100.78], [13.62, 100.95], [13.45, 101.02], [13.30, 101.0], [13.12, 100.965], [12.95, 100.935]] },
+    { n: "36", p: [[12.95, 100.935], [12.86, 101.05], [12.76, 101.17], [12.69, 101.27]] }, { n: "32", p: [[13.84, 100.61], [14.05, 100.615], [14.36, 100.63]] },
+    { n: "331", p: [[13.40, 101.10], [13.10, 101.15], [12.80, 101.17]] }];
+  const TOWNS = [["BANGKOK", 13.755, 100.50, 1], ["Ayutthaya", 14.355, 100.57], ["Chachoengsao", 13.69, 101.075], ["Chonburi", 13.362, 100.985],
+    ["Si Racha", 13.172, 100.93], ["Pattaya", 12.93, 100.885], ["Rayong", 12.68, 101.28]];
+  function projector(W, Hh, hosts, pad = 40) {
+    const lats = hosts.map((h) => h.lat), lngs = hosts.map((h) => h.lng);
+    let s = Math.min(...lats), n = Math.max(...lats), w = Math.min(...lngs), e = Math.max(...lngs);
+    const m = Math.max(0.03, (n - s) * 0.08, (e - w) * 0.08); s -= m; n += m; w -= m; e += m;
+    const cLa = (s + n) / 2, cLo = (w + e) / 2, kx = Math.cos(cLa * Math.PI / 180);
+    const sc = Math.min((W - 2 * pad) / ((e - w) * kx), (Hh - 2 * pad) / (n - s));
+    return { sc, p: (la, lo) => [W / 2 + (lo - cLo) * kx * sc, Hh / 2 - (la - cLa) * sc] };
+  }
+  function base(P, W, Hh) {
+    const pt = (a) => P.p(a[0], a[1]).map((v) => v.toFixed(1)).join(","), out = [];
+    out.push(`<rect width="${W}" height="${Hh}" fill="var(--land)"/>`);
+    out.push(`<path d="M${[...COAST, [10, 103.5], [10, 97.0]].map(pt).join("L")}Z" fill="var(--water)" stroke="var(--water-line)"/>`);
+    for (const r of RIVERS) out.push(`<path d="M${r.map(pt).join("L")}" fill="none" stroke="var(--water-line)" stroke-width="2.2" stroke-linejoin="round"/>`);
+    for (const r of ROADS) out.push(`<path d="M${r.p.map(pt).join("L")}" fill="none" stroke="var(--road-case)" stroke-width="4.5" stroke-linejoin="round"/>`);
+    for (const r of ROADS) out.push(`<path d="M${r.p.map(pt).join("L")}" fill="none" stroke="var(--road)" stroke-width="2.4" stroke-linejoin="round"/>`);
+    for (const [t, la, lo, big] of TOWNS) { const [x, y] = P.p(la, lo); if (x > 20 && x < W - 20 && y > 12 && y < Hh - 8) out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="${big ? "t-big" : "t-town"}" text-anchor="middle">${t}</text>`); }
+    const [sx, sy] = P.p(12.83, 100.6); if (sx > 60 && sy < Hh - 10 && sy > 10) out.push(`<text x="${sx}" y="${sy}" class="t-sea" text-anchor="middle">Gulf of Thailand</text>`);
+    const pxKm = P.sc / 111, nice = [1, 2, 5, 10, 20, 50].find((k) => k * pxKm >= 46) || 50, L = nice * pxKm;
+    out.push(`<g transform="translate(12 ${Hh - 14})"><rect x="-4" y="-13" width="${L + 40}" height="19" rx="4" fill="rgba(255,255,255,.85)"/><path d="M0 0v-4M0 0H${L}v-4" stroke="#5b6773" stroke-width="1.4" fill="none"/><text x="${L + 5}" y="1" class="t-small">${nice} km</text></g>`);
+    return out;
+  }
+  function hull(pts) {
+    const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (const q of [...p].reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  /* board-coloured bubbles, grouped per board by screen distance */
+  function bubbles(P, hosts, { dim = () => false, labels = false } = {}) {
+    const out = [], boxes = [];
+    const R = (n) => 5 + Math.sqrt(n) * 1.9;
+    for (const b of BOARDS) {
+      const its = hosts.filter((h) => h.board === b.id).map((h) => { const [x, y] = P.p(h.lat, h.lng); return { h, x, y, n: h.n }; }).sort((a, c) => c.n - a.n);
+      const groups = [];
+      for (const it of its) { const g = groups.find((g) => Math.hypot(g.x - it.x, g.y - it.y) < R(g.n) + R(it.n) + 2); if (g) { g.items.push(it); g.n += it.n; } else groups.push({ x: it.x, y: it.y, n: it.n, items: [it] }); }
+      for (const g of groups) {
+        if (g.items.length > 1) { g.x = g.items.reduce((s, i) => s + i.x, 0) / g.items.length; g.y = g.items.reduce((s, i) => s + i.y, 0) / g.items.length; }
+        const r = R(g.n), d = dim(b), bad = g.items.some((i) => i.h.short || i.h.risk);
+        out.push(`<g opacity="${d ? 0.18 : 1}"><circle cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${b.color}" stroke="#fff" stroke-width="1.6"/>${r > 8 ? `<text x="${g.x.toFixed(1)}" y="${(g.y + 3.6).toFixed(1)}" text-anchor="middle" class="t-num">${g.n}</text>` : ""}${bad && !d ? `<circle cx="${(g.x + r * .75).toFixed(1)}" cy="${(g.y - r * .75).toFixed(1)}" r="4" fill="var(--bad-dot)" stroke="#fff" stroke-width="1.2"/>` : ""}<title>${esc(g.items.map((i) => i.h.name).join(", "))}: ${g.n} people · ${b.name}</title></g>`);
+        if (labels && !d && g.items.length === 1) {
+          const t = g.items[0].h.name, w = t.length * 6, bx = g.x + r + 3;
+          if (!boxes.some(([X, Y, Wd]) => bx < X + Wd && bx + w > X && Math.abs(Y - g.y) < 12)) { boxes.push([bx, g.y, w]); out.push(`<text x="${bx.toFixed(1)}" y="${(g.y + 3.5).toFixed(1)}" class="t-lbl">${esc(t)}</text>`); }
+        }
+      }
+    }
+    return out;
+  }
+  const shown = () => BOARDS.filter((b) => ticked.has(b.id));
+  const hostsOf = (bs) => H.filter((h) => bs.some((b) => b.id === h.board));
+
+  /* ---------- A: By board beside the map ---------- */
+  function renderA() {
+    const bs = shown(), svg = document.getElementById("mapA"), W = 560, Hh = 470;
+    document.getElementById("a-sub").textContent = `Wed 2 Dec · ${bs.length === 1 ? bs[0].name : bs.length + " boards"}`;
+    const rows = bs.map((b) => ({ b, ...stat(b) }));
+    const tot = rows.reduce((t, r) => ({ out: t.out + r.out, missions: t.missions + r.missions, short: t.short + r.short, risk: t.risk + r.risk }), { out: 0, missions: 0, short: 0, risk: 0 });
+    const body = document.getElementById("a-body");
+    body.innerHTML = rows.map((r) => `<tr class="brow${focus === r.b.id ? " is-on" : ""}" data-b="${r.b.id}" tabindex="0"><td><span class="bname"><span class="k-dot" style="background:${r.b.color}"></span>${r.b.name}</span></td>
+      <td><span class="util"><i><b style="width:${r.b.util}%"></b></i>${r.b.util}%</span></td><td>${r.missions}</td><td>${r.out}</td>
+      <td>${r.short ? `<span class="tag warn">${r.short}</span>` : "0"}</td><td>${r.risk ? `<span class="tag bad">${r.risk}</span>` : "0"}</td></tr>`).join("")
+      + (rows.length > 1 ? `<tr class="total"><td>${rows.length} boards</td><td>${Math.round(rows.reduce((s, r) => s + r.b.util * r.b.headcount, 0) / rows.reduce((s, r) => s + r.b.headcount, 0))}%</td><td>${tot.missions}</td><td>${tot.out}</td><td>${tot.short}</td><td>${tot.risk}</td></tr>` : "");
+    body.querySelectorAll(".brow").forEach((tr) => {
+      const id = +tr.dataset.b;
+      tr.onmouseenter = tr.onfocus = () => { focus = id; drawA(); body.querySelectorAll(".brow").forEach((x) => x.classList.toggle("is-on", +x.dataset.b === id)); };
+      tr.onmouseleave = tr.onblur = () => { focus = null; drawA(); body.querySelectorAll(".brow").forEach((x) => x.classList.remove("is-on")); };
+      tr.onclick = () => { if (ticked.size > 1) only(id); };
+      tr.onkeydown = (e) => { if (e.key === "Enter" && ticked.size > 1) only(id); };
+    });
+    function drawA() {
+      const hs = hostsOf(bs), P = projector(W, Hh, hs);
+      svg.innerHTML = base(P, W, Hh).concat(bubbles(P, hs, { dim: (b) => focus && focus !== b.id, labels: bs.length === 1 })).join("");
+    }
+    drawA();
+    document.getElementById("legA").innerHTML = bs.map((b) => `<span><span class="k-dot" style="background:${b.color}"></span>${b.name}: sites sized by people out</span>`).join("") + `<span><span class="k-dot" style="background:var(--bad-dot)"></span>A short or at-risk site</span>`;
+  }
+
+  /* ---------- B: boards on the map ---------- */
+  function renderB() {
+    const bs = shown(), svg = document.getElementById("mapB"), box = document.getElementById("boxB"), W = 1000, Hh = 560;
+    document.getElementById("b-sub").textContent = bs.length === 1 ? `Wed 2 Dec · ${bs[0].name}: its sites, sized by the people out today` : `Wed 2 Dec · ${bs.length} boards: click a card to show only that board`;
+    const hs = hostsOf(bs), P = projector(W, Hh, hs, 70), out = base(P, W, Hh);
+    // each board's areas, shaded in the board's colour
+    for (const b of bs) {
+      const areas = [...new Set(H.filter((h) => h.board === b.id).map((h) => h.area))];
+      out.push(`<g opacity=".2">${areas.map((a) => { const pts = hull(H.filter((h) => h.board === b.id && h.area === a).map((h) => P.p(h.lat, h.lng)));
+        return pts.length === 1 ? `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="22" fill="${b.color}"/>` : `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")}" fill="${b.color}" stroke="${b.color}" stroke-width="${bs.length === 1 ? 60 : 40}" stroke-linejoin="round"/>`; }).join("")}</g>`);
+    }
+    out.push(...bubbles(P, hs, { labels: bs.length === 1 }));
+    svg.innerHTML = out.join("");
+    box.querySelectorAll(".bcard").forEach((c) => c.remove());
+    // one card per board, on its busiest area (one board: in the free sea corner)
+    for (const b of bs) {
+      const s = stat(b), its = H.filter((h) => h.board === b.id);
+      const by = {}; its.forEach((h) => (by[h.area] = (by[h.area] || 0) + h.n));
+      const top = Object.entries(by).sort((a, c) => c[1] - a[1])[0][0], anc = its.filter((h) => h.area === top);
+      let [x, y] = P.p(anc.reduce((t, h) => t + h.lat, 0) / anc.length, anc.reduce((t, h) => t + h.lng, 0) / anc.length);
+      // two boards: the first board's card to the west of its busiest area, the second's to the east, off the sites
+      if (bs.length === 1) { x = 175; y = Hh - 40; } else if (b.id === 1) { x -= 170; y -= 20; } else { x += 150; y += 60; }
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "bcard"; btn.style.setProperty("--c", b.color);
+      btn.style.left = `${(Math.max(90, Math.min(W - 90, x)) / W) * 100}%`; btn.style.top = `${(Math.max(90, y) / Hh) * 100}%`;
+      btn.innerHTML = `<b class="n">${b.name}</b><span class="row"><span><b>${b.util}%</b> utilized</span><span><b>${s.out}</b> out</span></span><span class="row"><span><b>${s.missions}</b> missions</span><span><b>${s.hosts}</b> sites</span></span>`
+        + `<span class="alerts">${s.short ? `<span class="tag warn">${s.short} short</span>` : ""}${s.risk ? `<span class="tag bad">${s.risk} at risk</span>` : ""}</span>`;
+      btn.title = bs.length > 1 ? `Show only ${b.name}` : `${b.name}: Click All boards above to see every board`;
+      btn.onclick = () => { if (ticked.size > 1) only(b.id); };
+      box.appendChild(btn);
+    }
+    document.getElementById("legB").innerHTML = bs.map((b) => `<span><span class="k-dot" style="background:${b.color};opacity:.45"></span>${b.name}'s areas</span>`).join("")
+      + `<span><span class="k-dot" style="background:var(--bad-dot)"></span>A short or at-risk site</span><span>Layers as on the Host tab: Crew today · Coverage · Engineers</span>`;
+  }
+
+  /* ---------- C: one map per board ---------- */
+  function renderC() {
+    const bs = shown(), el = document.getElementById("cBody");
+    const seg = document.querySelectorAll("#opt-c .viewseg button");
+    if (bs.length < 2 && viewC !== "together") viewC = "together";
+    seg.forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.v === viewC)); b.disabled = (b.dataset.v === "side" && bs.length < 2) || (b.dataset.v === "vs" && bs.length !== 2); });
+    document.getElementById("c-sub").textContent = viewC === "together" ? "Combined: every ticked board on one map, in its colour" : viewC === "side" ? "Side by side: each board on its own map, at its own zoom" : "A vs B: the two boards, and the difference";
+    const cell = (b, list, W, Hh, head) => {
+      const P = projector(W, Hh, list, 28);
+      return `<div class="cell">${head}<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Map of ${b ? b.name : "the boards"}">${base(P, W, Hh).concat(bubbles(P, list, { labels: !!b })).join("")}</svg></div>`;
+    };
+    const headOf = (b) => { const s = stat(b); return `<div class="cell-head" style="--c:${b.color}"><b>${b.name}</b><span class="num"><strong>${b.util}%</strong> utilized</span><span class="num"><strong>${s.out}</strong> out</span><span class="num"><strong>${s.missions}</strong> missions</span>${s.short ? `<span class="tag warn">${s.short} short</span>` : ""}${s.risk ? `<span class="tag bad">${s.risk} at risk</span>` : ""}</div>`; };
+    if (viewC === "together") el.innerHTML = `<div class="multi">${cell(null, hostsOf(bs), 1000, 480, "")}</div>`;
+    else el.innerHTML = `<div class="multi n2">${bs.map((b) => cell(b, H.filter((h) => h.board === b.id), 520, 420, headOf(b))).join("")}</div>`
+      + (viewC === "vs" ? (() => { const [a, b] = bs.map(stat), [ba, bb] = bs; const d = (x, y, unit = "") => `<span class="d">${x - y > 0 ? "+" : ""}${x - y}${unit}</span>`;
+        return `<div class="cmp"><div><b>Utilized</b><span>${ba.util}% vs ${bb.util}%</span>${d(ba.util, bb.util, " pts")}</div><div><b>People out</b><span>${a.out} vs ${b.out}</span>${d(a.out, b.out)}</div><div><b>Sites</b><span>${a.hosts} vs ${b.hosts}</span>${d(a.hosts, b.hosts)}</div><div><b>Short / at risk</b><span>${a.short + a.risk} vs ${b.short + b.risk}</span>${d(a.short + a.risk, b.short + b.risk)}</div></div>`; })() : "");
+    document.getElementById("legC").innerHTML = bs.map((b) => `<span><span class="k-dot" style="background:${b.color}"></span>${b.name}</span>`).join("") + `<span>The switch is the Period's: Combined · Side by side · A vs B</span>`;
+  }
+  document.querySelector("#opt-c .viewseg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; viewC = b.dataset.v; renderC(); });
+
+  function renderAll() { drawTicks(); renderA(); renderB(); renderC(); }
+  renderAll();
+})();
+</script>

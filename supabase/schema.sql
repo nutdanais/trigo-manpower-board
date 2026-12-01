@@ -295,6 +295,18 @@ create table if not exists hosts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- the host's pin on the Map: read from map_url ('link') or put there by a planner ('placed').
+-- Both coordinates or neither. See migration-2026-12-01-host-pins.sql.
+alter table hosts add column if not exists lat double precision;
+alter table hosts add column if not exists lng double precision;
+alter table hosts add column if not exists pin_source text;
+alter table hosts drop constraint if exists hosts_pin_pair;
+alter table hosts add constraint hosts_pin_pair check ((lat is null) = (lng is null));
+alter table hosts drop constraint if exists hosts_pin_range;
+alter table hosts add constraint hosts_pin_range check (lat is null or (lat between -90 and 90 and lng between -180 and 180));
+alter table hosts drop constraint if exists hosts_pin_source_check;
+alter table hosts add constraint hosts_pin_source_check
+  check (pin_source is null or (pin_source in ('link', 'placed') and lat is not null));
 
 -- ===== Plan-day marker: "Lock board" state per (board, date) =====
 -- The app no longer auto-seeds a future day from the previous working day (that

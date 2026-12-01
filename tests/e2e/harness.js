@@ -15,6 +15,8 @@ const { chromium } = require("playwright");
 const { FakeDb } = require("../../demo/fake-db");
 
 const ROOT = path.join(__dirname, "..", "..");
+/* a 1×1 transparent PNG */
+const BLANK_TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
 
 function serve() {
@@ -108,6 +110,8 @@ async function launch() {
     await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", (r) =>
       r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, "demo", "fake-client.js"), "utf8") }));
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: "text/css", body: "" }));
+    // the Map's OpenStreetMap tiles (host-map.js): a blank tile, so a test needs no internet and logs no failed load
+    await page.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ contentType: "image/png", body: BLANK_TILE }));
     await page.exposeFunction("__fakeSupabaseExec", (q) => db.exec(q, user));
     await page.addInitScript((u) => {
       window.__fakeSession = { user: { id: u.id, email: u.email }, access_token: "fake" };

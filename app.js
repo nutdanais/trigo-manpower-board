@@ -617,7 +617,7 @@ const state = {
 };
 
 function hostlistViewSaved() {   // also called while `state` is built, so the key is spelled out here
-  try { return localStorage.getItem("manpower.hostView") === "matrix" ? "matrix" : "list"; } catch (e) { return "list"; }
+  try { const v = localStorage.getItem("manpower.hostView"); return v === "matrix" || v === "map" ? v : "list"; } catch (e) { return "list"; }
 }
 const D = () => cloud.data;
 const OVERVIEW_ID = "__overview__";
@@ -1136,6 +1136,7 @@ async function refreshAndRender() {
   await refreshData();
   render();
   settingsLiveRefresh();   // an open Settings page redraws around its drafts
+  if (boardMapView) renderBoardMap();   // the board's Map, open over the page, follows the date and the data
 }
 
 /* ---------- read-only guard ---------- */
@@ -1290,6 +1291,8 @@ function render() {
   $("#btn-report").classList.toggle("hidden", !(isOverview() && can("ov.history")));
   // Present: Overview slides, or a board on a confirmed day (Present in present.js). Not on the other tabs.
   $("#btn-present").classList.toggle("hidden", !(typeof Present !== "undefined" && (ov || board) && Present.canPresent()));
+  // the board's Map: this board's missions on the day on screen (host-map.js)
+  $("#btn-board-map").classList.toggle("hidden", !(board && window.HostMap));
   // the phone's "More" dropdown only holds other tabs' controls — on Overview it
   // would open empty, and so would it on Capacity (whose own ⋯ holds its actions)
   $("#btn-toolbar-more").classList.toggle("hidden", ov || isCapacity());
@@ -4300,6 +4303,7 @@ function buildPhoneMoreMenu() {
   if (shown("#btn-forecast-copy")) item("Copy forecast forward", "arrow-right", click("#btn-forecast-copy"));
   if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
   if (shown("#btn-present")) item("Present", "present", click("#btn-present"));
+  if (shown("#btn-board-map")) item("Map", "pin", click("#btn-board-map"));
   if (shown("#btn-report")) item("Report", "clipboard", click("#btn-report"));
   sep();
   if (shown("#btn-undo")) item("Undo last change", "undo", click("#btn-undo"), "", $("#btn-undo").disabled);
@@ -8157,6 +8161,9 @@ function renderOverview() {
     panel.appendChild(kpiRow);
   }
 
+  /* ---------- 3b. the map: the boards in scope, where they work today (renderOverviewMap) ---------- */
+  if (can("ov.byBoard")) renderOverviewMap(panel, boards, stats, dayLabel);
+
   /* ---------- 4. by board: exact values, one bar (Utilized) ----------
      Row click scopes this page to the board; the arrow opens the board itself.
      On a phone the same rows render as cards (styles.css swaps them). */
@@ -9447,6 +9454,7 @@ const HOSTLIST_INSPECTOR_CAP = 8;
    when a save had to drop it (see cloud.saveHost's `skipped`) */
 const HOST_COLUMN_MIGRATIONS = {
   area_id: "its service area needs a one-time database update (migration-2026-09-03-host-service-area.sql)",
+  lat: "its pin on the map needs a one-time database update (migration-2026-12-01-host-pins.sql)",
   archived: "archiving needs a one-time database update (migration-2026-09-04-host-archive.sql)",
 };
 
@@ -9674,7 +9682,8 @@ function hostlistFilterOptions(key) {
   }
   if (key === "boardId") return D().boards.map(b => ({ value: b.id, label: b.name }));
   if (key === "location") {
-    return [{ value: "has", label: "Has location" }, { value: "missing", label: "No location yet" }];
+    return [{ value: "has", label: "Has location" }, { value: "missing", label: "No location yet" },
+      { value: "pinned", label: "On the map" }, { value: "nopin", label: "Not on map" }];
   }
   if (key === "status") {
     return [{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }];
@@ -9710,7 +9719,13 @@ function hostlistFilteredSorted() {
     if (f.areaId.length && !f.areaId.includes(r.area ? r.area.id : "__none__")) return false;
     if (f.boardId.length && !r.boards.some(b => f.boardId.includes(b.id))) return false;
     if (f.empId.length && !r.inspectors.some(i => f.empId.includes(i.id))) return false;
-    if (f.location.length && !f.location.includes((r.location || r.mapUrl) ? "has" : "missing")) return false;
+    if (f.location.length) {
+      // "has / missing" is about the written location or link, "pinned / nopin" about the pin on the Map; a row
+      // matches when it matches any ticked value
+      const rec = hostRecordOf(r.name), pinned = !!(rec && rec.lat != null);
+      const vals = [(r.location || r.mapUrl) ? "has" : "missing", pinned ? "pinned" : "nopin"];
+      if (!f.location.some(v => vals.includes(v))) return false;
+    }
     if (f.status.length && !f.status.includes(r.archived ? "archived" : "active")) return false;
     if (state.hostlist.atRisk && !hostAlerts(r).some(a => a.kind === "risk")) return false;
     if (q) {
@@ -9814,6 +9829,9 @@ function hostRowMenuItems(r) {
   if (canEdit) items.push({ label: "Edit", ico: "edit", fn: () => openHostModal(r.name) });
   const href = hostMapLink(r);
   if (href) items.push({ label: "Open map", ico: "pin", fn: () => window.open(href, "_blank", "noopener,noreferrer") });
+  const rec = hostRecordOf(r.name);
+  if (window.HostMap && rec && rec.lat != null) items.push({ label: "Show on the map", ico: "pin", fn: () => openHostMapAt(r.name) });
+  else if (window.HostMap && canEdit) items.push({ label: "Place pin", ico: "pin", fn: () => openHostMapAt(r.name, { place: true }) });
   if (canEdit) items.push(r.archived ? { label: "Make active", ico: "return", fn: () => safely(() => setHostsArchived([r.name], false)) }
     : { label: "Archive", ico: "ban", fn: () => safely(() => setHostsArchived([r.name], true)) });
   return items;
@@ -9964,10 +9982,10 @@ function hostMatrixRows() {
   return rows;
 }
 function renderHostView() {
-  const hl = state.hostlist, matrix = hl.view === "matrix";
+  const hl = state.hostlist, matrix = hl.view === "matrix", onMap = hl.view === "map";
   const views = $("#hostlist-views");
   views.innerHTML = "";
-  for (const [k, l] of [["list", "List"], ["matrix", "Skills matrix"]]) {
+  for (const [k, l] of [["list", "List"], ["matrix", "Skills matrix"], ["map", "Map"]]) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn btn-small" + (hl.view === k ? " active" : "");
@@ -9980,10 +9998,12 @@ function renderHostView() {
     };
     views.appendChild(b);
   }
-  $("#hostlist-list-wrap").classList.toggle("hidden", matrix);
+  $("#hostlist-list-wrap").classList.toggle("hidden", matrix || onMap);
   $("#hostlist-matrix-wrap").classList.toggle("hidden", !matrix);
   $("#hostlist-person-wrap").classList.toggle("hidden", !matrix);
-  if (matrix) $("#hostlist-dupbar").classList.add("hidden");
+  $("#hostlist-map-wrap").classList.toggle("hidden", !onMap);
+  if (matrix || onMap) $("#hostlist-dupbar").classList.add("hidden");
+  if (onMap) { $("#hostlist-bulkbar").classList.add("hidden"); renderHostMap(); return; }
   if (!matrix) return;
   const dir = hl.dir;
   const sel = $("#hostlist-person");
@@ -10032,6 +10052,377 @@ function renderHostView() {
     hl.mxOpen.has(name) ? hl.mxOpen.delete(name) : hl.mxOpen.add(name);
     renderHostRows();
   });
+}
+
+/* ---------- The Map (host-map.js): boards, hosts and missions on OpenStreetMap ----------
+   One map, three layers (Crew today, Coverage, Engineers), in three places: the Host tab's Map view
+   (the hosts the list shows, with the board's date), the board's Map button (that board's missions on
+   the day on screen, over the page) and Overview's Host coverage (the coverage layer, small). This part
+   builds what the map draws from the plans, the host records and the one experience rule; host-map.js
+   draws it. A host's pin is its record's lat / lng (host-pin.js, migration-2026-12-01-host-pins.sql). */
+const MAP_LAYER_KEY = "manpower.mapLayer";
+const MAP_LAYERS = ["crew", "coverage", "engineers"];
+function mapLayerSaved() {
+  try { const v = localStorage.getItem(MAP_LAYER_KEY); return MAP_LAYERS.includes(v) ? v : "crew"; } catch (e) { return "crew"; }
+}
+function saveMapLayer(layer) { try { localStorage.setItem(MAP_LAYER_KEY, layer); } catch (e) { /* not remembered */ } }
+/* the plan a map reads for a board and date: the forecast on a forecast day, else the confirmed plan */
+async function ensureMapPlans(boardIds, date) {
+  await Promise.all(boardIds.map(id => isForecastDateFor(id, date) ? cloud.ensureForecastLoaded(id, date) : cloud.ensurePlanLoaded(id, date)));
+}
+function mapPlanOf(boardId, date) {
+  if (isForecastDateFor(boardId, date)) return forecastPlanOf(boardId, date);
+  return (D().plans[boardId] && D().plans[boardId][date]) || emptyPlan();
+}
+/* What the map draws.
+     boardIds     whose missions count (the day's plan of each)
+     date         the day
+     names        a Set of host names to include (the Host tab's search and filters), or null for every host
+     onlyMissions only hosts with a mission that day (the board's Map button)
+     days         (name) -> { employeeId: days there } for the experience rule, or null while it is unknown */
+function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days = null }) {
+  const engById = new Map(D().engineers.map(e => [e.id, e]));
+  const boardName = new Map(D().boards.map(b => [b.id, b.name]));
+  const byKey = new Map();
+  const keyOf = (n) => String(n || "").trim().toLowerCase();
+  const entry = (name) => {
+    const rec = hostRecordOf(name);
+    const canon = rec ? rec.name : String(name || "").trim();
+    const k = keyOf(canon);
+    if (!byKey.has(k)) {
+      const area = rec && rec.areaId ? D().areas.find(a => a.id === rec.areaId) || null : null;
+      byKey.set(k, {
+        name: canon, area: area ? { name: area.name, color: area.color } : null,
+        lat: rec && rec.lat != null ? rec.lat : null, lng: rec && rec.lng != null ? rec.lng : null, pinSource: rec ? rec.pinSource : null,
+        location: rec ? rec.location : "", mapUrl: rec ? rec.mapUrl : "", mapsHref: hostMapHref(rec), note: rec ? rec.note : "",
+        archived: !!(rec && rec.archived), missions: [], boardSet: new Set(), boardIdSet: new Set(),
+      });
+    }
+    return byKey.get(k);
+  };
+  if (!onlyMissions) for (const rec of D().hosts) if (!names || names.has(rec.name)) entry(rec.name);
+  for (const id of boardIds) {
+    for (const m of mapPlanOf(id, date).missions) {
+      if (m.hidden || !String(m.host || "").trim()) continue;
+      const e = entry(m.host);
+      if (names && !names.has(e.name) && !names.has(m.host)) { byKey.delete(keyOf(e.name)); continue; }
+      const eng = m.engineerId ? engById.get(m.engineerId) : null;
+      const crew = (m.members || []).length;
+      e.missions.push({
+        number: m.number, customer: m.customer || "", shift: m.shift === "night" ? "night" : "day",
+        hours: m.startTime && m.endTime ? `${m.startTime}–${m.endTime}` : "",
+        engineer: eng ? { id: eng.id, name: eng.name, color: eng.color } : null,
+        crew, short: m.highlight === "short", noCrew: crew === 0, board: boardName.get(id) || "", boardId: id,
+      });
+      e.boardSet.add(boardName.get(id) || "");
+      e.boardIdSet.add(id);
+    }
+  }
+  const hosts = [...byKey.values()].map(h => {
+    const d = days ? days(h.name) : null;
+    const x = d ? hostExperience(d, date) : null;
+    const { boardSet, boardIdSet, ...rest } = h;
+    return { ...rest, boards: [...boardSet].filter(Boolean).join(", "), boardIds: [...boardIdSet],
+      experienced: x ? x.experienced.length : null, active: x ? x.active.length : null, atRisk: x ? x.atRisk : null };
+  });
+  // one mission at several hosts (the Missions list's hosts), when two or more of them are on the map
+  const here = new Set(hosts.map(h => keyOf(h.name)));
+  const links = [];
+  for (const r of D().register || []) {
+    if (r.status !== "open" || !boardIds.includes(r.boardId) || !(r.hosts || []).length) continue;
+    const hs = [...new Set([r.host, ...r.hosts].map(n => (hostRecordOf(n) || { name: String(n).trim() }).name))].filter(n => here.has(keyOf(n)));
+    if (hs.length >= 2 && !links.some(l => l.number === r.number)) links.push({ number: r.number, hosts: hs });
+  }
+  // people lent between the boards in view, that day
+  const loans = new Map();
+  for (const l of D().loans || []) {
+    if (!(l.startDate <= date && date <= l.endDate)) continue;
+    const emp = D().employees.find(e => e.id === l.employeeId);
+    if (!emp || !(boardIds.includes(emp.boardId) || boardIds.includes(l.toBoardId))) continue;
+    const k = emp.boardId + ">" + l.toBoardId;
+    const cur = loans.get(k) || { from: boardName.get(emp.boardId) || "", to: boardName.get(l.toBoardId) || "", count: 0 };
+    cur.count++;
+    loans.set(k, cur);
+  }
+  return {
+    dateLabel: `${fmtDow(date)} ${fmtDate(date)}`, boardCount: boardIds.length,
+    riskMax: hostAtRiskMax(), expDays: hostExperiencedDays(),
+    hosts, links, loans: [...loans.values()].filter(l => l.from && l.to),
+  };
+}
+/* days per person at a host, from the Host tab's directory (all of deployment history) */
+function hostDaysFromDirectory(name) {
+  const dir = state.hostlist.dir;
+  if (!dir) return null;
+  const rec = dir[name];
+  return rec ? rec.employees : {};
+}
+/* Save a pin put on the map by hand. The rest of the record goes back through unchanged (saveHost
+   upserts the whole row); a host known only from its missions gets its record here. */
+async function saveHostPin(name, at, source = "placed") {
+  if (!can("hostlist", "edit")) { toast("You can view hosts but not change them.", "warn"); throw new Error("not allowed"); }
+  const rec = hostRecordOf(name);
+  const res = await cloud.saveHost({
+    name: rec ? rec.name : name, location: rec ? rec.location : "", mapUrl: rec ? rec.mapUrl : "",
+    areaId: rec ? rec.areaId : "", archived: rec ? rec.archived : false, note: rec ? rec.note : "",
+    pin: { lat: Math.round(at.lat * 1e6) / 1e6, lng: Math.round(at.lng * 1e6) / 1e6, pinSource: source },
+  });
+  if (res && res.skipped && res.skipped.includes("lat")) {
+    toast("Saving a pin needs a one-time database update (migration-2026-12-01-host-pins.sql) before it can be used.", "warn");
+    throw new Error("migration");
+  }
+  return res;
+}
+/* "Read pins from N links": every host in view with a Maps link and no pin. A full link is read here; a
+   short link goes through the resolve-map-link function. What holds no position is left for Place pin. */
+async function readPinsFromLinks(hosts) {
+  const todo = hosts.filter(h => h.lat == null && safeHttpUrl(h.mapUrl));
+  let read = 0, none = 0;
+  for (const h of todo) {
+    const at = HostPin.fromLink(h.mapUrl) || await cloud.resolveMapLink(h.mapUrl);
+    if (!at) { none++; continue; }
+    try { await saveHostPin(h.name, at, "link"); read++; } catch (e) { if (e && e.message === "migration") return; throw e; }
+  }
+  await refreshAndRender();
+  toast(read && none ? `Read ${plural(read, "pin", "pins")}. ${plural(none, "link holds", "links hold")} no position: place ${none === 1 ? "that host" : "those hosts"} by hand.`
+    : read ? `Read ${plural(read, "pin", "pins")} from the links.` : `${plural(none, "link holds", "links hold")} no position: place ${none === 1 ? "that host" : "those hosts"} by hand.`, read ? "success" : "info");
+}
+/* the callbacks every full map shares */
+function hostMapCallbacks(getModel) {
+  return {
+    canEdit: can("hostlist", "edit"),
+    onOpenRecord: (name) => safely(() => openHostRecord(name)),
+    onSavePin: async (name, at) => {
+      try { await saveHostPin(name, at); } catch (e) { if (e && (e.message === "migration" || e.message === "not allowed")) throw e; toast("Something went wrong: " + (e.message || e), "error"); throw e; }
+      toast(`Pin saved for ${name}.`, "success");
+      await refreshAndRender();
+    },
+    onReadLinks: () => safely(() => readPinsFromLinks((getModel() || { hosts: [] }).hosts)),
+    onDay: (delta) => { clearSelection(); state.date = addDays(state.date, delta); refreshAndRender(); },
+    onLayer: (layer) => saveMapLayer(layer),
+  };
+}
+
+/* The Host tab's Map view: the hosts the list shows (search and Filters apply; Board narrows whose missions
+   count), on the board's date. */
+let hostTabMap = null, hostTabMapModel = null, hostTabMapSeq = 0, hostTabMapFocus = null;
+function renderHostMap() {
+  const wrap = $("#hostlist-map-wrap");
+  if (!window.HostMap) { wrap.textContent = "The map could not be loaded."; return; }
+  if (!hostTabMap || !wrap.querySelector(".hmap-body")) {
+    if (hostTabMap) hostTabMap.destroy();
+    hostTabMap = HostMap.mount(wrap, { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => hostTabMapModel) });
+  } else hostTabMap.resize();
+  const f = state.hostlist.filters;
+  const boardIds = f.boardId.length ? D().boards.filter(b => f.boardId.includes(b.id)).map(b => b.id) : D().boards.map(b => b.id);
+  const names = new Set(hostlistFilteredSorted().map(r => r.name));
+  const date = state.date, seq = ++hostTabMapSeq;
+  const draw = () => {
+    if (seq !== hostTabMapSeq || !hostTabMap) return;
+    hostTabMapModel = hostMapModel({ boardIds, date, names, days: state.hostlist.dir ? hostDaysFromDirectory : null });
+    hostTabMap.update(hostTabMapModel);
+    if (hostTabMapFocus) { const n = hostTabMapFocus; hostTabMapFocus = null; if (n.place) hostTabMap.place(n.name); else hostTabMap.focus(n.name); }
+  };
+  draw();
+  ensureMapPlans(boardIds, date).then(draw).catch((e) => console.warn("The map could not read the day's plans:", e && e.message || e));
+}
+/* open the Host tab's Map on one host (Overview's map, the host form's Place pin) */
+function openHostMapAt(name, { place = false } = {}) {
+  // from the host record or the host form: the panel closes so the map is what is in front
+  if (document.querySelector("#modal-host:not(.hidden)")) closeModal();
+  state.hostlist.view = "map";
+  try { localStorage.setItem(HOSTLIST_VIEW_KEY, "map"); } catch (e) { /* not remembered */ }
+  hostTabMapFocus = { name, place };
+  if (isHostList()) renderHostRows();
+  else { closeBoardMap(); D().activeBoardId = HOSTLIST_ID; refreshAndRender(); }
+}
+
+/* The board's Map button: this board's missions on the day on screen, over the page. */
+let boardMapView = null, boardMapModel = null;
+function openBoardMap() {
+  const boardId = D().activeBoardId;
+  if (!boardId || isNonBoardView() || !window.HostMap) return;
+  closeBoardMap();
+  const ov = document.createElement("div");
+  ov.className = "hmap-overlay";
+  ov.id = "board-map-overlay";
+  ov.innerHTML = `<div class="hmap-overlay-box" role="dialog" aria-modal="true" aria-labelledby="board-map-title">
+    <div class="hmap-overlay-head"><h2 id="board-map-title"></h2><button type="button" class="btn btn-small" id="board-map-close">Close</button></div>
+    <div class="hmap-overlay-map"></div></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener("click", (e) => { if (e.target === ov) closeBoardMap(); });
+  ov.querySelector("#board-map-close").onclick = closeBoardMap;
+  document.addEventListener("keydown", boardMapKey);
+  boardMapView = HostMap.mount(ov.querySelector(".hmap-overlay-map"), { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => boardMapModel) });
+  renderBoardMap();
+  ov.querySelector("#board-map-close").focus();
+}
+function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)")) closeBoardMap(); }
+function closeBoardMap() {
+  const ov = document.getElementById("board-map-overlay");
+  if (boardMapView) boardMapView.destroy();
+  boardMapView = null;
+  if (ov) ov.remove();
+  document.removeEventListener("keydown", boardMapKey);
+}
+async function renderBoardMap() {
+  if (!boardMapView) return;
+  const boardId = D().activeBoardId, date = state.date;
+  const b = D().boards.find(x => x.id === boardId);
+  const title = document.getElementById("board-map-title");
+  if (title) title.textContent = `Map · ${b ? b.name : ""} · ${fmtDow(date)} ${fmtDate(date)}`;
+  const draw = () => {
+    if (!boardMapView) return;
+    boardMapModel = hostMapModel({ boardIds: [boardId], date, onlyMissions: true, days: state.hostlist.dir ? hostDaysFromDirectory : null });
+    boardMapView.update(boardMapModel);
+  };
+  draw();
+  try { await ensureMapPlans([boardId], date); draw(); await ensureHostDirectoryLoaded(); draw(); }
+  catch (e) { console.warn("The board map could not read everything:", e && e.message || e); }
+}
+
+/* Overview → Map: the boards in scope on one map (Combined), or one map per board (Side by side, A vs B), with
+   the Host tab's layers. In Crew today each board's areas are shaded in its colour (the colour of its dot in By
+   board) and a card per board gives its numbers; a click on a card shows only that board, a click on a site opens
+   the Host tab's Map on it. On a phone the section opens folded to one line and the map is only made on a tap.
+   Overview redraws often: the maps live in one element that is moved into each new section, and are made again
+   only when the boards or the view change. */
+const OV_MAP_KEY = "manpower.ovMap";
+const OV_MAP_VIEWS = ["together", "side", "vs"];
+function ovMapPrefs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(OV_MAP_KEY) || "{}");
+    return { layer: MAP_LAYERS.includes(v.layer) ? v.layer : "crew", view: OV_MAP_VIEWS.includes(v.view) ? v.view : "together" };
+  } catch (e) { return { layer: "crew", view: "together" }; }
+}
+function setOvMapPrefs(patch) {
+  const p = { ...ovMapPrefs(), ...patch };
+  try { localStorage.setItem(OV_MAP_KEY, JSON.stringify(p)); } catch (e) { /* not remembered */ }
+  render();
+}
+let ovMapBody = null, ovMapViews = [], ovMapKey = "", ovMapPhoneOpen = false;
+const ovMapPhone = () => !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+function ovMapDestroy() { for (const v of ovMapViews) v.view.destroy(); ovMapViews = []; ovMapKey = ""; if (ovMapBody) ovMapBody.innerHTML = ""; }
+/* a board's colour as a value Leaflet can draw with (its SVG attributes do not read CSS variables) */
+function boardColorHex(b) {
+  const i = D().boards.findIndex(x => x.id === b.id);
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--chart-cat-${(Math.max(0, i) % 8) + 1}`).trim();
+  return v || "#2a78d6";
+}
+function renderOverviewMap(panel, boards, stats, dayLabel) {
+  if (!window.HostMap || !boards.length) return;
+  const prefs = ovMapPrefs();
+  // a layer the role cannot see on the Overview is not offered: Coverage is Host coverage, Engineers is By engineer
+  const layers = HostMap.LAYERS.filter(([k]) => (k !== "coverage" || can("ov.hostRisk")) && (k !== "engineers" || can("ov.byEngineer")));
+  const layer = layers.some(([k]) => k === prefs.layer) ? prefs.layer : "crew";
+  const view = boards.length < 2 ? "together" : prefs.view === "vs" && boards.length !== 2 ? "side" : prefs.view;
+  const date = state.date, cov = state.overview.hostCoverage || null;
+  const days = cov && can("ov.hostRisk") ? (name) => (cov[name] || {}).days || {} : null;
+  const ids = boards.map(b => b.id);
+  const modelFor = (bs) => {
+    const m = hostMapModel({ boardIds: bs.map(b => b.id), date, onlyMissions: true, days });
+    m.boards = bs.map(b => {
+      const st = stats[b.id] || {}, its = m.hosts.filter(h => h.boardIds.includes(b.id));
+      return { id: b.id, name: b.name, color: boardColorHex(b), util: utilizationPct(st.assigned || 0, st.total || 0, st.leave || 0, st.onHoliday || 0, st.oncallAvailable || 0),
+        out: st.assigned || 0, missions: st.missions || 0, sites: its.length,
+        short: its.filter(h => h.missions.some(x => x.boardId === b.id && (x.short || x.noCrew))).length,
+        risk: days ? its.filter(h => h.atRisk).length : 0 };
+    });
+    return m;
+  };
+  const together = modelFor(boards);
+  const out = together.boards.reduce((n, b) => n + b.out, 0);
+  const sec = ovSection("Map", `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
+  sec.classList.add("ov-map-sec");
+  panel.appendChild(sec);
+
+  // on a phone: one line until it is tapped open
+  if (ovMapPhone() && !ovMapPhoneOpen) {
+    ovMapDestroy();
+    const fold = document.createElement("button");
+    fold.type = "button";
+    fold.className = "ov-map-fold";
+    fold.innerHTML = `${icon("pin")}<span>${escapeHtml(boards.length === 1 ? `Map · ${boards[0].name} · ${out} out` : `Map · ${boards.length} boards · ${out} out`)}</span><span class="ov-map-fold-go" aria-hidden="true">›</span>`;
+    fold.setAttribute("aria-expanded", "false");
+    fold.onclick = () => { ovMapPhoneOpen = true; render(); };
+    sec.querySelector(".ov-section-sub").replaceWith(fold);
+    return;
+  }
+
+  // the controls: the layer, and with several boards the view (Combined, Side by side, A vs B)
+  const bar = document.createElement("div");
+  bar.className = "ov-map-bar";
+  const seg = (label, items, cur, pick) => {
+    const g = document.createElement("div");
+    g.className = "ov-trend-btns";
+    g.setAttribute("role", "group");
+    g.setAttribute("aria-label", label);
+    for (const [k, l, dis, title] of items) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-small" + (k === cur ? " active" : "");
+      b.setAttribute("aria-pressed", String(k === cur));
+      b.dataset.k = k;
+      b.textContent = l;
+      if (dis) b.disabled = true;
+      if (title) b.title = title;
+      b.onclick = () => pick(k);
+      g.appendChild(b);
+    }
+    return g;
+  };
+  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l]), layer, (k) => setOvMapPrefs({ layer: k })));
+  if (boards.length > 1) bar.appendChild(seg("Map view", [["together", "Combined"], ["side", "Side by side"],
+    ["vs", "A vs B", boards.length !== 2, boards.length === 2 ? "Compare the two boards" : "A vs B needs exactly 2 boards"]], view, (k) => setOvMapPrefs({ view: k })));
+  if (ovMapPhone()) {
+    const hide = document.createElement("button");
+    hide.type = "button";
+    hide.className = "ov-linkbtn ov-map-hide";
+    hide.textContent = "Fold the map";
+    hide.onclick = () => { ovMapPhoneOpen = false; render(); };
+    bar.appendChild(hide);
+  }
+  sec.appendChild(bar);
+
+  if (!ovMapBody) { ovMapBody = document.createElement("div"); ovMapBody.className = "ov-map-body"; }
+  sec.appendChild(ovMapBody);
+  const key = view + ":" + ids.join(",");
+  const mountOne = (host, cards) => HostMap.mount(host, { mode: "mini", layer, colorBy: "board", cards,
+    onBoard: (id) => { if (boards.length > 1) setOvBoard(id); }, onOpenHost: (name) => openHostMapAt(name) });
+  if (key !== ovMapKey) {
+    ovMapDestroy();
+    ovMapKey = key;
+    if (view === "together") {
+      ovMapBody.innerHTML = `<div class="ov-map-one"></div>`;
+      ovMapViews = [{ id: null, view: mountOne(ovMapBody.querySelector(".ov-map-one"), true) }];
+    } else {
+      ovMapBody.innerHTML = `<div class="ov-map-grid">${boards.map(b => `<div class="ov-map-cell" data-board="${escapeHtml(b.id)}"><div class="ov-map-cellhead"></div><div class="ov-map-one"></div></div>`).join("")}</div><div class="ov-map-cmp hidden"></div>`;
+      ovMapViews = boards.map(b => ({ id: b.id, view: mountOne(ovMapBody.querySelector(`.ov-map-cell[data-board="${CSS.escape(b.id)}"] .ov-map-one`), false) }));
+    }
+  }
+  // the numbers and the models, on every redraw
+  const tag = (n, cls, word) => (n ? `<span class="ov-tag ${cls}">${n} ${word}</span>` : "");
+  if (view === "together") ovMapViews[0].view.update(together);
+  else for (const v of ovMapViews) {
+    const b = boards.find(x => x.id === v.id), m = modelFor([b]), info = m.boards[0];
+    v.view.update(m);
+    const head = ovMapBody.querySelector(`.ov-map-cell[data-board="${CSS.escape(b.id)}"] .ov-map-cellhead`);
+    head.style.setProperty("--c", info.color);
+    head.innerHTML = `<b data-no-i18n>${escapeHtml(b.name)}</b><span><b>${info.util}%</b> utilized</span><span><b>${info.out}</b> out</span><span><b>${info.missions}</b> missions</span>${tag(info.short, "warn", "short")}${tag(info.risk, "bad", "at risk")}`;
+  }
+  for (const v of ovMapViews) v.view.setLayer(layer);
+  const cmp = ovMapBody.querySelector(".ov-map-cmp");
+  if (cmp) {
+    cmp.classList.toggle("hidden", view !== "vs");
+    if (view === "vs") {
+      const [a, b] = together.boards, d = (x, y, unit = "") => `<span class="ov-map-d">${x - y > 0 ? "+" : ""}${x - y}${unit}</span>`;
+      cmp.innerHTML = `<div><b>Utilized</b><span>${a.util}% vs ${b.util}%</span>${d(a.util, b.util, " pts")}</div><div><b>People out</b><span>${a.out} vs ${b.out}</span>${d(a.out, b.out)}</div>`
+        + `<div><b>Sites</b><span>${a.sites} vs ${b.sites}</span>${d(a.sites, b.sites)}</div><div><b>Short / at risk</b><span>${a.short + a.risk} vs ${b.short + b.risk}</span>${d(a.short + a.risk, b.short + b.risk)}</div>`;
+    }
+  }
+  let lg = sec.querySelector(".ov-map-legend");
+  if (!lg) { lg = document.createElement("div"); lg.className = "hmap-legend ov-map-legend"; sec.appendChild(lg); }
+  lg.innerHTML = HostMap.legendHtml(layer, { riskMax: hostAtRiskMax(), boards: layer === "crew" ? together.boards : null });
 }
 
 /* full (re)build on tab entry: filter dropdown options + search box + rows */
@@ -11346,6 +11737,10 @@ async function renderHostRecord(name) {
       ? { id: "btn-hr-activate", label: "Make active", icon: "return", fn: () => safely(async () => { await setHostsArchived([r.name], false); await renderHostRecord(r.name); }) }
       : { id: "btn-hr-archive", label: "Archive", icon: "ban", fn: () => safely(async () => { await setHostsArchived([r.name], true); await renderHostRecord(r.name); }) }];
     more.push({ id: "btn-hr-merge", label: "Merge into another host…", icon: "merge", fn: () => openHostModal(r.name, { merge: true }) });
+    // the host on the Map: shown there when it has a pin, else put there by hand
+    if (window.HostMap) more.unshift(rec && rec.lat != null
+      ? { id: "btn-hr-onmap", label: "Show on the map", icon: "pin", fn: () => openHostMapAt(r.name) }
+      : { id: "btn-hr-onmap", label: "Place pin", icon: "pin", fn: () => openHostMapAt(r.name, { place: true }) });
     if (rec) more.push("-", { id: "btn-hr-clear", label: "Clear record…", icon: "trash", danger: true, fn: () => deleteHostRecord() });
     acts.appendChild(rpMoreButton(more, "btn-hr-more"));
   }
@@ -11747,6 +12142,8 @@ function runHostSave(vals, from) {
   const existing = !!state.hostlist.editingHost;   // an existing host goes back to its record, a new one just closes
   const back = state.hostlist.returnToMission;
   state.hostlist.returnToMission = false;
+  // the record as it was, for what the pin does (HostPin.nextPin): read before a rename moves it
+  const before = hostRecordOf(from || name);
   safely(async () => {
     if (renamed) {
       await cloud.renameHost(from, name);
@@ -11756,10 +12153,18 @@ function runHostSave(vals, from) {
       if (state.hostlist.expanded.delete(from)) state.hostlist.expanded.add(name);
       state.hostlist.editingHost = name;
     }
-    const res = await cloud.saveHost(vals);
+    // the pin: read from a changed link (a phone short link is followed by the resolve-map-link function),
+    // cleared when a new link no longer points where the old one did, kept when a planner placed it
+    const prev = before ? { mapUrl: before.mapUrl, lat: before.lat, lng: before.lng, pinSource: before.pinSource } : {};
+    const linkChanged = String(vals.mapUrl || "") !== String(prev.mapUrl || "");
+    const resolved = linkChanged && HostPin.isShortLink(vals.mapUrl) ? await cloud.resolveMapLink(vals.mapUrl) : null;
+    const pin = HostPin.nextPin({ before: prev, mapUrl: vals.mapUrl, resolved });
+    const res = await cloud.saveHost(pin ? { ...vals, pin } : vals);
     closeModal();
     await refreshAndRender();
     if (existing && !back) await openHostRecord(name);
+    const after = hostRecordOf(name);
+    const noPin = !!(after && after.lat == null && vals.mapUrl && linkChanged && D().hostPinsReady);
     if (back) {
       // straight back to the mission the planner was in the middle of writing,
       // with the host they just created now filled in and recognised
@@ -11774,6 +12179,10 @@ function runHostSave(vals, from) {
     if (skipped.length) {
       const what = skipped.map(c => HOST_COLUMN_MIGRATIONS[c] || c).join(" and ");
       toast(`Saved ${name}, but ${what} — the rest of the record was saved.`, "warn");
+    } else if (noPin) {
+      // the link holds no position (a search, or a short link that could not be followed): offer to place it
+      toast(`Saved ${name}. Its link holds no position, so it is not on the map yet.`, "info",
+        { action: { label: "Place pin", run: () => openHostMapAt(name, { place: true }) }, duration: 8000 });
     } else {
       toast(renamed ? `Renamed ${from} to ${name}.` : `Saved ${name}.`, "info");
     }
@@ -21398,6 +21807,7 @@ function wireApp() {
   };
 
   $("#btn-export").onclick = openExportModal;
+  $("#btn-board-map").onclick = openBoardMap;
   $("#btn-report").onclick = () => OvReport.open();
   $("#btn-present").onclick = () => Present.open();
   $("#btn-present-go").onclick = () => Present.go();

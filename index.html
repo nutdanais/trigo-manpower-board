@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-01e">
+<link rel="stylesheet" href="styles.css?v=2026-12-01g">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-01e"></script>
+<script src="version.js?v=2026-12-01g"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -742,6 +742,8 @@
       <!-- Overview only, for roles that can see its History: the monthly management report (PDF or Excel). See report.js. -->
       <!-- Overview (slides) and a board (read-only, bigger): a clean screen for a meeting room or a wall. See present.js. -->
       <button id="btn-present" class="btn hidden" title="Present: a read-only, large-type screen for a meeting room or a wall display"><svg class="ic" aria-hidden="true"><use href="#i-present"></use></svg> Present</button>
+      <!-- a board only: the day's missions on a map, over the page (host-map.js) -->
+      <button id="btn-board-map" class="btn hidden" title="Map: where this board's missions are on this day"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg> Map</button>
       <button id="btn-report" class="btn hidden" title="Monthly management report: pick the sections, then make a PDF or an Excel file"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg> Report</button>
     </div>
   </div>
@@ -877,6 +879,9 @@
         <select id="hostlist-person" aria-label="Show the hosts one person has worked"></select></label>
     </div>
     <div class="table-wrap hidden" id="hostlist-matrix-wrap"></div>
+    <!-- Map: the same hosts on OpenStreetMap, with the board's date (host-map.js). Pins come from each host's
+         Google Maps link (host-pin.js); a host without one is listed under Not on map. -->
+    <div class="hidden" id="hostlist-map-wrap"></div>
     <div id="hostlist-bulkbar" class="hidden">
       <span id="hostlist-bulk-count"></span>
       <button type="button" class="btn btn-small" id="hostlist-bulk-archive">Archive</button>
@@ -1206,7 +1211,7 @@
         <label class="rp-full">Location <span class="opt">optional</span> <input name="location" placeholder="e.g. Amata City Chonburi, Plant 2"></label>
         <label>Service area <span class="opt">optional</span> <select name="areaId" data-picker></select></label>
         <label>Google Maps link <span class="opt">optional</span> <input name="mapUrl" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…"></label>
-        <p class="import-note">Paste the link from Google Maps (Share → Copy link). Location shows as a pin link on the Host List when a link is saved.</p>
+        <p class="import-note">Paste the link from Google Maps (Share → Copy link). Location shows as a pin link on the Host List when a link is saved, and the host goes on the Map where the link points. A link that holds no position (a search) gets <b>Place pin</b> on the Map.</p>
         <label class="rp-full">Note <span class="opt">optional</span> <textarea name="note" rows="2" placeholder="Optional — gate, contact, PPE reminder…"></textarea></label>
         <label class="toggle toggle-archived rp-full" title="A site the team no longer serves: kept here with all of its history, but not offered when creating a mission">
           <input type="checkbox" name="archived">
@@ -1895,22 +1900,24 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-01e"></script>
-<script src="i18n-th.js?v=2026-12-01e"></script>
-<script src="planning.js?v=2026-12-01e"></script>
-<script src="employee-id.js?v=2026-12-01e"></script>
-<script src="mission-number.js?v=2026-12-01e"></script>
-<script src="mission-activity.js?v=2026-12-01e"></script>
+<script src="i18n.js?v=2026-12-01g"></script>
+<script src="i18n-th.js?v=2026-12-01g"></script>
+<script src="planning.js?v=2026-12-01g"></script>
+<script src="employee-id.js?v=2026-12-01g"></script>
+<script src="mission-number.js?v=2026-12-01g"></script>
+<script src="mission-activity.js?v=2026-12-01g"></script>
+<script src="host-pin.js?v=2026-12-01g"></script>
+<script src="host-map.js?v=2026-12-01g"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-01e"></script>
-<script src="cloud.js?v=2026-12-01e"></script>
-<script src="charts.js?v=2026-12-01e"></script>
-<script src="xlsx-export.js?v=2026-12-01e"></script>
-<script src="orgchart-pptx.js?v=2026-12-01e"></script>
-<script src="bulk-edit.js?v=2026-12-01e"></script>
-<script src="app.js?v=2026-12-01e"></script>
-<script src="report.js?v=2026-12-01e"></script>
-<script src="present.js?v=2026-12-01e"></script>
+<script src="demo/demo-gate.js?v=2026-12-01g"></script>
+<script src="cloud.js?v=2026-12-01g"></script>
+<script src="charts.js?v=2026-12-01g"></script>
+<script src="xlsx-export.js?v=2026-12-01g"></script>
+<script src="orgchart-pptx.js?v=2026-12-01g"></script>
+<script src="bulk-edit.js?v=2026-12-01g"></script>
+<script src="app.js?v=2026-12-01g"></script>
+<script src="report.js?v=2026-12-01g"></script>
+<script src="present.js?v=2026-12-01g"></script>
 </body>
 </html>

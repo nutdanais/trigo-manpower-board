@@ -21,6 +21,11 @@ Copy-Item (Join-Path $root "bulk-edit.js") $deploy -Force
 Copy-Item (Join-Path $root "employee-id.js") $deploy -Force
 Copy-Item (Join-Path $root "mission-number.js") $deploy -Force
 Copy-Item (Join-Path $root "mission-activity.js") $deploy -Force
+Copy-Item (Join-Path $root "host-pin.js") $deploy -Force
+Copy-Item (Join-Path $root "host-map.js") $deploy -Force
+Copy-Item (Join-Path $root "i18n.js") $deploy -Force
+Copy-Item (Join-Path $root "i18n-th.js") $deploy -Force
+Copy-Item (Join-Path $root "orgchart-pptx.js") $deploy -Force
 Copy-Item (Join-Path $root "config.js") $deploy -Force
 Copy-Item (Join-Path $root "version.js") $deploy -Force
 Copy-Item (Join-Path $root "logo.svg") $deploy -Force
@@ -40,4 +45,8 @@ if (Test-Path (Join-Path $root "logo-on-navy.png")) { Copy-Item (Join-Path $root
 Copy-Item (Join-Path $root "vendor\html2canvas.min.js") $vendor -Force
 Copy-Item (Join-Path $root "vendor\exceljs.min.js") $vendor -Force
 Copy-Item (Join-Path $root "vendor\jszip.min.js") $vendor -Force
+Copy-Item (Join-Path $root "vendor\pptxgen.min.js") $vendor -Force
+# the Map (host-map.js) loads Leaflet the first time a map opens
+Copy-Item (Join-Path $root "vendor\leaflet.min.js") $vendor -Force
+Copy-Item (Join-Path $root "vendor\leaflet.css") $vendor -Force
 Write-Host "deploy/ folder rebuilt. Drag it onto Netlify to publish." -ForegroundColor Green

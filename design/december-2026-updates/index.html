@@ -293,9 +293,10 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     <div class="hero-grid">
       <div>
         <h1 data-th="มีอะไรใหม่เดือนนี้">What's new this month</h1>
-        <p class="sub" data-th="หน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">The detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs. They open on an Overview, and the lists and history go as far back as you need.</p>
+        <p class="sub" data-th="ใหม่: บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">New: boards, hosts and missions on a <b>Map</b>. And the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
         <div class="ctas">
-          <a class="btn btn-green" href="#dec1" data-th="ดูสิ่งที่เปลี่ยน">See what changed</a>
+          <a class="btn btn-green" href="#map" data-th="ดูแผนที่">See the Map</a>
+          <a class="btn btn-ghost" href="#dec1" data-th="ดูสิ่งที่เปลี่ยน">See what changed</a>
           <a class="btn btn-ghost" href="#edit" data-th="การแก้ไขข้อมูล">Editing</a>
         </div>
       </div>
@@ -308,7 +309,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>1</b><span data-th="อัปเดต">update</span></div>
+    <div role="listitem"><b>2</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>3</b><span data-th="ชั้นแผนที่">map layers</span></div>
     <div role="listitem"><b>3</b><span data-th="หน้าต่างรายละเอียดใหม่">panels redesigned</span></div>
     <div role="listitem"><b>3</b><span data-th="รายการเรียงลำดับได้">sortable lists</span></div>
     <div role="listitem"><b>3</b><span data-th="ประวัติย้อนหลังแบบเลือกช่วง">history views with a range</span></div>
@@ -318,7 +320,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <nav class="jump" aria-label="Sections">
   <div class="wrap">
     <div class="links">
-      <a href="#dec1" class="teal" data-th="ล่าสุด 1 ธ.ค.">Latest: 1 Dec</a>
+      <a href="#map" class="teal" data-th="ใหม่: แผนที่">New: Map</a>
+      <a href="#dec1" data-th="ล่าสุด 1 ธ.ค.">Latest: 1 Dec</a>
       <a href="#manpower" data-th="กำลังคน">Manpower</a>
       <a href="#missions" data-th="มิชชั่น">Missions</a>
       <a href="#host" data-th="โฮสต์">Host</a>
@@ -329,6 +332,51 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 </nav>
 
 <main>
+<section id="map">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="ใหม่: แผนที่">New: the Map</h2>
+      <p data-th="บอร์ด โฮสต์ และมิชชั่นบนแผนที่ ตำแหน่งของแต่ละโฮสต์มาจากลิงก์ Google Maps ที่บันทึกไว้ในข้อมูลโฮสต์ ดูได้สามที่: แท็บ <b>โฮสต์ → แผนที่</b> ปุ่ม <b>แผนที่</b> บนบอร์ด และส่วน <b>แผนที่</b> ในภาพรวม">Boards, hosts and missions on a map. Each host's spot comes from the Google Maps link saved on its record. It is in three places: the <b>Host</b> tab's <b>Map</b> view, the <b>Map</b> button on a board, and the <b>Map</b> section of the Overview.</p>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="ภาพรวม: ทุกบอร์ดบนแผนที่เดียว">Overview: every board on one map</h3>
+        <p data-th="อยู่ใต้ตัวเลขหลัก ก่อน <b>ตามบอร์ด</b> และใช้บอร์ดที่เลือกไว้ด้านบนเหมือนส่วนอื่น">Right under the key numbers, before <b>By board</b>, and it follows the boards picked at the top like every other section.</p>
+        <ul class="ticks">
+          <li data-th="แต่ละบอร์ดเป็นสีของตัวเอง พร้อมการ์ด: ใช้งาน คนออกปฏิบัติงาน มิชชั่น สถานที่ และป้ายขาดคน / เสี่ยง">Each board in its own colour, with a card: utilized, people out, missions, sites, and short / at-risk chips.</li>
+          <li data-th="คลิกการ์ดเพื่อแสดงเฉพาะบอร์ดนั้น">Click a card to show only that board.</li>
+          <li data-th="<b>รวม · เทียบเคียงกัน · A เทียบกับ B</b>: แผนที่ละบอร์ด พร้อมผลต่างของสองบอร์ด">Combined · Side by side · A vs B: one map per board, and the differences between two.</li>
+          <li data-th="บนโทรศัพท์ เป็นบรรทัดเดียว (แผนที่ · 2 บอร์ด · ออกปฏิบัติงาน 131 คน) แตะเพื่อเปิด">On a phone it is one line (Map · 2 boards · 131 out); tap it to open.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Overview → Map: both boards on one map, each with its card." data-cap-th="ภาพรวม → แผนที่: สองบอร์ดบนแผนที่เดียว แต่ละบอร์ดมีการ์ดของตัวเอง"><img src="img/map-overview.jpg" alt="" loading="lazy" width="1252" height="565"></button>
+        <button class="shot" type="button" data-cap="Side by side: one map per board, each at its own zoom, with its numbers on top." data-cap-th="เทียบเคียงกัน: แผนที่ละบอร์ด ซูมตามบอร์ด พร้อมตัวเลขด้านบน"><img src="img/map-side.jpg" alt="" loading="lazy" width="1252" height="520"></button>
+      </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="แท็บโฮสต์: มุมมองแผนที่">Host tab: the Map view</h3>
+        <p data-th="มุมมองที่สามถัดจาก <b>รายการ</b> และ <b>ตารางทักษะ</b> ใช้การค้นหาและตัวกรองเดียวกัน และวันที่เดียวกับบอร์ด">The third view beside <b>List</b> and <b>Skills matrix</b>, with the same search and filters, on the board's date.</p>
+        <ul class="ticks">
+          <li data-th="<b>ทีมงานวันนี้</b>: วงกลมตามจำนวนคน สีตามพื้นที่บริการ ส่วนสีเข้มคือกะกลางคืน">Crew today: a circle sized by the people out, in the service-area colour; the dark arc is the night shift.</li>
+          <li data-th="<b>ความครอบคลุม</b>: โฮสต์ที่เสี่ยง (คนชำนาญน้อย) และโฮสต์ที่ขาดคนวันนี้">Coverage: the hosts at risk (few experienced people) and the ones short today.</li>
+          <li data-th="<b>วิศวกร</b>: โฮสต์ของวิศวกรแต่ละคนวันนั้น และระยะห่างระหว่างสองที่ที่ไกลที่สุด">Engineers: each engineer's hosts that day, and how far apart the two farthest are.</li>
+          <li data-th="คลิกโฮสต์เพื่อดูมิชชั่นวันนั้น และปุ่ม <b>เปิดใน Google Maps</b> สำหรับนำทาง">Click a host for its missions that day, and <b>Open in Google Maps</b> for directions.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Host → Map, Crew today: MKTH's card with its missions, crew and PPE note." data-cap-th="โฮสต์ → แผนที่ ทีมงานวันนี้: การ์ดของ MKTH พร้อมมิชชั่น ทีมงาน และหมายเหตุ PPE"><img src="img/map-host.jpg" alt="" loading="lazy" width="1252" height="703"></button>
+      </div>
+    </div>
+    <div class="trio">
+      <figure><button class="shot" type="button" data-cap="Coverage: at-risk hosts in red, short ones in amber." data-cap-th="ความครอบคลุม: โฮสต์ที่เสี่ยงเป็นสีแดง ที่ขาดคนเป็นสีส้ม"><img src="img/map-coverage.jpg" alt="" loading="lazy" width="1252" height="697"></button><figcaption data-th="<b>ความครอบคลุม</b>โฮสต์ที่เสี่ยงเป็นสีแดง ที่ขาดคนเป็นสีส้ม พร้อมรายการด้านข้าง"><b>Coverage</b>At-risk hosts in red, short ones in amber, listed beside the map.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Engineers: one engineer's hosts joined, with the distance between the two farthest." data-cap-th="วิศวกร: โฮสต์ของวิศวกรหนึ่งคนเชื่อมกัน พร้อมระยะห่างของสองที่ที่ไกลที่สุด"><img src="img/map-engineers.jpg" alt="" loading="lazy" width="1252" height="697"></button><figcaption data-th="<b>วิศวกร</b>คลิกชื่อเพื่อดูเฉพาะโฮสต์ของคนนั้น และระยะห่างของสองที่ที่ไกลที่สุด"><b>Engineers</b>Click a name to see only their hosts, and how far apart the two farthest are.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Place pin: click the map, or paste a position or a Google Maps link, then Save pin." data-cap-th="ปักหมุด: คลิกบนแผนที่ หรือวางพิกัดหรือลิงก์ Google Maps แล้วกดบันทึกหมุด"><img src="img/map-place.jpg" alt="" loading="lazy" width="930" height="613"></button><figcaption data-th="<b>ปักหมุด</b>โฮสต์ที่ยังไม่มีตำแหน่งอยู่ในรายการ “ไม่อยู่บนแผนที่” คลิกตำแหน่งบนแผนที่แล้วบันทึก"><b>Place pin</b>A host with no position is listed under “Not on map”: click its spot on the map and save.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section id="dec1">
   <div class="wrap">
     <div class="sec-head">
@@ -411,7 +459,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <footer>
   <div class="wrap">
     <span data-th="<b>Manpower Board</b> อัปเดตเดือนธันวาคม 2026"><b>Manpower Board</b> updates, December 2026</span>
-    <span data-th="รูปทั้งหมดมาจากโหมดเดโม ชื่อและตัวเลขเป็นข้อมูลตัวอย่าง">Pictures are from the demo, with sample names and numbers.</span>
+    <span data-th="รูปทั้งหมดมาจากโหมดเดโม ชื่อและตัวเลขเป็นข้อมูลตัวอย่าง แผนที่ © ผู้ร่วมให้ข้อมูล OpenStreetMap">Pictures are from the demo, with sample names and numbers. Map © OpenStreetMap contributors.</span>
   </div>
 </footer>
 
