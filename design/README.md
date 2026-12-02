@@ -186,3 +186,12 @@ board, one question and one answer), a comparison, and the open questions.
 Option B's tick boxes work on invented sample numbers.
 Option B was built (requests on top of the running board), with the shared
 Team plan dropped and an All boards view added.
+
+## Crew mission link options (2026-12-02)
+
+`crew-mission-link-options.html` is a standalone page: five ways to replace the board JPG/PDF in the
+chat group with one fixed link where each person, permanent or on-call, sees only their own next
+working day. A lookup page (TRIGO ID + a short check), B personal links, C a whole-plan page (ruled
+out: on-call staff would see every host), D a LINE Official Account, E crew accounts. Phone mockups
+in English or Thai, a comparison, what permanent and on-call staff see, decisions, and a
+recommendation (A for permanent staff with B's links for on-call). Not loaded by the app.

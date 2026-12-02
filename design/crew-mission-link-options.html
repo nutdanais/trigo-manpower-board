@@ -1,0 +1,774 @@
+<title>Crew Mission Link</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Design collateral, not app code: options for replacing the JPG/PDF in the chat group with one
+   link where each person (permanent or on-call) sees only their own next working day.
+   Tokens copied from styles.css so the mockups read like the app. Light only, like the app.
+   Layout: one reading column; each option is a block of phone mockups in a wrapping row,
+   then its facts as label/value rows; a comparison table and the decisions close the page. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
+  --primary: #003a66; --navy: #062a44; --hover-tint: #eef3fb; --brand-green: #97c21d; --green-d: #5f7f10;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #a15c00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --oncall: #eb6834; --oncall-bg: #fdeee6; --neutral-bg: #e3e8ee; --gold: #b7860b;
+  --day-bg: #fff3cc; --day-fg: #7a5b00; --day-bd: #f0d77e; --night-bg: #e4e5f7; --night-fg: #31357d; --night-bd: #c3c6ee;
+  --chat-bg: #dfe6ee; --bubble-me: #c9f2a8; --bubble-them: #ffffff;
+  --font-ui: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1 { font-size: 28px; letter-spacing: -.4px; text-wrap: balance; line-height: 1.2; }
+h2 { font-size: 21px; letter-spacing: -.2px; text-wrap: balance; line-height: 1.25; }
+h3 { font-size: 15px; line-height: 1.3; }
+p, li { max-width: 76ch; }
+.lede { color: var(--muted); margin-top: 6px; font-size: 15px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+.part { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 64px; }
+.part-head { display: grid; gap: 4px; }
+code { font-size: 12.5px; background: var(--neutral-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* sticky bar: contents + mockup language */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: rgba(238,241,244,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.topbar-in { max-width: 1120px; margin: 0 auto; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+nav.toc a { font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 3px 11px; white-space: nowrap; }
+nav.toc a:hover { background: var(--hover-tint); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); flex: none; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 600; border: 0; background: none; padding: 5px 12px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.seg-label { font-size: 12px; color: var(--muted); margin-right: 6px; }
+
+/* answer + callouts */
+.answer { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: grid; gap: 12px; }
+.answer ul { padding-left: 20px; display: grid; gap: 6px; }
+.callout { border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; background: var(--oncall-bg); border: 1px solid #f6c6ad; }
+.callout h3 { color: #8a3a12; }
+.callout ul { padding-left: 20px; display: grid; gap: 5px; }
+
+/* flow */
+.flow { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
+.flow li { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 4px; align-content: start; counter-increment: s; min-width: 0; }
+.flow li::before { content: counter(s); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; }
+.flow li b { font-size: 13.5px; }
+.flow li span { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 860px) { .flow { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .flow { grid-template-columns: 1fr; } }
+
+/* option header */
+.opt { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: grid; gap: 18px; min-width: 0; scroll-margin-top: 64px; }
+.opt.out { background: #f7f8fa; }
+.opt-head { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.opt-letter { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 19px; font-weight: 700; }
+.opt.out .opt-letter { background: #9aa4b1; }
+.opt-title { display: grid; gap: 3px; min-width: 0; flex: 1 1 320px; }
+.opt-title h2 { font-size: 19px; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--neutral-bg); color: var(--muted); white-space: nowrap; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.bad { background: var(--bad-bg); color: var(--bad); }
+.tag.rec { background: var(--primary); color: #fff; }
+
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.facts > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.facts h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.facts ul { padding-left: 18px; display: grid; gap: 3px; }
+.facts li { font-size: 13.5px; }
+.facts .plus li::marker { content: "+  "; color: var(--ok); font-weight: 700; }
+.facts .minus li::marker { content: "−  "; color: var(--bad); font-weight: 700; }
+@media (max-width: 720px) { .facts { grid-template-columns: 1fr; } }
+
+/* phones */
+.phones { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.shot { display: grid; gap: 8px; width: 282px; max-width: 100%; }
+.shot figcaption { font-size: 12.5px; color: var(--muted); }
+.shot figcaption b { color: var(--text); }
+.phone { width: 100%; border-radius: 30px; background: #1d2733; padding: 9px; box-shadow: 0 10px 30px rgba(6,42,68,.18); }
+.screen { border-radius: 22px; overflow: hidden; background: #f4f6f8; height: 600px; display: flex; flex-direction: column; }
+.sbar { display: flex; justify-content: space-between; padding: 7px 16px 3px; font-size: 11px; font-weight: 600; color: #fff; background: var(--navy); flex: none; }
+.ap-head { background: var(--navy); color: #fff; padding: 8px 14px 11px; display: flex; align-items: center; gap: 9px; flex: none; }
+.ap-head b { font-size: 14px; }
+.ap-head .sub { margin-left: auto; font-size: 11px; opacity: .75; }
+.mark { display: grid; grid-template-columns: 7px 7px; gap: 2px; flex: none; }
+.mark i { width: 7px; height: 7px; background: #fff; border-radius: 1.5px; display: block; }
+.mark i:last-child { background: var(--brand-green); }
+.sc { padding: 12px; display: grid; gap: 10px; overflow-y: auto; scrollbar-width: thin; align-content: start; flex: 1; font-size: 12.5px; }
+
+.fld { display: grid; gap: 4px; }
+.fld label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.inp { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 9px 10px; font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+.inp.ph { color: #9aa3ad; font-weight: 500; }
+.inp.err { border-color: var(--bad); }
+.chk { display: flex; gap: 7px; align-items: center; font-size: 12px; }
+.chk i { width: 16px; height: 16px; border-radius: 4px; background: var(--primary); display: grid; place-items: center; color: #fff; font-size: 11px; font-style: normal; }
+.pbtn { background: var(--brand-green); color: #16300a; border-radius: 9px; padding: 10px; text-align: center; font-weight: 700; font-size: 13.5px; }
+.gbtn { border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 8px; text-align: center; font-weight: 600; font-size: 12.5px; color: var(--primary); }
+.tabs2 { display: grid; grid-template-columns: 1fr 1fr; background: var(--neutral-bg); border-radius: 9px; padding: 3px; gap: 3px; }
+.tabs2 span { text-align: center; padding: 6px 4px; border-radius: 7px; font-weight: 600; font-size: 12px; color: var(--muted); }
+.tabs2 span.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.note { font-size: 11.5px; color: var(--muted); }
+.errline { font-size: 11.5px; color: var(--bad); font-weight: 600; }
+
+.when { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.when b { font-size: 16px; }
+.when span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.who { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.who b { color: var(--text); font-size: 12.5px; }
+.pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+.pill.oc { background: var(--oncall-bg); color: #a2430f; }
+.pill.pm { background: var(--neutral-bg); color: var(--muted); }
+.mcard { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.mcard .top { padding: 10px 11px; display: grid; gap: 6px; }
+.shift { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 8px; display: inline-flex; gap: 5px; width: max-content; border: 1px solid; }
+.shift.day { background: var(--day-bg); color: var(--day-fg); border-color: var(--day-bd); }
+.shift.night { background: var(--night-bg); color: var(--night-fg); border-color: var(--night-bd); }
+.mcard.night .top { background: #f1f2fb; }
+.host { font-size: 17px; font-weight: 700; line-height: 1.2; }
+.loc { font-size: 11.5px; color: var(--muted); }
+.maprow { display: flex; gap: 6px; }
+.maprow .gbtn { flex: 1; padding: 6px; font-size: 11.5px; }
+.rows { border-top: 1px solid var(--line); }
+.rows div { display: grid; grid-template-columns: 78px 1fr; gap: 6px; padding: 5px 11px; border-bottom: 1px solid var(--line); font-size: 11.5px; }
+.rows div:last-child { border-bottom: 0; }
+.rows dt { color: var(--muted); }
+.rows dd { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.call { color: var(--primary); text-decoration: underline; }
+.crew { display: flex; flex-wrap: wrap; gap: 3px; }
+.crew span { background: var(--neutral-bg); border-radius: 999px; padding: 0 6px; font-weight: 500; font-size: 10.5px; }
+.crew span.lead { background: #f6fbe8; color: var(--green-d); font-weight: 700; }
+.foot { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--muted); }
+.banner { border-radius: 9px; padding: 7px 9px; font-size: 11.5px; display: grid; gap: 2px; }
+.banner.chg { background: var(--warn-bg); color: #6d3f00; border: 1px solid #f1cf94; }
+.banner.info { background: var(--hover-tint); color: var(--primary); border: 1px solid #cddbef; }
+.today { background: #fff; border: 1px dashed var(--border); border-radius: 10px; padding: 7px 9px; font-size: 11.5px; color: var(--muted); }
+.today b { color: var(--text); }
+
+/* state cards (not phones) */
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.state { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.state .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.state .big { font-size: 16px; font-weight: 700; }
+.state .big.leave { color: #7a3fb0; }
+.state .big.sb { color: var(--warn); }
+.state .big.wait { color: var(--primary); }
+.state .big.bad { color: var(--bad); }
+.state p { font-size: 12.5px; color: var(--muted); }
+
+/* chat mockups (generic messenger, not any app's look) */
+.chat { background: var(--chat-bg); }
+.chat .sc { gap: 8px; }
+.msg { max-width: 86%; padding: 7px 10px; border-radius: 14px; font-size: 12px; line-height: 1.4; background: var(--bubble-them); justify-self: start; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+.msg.me { background: var(--bubble-me); justify-self: end; }
+.msg .lnk { display: grid; gap: 2px; margin-top: 6px; background: #f4f6f8; border-radius: 9px; padding: 7px; }
+.msg .lnk b { font-size: 11.5px; }
+.msg .lnk span { font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
+.chat-head { background: #fff; color: var(--text); padding: 8px 12px; display: flex; gap: 9px; align-items: center; border-bottom: 1px solid var(--border); flex: none; }
+.chat-head .av { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); display: grid; place-items: center; }
+.chat-head b { font-size: 13px; }
+.chat-head span { font-size: 11px; color: var(--muted); display: block; }
+.richmenu { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); flex: none; }
+.richmenu span { background: #fff; padding: 12px 6px; text-align: center; font-weight: 700; font-size: 12px; color: var(--primary); }
+.richmenu span.on { background: #f6fbe8; color: var(--green-d); }
+.minicard { background: #fff; border-radius: 12px; overflow: hidden; max-width: 90%; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.minicard .hd { background: var(--navy); color: #fff; padding: 7px 10px; font-size: 11.5px; font-weight: 600; }
+.minicard .bd { padding: 8px 10px; display: grid; gap: 4px; font-size: 11.5px; }
+.minicard .bd .host { font-size: 15px; }
+
+/* desktop-ish frames for the planner side */
+.frame { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; min-width: 0; overflow: hidden; flex: 1 1 420px; max-width: 100%; }
+.frame-cap { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 7px 12px; background: #f6f8fa; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); }
+.frame-body { padding: 14px; display: grid; gap: 12px; min-width: 0; font-size: 13px; }
+.tbline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+.tick { display: inline-flex; gap: 5px; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 700; font-size: 12px; }
+.dbtn { border: 1px solid var(--border); border-radius: 7px; padding: 5px 11px; background: #fff; font-weight: 600; font-size: 12.5px; color: var(--text); }
+.dbtn.pri { background: var(--brand-green); border-color: var(--brand-green); color: #16300a; }
+.pop { border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(6,42,68,.14); padding: 12px; display: grid; gap: 10px; max-width: 430px; }
+.linkbox { display: flex; gap: 6px; align-items: center; }
+.linkbox code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 6px; }
+.seen { display: grid; gap: 4px; }
+.bar { height: 8px; border-radius: 99px; background: var(--neutral-bg); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); }
+.qr { width: 74px; height: 74px; flex: none; background:
+  conic-gradient(from 90deg at 30% 30%, #000 25%, #fff 0) 0 0/14px 14px; border: 6px solid #fff; outline: 1px solid var(--border); border-radius: 4px; }
+
+/* tables */
+.tblwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 820px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { background: var(--navy); color: #fff; font-size: 11.5px; letter-spacing: .5px; text-transform: uppercase; position: sticky; top: 0; }
+tbody th { font-weight: 600; color: var(--text); width: 210px; background: #fafbfc; }
+tr.key th, tr.key td { background: #fff8f3; }
+td .y { color: var(--ok); font-weight: 700; }
+td .n { color: var(--bad); font-weight: 700; }
+td .m { color: var(--warn); font-weight: 700; }
+td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary); }
+.fieldtbl table { min-width: 560px; }
+
+/* decisions */
+.decisions { display: grid; gap: 10px; counter-reset: d; }
+.dec { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px 22px; counter-increment: d; }
+.dec h3::before { content: counter(d) ". "; color: var(--primary); }
+.dec .ch { display: grid; gap: 5px; }
+.dec .ch div { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.dec .ch div.pick { border-color: var(--primary); background: var(--hover-tint); }
+.dec .ch div.pick::after { content: "  · suggested"; color: var(--primary); font-weight: 600; font-size: 12px; }
+@media (max-width: 720px) { .dec { grid-template-columns: 1fr; } }
+
+.steps { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.step { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.step ul { padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
+@media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+.tech { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tech > div { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tech ul { padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+@media (max-width: 720px) { .tech { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <nav class="toc" aria-label="Contents">
+      <a href="#how">How it works</a>
+      <a href="#card">What a person sees</a>
+      <a href="#opt-a">A</a><a href="#opt-b">B</a><a href="#opt-c">C</a><a href="#opt-d">D</a><a href="#opt-e">E</a>
+      <a href="#compare">Compare</a>
+      <a href="#fields">Permanent vs on-call</a>
+      <a href="#decide">Decisions</a>
+      <a href="#plan">Recommendation</a>
+    </nav>
+    <div><span class="seg-label">Phone screens in</span><span class="seg" role="group" aria-label="Language of the phone screens"><button type="button" id="lang-en" aria-pressed="true">English</button><button type="button" id="lang-th" aria-pressed="false">ไทย</button></span></div>
+  </div>
+</div>
+
+<main class="wrap">
+
+<header class="part">
+  <div class="part-head">
+    <span class="eyebrow">Proposal · Manpower Board · 2 Dec 2026</span>
+    <h1>Crew mission link: one link, each person sees only their own next working day</h1>
+    <p class="lede">Today the planned board goes out as a JPG or PDF in the chat group, so everyone in that group, outsourced on-call inspectors included, sees every host, customer and crew. This page sets out five ways to replace that, with phone mockups of each. All the data the page needs is already in the board.</p>
+  </div>
+  <div class="answer">
+    <h3>Short answer: yes, and the link can stay the same every day</h3>
+    <ul>
+      <li>You share one fixed address (for example <code>…/crew</code>) once, pinned in the chat group. It never changes.</li>
+      <li>Every time someone opens it, it shows <b>their next working day</b>, worked out from their board's weekends and holidays. Opened on a Friday, it shows Monday. Opened on Thursday, it shows Friday.</li>
+      <li>It shows nothing until the planners say the plan is ready, using the <b>Ready to share with crew</b> state the board already has.</li>
+      <li>Each person sees <b>one mission: their own</b>. No list of hosts, no other crews and no other people's phone numbers. That applies to permanent and on-call staff alike.</li>
+      <li>It runs on the same Netlify site and Supabase database as the board, with no new service to pay for. Option D is the exception: it adds a LINE Official Account.</li>
+    </ul>
+  </div>
+  <div class="callout">
+    <h3>What changed with your note on outsourced on-call inspectors</h3>
+    <ul>
+      <li><b>"Only his or her own plan" is now a hard requirement.</b> Option C, a read-only copy of the whole board, fails it, so it's marked as ruled out and kept only for comparison.</li>
+      <li><b>On-call people mostly have no TRIGO ID,</b> so each option has to say how an on-call person proves who they are. A, B and D each have an answer, scored in the comparison.</li>
+      <li><b>On-call people come and go.</b> Their access should end on its own when they're deactivated in Manpower, with no separate list to keep up. Every option below does that.</li>
+      <li><b>What an on-call person sees on their card can be narrower</b> than what a permanent person sees, for example the Leader's name but not the whole crew's. See <a href="#fields">Permanent vs on-call</a>.</li>
+    </ul>
+  </div>
+</header>
+
+<section class="part" id="how">
+  <div class="part-head">
+    <span class="eyebrow">The same for every option</span>
+    <h2>How a day works</h2>
+  </div>
+  <ol class="flow">
+    <li><b>Planners plan tomorrow</b><span>On the board, as now. Nobody outside can see it yet.</span></li>
+    <li><b>Engineers tick Planned</b><span>When all have ticked, the board reads <i>Ready to share with crew</i>. This is the release.</span></li>
+    <li><b>The plan is visible</b><span>From then on the crew link answers for that board and date. No export, no group post.</span></li>
+    <li><b>Each person looks up their own</b><span>Same link as yesterday. It shows their mission, leave or Standby for their next working day.</span></li>
+    <li><b>Late changes show up</b><span>If someone is moved after release, their card says what changed. The planner sees who had already looked.</span></li>
+  </ol>
+</section>
+
+<section class="part" id="card">
+  <div class="part-head">
+    <span class="eyebrow">Shared by options A, B, D and E</span>
+    <h2>What a person sees</h2>
+    <p class="muted">One card, built from what the mission already holds: job number, host with its location and Google Maps link, customer, shift and hours, the PPE note, the remark, the engineer with a tap-to-call number, and the Leader. Sample data is invented.</p>
+  </div>
+  <div class="phones" id="card-phones"></div>
+  <h3>Other days look like this</h3>
+  <div class="states" id="states"></div>
+</section>
+
+<!-- ============ OPTION A ============ -->
+<section class="opt" id="opt-a">
+  <div class="opt-head">
+    <div class="opt-letter">A</div>
+    <div class="opt-title">
+      <h2>Lookup page: type your ID and a short check</h2>
+      <p class="muted">One page on the board's own site. Permanent staff type their TRIGO ID and the last 4 digits of their mobile number. On-call staff type their mobile number and a 4-digit PIN their engineer gives them once. The phone can remember them, so after the first day it's one tap.</p>
+      <div class="badges"><span class="tag rec">Recommended, with B for on-call</span><span class="tag ok">Only their own plan</span><span class="tag ok">No new running cost</span><span class="tag warn">On-call need a PIN handed out</span></div>
+    </div>
+  </div>
+  <div class="phones" id="a-phones"></div>
+  <div class="phones" id="a-planner"></div>
+  <div class="facts">
+    <div><h4>Good</h4><ul class="plus">
+      <li>Matches what you asked for: the same link every day, type your TRIGO ID, see tomorrow.</li>
+      <li>A link forwarded outside the company shows nothing without someone's ID and check digits.</li>
+      <li>After 5 wrong tries for one ID, that ID is locked for 15 minutes, so nobody can guess their way through the list.</li>
+      <li>Planners see who has looked ("Seen 61 of 88") and who to call instead.</li>
+    </ul></div>
+    <div><h4>Watch out</h4><ul class="minus">
+      <li>Only works for people whose mobile number is in Manpower. The count query under <a href="#tech">Under the hood</a> shows how many are missing today.</li>
+      <li>On-call staff have no TRIGO ID, so they need a PIN, and someone has to hand it out and reissue it when it's forgotten.</li>
+      <li>The last 4 digits of a mobile number aren't secret from colleagues. They stop strangers, not a curious co-worker.</li>
+    </ul></div>
+    <div><h4>Needs</h4><ul>
+      <li>A crew page on the same Netlify site.</li>
+      <li>One database function that returns one person's card.</li>
+      <li>A short log of lookups, used for the try limit and "Seen".</li>
+      <li>A <b>Crew link</b> button on the board and a PIN field in the on-call profile.</li>
+    </ul></div>
+    <div><h4>Effort</h4><ul><li>Medium. About the size of the "My part is planned" ticks plus a small page, all on the current stack.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ OPTION B ============ -->
+<section class="opt" id="opt-b">
+  <div class="opt-head">
+    <div class="opt-letter">B</div>
+    <div class="opt-title">
+      <h2>Personal link: each person gets their own, once</h2>
+      <p class="muted">The engineer sends each person a private link (or shows a QR code) once, from their Profile. The link itself is the key: it opens straight to that person's card, every day, with no typing. Good for on-call people who have no TRIGO ID and change often.</p>
+      <div class="badges"><span class="tag ok">Only their own plan</span><span class="tag ok">Works for on-call with no ID</span><span class="tag ok">Zero typing</span><span class="tag warn">One link to hand out per person</span></div>
+    </div>
+  </div>
+  <div class="phones" id="b-phones"></div>
+  <div class="facts">
+    <div><h4>Good</h4><ul class="plus">
+      <li>Nothing to remember or type, which suits people who don't use apps much.</li>
+      <li>On-call people need no TRIGO ID and no PIN. The engineer who books them sends the link in the same chat where they're booked today.</li>
+      <li>The link stops working when the person is deactivated, or when the engineer presses <b>Turn off</b> or <b>New link</b>.</li>
+    </ul></div>
+    <div><h4>Watch out</h4><ul class="minus">
+      <li>A forwarded link shows that one person's mission to whoever gets it. That's limited, and the planner can reissue it.</li>
+      <li>Someone has to send around 150 links the first time. After that, only new joiners and lost links.</li>
+      <li>On its own it doesn't match "type your TRIGO ID". It's best paired with A.</li>
+    </ul></div>
+    <div><h4>Needs</h4><ul>
+      <li>A's page and function. B adds a long random key per person, stored only as a hash.</li>
+      <li><b>Copy link</b>, <b>Show QR</b>, <b>New link</b> and <b>Turn off</b> in the Profile, plus the same in bulk from the Manpower List.</li>
+    </ul></div>
+    <div><h4>Effort</h4><ul><li>Small on top of A. Medium on its own.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ OPTION C ============ -->
+<section class="opt out" id="opt-c">
+  <div class="opt-head">
+    <div class="opt-letter">C</div>
+    <div class="opt-title">
+      <h2>Read-only copy of the whole plan, with a search box</h2>
+      <p class="muted">A live, read-only page of tomorrow's whole board. You type your ID or name and it jumps to your mission. It's the JPG made live, and the simplest to build.</p>
+      <div class="badges"><span class="tag bad">Ruled out: everyone sees every host</span><span class="tag ok">Simplest to build</span></div>
+    </div>
+  </div>
+  <div class="phones" id="c-phones"></div>
+  <div class="facts">
+    <div><h4>Good</h4><ul class="plus">
+      <li>Better than the JPG: always current, readable on a phone, with map links.</li>
+      <li>Engineers and planners would use it too.</li>
+    </ul></div>
+    <div><h4>Why it's ruled out</h4><ul class="minus">
+      <li>Every person, outsourced on-call staff included, sees every host, customer and crew. Your note says that must stop.</li>
+      <li>A shared passcode doesn't fix that, because every on-call person would know it.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- ============ OPTION D ============ -->
+<section class="opt" id="opt-d">
+  <div class="opt-head">
+    <div class="opt-letter">D</div>
+    <div class="opt-title">
+      <h2>LINE Official Account: ask the company account</h2>
+      <p class="muted">Staff add a company LINE Official Account once and link themselves with their ID and check (or a one-time code from the engineer for on-call). After that they tap <b>Tomorrow</b> in the chat menu and get their card back as a message. An evening reminder can also be pushed to each person.</p>
+      <div class="badges"><span class="tag ok">Only their own plan</span><span class="tag ok">Lives where staff already are</span><span class="tag warn">Needs a company LINE OA</span><span class="tag warn">Largest build</span></div>
+    </div>
+  </div>
+  <div class="phones" id="d-phones"></div>
+  <div class="facts">
+    <div><h4>Good</h4><ul class="plus">
+      <li>No link to find. Staff use the chat app they already have open.</li>
+      <li>Linked to their LINE account, so a forwarded message or screenshot is the only leak.</li>
+      <li>Can push "Your mission for tomorrow is ready" in the evening, and "Your mission changed" after a late move.</li>
+    </ul></div>
+    <div><h4>Watch out</h4><ul class="minus">
+      <li>Needs a company LINE Official Account with the Messaging API turned on, owned by TRIGO, not by a person.</li>
+      <li>Replies to a member's own message cost nothing. Messages the company <i>pushes</i> count against the account plan's monthly allowance, so evening reminders to 150 people may need a paid plan. Check current LINE OA pricing.</li>
+      <li>Staff data passes through LINE's servers. Fine for most companies, but worth a word with whoever handles PDPA.</li>
+    </ul></div>
+    <div><h4>Needs</h4><ul>
+      <li>Everything in A (the same function answers the bot).</li>
+      <li>A Supabase Edge Function for LINE's webhook, a table linking LINE users to employees, and a card laid out as a LINE message.</li>
+    </ul></div>
+    <div><h4>Effort</h4><ul><li>Large. A good second step once A is in use, since it reuses A's function.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ OPTION E ============ -->
+<section class="opt" id="opt-e">
+  <div class="opt-head">
+    <div class="opt-letter">E</div>
+    <div class="opt-title">
+      <h2>Crew accounts in the existing app</h2>
+      <p class="muted">Give every field person a sign-in account for the Manpower Board with a new <b>Crew</b> role that can only open a "My mission" screen.</p>
+      <div class="badges"><span class="tag ok">Only their own plan</span><span class="tag ok">Strongest sign-in</span><span class="tag bad">An account to manage per person</span></div>
+    </div>
+  </div>
+  <div class="phones" id="e-phones"></div>
+  <div class="facts">
+    <div><h4>Good</h4><ul class="plus">
+      <li>Uses the sign-in, roles and row-level security the app already has.</li>
+      <li>A proper password per person, and sign-in can be disabled per person in Settings → Users.</li>
+    </ul></div>
+    <div><h4>Watch out</h4><ul class="minus">
+      <li>Accounts are email-based, and many inspectors, and every outsourced on-call person, have no company email.</li>
+      <li>The app sends no email, so an admin creates every account and hands out every temporary password. That's around 150 accounts plus forgotten passwords.</li>
+      <li>Outsourced staff would have accounts on the real board, a larger door than they need.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- ============ COMPARE ============ -->
+<section class="part" id="compare">
+  <div class="part-head">
+    <span class="eyebrow">Side by side</span>
+    <h2>Compare the options</h2>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th></th><th class="rec">A · Lookup</th><th>B · Personal link</th><th>C · Whole plan</th><th>D · LINE OA</th><th>E · Accounts</th></tr></thead>
+      <tbody>
+        <tr class="key"><th>Each person sees only their own plan</th><td class="rec"><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="n">No</span>, everyone sees every host</td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td></tr>
+        <tr class="key"><th>On-call staff with no TRIGO ID</th><td class="rec"><span class="m">Mobile + PIN</span></td><td><span class="y">Yes</span>, the link is the key</td><td><span class="y">By name</span></td><td><span class="y">One-time code</span></td><td><span class="n">Needs an email</span></td></tr>
+        <tr><th>Same link every day</th><td class="rec"><span class="y">Yes</span></td><td><span class="y">Yes</span> (their own)</td><td><span class="y">Yes</span></td><td>No link, a chat menu</td><td><span class="y">Yes</span></td></tr>
+        <tr><th>Daily effort for the person</th><td class="rec">One tap once remembered</td><td>One tap</td><td>Open, then search</td><td>One tap in LINE</td><td>Open, sometimes sign in</td></tr>
+        <tr><th>If the link is forwarded outside</th><td class="rec">Shows nothing</td><td>Shows that one person</td><td>Shows the whole plan</td><td>Nothing to forward</td><td>Shows a sign-in page</td></tr>
+        <tr><th>One-off set-up for the office</th><td class="rec">Fill in missing mobile numbers; give on-call a PIN</td><td>Send each person their link</td><td>Post the link</td><td>Open the LINE OA; staff link themselves</td><td>Create ~150 accounts</td></tr>
+        <tr><th>Ongoing work</th><td class="rec">Reissue forgotten PINs</td><td>Reissue lost links</td><td>None</td><td>Small</td><td>Password resets</td></tr>
+        <tr><th>Running cost</th><td class="rec">None new</td><td>None new</td><td>None new</td><td>LINE plan, if pushing reminders</td><td>None new</td></tr>
+        <tr><th>Build size</th><td class="rec">Medium</td><td>Small with A</td><td>Small</td><td>Large</td><td>Medium</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ FIELDS ============ -->
+<section class="part" id="fields">
+  <div class="part-head">
+    <span class="eyebrow">Decide once, applies to every option</span>
+    <h2>What permanent and on-call staff see on their card</h2>
+    <p class="muted">Suggested starting point. Each line is one switch in Settings, so it can change later without a release.</p>
+  </div>
+  <div class="tblwrap fieldtbl">
+    <table>
+      <thead><tr><th>On the card</th><th>Permanent</th><th>On-call (outsourced)</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><th>Date, shift and hours</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>The point of the card.</td></tr>
+        <tr><th>Their host, location and map link</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Only their own host, never a list. For a mission at two hosts, only theirs.</td></tr>
+        <tr><th>Customer</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Usually needed at the gate. Switch off if not.</td></tr>
+        <tr><th>Job number</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Used on timesheets and reports.</td></tr>
+        <tr><th>PPE note and remark</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Safety. A remark that holds a phone number shows as typed.</td></tr>
+        <tr><th>Engineer's name and phone</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Who to call. Already shared with crews today.</td></tr>
+        <tr><th>Leader's name</th><td><span class="y">Show</span></td><td><span class="y">Show</span></td><td>Who to find on site.</td></tr>
+        <tr><th>Rest of the crew's names</th><td><span class="y">Show</span></td><td><span class="m">Hide</span>, show the count</td><td>Outsourced staff only need the Leader.</td></tr>
+        <tr><th>Anyone's phone but the engineer's</th><td><span class="n">Never</span></td><td><span class="n">Never</span></td><td>Not needed, and personal data under PDPA.</td></tr>
+        <tr><th>Other missions, hosts or boards</th><td><span class="n">Never</span></td><td><span class="n">Never</span></td><td>The requirement.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ DECISIONS ============ -->
+<section class="part" id="decide">
+  <div class="part-head">
+    <span class="eyebrow">Your call</span>
+    <h2>Decisions before building</h2>
+  </div>
+  <div class="decisions">
+    <div class="dec"><div><h3>Which option, or which pair?</h3><p class="small muted">The options can be combined. A and B share one page and one database function.</p></div>
+      <div class="ch"><div class="pick">A for permanent staff + B's personal links for on-call</div><div>A for everyone (on-call with mobile + PIN)</div><div>B for everyone</div><div>Start with A, add D (LINE) later</div></div></div>
+    <div class="dec"><div><h3>When can staff see tomorrow?</h3><p class="small muted">The page must never show a half-made plan.</p></div>
+      <div class="ch"><div class="pick">When the board reads "Ready to share with crew" (all engineers ticked)</div><div>Per engineer: their missions show as soon as they tick</div><div>A new "Send to crew" button that publishes a fixed copy</div></div></div>
+    <div class="dec"><div><h3>Changes after release</h3><p class="small muted">Someone moved at 19:40 who had already looked at 17:30.</p></div>
+      <div class="ch"><div class="pick">Card shows what changed; planner sees "2 people saw the old plan" with names to call</div><div>Card shows the change only</div><div>Lock the plan after release (changes need Unlock)</div></div></div>
+    <div class="dec"><div><h3>The second check for permanent staff</h3><p class="small muted">With the TRIGO ID, so the ID alone can't be guessed.</p></div>
+      <div class="ch"><div class="pick">Last 4 digits of their mobile number (already in Manpower)</div><div>A 4-digit PIN for everyone, handed out like on-call</div><div>No check: TRIGO ID alone (not advised: IDs are short and easy to guess)</div></div></div>
+    <div class="dec"><div><h3>After midnight</h3><p class="small muted">At 06:00 on Thursday, someone checks again before leaving home.</p></div>
+      <div class="ch"><div class="pick">Show today's mission until the next day's plan is released, then switch</div><div>Always the next working day only</div></div></div>
+    <div class="dec"><div><h3>Pilot</h3><p class="small muted">Run alongside the JPG for two weeks before stopping it.</p></div>
+      <div class="ch"><div class="pick">Non-Rayong board, permanent staff with a TRIGO ID first, then its on-call staff</div><div>All boards at once</div></div></div>
+  </div>
+</section>
+
+<!-- ============ PLAN ============ -->
+<section class="part" id="plan">
+  <div class="part-head">
+    <span class="eyebrow">Recommendation</span>
+    <h2>Build A, with B's personal links for on-call staff, then decide on D</h2>
+    <p class="muted">A gives you exactly what you described for permanent staff. On-call staff have no TRIGO ID and come and go, so the engineer who books them sends their personal link (B) in the chat where they're booked today. Both open the same page and see only their own card. If staff take to it, LINE (D) can come later on the same database function.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="eyebrow">Step 1 · pilot</span><h3>Permanent staff on one board</h3><ul>
+      <li>Crew page, the lookup function and the try limit.</li>
+      <li>Release on "Ready to share with crew".</li>
+      <li><b>Crew link</b> button with copy, QR and "Seen".</li>
+      <li>Keep posting the JPG for two weeks, in a group without on-call staff.</li>
+    </ul></div>
+    <div class="step"><span class="eyebrow">Step 2</span><h3>On-call staff</h3><ul>
+      <li>Personal links: Profile buttons and bulk send from the Manpower List.</li>
+      <li>The narrower on-call card (Leader only).</li>
+      <li>Stop posting the board where on-call staff can see it.</li>
+    </ul></div>
+    <div class="step"><span class="eyebrow">Step 3 · if wanted</span><h3>All boards, then LINE</h3><ul>
+      <li>Turn on per board in Settings.</li>
+      <li>Changed-after-release alerts for planners.</li>
+      <li>Decide on D once you know how many people use the link.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="part" id="tech">
+  <div class="part-head">
+    <span class="eyebrow">For the build</span>
+    <h2>Under the hood (A + B)</h2>
+  </div>
+  <div class="tech">
+    <div><h3>The page</h3><ul>
+      <li>A small separate page on the same Netlify site, for example <code>/crew</code>. It doesn't load the board app, so it's fast on a weak signal.</li>
+      <li>No sign-in. It uses the public key the site already publishes, which can only call the one function below.</li>
+      <li>Thai first with an English switch, using the app's own translations.</li>
+      <li>Works in the demo at <code>/crew?demo</code> on the sample data, as the board does at <code>/?demo</code>.</li>
+    </ul></div>
+    <div><h3>The one door into the data</h3><ul>
+      <li>A database function, for example <code>crew_card(id, check)</code>, is the only thing the public key may call. The tables stay closed to it, exactly as today.</li>
+      <li>It returns one person's card for their next working day, worked out in Bangkok time from their board's weekends, holidays and any loan to another board.</li>
+      <li>It answers "not released yet" until the board reads Ready to share with crew, and says nothing about anyone else.</li>
+      <li>Wrong tries are counted per ID: after 5 in 15 minutes the ID is locked for 15 minutes. The answer never says whether the ID or the check was wrong.</li>
+    </ul></div>
+    <div><h3>New tables</h3><ul>
+      <li><b>Crew keys:</b> remembered phones, personal links and on-call PINs, stored only as hashes, each one revocable, ending when the person is deactivated.</li>
+      <li><b>Lookup log:</b> who opened which day and when. Drives "Seen", the try limit and changed-after-release. Kept 90 days.</li>
+      <li><b>Settings:</b> on or off per board, and the card fields for permanent and on-call staff.</li>
+    </ul></div>
+    <div><h3>Check first</h3><ul>
+      <li>How many permanent staff have a mobile number on file (run in the Supabase SQL editor):<br><code>select contract, count(*) total, count(*) filter (where coalesce(phone,'') = '') no_phone, count(*) filter (where coalesce(trigo_id,'') = '') no_trigo_id from employees where active group by contract;</code></li>
+      <li>Who holds the company's LINE account, if D is wanted later.</li>
+      <li>Whether HR wants a line in the employee notice about the lookup log (PDPA).</li>
+    </ul></div>
+  </div>
+  <p class="small muted">Nothing on this page is built yet. It's a proposal; the board and the demo are unchanged.</p>
+</section>
+
+</main>
+
+<script>
+(() => {
+  let LANG = "en";
+  try { const s = localStorage.getItem("crewlink.lang"); if (s === "th" || s === "en") LANG = s; } catch (e) {}
+  const T = (en, th) => (LANG === "th" ? th : en);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* invented sample people and missions */
+  const SOMSAK = { th: "สมศักดิ์ แก้วมณี", en: "Somsak Kaewmanee", id: "T1047", kind: "pm", pos: { en: "Inspector", th: "Inspector" } };
+  const NATT = { th: "ณัฐพล ศรีสุข", en: "Nattaphon Srisuk", id: "", kind: "oc", pos: { en: "On-call · Daily", th: "ออนคอล · รายวัน" } };
+  const DAYM = {
+    when: { en: "Thu 3 Dec", th: "พฤ. 3 ธ.ค." }, shift: "day", hours: "08:00–17:00",
+    host: "TTKM", loc: { en: "Amata City, Chonburi", th: "นิคมอมตะซิตี้ ชลบุรี" }, customer: "Wolfen Electric", number: "AMATA.26.0004",
+    ppe: "หมวกแก๊ป, รองเท้าเซฟตี้", remark: "ชาย 4", eng: "Kittipong.W", engPhone: "089-412-7735",
+    lead: { th: "วีระ ทองดี", en: "Weera Thongdee" },
+    crew: [{ th: "ปรีชา บุญมา", en: "Preecha Boonma" }, { th: "อนุชา ศรีวงศ์", en: "Anucha Sriwong" }, { th: "Kanokwan Chaiyo", en: "Kanokwan Chaiyo" }, { th: "สุรเชษฐ์ พลอยงาม", en: "Surachet Ploy-ngam" }, { th: "Thanawat Rakdee", en: "Thanawat Rakdee" }, { th: "นันทนา มีสุข", en: "Nantana Meesuk" }]
+  };
+  const NIGHTM = {
+    when: { en: "Thu 3 Dec", th: "พฤ. 3 ธ.ค." }, shift: "night", hours: "20:00–05:00",
+    host: "Tigra W/H Ladkrabang", loc: { en: "Lat Krabang, Bangkok", th: "ลาดกระบัง กรุงเทพฯ" }, customer: "Ningbo ARK Audio", number: "BANGN.26.0158",
+    ppe: "รองเท้าเซฟตี้", remark: "ลงข้อมูล paperless", eng: "Pimchanok.R", engPhone: "081-237-6604",
+    lead: { th: "ชัยวัฒน์ อินทร์แก้ว", en: "Chaiwat Inkaew" }, crew: [{}, {}, {}]
+  };
+  const nm = (p) => (LANG === "th" ? p.th : p.en);
+
+  const sbar = (time) => `<div class="sbar"><span>${time || "17:46"}</span><span>5G ▮▮▮</span></div>`;
+  const head = (right) => `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${T("My mission", "มิชชั่นของฉัน")}</b>${right ? `<span class="sub">${right}</span>` : ""}</div>`;
+  const phone = (cap, inner, opt = {}) => `<figure class="shot"><div class="phone"><div class="screen${opt.chat ? " chat" : ""}">${inner}</div></div><figcaption>${cap}</figcaption></figure>`;
+
+  function card(p, m, opt = {}) {
+    const isOC = p.kind === "oc";
+    const shiftLbl = m.shift === "day" ? `☀ ${T("Day", "กะกลางวัน")} · ${m.hours}` : `☾ ${T("Night", "กะกลางคืน")} · ${m.hours}`;
+    const crewRow = isOC
+      ? `<div><dt>${T("Crew", "ทีมงาน")}</dt><dd>${T(`${m.crew.length + 2} people`, `${m.crew.length + 2} คน`)}</dd></div>`
+      : `<div><dt>${T("Crew", "ทีมงาน")}</dt><dd><span class="crew">${m.crew.slice(0, opt.crewMax || 6).map((c) => `<span>${esc(nm(c))}</span>`).join("")}</span></dd></div>`;
+    return `
+      ${opt.changed ? `<div class="banner chg"><b>${T("Changed at 19:40", "เปลี่ยนเมื่อ 19:40")}</b><span>${T("Your host was MCT(9). Now TTKM.", "โฮสต์เดิม MCT(9) เปลี่ยนเป็น TTKM")}</span></div>` : ""}
+      <div class="when"><b>${nm(m.when)}</b><span>${T("next working day", "วันทำงานถัดไป")}</span></div>
+      <div class="who"><b>${esc(nm(p))}</b>${p.id ? `<span>${p.id}</span>` : ""}<span class="pill ${isOC ? "oc" : "pm"}">${isOC ? T("On-call", "ออนคอล") : T("Permanent", "ประจำ")}</span></div>
+      <div class="mcard${m.shift === "night" ? " night" : ""}">
+        <div class="top">
+          <span class="shift ${m.shift}">${shiftLbl}</span>
+          <div><div class="host">${esc(m.host)}</div><div class="loc">${nm(m.loc)}</div></div>
+          <div class="maprow"><span class="gbtn">${T("Open in Google Maps", "เปิดใน Google Maps")}</span><span class="gbtn">${T("Call engineer", "โทรหาวิศวกร")}</span></div>
+        </div>
+        <dl class="rows">
+          <div><dt>${T("Customer", "ลูกค้า")}</dt><dd>${esc(m.customer)}</dd></div>
+          <div><dt>${T("Mission no.", "หมายเลขมิชชั่น")}</dt><dd>${m.number}</dd></div>
+          <div><dt>PPE</dt><dd>${esc(m.ppe)}</dd></div>
+          <div><dt>${T("Remark", "หมายเหตุ")}</dt><dd>${esc(m.remark)}</dd></div>
+          <div><dt>${T("Engineer", "วิศวกร")}</dt><dd>${m.eng} · <span class="call">${m.engPhone}</span></dd></div>
+          <div><dt>${T("Leader", "หัวหน้าทีม")}</dt><dd>♛ ${esc(nm(m.lead))}</dd></div>
+          ${crewRow}
+        </dl>
+      </div>
+      <div class="foot"><span>${T("Released 17:12", "ส่งให้ทีมงาน 17:12")}</span><span>${T("Not you? Switch", "ไม่ใช่คุณ? เปลี่ยน")}</span></div>`;
+  }
+
+  function render() {
+    document.documentElement.lang = LANG;
+    document.getElementById("lang-en").setAttribute("aria-pressed", LANG === "en");
+    document.getElementById("lang-th").setAttribute("aria-pressed", LANG === "th");
+
+    /* ---- the card ---- */
+    document.getElementById("card-phones").innerHTML = [
+      phone(`<b>Permanent, day shift.</b> Their mission only: host, map, customer, PPE, engineer to call, Leader and crew.`,
+        sbar() + head("Non-Rayong") + `<div class="sc">${card(SOMSAK, DAYM)}</div>`),
+      phone(`<b>On-call, night shift.</b> The same card, narrower: the Leader's name and a crew count, no other names.`,
+        sbar("18:05") + head("Non-Rayong") + `<div class="sc">${card(NATT, NIGHTM)}</div>`),
+      phone(`<b>Moved after release.</b> The card says what changed. The planner sees who had already looked at the old plan.`,
+        sbar("19:52") + head("Non-Rayong") + `<div class="sc">${card(SOMSAK, DAYM, { changed: true, crewMax: 4 })}</div>`)
+    ].join("");
+
+    document.getElementById("states").innerHTML = [
+      [T("Before release", "ก่อนส่งแผน"), "wait", T("Tomorrow's plan isn't out yet", "แผนพรุ่งนี้ยังไม่ออก"), T("Usually ready by 17:30. Your mission today: TTKM, Day 08:00–17:00.", "ปกติพร้อมภายใน 17:30 · มิชชั่นวันนี้: TTKM กะกลางวัน 08:00–17:00")],
+      [T("On leave", "ลา"), "leave", T("Annual Leave", "ลาพักร้อน"), T("Thu 3 Dec. Back on Fri 4 Dec.", "พฤ. 3 ธ.ค. · กลับมาทำงาน ศ. 4 ธ.ค.")],
+      [T("No mission", "ไม่มีมิชชั่น"), "sb", T("Standby", "สแตนด์บาย"), T("No mission yet. Keep your phone on; your engineer may call.", "ยังไม่มีมิชชั่น · เปิดโทรศัพท์ไว้ วิศวกรอาจโทรหา")],
+      [T("Friday evening", "เย็นวันศุกร์"), "wait", T("Mon 14 Dec", "จ. 14 ธ.ค."), T("Weekends and holidays are skipped, so Friday shows Monday.", "ข้ามวันหยุด เย็นวันศุกร์จะแสดงวันจันทร์")],
+      [T("Wrong details", "ข้อมูลไม่ถูกต้อง"), "bad", T("Those details don't match", "ข้อมูลไม่ตรงกัน"), T("Check your ID and the 4 digits. 3 tries left.", "ตรวจรหัสและเลข 4 ตัวอีกครั้ง · เหลืออีก 3 ครั้ง")],
+      [T("Too many tries", "ลองเกินจำนวน"), "bad", T("Locked until 18:25", "ล็อกถึง 18:25"), T("Ask your engineer if you've forgotten your PIN.", "ถ้าลืม PIN ให้ติดต่อวิศวกร")]
+    ].map(([k, cls, big, p]) => `<div class="state"><span class="k">${k}</span><span class="big ${cls}">${big}</span><p>${p}</p></div>`).join("");
+
+    /* ---- A ---- */
+    const enterPm = `<div class="sc">
+      <div class="when"><b>${T("Your work for tomorrow", "งานของคุณวันพรุ่งนี้")}</b></div>
+      <div class="tabs2"><span class="on">${T("TRIGO ID", "รหัส TRIGO")}</span><span>${T("On-call", "ออนคอล")}</span></div>
+      <div class="fld"><label>TRIGO ID</label><div class="inp">T1047</div></div>
+      <div class="fld"><label>${T("Last 4 digits of your mobile", "เลขท้าย 4 ตัวของเบอร์มือถือ")}</label><div class="inp">• • • •</div></div>
+      <div class="chk"><i>✓</i>${T("Remember me on this phone", "จำฉันไว้ในโทรศัพท์เครื่องนี้")}</div>
+      <div class="pbtn">${T("Show my mission", "ดูมิชชั่นของฉัน")}</div>
+      <p class="note">${T("Same link every day. It always shows your next working day.", "ลิงก์เดิมใช้ได้ทุกวัน แสดงวันทำงานถัดไปของคุณเสมอ")}</p></div>`;
+    const enterOc = `<div class="sc">
+      <div class="when"><b>${T("Your work for tomorrow", "งานของคุณวันพรุ่งนี้")}</b></div>
+      <div class="tabs2"><span>${T("TRIGO ID", "รหัส TRIGO")}</span><span class="on">${T("On-call", "ออนคอล")}</span></div>
+      <div class="fld"><label>${T("Mobile number", "เบอร์มือถือ")}</label><div class="inp">086 551 2390</div></div>
+      <div class="fld"><label>${T("PIN from your engineer", "PIN ที่ได้จากวิศวกร")}</label><div class="inp">• • • •</div></div>
+      <div class="chk"><i>✓</i>${T("Remember me on this phone", "จำฉันไว้ในโทรศัพท์เครื่องนี้")}</div>
+      <div class="pbtn">${T("Show my mission", "ดูมิชชั่นของฉัน")}</div>
+      <p class="note">${T("No PIN? Ask the engineer who booked you.", "ยังไม่มี PIN? ติดต่อวิศวกรที่จองงานคุณ")}</p></div>`;
+    const remembered = `<div class="sc">
+      <div class="banner info"><b>${T("Welcome back, Somsak", "ยินดีต้อนรับกลับ สมศักดิ์")}</b><span>${T("This phone remembers you until 2 Mar.", "โทรศัพท์นี้จำคุณไว้ถึง 2 มี.ค.")}</span></div>
+      ${card(SOMSAK, DAYM, { crewMax: 4 })}</div>`;
+    document.getElementById("a-phones").innerHTML = [
+      phone(`<b>A1 · First time, permanent.</b> TRIGO ID plus the last 4 digits of their mobile number.`, sbar() + head() + enterPm),
+      phone(`<b>A2 · First time, on-call.</b> Mobile number plus a 4-digit PIN from the engineer.`, sbar() + head() + enterOc),
+      phone(`<b>A3 · Every day after.</b> The phone remembers them, so the same link opens straight to the card.`, sbar("17:31") + head("Non-Rayong") + remembered)
+    ].join("");
+
+    document.getElementById("a-planner").innerHTML = `
+      <div class="frame"><div class="frame-cap"><span>Board toolbar · Non-Rayong · Thu 3 Dec</span><span>planner's view</span></div>
+        <div class="frame-body">
+          <div class="tbline"><span class="tick">✓ Planned · 3 of 3</span><b style="color:var(--ok)">Ready to share with crew</b><span class="dbtn pri">Crew link</span></div>
+          <div class="pop">
+            <b>Crew link · same every day</b>
+            <div class="linkbox"><code>trigo-manpower.netlify.app/crew</code><span class="dbtn">Copy</span></div>
+            <div style="display:flex;gap:12px;align-items:center"><span class="qr" role="img" aria-label="QR code placeholder"></span><span class="small muted">Pin it in the group chat once, or print the QR code for the site office.</span></div>
+            <div class="seen"><div style="display:flex;justify-content:space-between"><b>Seen by crew</b><span>61 of 88</span></div><div class="bar"><i style="width:69%"></i></div>
+              <span class="small muted">Not seen yet: Preecha B., Anucha S., Nantana M. and 24 more · <a href="#plan">List</a></span></div>
+            <div class="banner chg"><b>2 people saw the old plan</b><span>Somsak K. (moved to TTKM at 19:40) and Kanokwan C. Call them.</span></div>
+          </div>
+        </div></div>
+      <div class="frame"><div class="frame-cap"><span>Profile · Nattaphon Srisuk · On-call</span><span>Manpower</span></div>
+        <div class="frame-body">
+          <dl class="kv"><dt>Mobile</dt><dd>086 551 2390</dd><dt>Crew PIN</dt><dd><b>4 8 2 1</b> · <span class="call">New PIN</span></dd><dt>Remembered phones</dt><dd>1 phone, since 2 Dec · <span class="call">Forget</span></dd><dt>Last looked</dt><dd>Wed 2 Dec, 18:05 (Thu 3 Dec plan)</dd></dl>
+          <p class="small muted">The PIN shows here so the engineer can send it in the chat they already use with this person. It ends when they're deactivated.</p>
+        </div></div>`;
+
+    /* ---- B ---- */
+    const dm = `<div class="chat-head"><span class="av"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><div><b>Pimchanok.R</b><span>${T("Engineer", "วิศวกร")}</span></div></div>
+      <div class="sc">
+        <div class="msg">${T("Hi Nattaphon, booked you for Thursday night. This is your own link for your missions. It works every day. Please don't forward it.", "สวัสดีค่ะ ณัฐพล จองงานคืนวันพฤหัสแล้ว นี่คือลิงก์ส่วนตัวสำหรับดูมิชชั่นของคุณ ใช้ได้ทุกวัน กรุณาอย่าส่งต่อนะคะ")}
+          <div class="lnk"><b>${T("TRIGO · My mission", "TRIGO · มิชชั่นของฉัน")}</b><span>trigo-manpower.netlify.app/crew#k=7Qm2…</span></div></div>
+        <div class="msg me">${T("Got it, thanks", "รับทราบครับ ขอบคุณครับ")}</div>
+        <div class="msg">${T("Add it to your home screen so it's one tap.", "กดเพิ่มไปที่หน้าจอโฮม จะได้เปิดง่าย ๆ")}</div>
+      </div>`;
+    document.getElementById("b-phones").innerHTML = [
+      phone(`<b>B1 · Sent once</b> by the engineer, in the chat where they book the person today.`, sbar("15:20") + dm, { chat: true }),
+      phone(`<b>B2 · Every day after.</b> One tap, straight to their own card. No ID, no PIN.`, sbar("18:05") + head("Non-Rayong") + `<div class="sc">${card(NATT, NIGHTM)}</div>`)
+    ].join("") + `
+      <div class="frame" style="flex-basis:300px"><div class="frame-cap"><span>Profile · Nattaphon Srisuk</span><span>Manpower</span></div>
+        <div class="frame-body">
+          <dl class="kv"><dt>Personal link</dt><dd><span class="tag ok">Active</span> since 2 Dec</dd><dt>Last looked</dt><dd>Wed 2 Dec, 18:05</dd></dl>
+          <div class="tbline"><span class="dbtn pri">Copy link</span><span class="dbtn">Show QR</span><span class="dbtn">New link</span><span class="dbtn" style="color:var(--bad)">Turn off</span></div>
+          <p class="small muted">New link stops the old one at once. Deactivating the person turns it off. The Manpower List can make links for everyone selected and export them to Excel for sending.</p>
+        </div></div>`;
+
+    /* ---- C ---- */
+    const listRows = [["AMATA.26.0003", "Office AMATA(9)", "Hoshino High-Tech", 1], ["AMATA.26.0004", "TTKM", "Wolfen Electric", 8, true], ["AMATA.26.0006", "TBKS(9)", "MKC", 2], ["AMATA.26.0011", "MCT(9)", "Guanghe Welling", 6], ["AMATA.26.0018", "Eastern Toyoda(9)", "Aizen Seiki", 2], ["BANGN.26.0083", "KWC คลองส่งน้ำ (6)", "Yokomi", 1], ["BANGN.26.0158", "Tigra W/H Ladkrabang", "Ningbo ARK Audio", 4]];
+    document.getElementById("c-phones").innerHTML = phone(`<b>C1 · The whole plan.</b> Search jumps to your row, but every host and customer is on the page. This is what rules it out.`,
+      sbar() + head("Non-Rayong") + `<div class="sc">
+        <div class="when"><b>${T("Thu 3 Dec · 36 missions", "พฤ. 3 ธ.ค. · 36 มิชชั่น")}</b></div>
+        <div class="inp">T1047</div>
+        ${listRows.map(([n, h, c, k, me]) => `<div class="today" style="${me ? "border:2px solid var(--primary);background:var(--hover-tint)" : ""}"><b>${esc(h)}</b> · ${esc(c)}<br>${n} · ${T(`${k} people`, `${k} คน`)}${me ? ` · <b style="color:var(--primary)">${T("you", "คุณ")}</b>` : ""}</div>`).join("")}
+      </div>`);
+
+    /* ---- D ---- */
+    const oaHead = `<div class="chat-head"><span class="av"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><div><b>TRIGO Crew</b><span>${T("Company account", "บัญชีบริษัท")}</span></div></div>`;
+    const link = `${oaHead}<div class="sc">
+        <div class="msg">${T("Welcome. Send your TRIGO ID to link this account. On-call staff: send the code from your engineer.", "ยินดีต้อนรับ ส่งรหัส TRIGO เพื่อเชื่อมบัญชี · พนักงานออนคอล ส่งรหัสที่ได้จากวิศวกร")}</div>
+        <div class="msg me">T1047</div>
+        <div class="msg">${T("Now the last 4 digits of your mobile number.", "ส่งเลขท้าย 4 ตัวของเบอร์มือถือ")}</div>
+        <div class="msg me">7735</div>
+        <div class="msg">${T("Linked: Somsak Kaewmanee. Tap Tomorrow any time.", "เชื่อมแล้ว: สมศักดิ์ แก้วมณี · กด พรุ่งนี้ ได้ทุกเมื่อ")}</div>
+      </div><div class="richmenu"><span>${T("Tomorrow", "พรุ่งนี้")}</span><span>${T("Today", "วันนี้")}</span></div>`;
+    const ask = `${oaHead}<div class="sc">
+        <div class="msg">${T("Your mission for Thu 3 Dec is ready.", "มิชชั่นของคุณวัน พฤ. 3 ธ.ค. พร้อมแล้ว")} <span class="muted small">17:15</span></div>
+        <div class="minicard"><div class="hd">☀ ${T("Day", "กะกลางวัน")} · 08:00–17:00 · ${T("Thu 3 Dec", "พฤ. 3 ธ.ค.")}</div><div class="bd">
+          <div class="host">TTKM</div><span class="muted">Wolfen Electric · AMATA.26.0004</span>
+          <span>PPE: หมวกแก๊ป, รองเท้าเซฟตี้</span><span>${T("Leader", "หัวหน้าทีม")}: ♛ ${esc(nm(DAYM.lead))}</span>
+          <span class="call">${T("Map", "แผนที่")}</span><span class="call">${T("Call Kittipong.W", "โทรหา Kittipong.W")}</span></div></div>
+      </div><div class="richmenu"><span class="on">${T("Tomorrow", "พรุ่งนี้")}</span><span>${T("Today", "วันนี้")}</span></div>`;
+    document.getElementById("d-phones").innerHTML = [
+      phone(`<b>D1 · Link once</b> inside the company LINE account. (A sketch, not LINE's real layout.)`, sbar() + link, { chat: true }),
+      phone(`<b>D2 · Every day after.</b> An evening "ready" message, or a tap on Tomorrow, brings back the card.`, sbar("17:16") + ask, { chat: true })
+    ].join("");
+
+    /* ---- E ---- */
+    document.getElementById("e-phones").innerHTML = phone(`<b>E1 · Sign in to the board app</b> as a Crew account. Most field staff have no company email to sign in with.`,
+      `<div class="sbar"><span>17:46</span><span>5G ▮▮▮</span></div><div class="sc" style="background:var(--navy);color:#fff;align-content:center;gap:12px">
+        <div style="display:flex;gap:9px;align-items:center;justify-content:center"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b style="font-size:16px">Manpower Board</b></div>
+        <div class="fld"><label style="color:#c9d6e2">${T("Email", "อีเมล")}</label><div class="inp" style="color:var(--text)">somsak.k@trigo-group.com</div></div>
+        <div class="fld"><label style="color:#c9d6e2">${T("Password", "รหัสผ่าน")}</label><div class="inp" style="color:var(--text)">••••••••</div></div>
+        <div class="pbtn">${T("Sign in", "เข้าสู่ระบบ")}</div>
+        <p class="note" style="color:#c9d6e2;text-align:center">${T("Crew role: opens My mission only", "บทบาท Crew: เปิดได้เฉพาะมิชชั่นของฉัน")}</p></div>`) +
+      phone(`<b>E2 · After sign-in</b>, the same card as A and B.`, sbar() + head("Non-Rayong") + `<div class="sc">${card(SOMSAK, DAYM, { crewMax: 4 })}</div>`);
+  }
+
+  function setLang(l) { LANG = l; try { localStorage.setItem("crewlink.lang", l); } catch (e) {} render(); }
+  document.getElementById("lang-en").addEventListener("click", () => setLang("en"));
+  document.getElementById("lang-th").addEventListener("click", () => setLang("th"));
+  render();
+})();
+</script>
