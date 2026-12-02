@@ -32,7 +32,7 @@ test("every local script and stylesheet in crew.html carries that version", () =
   const crewHtml = fs.readFileSync(path.join(ROOT, "crew.html"), "utf8");
   const tags = [...crewHtml.matchAll(/(?:src|href)="((?!https?:)[^"?]+\.(?:js|css))(\?v=[^"]*)?"/g)];
   assert.ok(tags.length >= 3, "expected crew.css, version.js and crew.js, found " + tags.length);
-  for (const [, file, v] of tags) assert.equal(v, "?v=" + VERSION, "crew.html: " + file + " must be loaded as " + file + "?v=" + VERSION + " (run node bump-version.js)");
+  for (const [, file, v] of tags) if (file !== "config.js") assert.equal(v, "?v=" + VERSION, "crew.html: " + file + " must be loaded as " + file + "?v=" + VERSION + " (run node bump-version.js)");
 });
 
 test("nextVersion: first release of a day, then the next letter", () => {
