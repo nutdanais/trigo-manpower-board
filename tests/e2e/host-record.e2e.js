@@ -232,9 +232,10 @@ async function step(name, fn) {
       // People is a list with a column per detail; a heading sorts
       await p.locator("#host-modal-tab-people").click();
       await p.waitForSelector("#hr-people .hr-p-table tbody tr");
-      const heads = (await p.locator("#hr-people .hr-p-table thead th").allInnerTexts()).map((t) => t.replace(/[▲▼]/g, "").trim());
+      // Position and Area share a column ("Position · Area"), each a heading that sorts
+      const heads = (await p.locator("#hr-people .hr-p-table thead th").allInnerTexts()).flatMap((t) => t.replace(/[▲▼]/g, "").split("·")).map((t) => t.trim());
       for (const h of ["Person", "Position", "Area", "Days here", "Missions", "First day", "Last day"]) assert.ok(heads.includes(h), h + ": " + heads.join(", "));
-      await p.waitForFunction(() => [...document.querySelectorAll("#hr-people tbody tr")].some((tr) => /\d/.test(tr.children[4].textContent)), null, { timeout: 5000 });
+      await p.waitForFunction(() => [...document.querySelectorAll("#hr-people tbody tr")].some((tr) => /\d/.test(tr.children[3].textContent)), null, { timeout: 5000 });
       await p.locator('#hr-people .md-ct-sort[data-sort="name"]').click();
       const names = await p.locator("#hr-people tbody tr .hr-person").allInnerTexts();
       assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b)), "Person sorts A to Z");
