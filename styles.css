@@ -7348,8 +7348,25 @@ label > .pk { margin-top: 5px; }
 .deactivate-choice b { display: block; font-size: 13.5px; }
 .deactivate-choice small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; margin-top: 2px; }
 .deactivate-choice.is-disabled { opacity: .6; cursor: not-allowed; }
-#hostlist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 10px; }
-#emplist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 10px; }
+/* The list's top strip on Manpower, Host and Missions (design/list-view-bar-options.html, B): the views as tabs on
+   the table's top edge (an underline marks the one shown), the filters that are on at its right end, one white band
+   joined to the table's header. Missions has only the chips, so its strip shows only while a filter is on. */
+.lv-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 46px; padding: 0 10px 0 4px; background: var(--panel); border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; }
+.lv-strip:not(:has(> :not(.hidden))) { display: none; }
+.lv-strip > .ov-trend-btns { align-self: stretch; gap: 2px; flex-wrap: nowrap; }
+.lv-strip > .ov-trend-btns .btn { height: 100%; min-height: 46px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 600; box-shadow: none; }
+.lv-strip > .ov-trend-btns .btn:hover:not(.active) { background: var(--hover-tint); color: var(--primary-text); }
+.lv-strip > .ov-trend-btns .btn.active { background: transparent; color: var(--primary-text); border-color: transparent; border-bottom-color: var(--primary); }
+.lv-strip > .lf-active { margin: 0 0 0 auto; padding: 7px 0; justify-content: flex-end; }
+#missions-viewbar { padding-left: 10px; margin-bottom: -10px; }   /* the panel's flex gap would part it from the table */
+#missions-viewbar > .lf-active { margin-left: 0; justify-content: flex-start; }
+/* a map or the matrix under the strip: one box with it */
+.lv-strip:has(~ [id$="-map-wrap"]:not(.hidden)) { border: 1px solid var(--border); }
+.lv-strip ~ [id$="-map-wrap"].hmap { border-top: 0; border-radius: 0 0 10px 10px; }
+@media (max-width: 640px) {
+  .lv-strip { padding-right: 4px; }
+  .lv-strip > .lf-active { flex-basis: 100%; margin-left: 0; justify-content: flex-start; padding: 0 0 8px 8px; }
+}
 #hostlist-person-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 #hostlist-person { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); max-width: 60vw; }
 .mx-table, .mx-people { width: 100%; border-collapse: collapse; font-size: 13px; }
