@@ -371,7 +371,9 @@ const cloud = {
     const appSettings = await probe("app_settings", "key");
     // the "my part is planned" ticks on a board's day (migration-2026-11-12)
     const ready = await probe("plan_day_ready", "board_id");
-    this.data.features = { stamps, forecast, capacity, mergeLog, loans, highlight, lead, exitReason, missions, missionHosts, appSettings, ready };
+    // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
+    const crew = (await probe("crew_sends", "id")) && (await probe("boards", "crew_link"));
+    this.data.features = { stamps, forecast, capacity, mergeLog, loans, highlight, lead, exitReason, missions, missionHosts, appSettings, ready, crew };
   },
 
   async _loadAreas() {
@@ -450,7 +452,9 @@ const cloud = {
   async _loadBoards() {
     const { data, error } = await sb.from("boards").select("*").order("created_at");
     if (error) throw error;
-    this.data.boards = data.map((b) => ({ id: b.id, name: b.name, weekendDays: b.weekend_days || [0, 6] }));
+    this.data.boards = data.map((b) => ({ id: b.id, name: b.name, weekendDays: b.weekend_days || [0, 6],
+      // the crew mission link (migration-2026-12-02b): on or off, and when an unsent day turns amber
+      crewLink: !!b.crew_link, crewReminder: String(b.crew_reminder || "17:00").slice(0, 5) }));
   },
   async _loadEmployees() {
     const { data, error } = await sb.from("employees").select("*").order("name_th");
@@ -2869,6 +2873,76 @@ const cloud = {
     if (this.data.ready) delete this.data.ready[boardId + "|" + date];
     await this.ensureReadyLoaded(boardId, date);
   },
+  /* ---------- the crew mission link (migration-2026-12-02b-crew-link.sql) ----------
+     Read per board and day: crew_status (the four steps: the latest send, and per person who opened it
+     and who confirmed a change) for anyone, and crew_preview (what Send would send, and what changed
+     since the last send) for someone who can edit the board. Both are dropped when Realtime says a
+     send or a view changed, and the preview also when the board's missions or crew change. */
+  crewOnBoard(boardId) {
+    const b = this.data.boards.find((x) => x.id === boardId);
+    return !!(this.data.features.crew && b && b.crewLink);
+  },
+  async ensureCrewLoaded(boardId, date, { preview = false } = {}) {
+    if (!this.crewOnBoard(boardId) || !date) return;
+    const key = boardId + "|" + date;
+    const st = this.data.crew || (this.data.crew = {});
+    const pv = this.data.crewPreview || (this.data.crewPreview = {});
+    const jobs = [];
+    if (!(key in st)) jobs.push(sb.rpc("crew_status", { p_board: boardId, p_date: date }).then(({ data, error }) => {
+      if (error) { console.warn("crew_status unavailable:", error.message || error); st[key] = null; return; }
+      st[key] = data;
+    }));
+    if (preview && !(key in pv)) jobs.push(sb.rpc("crew_preview", { p_board: boardId, p_date: date }).then(({ data, error }) => {
+      pv[key] = error ? null : data;
+    }));
+    await Promise.all(jobs);
+  },
+  crewStatusOn(boardId, date) { return ((this.data.crew || {})[boardId + "|" + date]) || null; },
+  crewPreviewOn(boardId, date) { return ((this.data.crewPreview || {})[boardId + "|" + date]) || null; },
+  _crewForget(boardId, date) {
+    if (this.data.crew) delete this.data.crew[boardId + "|" + date];
+    if (this.data.crewPreview) delete this.data.crewPreview[boardId + "|" + date];
+  },
+  async _crewRpc(fn, args) {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(error.message || String(error));
+    return data;
+  },
+  /* a fresh preview, for the Send dialog (never the cached one) */
+  async crewPreview(boardId, date) {
+    const data = await this._crewRpc("crew_preview", { p_board: boardId, p_date: date });
+    (this.data.crewPreview || (this.data.crewPreview = {}))[boardId + "|" + date] = data;
+    return data;
+  },
+  async crewSend(boardId, date) {
+    const out = await this._crewRpc("crew_send", { p_board: boardId, p_date: date });
+    this._crewForget(boardId, date);
+    await this.ensureCrewLoaded(boardId, date, { preview: true });
+    return out;
+  },
+  async crewWithdraw(boardId, date) {
+    await this._crewRpc("crew_withdraw", { p_board: boardId, p_date: date });
+    this._crewForget(boardId, date);
+    await this.ensureCrewLoaded(boardId, date, { preview: true });
+  },
+  crewPin(boardId) { return this._crewRpc("crew_pin", { p_board: boardId }); },
+  async crewSetPin(boardId, pin, signout) {
+    await this._crewRpc("crew_set_pin", { p_board: boardId, p_pin: pin, p_signout: !!signout });
+    // the steps keep what they read; only "a PIN is set" changes (the PIN table sends no Realtime events)
+    for (const [k, v] of Object.entries(this.data.crew || {})) if (k.startsWith(boardId + "|") && v) v.pin_set = true;
+    for (const [k, v] of Object.entries(this.data.crewPreview || {})) if (k.startsWith(boardId + "|") && v) v.pin_set = true;
+  },
+  crewClearPhone(employeeId) { return this._crewRpc("crew_clear_phone", { p_employee: employeeId }); },
+  crewPerson(employeeId) { return this._crewRpc("crew_person", { p_employee: employeeId }); },
+  /* Settings -> Boards: the crew link switch and the reminder time ("HH:MM") */
+  async saveBoardCrew(boardId, { crewLink, crewReminder }) {
+    const patch = {};
+    if (crewLink !== undefined) patch.crew_link = !!crewLink;
+    if (crewReminder !== undefined) patch.crew_reminder = crewReminder;
+    const { error } = await sb.from("boards").update(patch).eq("id", boardId);
+    if (error) throw error;
+    await this._loadBoards();
+  },
   /* how many characters a mission number's site code has (BANGN: 5) */
   saveMissionPrefixLength(n) { return this._saveSetting("mission_prefix_length", n); },
   async loadMissionRegister() {
@@ -3170,6 +3244,7 @@ const cloud = {
     // onChange handler reloads exactly what the current view needs before redrawing.
     const refreshPlanAndNotify = async (payload) => {
       this.data.plans = {};
+      this.data.crewPreview = {};   // what Send to crew would send has changed with the board
       this.notify(this._attributionFromPayload(payload));
     };
     const ch = sb.channel("db-changes");
@@ -3205,6 +3280,12 @@ const cloud = {
     if (this.data.features.appSettings) {
       // a changed rule redraws the Host tab, Overview and the report for everybody
       ch.on("postgres_changes", { event: "*", schema: "public", table: "app_settings" }, async () => { await this._loadSettings(); this.notify({ settings: true }); });
+    }
+    if (this.data.features.crew) {
+      // a send, a withdraw, someone opening their card or pressing Got it: the four steps are read again
+      const crewChanged = () => { this.data.crew = {}; this.data.crewPreview = {}; this.notify({ crew: true }); };
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "crew_sends" }, crewChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "crew_views" }, crewChanged);
     }
     if (this.data.features.ready) {
       // somebody ticked or unticked: drop what was read, the day on screen is read again

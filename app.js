@@ -1111,7 +1111,9 @@ async function refreshData() {
       await cloud.ensureForecastLoaded(boardId, date);
     } else {
       await cloud.ensurePlanLoaded(boardId, date);
-      await Promise.all([refreshPlanSignals(boardId, date), cloud.ensureReadyLoaded(boardId, date)]);
+      await Promise.all([refreshPlanSignals(boardId, date), cloud.ensureReadyLoaded(boardId, date),
+        // the crew link's four steps (crew-planner.js); the preview only for someone who can send
+        cloud.ensureCrewLoaded(boardId, date, { preview: can("board", "edit") })]);
     }
   }
 }
@@ -3910,6 +3912,8 @@ async function toggleReady(engineerId) {
 /* draws the line on the desktop "By area" row and under the phone's summary card */
 function renderReadyBar(areaBar) {
   const boardId = D().activeBoardId;
+  // a board with the crew link on shows the four steps instead (crew-planner.js), the ticks inside Plan
+  if (window.CrewPlanner && CrewPlanner.renderSteps(areaBar)) return;
   const show = feat().ready && !isForecastView() && boardId;
   const desk = show ? readyHtml(boardId, false) : "";
   if (desk) {
@@ -7355,6 +7359,8 @@ function profileTopFacts(e, { pos, today, fig }) {
     { icon: "clipboard", label: "Contract", html: `<span>${e.contract === "oncall" ? "On-call" : "Permanent"}</span>${terms}${pos ? ` · <span>${escapeHtml(pos.label)}</span>` : ""}` },
     { icon: "calendar", label: "With TRIGO", html: e.startDate ? `${escapeHtml(ManpowerXlsx.serviceLength(e.startDate, today))} <small>since ${escapeHtml(fmtDate(e.startDate))}</small>` : emptyCell() },
     { icon: "person", label: "Mobile", html: e.phone ? telLink(e.phone) : emptyCell() },
+    // the crew mission link (crew-planner.js): phones set up, last opened, Clear phone
+    ...(window.CrewPlanner ? [CrewPlanner.profileFact(e)].filter(Boolean) : []),
     { icon: "clock", label: "Longest run", html: fig ? `${run ? run.len : 0} <span>${(run ? run.len : 0) === 1 ? "day" : "days"}</span>${run && run.ongoing ? ` <small>still going</small>` : ""}${rpDeltaHtml(run ? run.len : 0, prevRun, 0)}` : emptyCell() },
   ]);
 }
@@ -13466,6 +13472,7 @@ function trapModalTab(ev) {
    so the 30-odd callers didn't each need a new argument. A caller's own
    yesLabel still wins. "Cannot …" titles are notices: one OK, no Cancel. */
 const CONFIRM_ACTIONS = [
+  [/^Withdraw /, "Withdraw", true],
   [/^Cannot /, "OK", false, true],
   [/^Unlock board/, "Unlock"],
   [/^Edit (today's board|a past date)/, "Edit anyway"],
@@ -15239,6 +15246,15 @@ function settingsSaveOps(section) {
         const days = d["weekend|" + b.id].after.slice();
         ops.push({ keys: ["weekend|" + b.id], label: `${b.name}: non-working days`, run: () => cloud.saveBoardWeekendDays(b.id, days) });
       }
+      if (d["crew|" + b.id]) {
+        const on = !!d["crew|" + b.id].after;
+        ops.push({ keys: ["crew|" + b.id], label: `${b.name}: crew link`, run: () => cloud.saveBoardCrew(b.id, { crewLink: on }) });
+      }
+      if (d["crewrem|" + b.id]) {
+        const at = String(d["crewrem|" + b.id].after || "17:00").slice(0, 5);
+        if (!/^\d{2}:\d{2}$/.test(at)) errors.push(`The crew reminder for ${b.name} must be a time.`);
+        else ops.push({ keys: ["crewrem|" + b.id], label: `${b.name}: crew reminder`, run: () => cloud.saveBoardCrew(b.id, { crewReminder: at }) });
+      }
     }
   }
 
@@ -16191,6 +16207,24 @@ function renderBoardRows() {
     const meta = document.createElement("div");
     meta.className = "sv-row-meta sv-row-week";
     meta.appendChild(picker);
+    // the crew mission link (migration-2026-12-02b): on or off for this board, and when an unsent day turns amber
+    if (feat().crew) {
+      const crew = document.createElement("div");
+      crew.className = "sv-crew";
+      const on = sdVal("boards", "crew|" + b.id, !!b.crewLink);
+      crew.innerHTML = `<label class="sv-crew-on"><input type="checkbox" ${on ? "checked" : ""}> Crew link <small>each person sees their own mission at crew.html</small></label>` +
+        `<label class="sv-crew-rem">Reminder at <input type="time" step="300" value="${escapeHtml(sdVal("boards", "crewrem|" + b.id, b.crewReminder || "17:00"))}"></label>`;
+      const [box, time] = crew.querySelectorAll("input");
+      box.onchange = () => {
+        sdSet("boards", "crew|" + b.id, box.checked, `${b.name} crew link`, () => { const x = boardOf(b.id); return x ? !!x.crewLink : undefined; });
+        sdMarkRow(row, "boards", b.id);
+      };
+      time.onchange = () => {
+        sdSet("boards", "crewrem|" + b.id, time.value || "17:00", `${b.name} crew reminder`, () => { const x = boardOf(b.id); return x ? x.crewReminder : undefined; });
+        sdMarkRow(row, "boards", b.id);
+      };
+      meta.appendChild(crew);
+    }
 
     // Rename and delete share the "Rename & delete boards" permission (Admin only
     // by default; a trigger enforces it). A blank or duplicate name is refused

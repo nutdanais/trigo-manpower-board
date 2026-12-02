@@ -8761,3 +8761,119 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 /* relative for the × button; the shared .modal h3 rule's top: -20px (meant for its sticky title) must not move it
    20px up out of the popup, so the offset is cleared */
 #modal-whatsnew h3 { position: relative; top: auto; }
+
+/* ===== The crew link: four steps on the board (crew-planner.js) =====
+   design/crew-mission-link-final.html, "Planner screens": Plan -> Send -> Crew opened -> Changes on one
+   line under the stats, in place of the "Planned" ticks (which move into Plan). Done green, the current
+   step tinted, only the current step has a button. The details open under the line; Crew opened draws
+   the crew as a flow. On a phone the same steps run top to bottom under the summary card (#m-ready). */
+.cs-wrap, #modal-crew { --cs-ok: #1f8a4c; --cs-warn: #a15c00; --cs-bad: #b42318; --cs-ok-bg: #e6f4ec; --cs-warn-bg: #fdf0d9; --cs-bad-bg: #fde8e7; }
+.cs-wrap { flex: 1 0 100%; display: grid; gap: 8px; min-width: 0; }
+.cs-bar { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px; min-width: 0; overflow-x: auto; }
+.cs-st { display: flex; align-items: center; gap: 6px; border-radius: 9px; flex: none; }
+.cs-hit { display: flex; gap: 8px; align-items: center; background: none; border: 0; border-radius: 9px; padding: 4px 8px; cursor: pointer; color: var(--text); font: inherit; text-align: left; min-height: 40px; }
+.cs-hit:hover { background: var(--hover-tint); }
+.cs-c { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; border: 2px solid var(--border); color: var(--muted); background: var(--panel); }
+.cs-c .ic { width: 14px; height: 14px; }
+.cs-t { display: grid; line-height: 1.2; }
+.cs-t b { font-size: 13px; }
+.cs-t > span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.cs-st.done .cs-c { background: var(--cs-ok); border-color: var(--cs-ok); color: #fff; }
+.cs-st.now { background: var(--hover-tint); }
+.cs-st.now .cs-c { border-color: var(--primary); color: var(--primary); }
+.cs-st.warn .cs-c { background: var(--cs-warn-bg); border-color: var(--cs-warn); color: var(--cs-warn); }
+.cs-st.warn .cs-t > span { color: var(--cs-warn); font-weight: 600; }
+.cs-st.cs-open .cs-hit { box-shadow: inset 0 0 0 2px var(--primary); }
+.cs-link { flex: 1 0 16px; min-width: 16px; height: 2px; background: var(--border); }
+.cs-link.done { background: var(--cs-ok); }
+.cs-act { margin-right: 4px; }
+.cs-btn-sm { padding: 4px 10px; font-size: 12.5px; min-height: 30px; }
+.cs-lnk { background: none; border: 0; padding: 0 2px; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; gap: 4px; align-items: center; }
+.cs-lnk .ic { width: 14px; height: 14px; }
+.cs-pop { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; color: var(--text); font-size: 13px; min-width: 0; box-shadow: 0 8px 24px rgba(6, 42, 68, .10); }
+.cs-h { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cs-h b { font-size: 14px; }
+.cs-note { color: var(--muted); font-size: 12.5px; max-width: 72ch; }
+.cs-muted { color: var(--muted); }
+.cs-ticks { position: static !important; width: auto !important; box-shadow: none !important; }
+.cs-kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 12px; }
+.cs-kv dt { color: var(--muted); }
+.cs-kv dd { min-width: 0; overflow-wrap: anywhere; }
+.cs-kv code { font-size: 12px; background: var(--bg-soft); padding: 1px 6px; border-radius: 5px; }
+.cs-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.cs-pin { font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+.cs-callpill { display: inline-flex; gap: 5px; align-items: center; background: var(--cs-bad-bg); color: var(--cs-bad); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12px; }
+.cs-callpill .ic { width: 13px; height: 13px; }
+.cs-flow { width: 100%; max-width: 680px; height: auto; display: block; }
+.cs-flow-lbl { cursor: pointer; text-decoration: underline; }
+.cs-dots { display: flex; flex-wrap: wrap; gap: 4px; max-width: 520px; }
+.cs-dots i, .cs-legend i { width: 11px; height: 11px; border-radius: 50%; background: #c9e6d3; display: inline-block; }
+.cs-dots i.ok, .cs-legend i.ok { background: var(--cs-ok); }
+.cs-dots i.c, .cs-legend i.c { background: var(--panel); border: 2px solid var(--cs-warn); }
+.cs-dots i.e, .cs-legend i.e { background: var(--panel); border: 2px solid var(--cs-bad); }
+.cs-dots i.n, .cs-legend i.n { background: var(--border); }
+.cs-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.cs-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.cs-group { display: grid; gap: 2px; }
+.cs-group > b, .cs-group > summary { font-size: 12.5px; padding-bottom: 2px; cursor: default; }
+.cs-group > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.cs-call { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.cs-call:last-child { border-bottom: 0; }
+.cs-call time { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+.cs-tel { font-weight: 700; white-space: nowrap; }
+.cs-ok { color: var(--cs-ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.cs-ok .ic { width: 14px; height: 14px; }
+.cs-ringrow { display: flex; gap: 12px; align-items: center; }
+.cs-ring { width: 54px; height: 54px; flex: none; }
+/* the dialog */
+#modal-crew { width: min(480px, calc(100vw - 24px)); }
+#modal-crew .cs-sub { color: var(--muted); font-size: 12.5px; margin: -4px 0 10px; }
+#modal-crew .cs-body { display: grid; gap: 12px; font-size: 13px; }
+.cs-stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; }
+.cs-stack i { display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; white-space: nowrap; overflow: hidden; min-width: 18px; }
+.cs-pinrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cs-stack-flow { height: 14px; }
+.cs-flowrows { display: grid; gap: 4px; font-size: 12.5px; }
+.cs-flowrows span { display: flex; gap: 6px; align-items: center; }
+.cs-flowrows span[data-cs-group] { cursor: pointer; font-weight: 600; }
+.cs-flowrows i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.cs-flowrows b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cs-quiet { border-top: 1px solid var(--border); padding-top: 10px; font-size: 12.5px; color: var(--muted); }
+.cs-quiet summary { cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.cs-quiet summary .ic { width: 14px; height: 14px; color: var(--cs-warn); }
+.cs-quiet p { margin-top: 6px; color: var(--text); }
+.cs-warnline { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; align-items: start; color: var(--cs-warn); font-size: 12.5px; }
+.cs-warnline .ic { width: 14px; height: 14px; margin-top: 2px; }
+.cs-check { display: inline-flex; flex-direction: row; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 500; color: var(--text); cursor: pointer; }
+#modal-crew .cs-check input, #modal-crew .cs-radio input { width: auto; height: auto; margin: 0; flex: none; display: inline-block; }
+.cs-quietline { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; }
+.cs-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; font-size: 12.5px; }
+.cs-pair .cs-who { grid-column: 1 / -1; font-weight: 700; }
+.cs-pair .cs-from, .cs-pair .cs-to { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.cs-pair .cs-from { color: var(--muted); background: var(--bg-soft); }
+.cs-pair .cs-to { border-color: var(--primary); background: var(--hover-tint); }
+.cs-pair small { font-size: 11px; color: var(--muted); }
+.cs-pair .ic { width: 16px; height: 16px; color: var(--muted); }
+.cs-field { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.cs-field input { font: inherit; font-size: 20px; font-weight: 700; letter-spacing: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); width: 8em; }
+.cs-radio { display: grid; gap: 6px; }
+.cs-radio label { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.cs-radio label:has(input:checked) { border-color: var(--primary); background: var(--hover-tint); }
+.cs-radio span { display: grid; gap: 1px; font-size: 12.5px; }
+.cs-radio small { color: var(--muted); font-size: 12px; }
+/* the phone: top to bottom under the summary card; the desktop line is hidden there */
+.cs-bar.cs-vert { flex-direction: column; align-items: stretch; padding: 6px; gap: 0; overflow: visible; }
+.cs-vert .cs-link { display: none; }
+.cs-vert .cs-st { justify-content: space-between; }
+.cs-vert .cs-st + .cs-st { border-top: 1px solid var(--border); border-radius: 0; }
+.cs-vert .cs-act { margin-right: 6px; }
+@media (max-width: 640px) {
+  #crew-steps { display: none !important; }
+  #m-ready .cs-wrap { width: 100%; }
+}
+/* Settings -> Boards: the crew link switch and its reminder time */
+.sv-crew { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; margin-top: 6px; }
+.sv-crew-on { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+.sv-crew-on small { color: var(--muted); font-weight: 400; }
+.sv-crew-rem { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.sv-crew-rem input { font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }

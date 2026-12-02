@@ -15,6 +15,7 @@ Copy-Item (Join-Path $root "app.js") $deploy -Force
 Copy-Item (Join-Path $root "crew.html") $deploy -Force
 Copy-Item (Join-Path $root "crew.css") $deploy -Force
 Copy-Item (Join-Path $root "crew.js") $deploy -Force
+Copy-Item (Join-Path $root "crew-planner.js") $deploy -Force
 Copy-Item (Join-Path $root "cloud.js") $deploy -Force
 Copy-Item (Join-Path $root "planning.js") $deploy -Force
 Copy-Item (Join-Path $root "charts.js") $deploy -Force
