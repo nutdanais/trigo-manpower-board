@@ -4260,6 +4260,7 @@ I18N.add({
   "Clear phone": "ล้างโทรศัพท์",
   "each person sees their own mission at crew.html": "แต่ละคนดูมิชชั่นของตนเองที่ crew.html",
   "Reminder at": "เตือนเวลา",
+  "Open board": "เปิดบอร์ด",
   "Sending to the crew needs Edit on the Board.": "การส่งให้ทีมงานต้องมีสิทธิ์แก้ไขบอร์ด",
   "Set the board PIN before sending.": "ตั้ง PIN ของบอร์ดก่อนส่ง",
   "The crew link is off for this board (Settings -> Boards).": "บอร์ดนี้ปิดลิงก์ทีมงานอยู่ (ตั้งค่า -> บอร์ด)",
@@ -4301,6 +4302,7 @@ I18N.add({
   "confirmed a change {time}": "รับทราบการเปลี่ยนแปลง {time}",
   "The crew will see \"Plan being revised. Check again later.\" instead of their card for {a}, until you send again. Nothing on the board changes. For a send made too early or for the wrong day.": "ทีมงานจะเห็น \"กำลังแก้ไขแผน ตรวจอีกครั้งภายหลัง\" แทนการ์ดของ {a} จนกว่าคุณจะส่งใหม่ บอร์ดไม่เปลี่ยน ใช้เมื่อส่งเร็วเกินไปหรือส่งผิดวัน",
   "{num} of {num2}": "{num} จาก {num2}",
+  "{a} not sent to the crew yet.": "{a} ยังไม่ได้ส่งให้ทีมงาน",
   "{num} sent, {num2} opened, {num3} not yet, {num4} to call": "ส่ง {num} คน เปิดดูแล้ว {num2} ยังไม่เปิด {num3} ต้องโทร {num4}",
   "{num} of {num2} · {num3} to call": "{num} จาก {num2} · ต้องโทร {num3} คน",
 });

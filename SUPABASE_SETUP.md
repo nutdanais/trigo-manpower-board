@@ -148,6 +148,16 @@ Two consequences worth planning for:
   the dashboard. Worth making sure the main admin's app account uses the same
   address as their Supabase login.
 
+## 4d. The crew link (optional, per board)
+
+The crew mission link (each person sees only their own mission at `crew.html`) is in
+`supabase/schema.sql` for a new project. On an existing project run
+[`supabase/migration-2026-12-02b-crew-link.sql`](supabase/migration-2026-12-02b-crew-link.sql)
+once in the SQL Editor (safe to re-run). Then, in the app, turn it on for a board in
+**Settings → Boards → Crew link**, and set the board's PIN from the board's **Send** step.
+Nothing else to configure: the crew page uses the same `config.js` and public key, and the
+database lets that key call only the three crew functions.
+
 ## 5. Get your API credentials
 
 14. Go to **Project Settings** (gear icon) → **API**.

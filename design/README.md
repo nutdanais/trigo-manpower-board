@@ -206,3 +206,7 @@ the exact rules and what gets built.
 ways to show the evening's process (A steps on the toolbar, B a flow chart of the crew, C a timeline against
 the clock, D a single next-step card), each with its toolbar, what opens behind it and the phone, plus lighter
 Send dialogs. The crew screens are unchanged.
+
+Built (2 Dec 2026): the chosen design is in the app. `crew.html` / `crew.js` (the crew page), `crew-planner.js` (the
+four steps, the Send dialog and the PIN on the board) and `supabase/migration-2026-12-02b-crew-link.sql`; see
+**Crew link** in the README.

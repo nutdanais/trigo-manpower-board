@@ -1085,6 +1085,8 @@ async function refreshData() {
       can("ov.hostRisk") ? ensureHostCoverageLoaded() : Promise.resolve(),
       can("ov.history") ? ensureHistoryLoaded() : Promise.resolve(),
       can("ov.history") ? ensureHistoryLastYearLoaded() : Promise.resolve(),
+      // the crew link: has each board's next working day been sent? (the attention card's reminder line)
+      ...D().boards.map(b => cloud.ensureCrewLoaded(b.id, nextWorkingDates(b.id, todayStr(), 1)[0])),
     ]);
   } else if (isOrgChart()) {
     // the org chart is today's snapshot across every board, same read the
@@ -8077,6 +8079,14 @@ function renderOverview() {
       ny.innerHTML = `<span>${icon("alert")}${plural(lateNumbers, "mission is", "missions are")} still on last year's number after ${MissionNumber.daysWaiting(todayStr())} days.</span><button type="button" class="ov-linkbtn">Enter new-year numbers</button>`;
       ny.querySelector("button").onclick = () => { D().activeBoardId = MISSIONS_ID; refreshAndRender().then(openNewYearModal); };
       attn.appendChild(ny);
+    }
+    // the crew link: a board's next working day not sent to the crew by its reminder time (crew-planner.js)
+    for (const late of window.CrewPlanner ? CrewPlanner.lateBoards(boards) : []) {
+      const cl = document.createElement("div");
+      cl.className = "ov-attn-calm ov-attn-newyear";
+      cl.innerHTML = `<span>${icon("alert")}<span data-no-i18n>${escapeHtml(late.board.name)}</span>: ${escapeHtml(fmtDow(late.date))} ${escapeHtml(fmtDayMon(late.date))} not sent to the crew yet.</span><button type="button" class="ov-link">Open board</button>`;
+      cl.querySelector("button").onclick = () => { D().activeBoardId = late.board.id; state.date = late.date; refreshAndRender(); };
+      attn.appendChild(cl);
     }
     if (showNames && totalStandby) {
       const groups = document.createElement("div");

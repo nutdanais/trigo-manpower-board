@@ -190,6 +190,25 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.evaluate(() => closeSettingsView());
     });
 
+    await step("Overview's attention card names a board whose next working day is not sent by its reminder time", async () => {
+      await page.evaluate(async () => {
+        const db = window.__demo.db, u = window.__demo.user;
+        db.exec({ table: "boards", op: "update", values: { crew_link: true, crew_reminder: "00:00:00" }, filters: [["eq", "id", "b2"]] }, u);
+        await new Promise((r) => setTimeout(r, 300));
+        D().activeBoardId = OVERVIEW_ID;
+        await refreshAndRender();
+      });
+      await page.waitForSelector(".ov-attn");
+      await page.waitForFunction(() => /Rayong[\s\S]*not sent to the crew yet/.test(document.querySelector(".ov-attn").innerText));
+      assert.ok(!/Non-Rayong:[^\n]*not sent/.test(await page.locator(".ov-attn").innerText()), "Non-Rayong was sent");
+      await page.locator(".ov-attn button", { hasText: "Open board" }).last().click();
+      await page.waitForFunction(() => D().activeBoardId === "b2");
+      await page.evaluate(async () => { const db = window.__demo.db, u = window.__demo.user;
+        db.exec({ table: "boards", op: "update", values: { crew_link: false }, filters: [["eq", "id", "b2"]] }, u);
+        await new Promise((r) => setTimeout(r, 300)); D().activeBoardId = "b1"; await refreshAndRender(); });
+      await page.waitForSelector("#crew-steps");
+    });
+
     await step("in Thai, the steps, their details and the dialogs have no English left", async () => {
       await page.evaluate(() => { localStorage.setItem("manpower.lang", "th"); });
       await page.reload();

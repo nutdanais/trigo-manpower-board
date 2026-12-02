@@ -447,6 +447,17 @@
   }
 
   /* ---------- the Profile's Crew link row ---------- */
+  /* Overview's attention card: the boards whose next working day is past its reminder time and not sent */
+  CP.lateBoards = function (boards) {
+    if (!feat().crew) return [];
+    return boards.filter((b) => cloud.crewOnBoard(b.id)).map((b) => {
+      const date = nextWorkingDates(b.id, todayStr(), 1)[0];
+      const st = cloud.crewStatusOn(b.id, date);
+      const board = D().boards.find((x) => x.id === b.id) || b;
+      return st && !st.sent && nowHM() >= (board.crewReminder || "17:00") ? { board, date } : null;
+    }).filter(Boolean);
+  };
+
   /* one of the facts on top of the Profile's Overview, filled in once crew_person answers */
   CP.profileFact = function (e) {
     if (!feat().crew || !D().boards.some((b) => b.crewLink)) return null;
