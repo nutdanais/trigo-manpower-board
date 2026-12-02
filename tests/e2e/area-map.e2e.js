@@ -133,8 +133,8 @@ async function step(name, fn) {
       await p.locator('#settings-areas tr.sv-trow[data-key="a-lcb"] .sv-loc').click();
       await p.waitForSelector("#modal-area-loc:not(.hidden) #area-loc-map .hmap-pin");
       const f = (n) => p.locator(`#form-area-loc [name=${n}]`);
-      assert.equal(await f("ringInner").getAttribute("placeholder"), "15");
-      assert.equal(await f("ringOuter").getAttribute("placeholder"), "30");
+      assert.equal(await f("ringInner").getAttribute("placeholder"), "10");
+      assert.equal(await f("ringOuter").getAttribute("placeholder"), "20");
       const circles = () => p.locator("#area-loc-map path.area-loc-ring").count();
       assert.equal(await circles(), 2, "the default rings around the pin");
       await f("ringInner").fill("30");
@@ -151,7 +151,7 @@ async function step(name, fn) {
       const row = await p.evaluate(() => D().areas.find((x) => x.id === "a-lcb"));
       assert.deepEqual([row.ringInner, row.ringOuter], [10, 25]);
       assert.match(await p.locator('#settings-areas tr.sv-trow[data-key="a-lcb"] .sv-loc').innerText(), /10 \/ 25 km/);
-      assert.match(await p.locator('#settings-areas tr.sv-trow[data-key="a-npt"] .sv-loc').innerText(), /10 \/ 20 km/, "the demo's NPT sets its own");
+      assert.match(await p.locator('#settings-areas tr.sv-trow[data-key="a-npt"] .sv-loc').innerText(), /6 \/ 12 km/, "the demo's NPT sets its own");
       assert.doesNotMatch(await p.locator('#settings-areas tr.sv-trow[data-key="a-amata"] .sv-loc').innerText(), /km/, "the default is not listed");
     });
 
@@ -217,7 +217,7 @@ async function step(name, fn) {
       await p.click(`${OV} [data-mp-toggle="rings"]`);
       await p.waitForTimeout(300);
       assert.ok(await paths() > before + flows, "rings around the bases");
-      assert.match(await p.locator(`${OV} .ov-map-legend`).innerText(), /reach rings \(15 and 30 km unless the area sets its own\)/i);
+      assert.match(await p.locator(`${OV} .ov-map-legend`).innerText(), /reach rings \(10 and 20 km unless the area sets its own\)/i);
       assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem("manpower.mapMp"))), { split: "status", lines: true, rings: true }, "remembered");
       for (const k of ["lines", "rings"]) await p.click(`${OV} [data-mp-toggle="${k}"]`);
       await p.click(`${OV} [data-mp-split="contract"]`);

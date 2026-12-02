@@ -14,7 +14,7 @@
   "use strict";
 
   const STATUSES = ["mission", "standby", "leave", "free", "holiday"];
-  const RINGS_KM = [15, 30];       // the reach rings around a base when its area sets none (service_areas.ring_inner_km / ring_outer_km)
+  const RINGS_KM = [10, 20];       // the reach rings around a base when its area sets none (service_areas.ring_inner_km / ring_outer_km)
   const FAR_KM = RINGS_KM[1];      // the default outer ring: a host outside every base's outer ring is "far from any base"
   /* an area's reach rings in km: its own, else the default */
   const ringsOf = (a) => [a && a.ringInner != null ? Number(a.ringInner) : RINGS_KM[0], a && a.ringOuter != null ? Number(a.ringOuter) : RINGS_KM[1]];
