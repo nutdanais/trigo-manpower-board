@@ -96,7 +96,7 @@ td.r,th.r{text-align:right}
 .seg button:active{transform:translateY(1px)}
 .seg button .new{font:700 10px/1 var(--font);color:var(--ok-t);background:var(--ok-s);border:1px solid var(--ok-l);border-radius:3px;padding:2px 3px;margin-left:5px;vertical-align:1px}
 .seg button[aria-pressed="true"] .new{color:var(--navy);background:#fff;border-color:#fff}
-.btn{font:500 12.5px/1 var(--font);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s,border-color .2s}
+.btn{text-decoration:none;font:500 12.5px/1 var(--font);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s,border-color .2s}
 .btn:hover{background:var(--navy-tint);border-color:var(--navy-line)}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -257,6 +257,34 @@ td.r,th.r{text-align:right}
 .out .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .copied{font-size:12.5px;color:var(--ok-t)}
 footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
+
+/* choosing in place: a Choose / Add button on every option, a picked card turns navy */
+.pick{font:600 12px/1 var(--font);padding:7px 11px;border-radius:7px;border:1px solid var(--navy-line);background:var(--panel);color:var(--navy);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .2s,border-color .2s,color .2s}
+.pick:hover{background:var(--navy-tint)}
+.pick:active{transform:translateY(1px)}
+.pick[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.pick .tick{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.meta .pick-row,.opt-top .pick-row{margin-left:auto}
+.is-picked{border-color:var(--navy)!important;box-shadow:inset 0 0 0 1px var(--navy)!important}
+.opt.is-picked,.sample.is-picked,.idea.is-picked{background:#f6f9fc}
+.aud.is-off>div:first-child{opacity:.55}
+.aud.is-off>div:last-child{color:var(--muted)}
+.aud .pick-row{margin-top:8px;justify-content:flex-start;margin-left:0}
+.sub-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--text-2)}
+.hint-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border-radius:10px;background:var(--navy-tint);border:1px solid var(--navy-line);font-size:13px;color:var(--navy)}
+
+/* the dock: what is picked so far, always in reach */
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);box-shadow:0 -8px 24px -12px rgba(0,42,74,.25);padding-bottom:env(safe-area-inset-bottom,0px)}
+.dock-in{max-width:1180px;margin:0 auto;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.dock-t{font:600 12px/1 var(--font);color:var(--muted);letter-spacing:.3px;text-transform:uppercase;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 300px;min-width:0}
+.chip{font:600 11.5px/1 var(--font);padding:5px 7px;border-radius:5px;background:var(--navy-tint);color:var(--navy);border:1px solid var(--navy-line);text-decoration:none;white-space:nowrap}
+.chip:hover{background:#dbe7f2}
+.chip.n{background:var(--panel-2);color:var(--text-2);border-color:var(--line)}
+.dock-a{display:flex;gap:8px;align-items:center;flex:none}
+@media (max-width:640px){.dock .chips{display:none}.dock-t::after{content:attr(data-n)}}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -289,8 +317,9 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
   </div>
 
   <nav class="toc" aria-label="On this page">
-    <a href="#today">What the app has today</a><a href="#count">The first decision</a><a href="#settings">1 · Settings</a><a href="#overview">2 · Overview map</a><a href="#manpower">3 · Manpower tab</a><a href="#ideas">More benefits</a><a href="#audit">Design audit</a><a href="#plan">Phases</a><a href="#choose">Choose</a>
+    <a href="#today">What the app has today</a><a href="#count">The first decision</a><a href="#settings">1 · Settings</a><a href="#overview">2 · Overview map</a><a href="#manpower">3 · Manpower tab</a><a href="#ideas">More benefits</a><a href="#audit">Design audit</a><a href="#plan">Phases</a><a href="#choose">Review and copy</a>
   </nav>
+  <div class="hint-pick"><b>How to choose:</b> press <span class="pick" aria-hidden="true" style="pointer-events:none">Choose</span> or <span class="pick" aria-hidden="true" style="pointer-events:none">Add</span> on any option as you read. The bar at the bottom keeps your picks and copies them for the chat. The recommended options start picked.</div>
 
   <!-- ============ TODAY ============ -->
   <section id="today">
@@ -314,15 +343,17 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
     <div class="sec-head"><span class="num">01</span><h2>The first decision: what a bubble counts</h2>
     <p>A person belongs to an area, not to a place. Most of them are at a host most days. So "how many employees in each location" can mean two different numbers, and the map should say which one it shows.</p></div>
     <div class="decide">
-      <div class="opt is-rec">
+      <div class="opt is-rec" data-pick="count|D1 Home area roster">
         <div class="opt-top"><span class="id">D1</span><h3>Home area roster</h3><span class="tag rec">Recommended</span></div>
         <p>Everyone whose service area is LCB sits on LCB's pin, whatever they do today. The ring then splits them by contract or by today's status.</p>
         <ul><li>Answers "how big is each area, and how much of it is on-call".</li><li>The same number as People in Settings → Service areas, so it is easy to trust.</li><li>Lines (optional) show where they went today.</li></ul>
+        <div class="meta"></div>
       </div>
-      <div class="opt">
+      <div class="opt" data-pick="count|D2 Where they are today">
         <div class="opt-top"><span class="id">D2</span><h3>Where they are today</h3></div>
         <p>People on a mission sit on their host. Only people on standby, on leave or free on-call stay on their area's pin.</p>
         <ul><li>Answers "where is my manpower right now".</li><li>The host half of this is the Crew today layer you already have, so the new layer would mostly repeat it.</li></ul>
+        <div class="meta"></div>
       </div>
     </div>
     <p style="margin-top:12px">The mockups below use <b>D1</b>, with a switch to D2's view through the lines to today's hosts.</p>
@@ -387,11 +418,11 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
 
     <h3 style="margin-top:26px">Options for adding the location</h3>
     <div class="decide" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
-      <div class="opt is-rec"><div class="opt-top"><span class="id">S1</span><h3>Link + pin in the edit panel</h3><span class="tag rec">Recommended</span></div>
+      <div class="opt is-rec" data-pick="set|S1 Link + pin in the edit panel"><div class="opt-top"><span class="id">S1</span><h3>Link + pin in the edit panel</h3><span class="tag rec">Recommended</span></div>
         <p>As shown above. The same steps as a host: paste a link, check the mini map, place the pin if it is off.</p><div class="meta"><span class="tag">Effort S</span><span class="tag navy">Reuses host-pin.js</span></div></div>
-      <div class="opt"><div class="opt-top"><span class="id">S2</span><h3>Add "Use the middle of its hosts"</h3><span class="tag navy">Add-on to S1</span></div>
+      <div class="opt" data-toggle="set2|S2 Use the middle of its hosts" data-on="S1"><div class="opt-top"><span class="id">S2</span><h3>Add "Use the middle of its hosts"</h3><span class="tag navy">Add-on to S1</span></div>
         <p>One click puts the pin at the centre of the area's pinned hosts. Fast for areas that have no office, only a cluster of plants. The pin shows as "placed" so it can be moved.</p><div class="meta"><span class="tag">Effort S</span></div></div>
-      <div class="opt"><div class="opt-top"><span class="id">S3</span><h3>Map-first page</h3></div>
+      <div class="opt" data-pick="set|S3 Map-first page"><div class="opt-top"><span class="id">S3</span><h3>Map-first page</h3></div>
         <p>A map at the top of Service areas with every area's pin, dragged into place. Good for setting up all eight at once, but a second way to edit the same thing.</p><div class="meta"><span class="tag">Effort M</span></div></div>
     </div>
   </section>
@@ -428,9 +459,9 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
 
     <h3 style="margin-top:26px">Options for where Manpower lives on the Overview</h3>
     <div class="decide">
-      <div class="opt is-rec"><div class="opt-top"><span class="id">O1</span><h3>A fourth layer on the existing map</h3><span class="tag rec">Recommended</span></div>
+      <div class="opt is-rec" data-pick="ov|O1 A fourth layer"><div class="opt-top"><span class="id">O1</span><h3>A fourth layer on the existing map</h3><span class="tag rec">Recommended</span></div>
         <p>As above. Keeps one map on the Overview, with Expand, the side panel and Present mode working the same. Shown to roles that can see "By service area".</p><div class="meta"><span class="tag">Effort M</span></div></div>
-      <div class="opt"><div class="opt-top"><span class="id">O2</span><h3>A "Hosts / Manpower" switch above the layers</h3></div>
+      <div class="opt" data-pick="ov|O2 Hosts / Manpower switch"><div class="opt-top"><span class="id">O2</span><h3>A "Hosts / Manpower" switch above the layers</h3></div>
         <p>Hosts keeps its three layers. Manpower gets its own, for example Contract, Status and Flows. Clearer if Manpower grows, but one more control on a busy bar.</p><div class="meta"><span class="tag">Effort M</span></div></div>
     </div>
   </section>
@@ -458,9 +489,9 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
       </div>
     </div>
     <div class="decide" style="margin-top:16px">
-      <div class="opt is-rec"><div class="opt-top"><span class="id">C1</span><h3>Map with a side list</h3><span class="tag rec">Recommended</span></div>
+      <div class="opt is-rec" data-pick="mp|C1 Map with a side list"><div class="opt-top"><span class="id">C1</span><h3>Map with a side list</h3><span class="tag rec">Recommended</span></div>
         <p>As above, the same layout as the Host tab's Map. Searching a name opens their area and draws a line to where they work today.</p><div class="meta"><span class="tag">Effort M</span></div></div>
-      <div class="opt"><div class="opt-top"><span class="id">C2</span><h3>Map above the full table</h3></div>
+      <div class="opt" data-pick="mp|C2 Map above the full table"><div class="opt-top"><span class="id">C2</span><h3>Map above the full table</h3></div>
         <p>A short map strip over the normal list. Clicking a bubble filters the table to that area. Keeps every column, but the map stays small.</p><div class="meta"><span class="tag">Effort S</span></div></div>
     </div>
   </section>
@@ -472,38 +503,38 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
 
     <div class="group-h"><h3>Planning the day</h3><span>for planners and engineers</span></div>
     <div class="ideas">
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-target"/></svg><div><h3>Nearest free people for a short mission</h3><p>When a mission is short, Assign lists standby and free on-call people from the closest areas first, with the distance.</p></div></div>
+      <div class="idea" data-toggle="x|Nearest free people in Assign"><div class="idea-h"><svg class="ic"><use href="#i-target"/></svg><div><h3>Nearest free people for a short mission</h3><p>When a mission is short, Assign lists standby and free on-call people from the closest areas first, with the distance.</p></div></div>
         <div class="ex">A host in MTP is 2 short → RYG: 2 on standby, about 18 km · NPT: 1 free on-call, about 26 km · LCB: 5 on standby, about 45 km</div>
         <div class="meta"><span class="tag rec">High value</span><span class="tag">Effort M</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-scale"/></svg><div><h3>Supply against demand per area</h3><p>A bubble gets a red edge when its area's hosts ask for more people today than the area has free. The numbers are already in Boards &amp; areas (Demand, Supply, Gap); the map shows them in place.</p></div></div>
+      <div class="idea" data-toggle="x|Supply against demand edge"><div class="idea-h"><svg class="ic"><use href="#i-scale"/></svg><div><h3>Supply against demand per area</h3><p>A bubble gets a red edge when its area's hosts ask for more people today than the area has free. The numbers are already in Boards &amp; areas (Demand, Supply, Gap); the map shows them in place.</p></div></div>
         <div class="ex">AMATA: hosts ask for 23, AMATA people on them 16, covered by LCB 5 and Wellgrow 2</div>
         <div class="meta"><span class="tag rec">High value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-route"/></svg><div><h3>Cross-area lines</h3><p>The "Lines to today's hosts" switch above: who left their area today, and to where. Shows at a glance which areas lean on others.</p></div></div>
+      <div class="idea" data-toggle="x|Cross-area lines"><div class="idea-h"><svg class="ic"><use href="#i-route"/></svg><div><h3>Cross-area lines</h3><p>The "Lines to today's hosts" switch above: who left their area today, and to where. Shows at a glance which areas lean on others.</p></div></div>
         <div class="meta"><span class="tag rec">High value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-moon"/></svg><div><h3>Long trips on night shifts</h3><p>Flag a night-shift assignment more than a set distance from the person's base (for example 60 km), so planners can avoid long drives after a night.</p></div></div>
+      <div class="idea" data-toggle="x|Long trips on nights"><div class="idea-h"><svg class="ic"><use href="#i-moon"/></svg><div><h3>Long trips on night shifts</h3><p>Flag a night-shift assignment more than a set distance from the person's base (for example 60 km), so planners can avoid long drives after a night.</p></div></div>
         <div class="meta"><span class="tag">Medium value</span><span class="tag">Effort S</span></div></div>
     </div>
 
     <div class="group-h"><h3>Running the roster</h3><span>for managers</span></div>
     <div class="ideas">
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-users"/></svg><div><h3>On-call depth per area</h3><p>The on-call share on the map, plus an alert when an area has no free on-call tomorrow while it has people on leave.</p></div></div>
+      <div class="idea" data-toggle="x|On-call depth alert"><div class="idea-h"><svg class="ic"><use href="#i-users"/></svg><div><h3>On-call depth per area</h3><p>The on-call share on the map, plus an alert when an area has no free on-call tomorrow while it has people on leave.</p></div></div>
         <div class="ex">Wellgrow: 43% on-call · BENZ: 17% on-call, 1 person, no cover if they are called in</div>
         <div class="meta"><span class="tag">Medium value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-hire"/></svg><div><h3>Where to hire next</h3><p>Rings around each base (15 / 30 km) and the hosts outside every ring. Over 90 days, the hosts most often covered from far away show where the next on-call people should live.</p></div></div>
+      <div class="idea" data-toggle="x|Reach rings and where to hire"><div class="idea-h"><svg class="ic"><use href="#i-hire"/></svg><div><h3>Where to hire next</h3><p>Rings around each base (15 / 30 km) and the hosts outside every ring. Over 90 days, the hosts most often covered from far away show where the next on-call people should live.</p></div></div>
         <div class="meta"><span class="tag">Medium value</span><span class="tag">Effort L</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-sheet"/></svg><div><h3>Distance in reports and Excel</h3><p>A "km from base" column on mission and People exports, and total km per person per month. Useful for travel allowance and fair rotation.</p></div></div>
+      <div class="idea" data-toggle="x|km from base in exports"><div class="idea-h"><svg class="ic"><use href="#i-sheet"/></svg><div><h3>Distance in reports and Excel</h3><p>A "km from base" column on mission and People exports, and total km per person per month. Useful for travel allowance and fair rotation.</p></div></div>
         <div class="meta"><span class="tag">Medium value</span><span class="tag">Effort S</span></div></div>
     </div>
 
     <div class="group-h"><h3>Small wins in the maps you have</h3><span>cheap once the pin exists</span></div>
     <div class="ideas">
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-pin"/></svg><div><h3>A home for hosts with no pin</h3><p>A host without a pin shows at its area's base as a hollow marker marked "approximate", so it is on the map instead of only in "Not on map".</p></div></div>
+      <div class="idea" data-toggle="x|Fallback pin for hosts without one"><div class="idea-h"><svg class="ic"><use href="#i-pin"/></svg><div><h3>A home for hosts with no pin</h3><p>A host without a pin shows at its area's base as a hollow marker marked "approximate", so it is on the map instead of only in "Not on map".</p></div></div>
         <div class="meta"><span class="tag">Medium value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-target"/></svg><div><h3>Place pin starts in the right place</h3><p>Place pin for a new host opens on its area's base, not the whole country, so placing takes one drag.</p></div></div>
+      <div class="idea" data-toggle="x|Place pin starts at the base"><div class="idea-h"><svg class="ic"><use href="#i-target"/></svg><div><h3>Place pin starts in the right place</h3><p>Place pin for a new host opens on its area's base, not the whole country, so placing takes one drag.</p></div></div>
         <div class="meta"><span class="tag">Low value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-phone"/></svg><div><h3>Directions to base on the phone</h3><p>The area card has "Open in Google Maps", for a new hire's first day or a visitor from head office.</p></div></div>
+      <div class="idea" data-toggle="x|Directions to base"><div class="idea-h"><svg class="ic"><use href="#i-phone"/></svg><div><h3>Directions to base on the phone</h3><p>The area card has "Open in Google Maps", for a new hire's first day or a visitor from head office.</p></div></div>
         <div class="meta"><span class="tag">Low value</span><span class="tag">Effort S</span></div></div>
-      <div class="idea"><div class="idea-h"><svg class="ic"><use href="#i-clock"/></svg><div><h3>Engineer routes from base</h3><p>The Engineers layer starts each route at the engineer's area base, so its km reads as a real day's driving.</p></div></div>
+      <div class="idea" data-toggle="x|Engineer routes from base"><div class="idea-h"><svg class="ic"><use href="#i-clock"/></svg><div><h3>Engineer routes from base</h3><p>The Engineers layer starts each route at the engineer's area base, so its km reads as a real day's driving.</p></div></div>
         <div class="meta"><span class="tag">Low value</span><span class="tag">Effort S</span></div></div>
     </div>
     <p style="margin-top:14px">All distances are straight-line km from the pins, shown as "about". Road distance would need a paid routing service and an API key. Straight line × 1.3 is a fair guess for road distance here, if you want the numbers closer to driving.</p>
@@ -515,13 +546,13 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
     <p>A pass over the Service areas page and the map with the redesign checklist. These are targeted changes in the existing CSS and components, not a restyle. The Settings mockup above already has them.</p></div>
     <div class="audit">
       <div class="aud aud-h"><div>Today</div><div>Proposed</div></div>
-      <div class="aud"><div><span class="k">Noise</span><b>"× Move &amp; delete…" in red on all 8 rows.</b> Eight red links make a healthy table read like a list of errors.</div><div>A quiet <b>⋯ menu</b> at the row end. Red only inside the delete dialog, where the action happens.</div></div>
-      <div class="aud"><div><span class="k">Repetition</span><b>Colour swatch and the "On cards" pill</b> show the same colour twice, and the Name column has a wide empty gap.</div><div><b>One Area column</b> showing the pill. Clicking it edits the name and colour. The space goes to the new Location column.</div></div>
-      <div class="aud"><div><span class="k">Dead numbers</span><b>People, Hosts and Open missions</b> are plain text.</div><div>Each number is a <b>link</b>: People opens Manpower filtered to that area, Hosts opens the Host list, Open missions opens Missions. Tabular figures so the columns line up.</div></div>
-      <div class="aud"><div><span class="k">Reading width</span><b>The help paragraph runs about 110 characters</b> across two lines and explains deleting before anyone needs it.</div><div><b>One sentence under 60 characters.</b> The delete rule moves into the delete dialog.</div></div>
-      <div class="aud"><div><span class="k">Empty state</span>A map layer with <b>no area pins yet</b> would be an empty map.</div><div>A composed empty state on the Manpower layer: "Add a location to each service area to see your roster on the map", with a <b>Go to Service areas</b> button for people who can edit Settings.</div></div>
-      <div class="aud"><div><span class="k">Hidden split</span>Map bubbles show <b>one number</b>, so the contract split is invisible.</div><div>A <b>two-colour ring</b> in the app's existing permanent blue and on-call orange, the same colours as the Overview charts.</div></div>
-      <div class="aud"><div><span class="k">Labels</span>Area labels on the Coverage layer are <b>uppercase 11px text with a white glow</b>, hard to read over busy tiles.</div><div>Area labels use <b>sentence case on a small white plate</b>, as in the mockup. Hosts keep the glow so the two kinds of label read differently.</div></div>
+      <div class="aud" data-toggle="audit|Quiet row menu instead of red links"><div><span class="k">Noise</span><b>"× Move &amp; delete…" in red on all 8 rows.</b> Eight red links make a healthy table read like a list of errors.</div><div>A quiet <b>⋯ menu</b> at the row end. Red only inside the delete dialog, where the action happens.</div></div>
+      <div class="aud" data-toggle="audit|One Area column (pill)"><div><span class="k">Repetition</span><b>Colour swatch and the "On cards" pill</b> show the same colour twice, and the Name column has a wide empty gap.</div><div><b>One Area column</b> showing the pill. Clicking it edits the name and colour. The space goes to the new Location column.</div></div>
+      <div class="aud" data-toggle="audit|Numbers as links"><div><span class="k">Dead numbers</span><b>People, Hosts and Open missions</b> are plain text.</div><div>Each number is a <b>link</b>: People opens Manpower filtered to that area, Hosts opens the Host list, Open missions opens Missions. Tabular figures so the columns line up.</div></div>
+      <div class="aud" data-toggle="audit|One-line help text"><div><span class="k">Reading width</span><b>The help paragraph runs about 110 characters</b> across two lines and explains deleting before anyone needs it.</div><div><b>One sentence under 60 characters.</b> The delete rule moves into the delete dialog.</div></div>
+      <div class="aud" data-toggle="audit|Empty state on the Manpower layer"><div><span class="k">Empty state</span>A map layer with <b>no area pins yet</b> would be an empty map.</div><div>A composed empty state on the Manpower layer: "Add a location to each service area to see your roster on the map", with a <b>Go to Service areas</b> button for people who can edit Settings.</div></div>
+      <div class="aud" data-toggle="audit|Two-colour contract ring"><div><span class="k">Hidden split</span>Map bubbles show <b>one number</b>, so the contract split is invisible.</div><div>A <b>two-colour ring</b> in the app's existing permanent blue and on-call orange, the same colours as the Overview charts.</div></div>
+      <div class="aud" data-toggle="audit|Labels on white plates"><div><span class="k">Labels</span>Area labels on the Coverage layer are <b>uppercase 11px text with a white glow</b>, hard to read over busy tiles.</div><div>Area labels use <b>sentence case on a small white plate</b>, as in the mockup. Hosts keep the glow so the two kinds of label read differently.</div></div>
     </div>
   </section>
 
@@ -542,21 +573,21 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
 
   <!-- ============ CHOOSE ============ -->
   <section id="choose">
-    <div class="sec-head"><span class="num">08</span><h2>Choose</h2>
-    <p>The recommended options are already picked. Change any of them, then copy the summary and paste it back into the chat.</p></div>
+    <div class="sec-head"><span class="num">08</span><h2>Review and copy</h2>
+    <p>Everything you picked above, in one place. It stays in step with the buttons on the cards. Change anything here or there, then copy the summary into the chat.</p></div>
     <form class="choices" id="choices" onsubmit="return false">
       <div class="q"><div class="q-h"><b>What a bubble counts</b><span>section 01</span></div><div class="qopts">
         <label class="qo"><input type="radio" name="count" value="D1 Home area roster" checked><span>D1 · Home area roster<small>Recommended</small></span></label>
         <label class="qo"><input type="radio" name="count" value="D2 Where they are today"><span>D2 · Where they are today</span></label></div></div>
       <div class="q"><div class="q-h"><b>Adding the location in Settings</b><span>section 02</span></div><div class="qopts">
-        <label class="qo"><input type="radio" name="set" value="S1 Link + pin in the edit panel"><span>S1 · Link + pin<small>The host way</small></span></label>
-        <label class="qo"><input type="radio" name="set" value="S1 + S2 Link + pin, and Use the middle of its hosts" checked><span>S1 + S2 · Also "middle of its hosts"<small>Recommended</small></span></label>
-        <label class="qo"><input type="radio" name="set" value="S3 Map-first page"><span>S3 · Map-first page</span></label></div></div>
+        <label class="qo"><input type="radio" name="set" value="S1 Link + pin in the edit panel" checked><span>S1 · Link + pin<small>Recommended, the host way</small></span></label>
+        <label class="qo"><input type="radio" name="set" value="S3 Map-first page"><span>S3 · Map-first page</span></label>
+        <label class="qo"><input type="checkbox" name="set2" value="S2 Use the middle of its hosts" checked><span>+ S2 · "Use the middle of its hosts"<small>Add-on to S1, recommended</small></span></label></div></div>
       <div class="q"><div class="q-h"><b>The bubble</b><span>section 03</span></div><div class="qopts">
-        <label class="qo"><input type="radio" name="marker" value="M1 Contract ring, with a switch to Today's status" checked><span>M1 + switch · Contract ring, switch to status<small>Recommended</small></span></label>
-        <label class="qo"><input type="radio" name="marker" value="M1 Contract ring only"><span>M1 · Contract ring only</span></label>
-        <label class="qo"><input type="radio" name="marker" value="M2 Today's status ring only"><span>M2 · Status ring only</span></label>
-        <label class="qo"><input type="radio" name="marker" value="M3 Number plate"><span>M3 · Number plate</span></label></div></div>
+        <label class="qo"><input type="radio" name="marker" value="M1 Contract ring" checked><span>M1 · Contract ring<small>Recommended</small></span></label>
+        <label class="qo"><input type="radio" name="marker" value="M2 Today's status ring"><span>M2 · Status ring</span></label>
+        <label class="qo"><input type="radio" name="marker" value="M3 Number plate"><span>M3 · Number plate</span></label>
+        <label class="qo"><input type="checkbox" name="mswitch" value="With a Split by switch to Today's status" checked><span>+ Split by switch to the status ring<small>With M1, recommended</small></span></label></div></div>
       <div class="q"><div class="q-h"><b>Where Manpower lives on the Overview</b><span>section 03</span></div><div class="qopts">
         <label class="qo"><input type="radio" name="ov" value="O1 A fourth layer" checked><span>O1 · A fourth layer<small>Recommended</small></span></label>
         <label class="qo"><input type="radio" name="ov" value="O2 Hosts / Manpower switch"><span>O2 · Hosts / Manpower switch</span></label></div></div>
@@ -575,9 +606,15 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
         <label class="qo"><input type="checkbox" name="x" value="Directions to base"><span>Directions to base</span></label>
         <label class="qo"><input type="checkbox" name="x" value="Engineer routes from base"><span>Engineer routes from base</span></label>
         <label class="qo"><input type="checkbox" name="x" value="Reach rings and where to hire"><span>Reach rings, where to hire</span></label></div></div>
-      <div class="q"><div class="q-h"><b>Design audit fixes</b><span>section 06</span></div><div class="qopts">
-        <label class="qo"><input type="radio" name="audit" value="Include all audit fixes" checked><span>Include all<small>Recommended</small></span></label>
-        <label class="qo"><input type="radio" name="audit" value="Only the Location column, no other changes"><span>Only the Location column</span></label></div></div>
+      <div class="q"><div class="q-h"><b>Design audit fixes</b><span>section 06, pick any</span></div><div class="qopts">
+        <label class="qo"><input type="checkbox" name="audit" value="Quiet row menu instead of red links" checked><span>Quiet row menu instead of red links</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="One Area column (pill)" checked><span>One Area column (pill)</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="Numbers as links" checked><span>Numbers as links</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="One-line help text" checked><span>One-line help text</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="Empty state on the Manpower layer" checked><span>Empty state on the Manpower layer</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="Two-colour contract ring" checked><span>Two-colour contract ring</span></label>
+        <label class="qo"><input type="checkbox" name="audit" value="Labels on white plates" checked><span>Labels on white plates</span></label>
+      </div></div>
       <div class="out">
         <label for="summary" class="lbl">Your choices</label>
         <textarea id="summary" readonly></textarea>
@@ -588,6 +625,14 @@ footer{margin-top:56px;font-size:12.5px;color:var(--muted)}
 
   <footer>Design proposal for Manpower Board. Numbers, names and positions are examples. The map is a schematic of the Eastern Seaboard, not to scale; the real view is OpenStreetMap through the app's Leaflet map.</footer>
 </main>
+
+<div class="dock" role="region" aria-label="Your choices">
+  <div class="dock-in">
+    <span class="dock-t" id="dockT" data-n="">Your choices</span>
+    <div class="chips" id="dockChips"></div>
+    <div class="dock-a"><a class="btn" href="#choose">Review</a><button class="btn primary" type="button" id="dockCopy">Copy</button><span class="copied" id="dockCopied" hidden></span></div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -756,10 +801,10 @@ function sampleSvg(kind){
     <path d="M114 78 L120 88 L126 78z" fill="#fff" stroke="#d8dde4"/><rect x="113" y="76" width="14" height="3" fill="#fff"/></svg>`;
 }
 document.getElementById("samples").innerHTML = [
-  ["M1","Contract ring","Permanent blue and on-call orange around the area colour, with the on-call share on the label. Reads the ratio you asked for at a glance.",'<span class="tag rec">Recommended</span><span class="tag">With a switch to M2</span>'],
+  ["M1","Contract ring","Permanent blue and on-call orange around the area colour, with the on-call share on the label. Reads the ratio you asked for at a glance.",'<span class="tag rec">Recommended</span>'],
   ["M2","Today's status ring","On mission, standby, leave and free on-call, in the colours the Overview charts already use. Answers \"who is free\" rather than \"who is on-call\".",'<span class="tag">Best as the switch, not the default</span>'],
   ["M3","Number plate","A small card with the numbers written out. Very clear for one area, but eight plates crowd the map where areas sit close, such as AMATA and Wellgrow.",'<span class="tag warn">Crowds at map scale</span>'],
-].map(([id,t,p,m])=>`<div class="sample"><div class="art">${sampleSvg(id)}</div><div class="opt-top"><span class="id" style="font:600 12px/1 var(--mono);color:var(--navy)">${id}</span><h3>${t}</h3></div><p>${p}</p><div class="opt-top">${m}</div></div>`).join("");
+].map(([id,t,p,m])=>`<div class="sample" data-pick="marker|${id} ${t}"><div class="art">${sampleSvg(id)}</div><div class="opt-top"><span class="id" style="font:600 12px/1 var(--mono);color:var(--navy)">${id}</span><h3>${t}</h3></div><p>${p}</p><div class="opt-top meta">${m}</div>${id==="M1"?`<div class="sub-pick" data-toggle="mswitch|With a Split by switch to Today's status" data-on="M1" data-label="Add switch">Also offer a <b>Split by</b> switch to the status ring</div>`:""}</div>`).join("");
 
 /* ---------- Settings mock ---------- */
 const LOC_ICON = {ok:"i-pin", warn:"i-warn", add:"i-plus"};
@@ -819,20 +864,70 @@ function mpDraw(){
 document.querySelectorAll("#mpContract button").forEach(b=>b.addEventListener("click",()=>{
   mp.filter=b.dataset.v; document.querySelectorAll("#mpContract button").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); mpDraw();}));
 
-/* ---------- choices ---------- */
+/* ---------- choices: the form at the end is the one source; the cards and the dock mirror it ---------- */
 const form=document.getElementById("choices"), out=document.getElementById("summary");
+const TICK='<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+const inputFor=(name,value)=>[...form.elements].find(i=>i.name===name&&i.value===value);
+const vals=n=>[...form.elements].filter(i=>i.name===n&&i.checked).map(i=>i.value);
+const one=n=>vals(n)[0]||"(none)";
+const SECT={count:"#count",set:"#settings",set2:"#settings",marker:"#overview",mswitch:"#overview",ov:"#overview",mp:"#manpower",x:"#ideas",audit:"#audit"};
 function summary(){
-  const v=n=>{const el=form.querySelector(`input[name="${n}"]:checked`);return el?el.value:"(none)";};
-  const x=[...form.querySelectorAll('input[name="x"]:checked')].map(i=>i.value);
-  out.value = `Service areas on the map: my choices\n- What a bubble counts: ${v("count")}\n- Settings: ${v("set")}\n- Bubble: ${v("marker")}\n- Overview: ${v("ov")}\n- Manpower tab: ${v("mp")}\n- Extras: ${x.length?x.join("; "):"none"}\n- Audit: ${v("audit")}`;
+  const set=one("set")+(vals("set2").length&&one("set").startsWith("S1")?" + "+vals("set2")[0]:"");
+  const marker=one("marker")+(vals("mswitch").length&&one("marker").startsWith("M1")?", "+vals("mswitch")[0]:"");
+  const x=vals("x"), au=vals("audit");
+  out.value=`Service areas on the map: my choices\n- What a bubble counts: ${one("count")}\n- Settings: ${set}\n- Bubble: ${marker}\n- Overview: ${one("ov")}\n- Manpower tab: ${one("mp")}\n- Extras (${x.length}): ${x.length?x.join("; "):"none"}\n- Audit fixes (${au.length} of 7): ${au.length?au.join("; "):"none"}`;
+  const code=v=>v.split(" ")[0];
+  const chips=[["count",code(one("count"))],["set",code(one("set"))+(vals("set2").length&&one("set").startsWith("S1")?" + S2":"")],
+    ["marker",code(one("marker"))+(vals("mswitch").length&&one("marker").startsWith("M1")?" + switch":"")],["ov",code(one("ov"))],["mp",code(one("mp"))]];
+  document.getElementById("dockChips").innerHTML=chips.map(([k,t])=>`<a class="chip" href="${SECT[k]}">${esc(t)}</a>`).join("")+
+    `<a class="chip n" href="#ideas">${x.length} extra${x.length===1?"":"s"}</a><a class="chip n" href="#audit">${au.length} of 7 fixes</a>`;
+  document.getElementById("dockT").dataset.n=` · ${chips.map(c=>c[1]).join(" · ")}`;
+  syncCards();
+  try{localStorage.setItem("sa-map-choices",JSON.stringify([...form.elements].filter(i=>i.name).map(i=>[i.name,i.value,i.checked])));}catch(e){}
 }
+const cards=[...document.querySelectorAll("[data-pick],[data-toggle]")];
+function syncCards(){
+  for(const el of cards){
+    const radio=!!el.dataset.pick, [name,value]=(el.dataset.pick||el.dataset.toggle).split("|");
+    const inp=inputFor(name,value); if(!inp) continue;
+    const on=inp.checked, btn=el.querySelector(":scope > .pick-row .pick, :scope > .meta .pick, :scope > .opt-top .pick, :scope > div > .pick-row .pick");
+    if(el.classList.contains("aud")) el.classList.toggle("is-off",!on);
+    else if(!el.classList.contains("sub-pick")) el.classList.toggle("is-picked",on);
+    if(btn){
+      btn.setAttribute("aria-pressed",String(on));
+      const lab=el.dataset.label||(radio?"Choose":el.classList.contains("aud")?"Include":"Add");
+      btn.innerHTML=on?`${TICK}${radio?"Chosen":el.classList.contains("aud")?"Included":"Added"}`:lab;
+    }
+  }
+}
+for(const el of cards){
+  const radio=!!el.dataset.pick, [name,value]=(el.dataset.pick||el.dataset.toggle).split("|");
+  const row=document.createElement("span"); row.className="pick-row";
+  const b=document.createElement("button"); b.type="button"; b.className="pick";
+  b.setAttribute("aria-label",`${radio?"Choose":"Include"}: ${value}`);
+  b.addEventListener("click",e=>{
+    e.stopPropagation();
+    const inp=inputFor(name,value); if(!inp) return;
+    inp.checked=radio?true:!inp.checked;
+    // an add-on needs its base option: S2 picks S1, the status switch picks M1
+    if(!radio&&inp.checked&&el.dataset.on){const base=[...form.elements].find(i=>i.type==="radio"&&i.value.startsWith(el.dataset.on+" ")); if(base) base.checked=true;}
+    summary();
+  });
+  row.appendChild(b);
+  const host=el.classList.contains("aud")?el.lastElementChild:(el.querySelector(":scope > .meta")||el);
+  host.appendChild(row);
+}
+// a base option dropped takes its add-on with it in the summary (shown, not unticked, so it comes back with the base)
 form.addEventListener("change",summary);
-document.getElementById("copyBtn").addEventListener("click",()=>{
-  const done=document.getElementById("copied");
-  const show=t=>{done.textContent=t;done.hidden=false;};
-  try{ navigator.clipboard.writeText(out.value).then(()=>show("Copied. Paste it into the chat."),()=>{out.select();show("Selected. Press Ctrl+C or ⌘C to copy.");}); }
-  catch(e){ out.select(); show("Selected. Press Ctrl+C or ⌘C to copy."); }
-});
+try{const saved=JSON.parse(localStorage.getItem("sa-map-choices")||"null");
+  if(Array.isArray(saved)) for(const [n,v,c] of saved){const i=inputFor(n,v); if(i) i.checked=c;}}catch(e){}
+function copyText(msgEl){
+  const show=t=>{msgEl.textContent=t;msgEl.hidden=false;setTimeout(()=>{msgEl.hidden=true;},4000);};
+  const fallback=()=>{out.scrollIntoView({block:"center"});out.select();show("Selected below. Press Ctrl+C or ⌘C.");};
+  try{navigator.clipboard.writeText(out.value).then(()=>show("Copied. Paste it into the chat."),fallback);}catch(e){fallback();}
+}
+document.getElementById("copyBtn").addEventListener("click",()=>copyText(document.getElementById("copied")));
+document.getElementById("dockCopy").addEventListener("click",()=>copyText(document.getElementById("dockCopied")));
 
 ovDraw(); mpDraw(); summary();
 })();
