@@ -281,6 +281,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       <a href="#day">A day</a>
       <a href="#crew">Crew screens</a>
       <a href="#planner">Planner screens</a>
+      <a href="#daily">What the crew gets</a>
       <a href="#rules">Rules</a>
       <a href="#build">What gets built</a>
       <a href="#open">Before I build</a>
@@ -317,10 +318,10 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   </div>
   <ol class="tl">
     <li><time>16:50</time><b>Engineers plan Thursday and tick Planned</b><span>The board reads Ready to share with crew. The crew still sees Wednesday, today's mission.</span></li>
-    <li><time>17:10</time><b>The planner presses Send to crew</b><span>The dialog shows tomorrow's numbers and the PIN. They change the PIN to 4821 and send. Thursday's copy is fixed for the crew.</span></li>
+    <li><time>17:10</time><b>The planner presses Send to crew</b><span>The dialog shows tomorrow's numbers and the PIN. They change the PIN to 4821 and send. Thursday's copy is fixed for the crew, and the app gives them a short message to paste in the group chat: <i>Thursday's plan is out</i>.</span></li>
     <li class="crew"><time>17:30</time><b>Somsak opens the link</b><span>His phone already knows him. It opens straight to Thursday: TTKM, Day 08:00–17:00.</span></li>
     <li><time>19:40</time><b>The planner moves Somsak to MCT(9)</b><span>The crew still sees the 17:10 copy. The board says <i>Changed since sent · 2 people</i>.</span></li>
-    <li><time>19:45</time><b>The planner presses Send again</b><span>The dialog lists the 2 changes, and that Somsak already looked at 17:30. The planner calls him.</span></li>
+    <li><time>19:45</time><b>The planner presses Send again</b><span>The dialog lists the 2 changes, and that Somsak already looked at 17:30. The planner calls him and posts <i>Plan updated: open the link again</i>.</span></li>
     <li class="crew"><time>21:05</time><b>Somsak looks again</b><span>His card says <i>Changed at 19:45 · Host was TTKM</i>.</span></li>
     <li class="crew"><time>Thu 06:10</time><b>Before leaving home</b><span>Still Thursday, now labelled Today, until Friday's plan is sent.</span></li>
   </ol>
@@ -390,7 +391,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     <div class="frame"><div class="frame-cap"><span>Crew panel · Non-Rayong · Thu 3 Dec</span><span>opens from Crew</span></div>
       <div class="frame-body">
         <div class="linkbox"><code>trigo-manpower.netlify.app/crew</code><span class="dbtn">Copy</span></div>
-        <div style="display:flex;gap:12px;align-items:center"><span class="qr" role="img" aria-label="QR code placeholder"></span><span class="small muted">The link never changes. Pin it in the group chat once, or print the QR for the site office. The PIN is shown in Send to crew.</span></div>
+        <div style="display:flex;gap:12px;align-items:center"><span class="qr" role="img" aria-label="QR code placeholder"></span><span class="small muted">The link never changes. Pin it in the group chat once, or print the QR for the site office. The PIN is shown in Send to crew. <b>Message for the group</b> copies the day's message again.</span></div>
         <div class="seen"><div style="display:flex;justify-content:space-between"><b>Looked at Thursday</b><span>61 of 85</span></div><div class="bar"><i style="width:72%"></i></div>
           <span class="small muted">Not yet: Kanokwan C., Surachet P., Weera T. and 21 more · <span class="call">All names</span></span></div>
         <dl class="kv"><dt>Sent</dt><dd>17:10, again 19:45 by Somchai.P</dd><dt>Phones set up</dt><dd>79 people</dd><dt>Can't sign in</dt><dd>3 people · <span class="call">Who</span></dd></dl>
@@ -401,6 +402,36 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
         <p class="small muted"><b>Clear phone</b> lets that phone be used by someone else, for example a new phone or a shared one. The person signs in again with their ID and the PIN. Deactivating someone clears their phones on its own.</p>
       </div></div>
   </div>
+</section>
+
+<section class="part" id="daily">
+  <div class="part-head">
+    <span class="eyebrow">From the planner, in the group chat</span>
+    <h2>What the crew gets each day</h2>
+    <p class="muted">The crew gets a short text message in the group chat. It holds no plan and no host names: it says the plan is out and points to the link. The app writes the message; the planner pastes it. On a phone, <b>Share</b> opens the phone's share menu, so it goes to LINE in two taps. The app doesn't post to LINE by itself; that would need a company LINE account, option D.</p>
+  </div>
+  <div class="phones">
+    <div class="dlg">
+      <div class="dlg-h"><b>Sent to the crew ✓</b><span class="small muted">Non-Rayong · Thu 3 Dec · 17:10 · second step of Send to crew</span></div>
+      <div class="dlg-b">
+        <b>Tell the crew</b>
+        <div class="today" style="white-space:pre-line;color:var(--text);border-style:solid">แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค. ส่งแล้ว
+ดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew
+Thursday 3 Dec plan is out. Same link as always.</div>
+        <div class="chk"><i style="background:#fff;border:1px solid var(--border)"></i>Include the board PIN <span class="muted small">· ticked on its own on a day the PIN changed</span></div>
+        <p class="small muted">Thai and English in one message. You can edit the text before copying. Not ready to post? Close this; the message is also under Crew → Message for the group.</p>
+      </div>
+      <div class="dlg-f"><span class="dbtn">Close</span><span class="dbtn">Copy</span><span class="dbtn pri">Share…</span></div>
+    </div>
+    <div id="daily-phones" class="phones" style="flex:1 1 600px"></div>
+  </div>
+  <div class="states">
+    <div class="state"><span class="k">Once, at the start</span><span class="big wait">Pinned message</span><p>The link and its QR code, pinned at the top of the group, with "Ask your engineer for the PIN." The engineer gives new people the PIN when they join the board.</p></div>
+    <div class="state"><span class="k">Every working day</span><span class="big wait">"Plan is out"</span><p>After Send to crew. No PIN in it, unless the PIN changed that day.</p></div>
+    <div class="state"><span class="k">After Send again</span><span class="big wait">"Plan updated"</span><p>Says how many people changed, not who or where. The planner calls anyone who already saw the old plan.</p></div>
+    <div class="state"><span class="k">When the PIN changes</span><span class="big wait">New PIN line</span><p>Says whether phones already set up keep working or everyone types it again.</p></div>
+  </div>
+  <p class="small muted">Anyone in the group sees the PIN on the day it's posted, so keep the group to people on the board and remove leavers. Someone who has left the group, or the company, and still knows the PIN would need a phone that isn't set up and a colleague's ID to get in, and the next PIN change shuts them out.</p>
 </section>
 
 <section class="part" id="rules">
@@ -593,6 +624,21 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
         top: `<div class="banner chg"><b>${T("Changed at 19:45", "เปลี่ยนเมื่อ 19:45")}</b><span>${T("Host was TTKM (AMATA.26.0004).", "โฮสต์เดิม TTKM (AMATA.26.0004)")}</span></div>`,
         sent: T("Sent again 19:45", "ส่งใหม่ 19:45") })}</div>`),
       phone(`<b>6 · On-call, night shift.</b> The Leader's name and a crew count, no other names.`, sbar("18:05") + head() + `<div class="sc">${card(NATT, NIGHTM)}</div>`)
+    ].join("");
+
+    const gHead = `<div class="chat-head"><span class="av" style="background:var(--green-d)"></span><div><b>${T("Non-Rayong crew", "ทีมงาน Non-Rayong")}</b><span>${T("92 members", "สมาชิก 92 คน")}</span></div></div>`;
+    const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">📌 ${T("Pinned", "ปักหมุด")}: <span>แผนงานของคุณ / Your mission: trigo-manpower.netlify.app/crew · ${T("Ask your engineer for the PIN", "ขอ PIN จากวิศวกร")}</span></div>`;
+    const from = (who, time, text) => `<div class="msg"><b style="font-size:11px;color:var(--primary)">${who}</b><div style="white-space:pre-line">${text}</div><span class="muted" style="font-size:10px">${time}</span></div>`;
+    const me = (text, time) => `<div class="msg me">${text} <span class="muted" style="font-size:10px">${time}</span></div>`;
+    document.getElementById("daily-phones").innerHTML = [
+      phone(`<b>A normal day.</b> One message after Send to crew, and one after Send again. No PIN and no host names.`, sbar("21:10") + gHead + pinned + `<div class="sc">
+        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค. ส่งแล้ว\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nThursday 3 Dec plan is out. Same link as always.")}
+        ${me(T("Got it", "รับทราบครับ"), "17:20")}
+        ${from("Somchai.P", "19:46", "แผนวันพฤหัสที่ 3 ธ.ค. อัปเดต 19:45 · มิชชั่นเปลี่ยน 2 คน\nเปิดลิงก์ดูอีกครั้ง: trigo-manpower.netlify.app/crew\nThursday's plan updated at 19:45: 2 people's missions changed. Open the link again to check yours.")}
+      </div>`),
+      phone(`<b>A day the PIN changed.</b> The new PIN is added, with what it means for phones already set up.`, sbar("17:14") + gHead + pinned + `<div class="sc">
+        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันศุกร์ที่ 4 ธ.ค. ส่งแล้ว\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nPIN ใหม่ของบอร์ด: 5039 ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม\nFriday 4 Dec plan is out. New board PIN: 5039, only needed on a new phone. Phones already set up keep working.")}
+      </div>`)
     ].join("");
 
     document.getElementById("states").innerHTML = [
