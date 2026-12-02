@@ -293,9 +293,10 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     <div class="hero-grid">
       <div>
         <h1 data-th="มีอะไรใหม่เดือนนี้">What's new this month</h1>
-        <p class="sub" data-th="ใหม่ล่าสุด: คนของแต่ละพื้นที่บริการบน<b>แผนที่กำลังคน</b> เดือนนี้ยังมี: บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">Newest: each service area's people on the <b>Manpower map</b>. Also this month: boards, hosts and missions on a <b>Map</b>, and the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
+        <p class="sub" data-th="ใหม่ล่าสุด: <b>แผนที่กำลังคน</b> บอกชัดว่าพื้นที่ไหนขาดคน วันไหน และขาดเท่าไร รวมถึงงานของวิศวกรแต่ละคนตลอดช่วงเวลา เดือนนี้ยังมี: คนของแต่ละพื้นที่บริการบน<b>แผนที่กำลังคน</b> บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">Newest: the <b>Manpower map</b> shows which areas are short, on which days and by how much, and where each engineer's work is over a period. Also this month: each service area's people on the <b>Manpower map</b>, boards, hosts and missions on a <b>Map</b>, and the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
         <div class="ctas">
-          <a class="btn btn-green" href="#manpower-map" data-th="ดูแผนที่กำลังคน">See the Manpower map</a>
+          <a class="btn btn-green" href="#manpower-map-2" data-th="ดูสิ่งที่ใหม่ในแผนที่กำลังคน">See what's new on the Manpower map</a>
+          <a class="btn btn-ghost" href="#manpower-map" data-th="ดูแผนที่กำลังคน">See the Manpower map</a>
           <a class="btn btn-ghost" href="#map" data-th="ดูแผนที่">See the Map</a>
           <a class="btn btn-ghost" href="#dec1" data-th="ดูสิ่งที่เปลี่ยน">See what changed</a>
           <a class="btn btn-ghost" href="#edit" data-th="การแก้ไขข้อมูล">Editing</a>
@@ -310,7 +311,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>3</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>4</b><span data-th="อัปเดต">updates</span></div>
     <div role="listitem"><b>4</b><span data-th="ชั้นแผนที่">map layers</span></div>
     <div role="listitem"><b>3</b><span data-th="หน้าต่างรายละเอียดใหม่">panels redesigned</span></div>
     <div role="listitem"><b>3</b><span data-th="รายการเรียงลำดับได้">sortable lists</span></div>
@@ -321,7 +322,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <nav class="jump" aria-label="Sections">
   <div class="wrap">
     <div class="links">
-      <a href="#manpower-map" class="teal" data-th="ใหม่: แผนที่กำลังคน">New: Manpower map</a>
+      <a href="#manpower-map-2" class="teal" data-th="ใหม่: ขาดคนวันไหน">New: who is short, and when</a>
+      <a href="#manpower-map" data-th="แผนที่กำลังคน">Manpower map</a>
       <a href="#map" data-th="แผนที่">Map</a>
       <a href="#dec1" data-th="ล่าสุด 1 ธ.ค.">Latest: 1 Dec</a>
       <a href="#manpower" data-th="กำลังคน">Manpower</a>
@@ -334,6 +336,48 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 </nav>
 
 <main>
+<section id="manpower-map-2">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="ใหม่: แผนที่กำลังคน บอกว่าพื้นที่ไหนต้องการคนเพิ่ม">New: the Manpower map tells you which areas need more people</h2>
+      <p data-th="การ์ดของพื้นที่บอกคำตอบก่อน: คนพอหรือขาดเท่าไร ในช่วงเวลา (Period) เห็นทีละวันว่าขาดวันไหน ขาดมากที่สุดเท่าไร และรวมกี่คน-วัน เพื่อตัดสินใจเรื่องคนเพิ่มหรือทำงานล่วงเวลา และชั้น <b>วิศวกร</b> ใช้กับช่วงเวลาได้แล้ว">The area card now leads with the answer: enough people, or short by how many. Over a <b>Period</b> you see day by day when an area was short, by how much at worst and how many person-days in all, to decide on extra people or overtime. And the <b>Engineers</b> layer now works over a period.</p>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="การ์ดของพื้นที่: มีคน เทียบกับ ที่โฮสต์ขอ">The area card: has vs asked for</h3>
+        <p data-th="คลิกพื้นที่บนแผนที่หรือในรายการ (ภาพรวม → แผนที่ → กำลังคน → ขยาย หรือแท็บกำลังคน → แผนที่)">Click an area on the map or in the list (Overview → Map → Manpower → Expand, or the Manpower tab → Map).</p>
+        <ul class="ticks">
+          <li data-th="บรรทัดแรกบอกคำตอบ เช่น <b>ขาด 10 คน</b>: โฮสต์ของพื้นที่ขอ 23 มีอยู่ 13">The first line is the answer, e.g. <b>Short 10 people</b>: its hosts asked for 23, it has 13.</li>
+          <li data-th="แถบสองเส้นบนสเกลเดียวกัน: <b>ที่โฮสต์ขอ</b> (คนของพื้นที่เอง แล้วแต่ละพื้นที่ที่ให้ยืม) และ <b>คนของพื้นที่</b> (ที่โฮสต์ของตัวเอง ให้ยืมออกไป ไม่ได้อยู่ในมิชชั่น) ส่วนที่ขาดเป็นลายสีแดง">Two bars on one scale: what <b>its hosts asked for</b> (its own people, then each area that lent) and <b>its people</b> (at its hosts, lent out, not on a mission). The gap is hatched in red.</li>
+          <li data-th="ใหม่: <b>งานที่พนักงานออนคอลทำ</b> (สัดส่วนของงานที่โฮสต์ของพื้นที่) และ <b>ระยะทางไปทำงาน</b> โดยเฉลี่ย">New: <b>Work done by on-call people</b> (the share of the work at its hosts) and the average <b>Distance to work</b>.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="NPT's card: short 10 people today, the two bars, the on-call share and the distance to work." data-cap-th="การ์ดของ NPT: วันนี้ขาด 10 คน แถบสองเส้น สัดส่วนงานของออนคอล และระยะทางไปทำงาน"><img src="img/mp2-card.jpg" alt="" loading="lazy" width="1252" height="782"></button>
+      </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="ช่วงเวลา: ขาดคนวันไหน">Period: which days an area was short</h3>
+        <p data-th="สำหรับผู้ที่ดูประวัติได้: ภาพรวม → แผนที่ → <b>ช่วงเวลา</b> → กำลังคน แล้วคลิกพื้นที่">For roles that see History: Overview → Map → <b>Period</b> → Manpower, then click an area.</p>
+        <ul class="ticks">
+          <li data-th="<b>วันที่ขาดคน</b> (เช่น 15/22) <b>ขาดมากที่สุด</b> และวันไหน และ <b>คน-วันที่ขาด</b> รวมทั้งช่วงเวลา">The <b>days short</b> (e.g. 15/22), the day it was <b>short at worst</b>, and the <b>person-days short</b> over the whole period.</li>
+          <li data-th="แท่งต่อหนึ่งวันทำงาน: สีเทาคือที่โฮสต์ขอ สีแดงคือส่วนที่เกินกว่าคนของพื้นที่ เส้นคือคนของพื้นที่ ขาดทุกวันคือควรเพิ่มคน ขาดบางวันคือทำงานล่วงเวลาหรือยืมคน">A bar per working day: grey for what its hosts asked, red above its own people, the line for its people. Short every day points to hiring; short on peak days points to overtime or borrowing.</li>
+          <li data-th="พื้นที่ที่ขาดเกินหนึ่งในสี่ของวันจะมีขอบสีแดง แม้ค่าเฉลี่ยจะพอ">An area short on more than a quarter of the days gets the red edge, even when it is fine on average.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Period, last 30 days: NPT was short on 22 of 22 days, 10 at worst, 191 person-days in all, and a bar per day." data-cap-th="ช่วงเวลา 30 วันล่าสุด: NPT ขาดคน 22 จาก 22 วัน มากที่สุด 10 คน รวม 191 คน-วัน และแท่งต่อวัน"><img src="img/mp2-period.jpg" alt="" loading="lazy" width="1252" height="782"></button>
+      </div>
+    </div>
+    <div class="trio">
+      <figure><button class="shot" type="button" data-cap="RYG and MTP share a base: one bubble with the total and a list of both areas." data-cap-th="RYG และ MTP ใช้ฐานเดียวกัน: วงเดียวพร้อมผลรวม และรายการของทั้งสองพื้นที่"><img src="img/mp2-merged.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>หลายพื้นที่ที่ฐานเดียวกัน</b>รวมเป็นวงเดียว พร้อมป้าย “2 พื้นที่” คลิกเพื่อดูรายการ แล้วคลิกพื้นที่เพื่อเปิดการ์ด"><b>Several areas at one base</b>One bubble with an “N areas” badge. Click it to list them, then click an area for its card.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Over a period the list puts the most short first, with a square per working day; Who lends to whom shows the flows between areas." data-cap-th="ในช่วงเวลา รายการเรียงพื้นที่ที่ขาดมากที่สุดก่อน มีช่องต่อวันทำงาน และ ใครให้ใครยืมคน แสดงการยืมระหว่างพื้นที่"><img src="img/mp2-list.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>เรียงและใครให้ใครยืม</b>เรียงพื้นที่ตาม คน ขาด ออนคอล หรือระยะทาง ช่องต่อวันในช่วงเวลา และใครให้ใครยืมคน (คนต่อวัน หรือคน-วัน)"><b>Sort, and who lends to whom</b>Sort the areas by People, Short, On-call or Travel; a square per day over a period; and who lends people to whom.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Engineers over the last 30 days: Sudarat.C's hosts, sized by people a day, with the days that had work and each host's share." data-cap-th="วิศวกรใน 30 วันล่าสุด: โฮสต์ของ Sudarat.C ขนาดตามคนต่อวัน พร้อมจำนวนวันที่มีงาน และสัดส่วนของแต่ละโฮสต์"><img src="img/mp2-engineers.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>วิศวกรตลอดช่วงเวลา</b>วิศวกรเรียงตามคนต่อวัน เลือกหนึ่งคนเพื่อดูโฮสต์ จำนวนคนต่อวัน จำนวนวัน และสัดส่วน"><b>Engineers over a period</b>Each engineer by people a day; pick one for their hosts, people a day, days with work and share.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section id="manpower-map">
   <div class="wrap">
     <div class="sec-head">
