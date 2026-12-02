@@ -495,6 +495,7 @@ const state = {
     wl: null,            // { [empId]: { worked, leave, working, share } } — Worked : Leave, same fetch as util
     period: null,        // "30" | "90" | "ytd": the period of util and Worked : Leave (remembered per device)
     utilCacheKey: null,  // same "fetch only when the window actually moved" trick as overview
+    view: null,          // "list" | "map" (remembered per device, EMPLIST_VIEW_KEY)
   },
   profile: {                  // the employee profile dialog (openProfile)
     id: null,                 // whose profile is open
@@ -2442,6 +2443,7 @@ function empCard(emp, opts = {}) {
     hd.title = n ? `${n} ${n === 1 ? "day" : "days"} at this host${exp ? " · experienced" : ""}` : "Has not worked at this host";
     card.appendChild(hd);
     card.title += ` • ${n ? `${n} ${n === 1 ? "day" : "days"} at this host` : "new to this host"}`;
+    if (opts.hostKm != null) card.title += ` • about ${opts.hostKm} km from their base`;
   }
   // a loan (employee_loans): someone borrowed from another board, or this
   // board's person working elsewhere today (opts.lentOut); the badge names the
@@ -3125,13 +3127,15 @@ function renderFloatPool() {
   const lens = crewLensNow();
   renderCrewLensBar();
   let pool = sortEmployeesDisplay(unassignedEmployees());
-  if (lens) pool = pool.map((e, i) => [e, i]).sort((a, b) => (lens.days[b[0].id] || 0) - (lens.days[a[0].id] || 0) || a[1] - b[1]).map(x => x[0]);
+  const kmOf = new Map(lens ? pool.map(e => [e.id, kmFromBase(e, lens.host)]) : []);
+  const kmCmp = (a, b) => { const x = kmOf.get(a.id), y = kmOf.get(b.id); return (x == null) - (y == null) || (x || 0) - (y || 0); };
+  if (lens) pool = pool.map((e, i) => [e, i]).sort((a, b) => (lens.days[b[0].id] || 0) - (lens.days[a[0].id] || 0) || kmCmp(a[0], b[0]) || a[1] - b[1]).map(x => x[0]);
   for (const emp of pool) {
     const isOncall = emp.contract === "oncall";
     if (isOncall) oncallN++; else standbyN++;                       // counts always reflect the true total
     if (q && !emp.name.toLowerCase().includes(q)) continue;
     if (state.poolAreas.size && !state.poolAreas.has(emp.areaId)) continue;
-    (isOncall ? oncallBody : standbyBody).appendChild(empCard(emp, lens ? { hostDays: lens.days[emp.id] || 0 } : {}));
+    (isOncall ? oncallBody : standbyBody).appendChild(empCard(emp, lens ? { hostDays: lens.days[emp.id] || 0, hostKm: kmOf.get(emp.id) } : {}));
   }
   $("#standby-count").textContent = standbyN;
   $("#oncall-count").textContent = oncallN;
@@ -4781,7 +4785,7 @@ function historyDates(boards, from, to) {
    as hard as a large one. Boards that are off that date drop out (they have
    no headcount to contribute to a day they aren't working). */
 function historyDayRec(d, boards, hist) {
-  const sum = { staffedMissions: 0, byEngineer: {}, leaveBy: {}, leaveEmp: {}, oncallEmp: {}, workEmp: {}, nightEmp: {}, roster: {}, crews: [], areaCrew: {} };
+  const sum = { staffedMissions: 0, byEngineer: {}, leaveBy: {}, leaveEmp: {}, oncallEmp: {}, workEmp: {}, nightEmp: {}, hostEmp: {}, roster: {}, crews: [], areaCrew: {} };
   for (const k of HISTORY_SUM_KEYS) sum[k] = 0;
   for (const z of LEAVE_ZONES) sum.leaveBy[z] = 0;
   let any = false;
@@ -4797,6 +4801,7 @@ function historyDayRec(d, boards, hist) {
     Object.assign(sum.oncallEmp, rec.oncallEmp || {});
     Object.assign(sum.workEmp, rec.workEmp || {});
     Object.assign(sum.nightEmp, rec.nightEmp || {});
+    Object.assign(sum.hostEmp, rec.hostEmp || {});
     for (const crew of rec.crews || []) sum.crews.push(crew);
     for (const a in (rec.areaCrew || {})) {
       const t = sum.areaCrew[a] || (sum.areaCrew[a] = { crew: 0, ownArea: 0 });
@@ -9365,6 +9370,92 @@ function renderEmployeeRows() {
   }
   renderListColumns("emplist");
   quietTable("#emplist-table");
+  renderEmplistView(emps);
+}
+/* ---------- Manpower tab: List | Map ----------
+   Map: the people the list shows (search and Filters apply) at their service area's base, on the board's date,
+   with the Manpower layer's ring, lines and reach rings (host-map.js). The side list goes from areas to the
+   people in an area; a name opens their Profile. With five people or fewer in the list (a search), each one gets
+   a line from their area's base to where they work that day. */
+const EMPLIST_VIEW_KEY = "manpower.emplistView";
+function emplistViewSaved() { try { return localStorage.getItem(EMPLIST_VIEW_KEY) === "map" ? "map" : "list"; } catch (e) { return "list"; } }
+let emplistMap = null, emplistMapFocus = null, emplistMapSeq = 0;
+function renderEmplistView(emps) {
+  const el = state.emplist;
+  if (!el.view) el.view = emplistViewSaved();
+  const views = $("#emplist-views");
+  if (!views) return;
+  views.innerHTML = "";
+  for (const [k, l] of [["list", "List"], ["map", "Map"]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-small" + (el.view === k ? " active" : "");
+    b.setAttribute("aria-pressed", String(el.view === k));
+    b.textContent = l;
+    b.onclick = () => {
+      if (el.view === k) return;
+      el.view = k;
+      try { localStorage.setItem(EMPLIST_VIEW_KEY, k); } catch (e) { /* not remembered */ }
+      renderEmployeeRows();
+    };
+    views.appendChild(b);
+  }
+  const onMap = el.view === "map";
+  $("#emplist-list-wrap").classList.toggle("hidden", onMap);
+  $("#emplist-map-wrap").classList.toggle("hidden", !onMap);
+  if (onMap) { $("#emplist-bulkbar").classList.add("hidden"); renderEmplistMap(emps); }
+  else if (emplistMap) { emplistMap.destroy(); emplistMap = null; }
+}
+function renderEmplistMap(emps) {
+  const wrap = $("#emplist-map-wrap");
+  if (!window.HostMap || !window.AreaMap) { wrap.textContent = "The map could not be loaded."; return; }
+  if (!emplistMap || !wrap.querySelector(".hmap-body")) {
+    if (emplistMap) emplistMap.destroy();
+    emplistMap = HostMap.mount(wrap, { mode: "full", layer: "manpower", layers: [HostMap.MANPOWER], mp: mpPrefs(), onMp: saveMpPrefs,
+      onOpenPerson: (id) => safely(() => openProfile(id)),
+      onOpenAreas: can("settings", "edit") ? () => openSettingsView("areas") : null,
+      onDay: (delta) => { clearSelection(); state.date = addDays(state.date, delta); refreshAndRender(); } });
+  } else emplistMap.resize();
+  const seq = ++emplistMapSeq;
+  const boardIds = D().boards.map(b => b.id);
+  const draw = () => {
+    if (seq !== emplistMapSeq || !emplistMap) return;
+    const only = new Set(emps.map(e => e.id));
+    const records = mpRecordsToday(boardIds, only);
+    const byId = new Map(records.map(r => [r.id, r]));
+    // the people the list shows, in its order; someone not on a roster that day (inactive, a later start) is listed as off
+    const people = emps.map(e => {
+      const r = byId.get(e.id), pos = e.position ? POSITIONS[e.position] : null;
+      const status = r ? r.status : "off";
+      const label = !r ? "Off the roster" : r.status === "leave" ? (ZONE_LABELS[r.zone] || "Leave") : MP_STATUS_LABEL[r.status];
+      return { id: e.id, name: e.name, areaId: e.areaId || "", contract: e.contract, status, statusLabel: label, host: r && r.host ? r.host : "", number: r ? r.number : "",
+        sub: e.contract === "oncall" ? "On-call" : pos ? pos.label : "Permanent" };
+    });
+    // a search down to a few people: a line from each one's base to where they work that day
+    const personLines = people.length <= 5 ? people.filter(p => p.host).map(p => { const h = mpHostOf(p.host); return h && h.lat != null ? { name: p.name, areaId: p.areaId, host: h.name, lat: h.lat, lng: h.lng } : null; }).filter(Boolean) : [];
+    const model = hostMapModel({ boardIds, date: state.date, onlyMissions: true });
+    model.manpower = manpowerModel(records, 1, { people, personLines });
+    emplistMap.update(model);
+    if (emplistMapFocus !== null) { const id = emplistMapFocus; emplistMapFocus = null; emplistMap.selectArea(id); }
+    else if (people.length && people.length <= 5) { const a = new Set(people.map(p => p.areaId)); if (a.size === 1) emplistMap.selectArea([...a][0]); }
+  };
+  draw();
+  ensureMapPlans(boardIds, state.date).then(draw).catch((e) => console.warn("The Manpower map could not read the day's plans:", e && e.message || e));
+}
+/* the Manpower tab's Map on one area (an area on the Overview's map, "Show in Manpower") */
+function openManpowerMapAt(areaId) {
+  if (!can("emplist")) { toast("Your role cannot open the Manpower tab.", "warn"); return; }
+  if (ovMapMax) {
+    ovMapMax = false;
+    if (ovMapFs && ovFsOn() && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) { /* already out */ } }
+    ovMapFs = false;
+    document.querySelectorAll(".ov-map-sec.is-max").forEach((el) => el.classList.remove("is-max"));
+  }
+  state.emplist.view = "map";
+  try { localStorage.setItem(EMPLIST_VIEW_KEY, "map"); } catch (e) { /* not remembered */ }
+  emplistMapFocus = areaId || "";
+  D().activeBoardId = EMPLIST_ID;
+  refreshAndRender();
 }
 /* the optional Worked, Leave and Leave share columns (the three facts of Worked · Leave, each with its own header) */
 function emplistWlOptCells(e, showWl) {
@@ -10079,8 +10170,11 @@ function mapPlanOf(boardId, date) {
      date         the day
      names        a Set of host names to include (the Host tab's search and filters), or null for every host
      onlyMissions only hosts with a mission that day (the board's Map button)
-     days         (name) -> { employeeId: days there } for the experience rule, or null while it is unknown */
-function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days = null }) {
+     days         (name) -> { employeeId: days there } for the experience rule, or null while it is unknown
+     period       over a range instead of the day: { hosts: Map(name -> { pd, days: Set, boards: Set }), n, label },
+                  each host then carries avg (people a day), personDays and daysWorked, and has no missions
+   A host with no pin of its own is drawn at its service area's base when the area has one (approx: true). */
+function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days = null, period = null }) {
   const engById = new Map(D().engineers.map(e => [e.id, e]));
   const boardName = new Map(D().boards.map(b => [b.id, b.name]));
   const byKey = new Map();
@@ -10091,9 +10185,11 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
     const k = keyOf(canon);
     if (!byKey.has(k)) {
       const area = rec && rec.areaId ? D().areas.find(a => a.id === rec.areaId) || null : null;
+      const own = !!(rec && rec.lat != null && rec.lng != null);
+      const base = !own && area && area.lat != null && area.lng != null;
       byKey.set(k, {
         name: canon, area: area ? { name: area.name, color: area.color } : null,
-        lat: rec && rec.lat != null ? rec.lat : null, lng: rec && rec.lng != null ? rec.lng : null, pinSource: rec ? rec.pinSource : null,
+        lat: own ? rec.lat : base ? area.lat : null, lng: own ? rec.lng : base ? area.lng : null, approx: !!base, pinSource: rec ? rec.pinSource : null,
         location: rec ? rec.location : "", mapUrl: rec ? rec.mapUrl : "", mapsHref: hostMapHref(rec), note: rec ? rec.note : "",
         pinNote: pinReadProblems.get(canon) || "",
         archived: !!(rec && rec.archived), missions: [], boardSet: new Set(), boardIdSet: new Set(),
@@ -10102,7 +10198,14 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
     return byKey.get(k);
   };
   if (!onlyMissions) for (const rec of D().hosts) if (!names || names.has(rec.name)) entry(rec.name);
-  for (const id of boardIds) {
+  if (period) for (const [name, p] of period.hosts) {
+    const e = entry(name);
+    e.pd = (e.pd || 0) + p.pd;
+    e.pdays = e.pdays || new Set();
+    for (const d of p.days) e.pdays.add(d);
+    for (const b of p.boards) { e.boardIdSet.add(b); e.boardSet.add(boardName.get(b) || ""); }
+  }
+  if (!period) for (const id of boardIds) {
     for (const m of mapPlanOf(id, date).missions) {
       if (m.hidden || !String(m.host || "").trim()) continue;
       const e = entry(m.host);
@@ -10122,9 +10225,10 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
   const hosts = [...byKey.values()].map(h => {
     const d = days ? days(h.name) : null;
     const x = d ? hostExperience(d, date) : null;
-    const { boardSet, boardIdSet, ...rest } = h;
+    const { boardSet, boardIdSet, pd, pdays, ...rest } = h;
     return { ...rest, boards: [...boardSet].filter(Boolean).join(", "), boardIds: [...boardIdSet],
-      experienced: x ? x.experienced.length : null, active: x ? x.active.length : null, atRisk: x ? x.atRisk : null };
+      experienced: x ? x.experienced.length : null, active: x ? x.active.length : null, atRisk: x ? x.atRisk : null,
+      ...(period ? { avg: Math.round(((pd || 0) / Math.max(1, period.n)) * 10) / 10, personDays: pd || 0, daysWorked: pdays ? pdays.size : 0 } : {}) };
   });
   // one mission at several hosts (the Missions list's hosts), when two or more of them are on the map
   const here = new Set(hosts.map(h => keyOf(h.name)));
@@ -10148,8 +10252,108 @@ function hostMapModel({ boardIds, date, names = null, onlyMissions = false, days
   return {
     dateLabel: `${fmtDow(date)} ${fmtDate(date)}`, boardCount: boardIds.length,
     riskMax: hostAtRiskMax(), expDays: hostExperiencedDays(),
-    hosts, links, loans: [...loans.values()].filter(l => l.from && l.to),
+    hosts, links: period ? [] : links, loans: period ? [] : [...loans.values()].filter(l => l.from && l.to),
+    period: period ? { label: period.label, days: period.n } : null,
   };
+}
+
+/* ---------- The Manpower layer (area-map.js): each service area's people at its base ----------
+   Every person counts at THEIR area's base (design/service-area-map-proposal.html, D1). For a day the plans say
+   where each one is; over a period the History range does (cloud.getUtilizationRange: roster, workEmp,
+   leaveEmp, hostEmp). area-map.js turns the person-days into per-area numbers, host-map.js draws them. */
+const MP_KEY = "manpower.mapMp";
+function mpPrefs() {
+  try { const v = JSON.parse(localStorage.getItem(MP_KEY) || "{}"); return { split: v.split === "status" ? "status" : "contract", lines: !!v.lines, rings: !!v.rings }; }
+  catch (e) { return { split: "contract", lines: false, rings: false }; }
+}
+function saveMpPrefs(p) { try { localStorage.setItem(MP_KEY, JSON.stringify({ split: p.split, lines: !!p.lines, rings: !!p.rings })); } catch (e) { /* not remembered */ } }
+const areaHasPin = (a) => !!a && a.lat != null && a.lng != null;
+/* a host as the Manpower layer sees it: its record's area and pin, else its area's base (approx) */
+function mpHostOf(name) {
+  const rec = hostRecordOf(name);
+  if (!rec) return null;
+  const area = rec.areaId ? D().areas.find(a => a.id === rec.areaId) : null;
+  if (rec.lat != null && rec.lng != null) return { name: rec.name, areaId: rec.areaId || "", lat: rec.lat, lng: rec.lng, approx: false };
+  if (areaHasPin(area)) return { name: rec.name, areaId: rec.areaId || "", lat: area.lat, lng: area.lng, approx: true };
+  return { name: rec.name, areaId: rec.areaId || "", lat: null, lng: null, approx: false };
+}
+/* where one person is in a plan: on a mission (and its host), on leave, free on-call, standby or the board's day off */
+function mpDayOf(e, plan, holiday) {
+  const m = plan.missions.find(x => !x.hidden && (x.members || []).includes(e.id));
+  if (m) return { status: "mission", host: String(m.host || "").trim(), number: m.number };
+  const z = LEAVE_ZONES.find(k => (plan.zones[k] || []).includes(e.id));
+  if (z) return { status: "leave", host: "", zone: z };
+  if (e.contract === "oncall") return { status: "free", host: "" };
+  return { status: holiday ? "holiday" : "standby", host: "" };
+}
+const MP_STATUS_LABEL = { mission: "On mission", leave: "Leave", free: "On-call free", standby: "Standby", holiday: "Day off" };
+/* the day on screen, for the boards in view: one person-day per person on the roster (only: ids to keep, or null) */
+function mpRecordsToday(boardIds, only = null) {
+  const out = [], seen = new Set();
+  for (const id of boardIds) {
+    const plan = mapPlanOf(id, state.date), holiday = isNonWorkingDate(state.date, id);
+    for (const e of rosterEmployees(id)) {
+      if (seen.has(e.id) || (only && !only.has(e.id))) continue;
+      seen.add(e.id);
+      const d = mpDayOf(e, plan, holiday);
+      out.push({ id: e.id, areaId: e.areaId || "", contract: e.contract, position: e.position || "", status: d.status, host: d.host, number: d.number || "", zone: d.zone || "" });
+    }
+  }
+  return out;
+}
+/* the History range for the boards in view: the person-days of every planned working day, and how many days */
+function mpRecordsPeriod(boards, dates, hist) {
+  const records = [];
+  let n = 0;
+  for (const d of dates) {
+    const r = historyDayRec(d, boards, hist);
+    if (!r) continue;
+    n++;
+    for (const id in r.roster) {
+      const e = ovEmpName(id);
+      if (!e) continue;
+      const status = r.workEmp[id] ? "mission" : r.leaveEmp[id] ? "leave" : e.contract === "oncall" ? "free" : "standby";
+      records.push({ id, areaId: e.areaId || "", contract: e.contract, position: e.position || "", status, host: status === "mission" ? (r.hostEmp[id] || "") : "" });
+    }
+  }
+  return { records, days: n };
+}
+/* the hosts' work over the History range (Crew today's period version): name -> { pd, days, boards } */
+function mpPeriodHosts(boards, dates, hist) {
+  const by = new Map();
+  let n = 0;
+  for (const d of dates) {
+    if (!historyDayRec(d, boards, hist)) continue;
+    n++;
+    for (const b of boards) {
+      if (isNonWorkingDate(d, b.id)) continue;
+      const rec = hist[b.id] && hist[b.id][d];
+      if (!rec || !boardDayPlanned(rec)) continue;
+      for (const id in rec.hostEmp || {}) {
+        const raw = rec.hostEmp[id], hr = hostRecordOf(raw), name = hr ? hr.name : String(raw || "").trim();
+        if (!name) continue;
+        const h = by.get(name) || by.set(name, { pd: 0, days: new Set(), boards: new Set() }).get(name);
+        h.pd++; h.days.add(d); h.boards.add(b.id);
+      }
+    }
+  }
+  return { hosts: by, n };
+}
+/* the Manpower layer's model from person-days */
+function manpowerModel(records, days, extra = {}) {
+  const count = new Map();
+  for (const h of D().hosts || []) if (h.areaId && !h.archived) count.set(h.areaId, (count.get(h.areaId) || 0) + 1);
+  const t = AreaMap.tally({ areas: D().areas, records, days, hostOf: mpHostOf, hostCount: (id) => count.get(id) || 0 });
+  return { ...t, positionLabels: Object.fromEntries(Object.entries(POSITIONS).map(([k, v]) => [k, v.label])), ...extra };
+}
+/* the period the Overview map shows, for roles with History: label, dates and whether the range is still loading */
+function ovMapPeriod(boards) {
+  const ov = state.overview;
+  const dates = historyDates(boards);
+  const preset = HISTORY_PRESETS.find(p => p.key === ov.historyPreset);
+  const label = `${preset ? preset.label : "Custom"} · ${fmtDate(ov.historyFrom)} – ${fmtDate(ov.historyTo)}`;
+  const loading = !ov.history || !ov.historyCacheKey || !Object.keys(ov.history).length;
+  return { dates, label, loading };
 }
 /* days per person at a host, from the Host tab's directory (all of deployment history) */
 function hostDaysFromDirectory(name) {
@@ -10309,8 +10513,9 @@ const OV_MAP_VIEWS = ["together", "side", "vs"];
 function ovMapPrefs() {
   try {
     const v = JSON.parse(localStorage.getItem(OV_MAP_KEY) || "{}");
-    return { layer: MAP_LAYERS.includes(v.layer) ? v.layer : "crew", view: OV_MAP_VIEWS.includes(v.view) ? v.view : "together" };
-  } catch (e) { return { layer: "crew", view: "together" }; }
+    return { layer: MAP_LAYERS.includes(v.layer) || v.layer === "manpower" ? v.layer : "crew", view: OV_MAP_VIEWS.includes(v.view) ? v.view : "together",
+      when: v.when === "period" ? "period" : "today" };
+  } catch (e) { return { layer: "crew", view: "together", when: "today" }; }
 }
 function setOvMapPrefs(patch) {
   const p = { ...ovMapPrefs(), ...patch };
@@ -10362,14 +10567,36 @@ function boardColorHex(b) {
 function renderOverviewMap(panel, boards, stats, dayLabel) {
   if (!window.HostMap || !boards.length) return;
   const prefs = ovMapPrefs();
-  // a layer the role cannot see on the Overview is not offered: Coverage is Host coverage, Engineers is By engineer
-  const layers = HostMap.LAYERS.filter(([k]) => (k !== "coverage" || can("ov.hostRisk")) && (k !== "engineers" || can("ov.byEngineer")));
-  const layer = layers.some(([k]) => k === prefs.layer) ? prefs.layer : "crew";
+  // a layer the role cannot see on the Overview is not offered: Coverage is Host coverage, Engineers is By engineer,
+  // Manpower is By service area
+  const layers = HostMap.ALL_LAYERS.filter(([k]) => (k !== "coverage" || can("ov.hostRisk")) && (k !== "engineers" || can("ov.byEngineer")) && (k !== "manpower" || can("ov.byArea")));
+  // Today or a period (the Period's dates, the History range): only for roles with History, whose data it reads.
+  // Over a period Coverage and Engineers have nothing to say, so they fall back to Crew today.
+  const when = can("ov.history") && prefs.when === "period" ? "period" : "today";
+  const per = when === "period" ? ovMapPeriod(boards) : null;
+  const okLayer = (k) => layers.some(([x]) => x === k) && !(per && (k === "coverage" || k === "engineers"));
+  const layer = okLayer(prefs.layer) ? prefs.layer : "crew";
   const view = boards.length < 2 ? "together" : prefs.view === "vs" && boards.length !== 2 ? "side" : prefs.view;
   const date = state.date, cov = state.overview.hostCoverage || null;
   const days = cov && can("ov.hostRisk") ? (name) => (cov[name] || {}).days || {} : null;
   const ids = boards.map(b => b.id);
+  const hist = state.overview.history || {};
   const modelFor = (bs) => {
+    if (per) {
+      const ph = mpPeriodHosts(bs, per.dates, hist);
+      const m = hostMapModel({ boardIds: bs.map(b => b.id), date, onlyMissions: true, period: { hosts: ph.hosts, n: ph.n, label: per.label } });
+      m.boards = bs.map(b => {
+        const row = boardPeriodRow([b], per.dates, hist), its = m.hosts.filter(h => h.boardIds.includes(b.id));
+        const recs = per.dates.map(d => historyDayRec(d, [b], hist)).filter(Boolean);
+        return { id: b.id, name: b.name, color: boardColorHex(b), util: row.util == null ? 0 : Math.round(row.util), out: row.deployed == null ? 0 : row.deployed,
+          missions: recs.length ? Math.round((recs.reduce((t, r) => t + (r.staffedMissions || 0), 0) / recs.length) * 10) / 10 : 0, sites: its.length, short: 0, risk: 0 };
+      });
+      if (layers.some(([k]) => k === "manpower")) {
+        const r = mpRecordsPeriod(bs, per.dates, hist);
+        m.manpower = manpowerModel(r.records, r.days, { period: { label: per.label, loading: per.loading } });
+      }
+      return m;
+    }
     const m = hostMapModel({ boardIds: bs.map(b => b.id), date, onlyMissions: true, days });
     m.boards = bs.map(b => {
       const st = stats[b.id] || {}, its = m.hosts.filter(h => h.boardIds.includes(b.id));
@@ -10378,13 +10605,17 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
         short: its.filter(h => h.missions.some(x => x.boardId === b.id && (x.short || x.noCrew))).length,
         risk: days ? its.filter(h => h.atRisk).length : 0 };
     });
+    if (layers.some(([k]) => k === "manpower")) m.manpower = manpowerModel(mpRecordsToday(bs.map(b => b.id)), 1);
     return m;
   };
   const together = modelFor(boards);
-  const out = together.boards.reduce((n, b) => n + b.out, 0);
-  const sec = ovSection("Map", ovMapMax
-    ? `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "A board's card or chip shows only that board on this map; a" : "A"} site shows its missions in the list.`
-    : `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
+  const out = Math.round(together.boards.reduce((n, b) => n + b.out, 0));
+  const lead = per ? `${per.label} · ${per.dates.length} working day${per.dates.length === 1 ? "" : "s"}. Averages a working day over the period.` : `${dayLabel}.`;
+  const sec = ovSection("Map", layer === "manpower"
+    ? `${lead} Each service area's people at its base. ${ovMapMax ? "An area shows its numbers in the list." : "An area opens its people on the Manpower tab."}`
+    : ovMapMax
+    ? `${lead} Where each board works${per ? "" : " today"}, with its numbers. ${boards.length > 1 ? "A board's card or chip shows only that board on this map; a" : "A"} site shows its ${per ? "numbers" : "missions"} in the list.`
+    : `${lead} Where each board works${per ? "" : " today"}, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
   sec.classList.add("ov-map-sec");
   // Present mode is already the whole screen: no Expand there
   const canMax = !document.body.classList.contains("presenting");
@@ -10427,7 +10658,22 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
     }
     return g;
   };
-  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l]), layer, (k) => setOvMapPrefs({ layer: k })));
+  // Today | Period, and over a period the range itself (the same dates as the Period section below)
+  if (can("ov.history")) {
+    bar.appendChild(seg("Map time", [["today", "Today"], ["period", "Period"]], when, (k) => setOvMapPrefs({ when: k })));
+    if (per) {
+      const ov = state.overview;
+      const pick = document.createElement("select");
+      pick.className = "ov-map-period";
+      pick.setAttribute("aria-label", "Period on the map");
+      pick.title = "The period the map averages over. The same dates as the Period section below.";
+      pick.innerHTML = HISTORY_PRESETS.map(p => `<option value="${p.key}"${ov.historyPreset === p.key ? " selected" : ""}>${escapeHtml(p.label)}</option>`).join("")
+        + (ov.historyPreset === "custom" ? `<option value="custom" selected>${escapeHtml(`${fmtDate(ov.historyFrom)} – ${fmtDate(ov.historyTo)}`)}</option>` : "");
+      pick.onchange = () => { if (pick.value === "custom") return; ov.historyPreset = pick.value; ov.historyCacheKey = null; refreshAndRender(); };
+      bar.appendChild(pick);
+    }
+  }
+  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l, !!per && (k === "coverage" || k === "engineers"), per && (k === "coverage" || k === "engineers") ? "Today only" : ""]), layer, (k) => setOvMapPrefs({ layer: k })));
   if (boards.length > 1) bar.appendChild(seg("Map view", [["together", "Combined"], ["side", "Side by side"],
     ["vs", "A vs B", boards.length !== 2, boards.length === 2 ? "Compare the two boards" : "A vs B needs exactly 2 boards"]], view, (k) => setOvMapPrefs({ view: k })));
   if (ovMapPhone() && !ovMapMax) {
@@ -10467,10 +10713,21 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   if (!ovMapBody) { ovMapBody = document.createElement("div"); ovMapBody.className = "ov-map-body"; }
   sec.appendChild(ovMapBody);
   const key = view + ":" + ids.join(",") + (ovMapMax ? ":max" : "");
+  const mpNow = mpPrefs();
   // expanded: each map has the side panel (open on Combined, folded on the per-board maps until a site is picked);
   // a board card narrows only that map, a site opens its card there
   const mountOne = (host, cards) => HostMap.mount(host, { mode: "mini", layer, colorBy: "board", cards,
     side: ovMapMax, sideOpen: view === "together", wheel: ovMapMax, onBoard: (id) => { if (boards.length > 1) setOvBoard(id); },
+    mp: mpNow,
+    // the ring's split and the toggles are one choice for every map on the page, and the legend follows them
+    onMp: (p) => {
+      saveMpPrefs(p);
+      for (const v of ovMapViews) v.view.setMp(p);
+      const lgEl = document.querySelector(".ov-map-sec .ov-map-legend");
+      if (lgEl) lgEl.innerHTML = HostMap.legendHtml("manpower", { split: p.split, lines: p.lines, rings: p.rings, period: !!per });
+    },
+    onShowPeople: (areaId) => openManpowerMapAt(areaId),
+    onOpenAreas: can("settings", "edit") ? () => openSettingsView("areas") : null,
     onOpenHost: (name) => {
       if (ovMapMax) {
         ovMapMax = false;
@@ -10514,7 +10771,7 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   }
   let lg = sec.querySelector(".ov-map-legend");
   if (!lg) { lg = document.createElement("div"); lg.className = "hmap-legend ov-map-legend"; sec.appendChild(lg); }
-  lg.innerHTML = HostMap.legendHtml(layer, { riskMax: hostAtRiskMax(), boards: layer === "crew" ? together.boards : null });
+  lg.innerHTML = HostMap.legendHtml(layer, { riskMax: hostAtRiskMax(), boards: layer === "crew" ? together.boards : null, ...mpNow, period: !!per });
 }
 
 /* full (re)build on tab entry: filter dropdown options + search box + rows */
@@ -11669,16 +11926,24 @@ function renderCrewLensBar() {
   bar.classList.toggle("hidden", !l);
   if (!l) return;
   $("#crew-lens-host").textContent = l.host;
-  bar.title = `The people below are in order of their days at ${l.host}, most first. ${hostExperiencedDays()} days or more is experienced.`;
+  bar.title = `The people below are in order of their days at ${l.host}, most first, then the nearest base. ${hostExperiencedDays()} days or more is experienced.`;
+}
+/* how far a person's service-area base is from a host, in whole km (straight line), or null when either has no pin */
+function kmFromBase(e, host) {
+  const area = e && e.areaId ? D().areas.find(a => a.id === e.areaId) : null;
+  const rec = hostRecordOf(host);
+  const d = window.AreaMap ? AreaMap.kmFromBase(areaHasPin(area) ? area : null, rec && rec.lat != null ? rec : null) : null;
+  return d == null ? null : Math.round(d);
 }
 /* the people who are free on the board on screen, best first for this mission: days at its host, then the
-   host's service area, then who has worked least in the last 30 days, then permanent before on-call */
+   host's service area, then the nearest base (Settings → Service areas → Location), then who has worked least in
+   the last 30 days, then permanent before on-call */
 function crewCandidates(m) {
   const days = crewState.days[m.host] || {};
   const area = hostAreaOf(m.host);
   const util = state.emplist.util || {};
-  return unassignedEmployees().map(e => ({ e, days: days[e.id] || 0, area: !!area && e.areaId === area.id, util: util[e.id] == null ? 0 : util[e.id] }))
-    .sort((a, b) => b.days - a.days || (b.area - a.area) || a.util - b.util
+  return unassignedEmployees().map(e => ({ e, days: days[e.id] || 0, area: !!area && e.areaId === area.id, km: kmFromBase(e, m.host), util: util[e.id] == null ? 0 : util[e.id] }))
+    .sort((a, b) => b.days - a.days || (b.area - a.area) || (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0) || a.util - b.util
       || (a.e.contract === "oncall") - (b.e.contract === "oncall") || a.e.name.localeCompare(b.e.name));
 }
 const crewDaysText = (n) => (n ? `${n} ${n === 1 ? "day" : "days"} here` : "new here");
@@ -11715,7 +11980,7 @@ function suggestCrew(m) {
     const pick = crewCandidates(m).slice(0, size - have);
     if (!pick.length) { toast("Nobody is free to suggest.", "info"); return; }
     const need = hostExperiencedDays();
-    const lines = pick.map(c => `${c.e.name}: ${crewDaysText(c.days)}${c.days >= need ? " · experienced" : ""}${c.area ? " · same service area" : ""}`);
+    const lines = pick.map(c => `${c.e.name}: ${crewDaysText(c.days)}${c.days >= need ? " · experienced" : ""}${c.area ? " · same service area" : ""}${c.km != null ? ` · about ${c.km} km from their base` : ""}`);
     const why = last ? `Its last crew, on ${fmtDate(last.date)}, was ${size === 1 ? "1 person" : `${size} people`}.` : `It has had no crew before, so 2 people are suggested.`;
     showConfirm(`Suggested crew for ${m.number}`, `${why}\n${lines.join("\n")}`,
       () => guardEdit(() => assignEmployeesTo(pick.map(c => c.e.id), { missionId: m.id })), null,
@@ -15465,7 +15730,12 @@ function addEngineerFromModal(ev) {
   });
 }
 
-/* ---------- Settings -> Service areas ---------- */
+/* ---------- Settings -> Service areas ----------
+   One line per area (design/service-area-map-proposal.html, section 06): the area as its pill (the colour square
+   beside it opens the palette, the pill itself is the name box), its Location (the base on the maps: a Google Maps
+   link, a pin placed by hand or the middle of its hosts, migration-2026-12-02-area-pins.sql), then People, Hosts and
+   Open missions, each a link to that list filtered to the area, and a quiet ⋯ with Delete. Name and colour are
+   staged with Save changes like the rest of Settings; a location saves from its own panel. */
 function renderAreaRows() {
   const box = $("#settings-areas");
   box.innerHTML = "";
@@ -15476,7 +15746,8 @@ function renderAreaRows() {
   const baseOf = (id, prop) => () => { const a = D().areas.find(x => x.id === id); return a ? a[prop] : undefined; };
   const items = () => D().areas.map(a => ({ key: a.id, name: sdVal("areas", "name|" + a.id, a.name), color: sdVal("areas", "color|" + a.id, a.color) }));
   const open = svOpenMissions();
-  const { wrap, body } = svTable([["Colour", "sv-c-sw"], ["Name"], ["On cards"], ["People", "sv-c-num"], ["Hosts", "sv-c-num"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
+  const canEdit = can("settings", "edit");
+  const { wrap, body } = svTable([["Area"], ["Location"], ["People", "sv-c-num"], ["Hosts", "sv-c-num"], ["Open missions", "sv-c-num"], ["", "sv-c-act"]]);
   for (const a of D().areas) {
     const people = D().employees.filter(e => e.areaId === a.id);
     const hosts = (D().hosts || []).filter(h => h.areaId === a.id).length;
@@ -15484,61 +15755,302 @@ function renderAreaRows() {
     const tr = document.createElement("tr");
     tr.className = "sv-trow";
     tr.dataset.key = a.id;
-    const pill = document.createElement("span");
-    pill.className = "area-pill";
-    pill.dataset.noI18n = "";
-    const paintPill = (name, color) => { pill.textContent = name.trim() || "Area"; pill.style.background = color; pill.style.color = inkOn(color); };
+    // the area: the colour square, then the pill as it shows on cards, which is also the name box
     const name = document.createElement("input");
     name.type = "text";
-    name.className = "sv-inline";
+    name.className = "sv-inline sv-pill-input";
     name.maxLength = 60;
     name.placeholder = "Area name";
     name.setAttribute("aria-label", "Area name");
+    name.dataset.noI18n = "";
     name.value = sdVal("areas", "name|" + a.id, a.name);
+    const paintPill = (color) => { name.style.background = color; name.style.color = inkOn(color); };
     const colour = svColourPick(sdVal("areas", "color|" + a.id, a.color), `Colour for ${a.name}`, (v) => {
       sdSet("areas", "color|" + a.id, v, `${a.name} colour`, baseOf(a.id, "color"));
-      paintPill(name.value, v);
+      paintPill(v);
       sdMarkRow(tr, "areas", a.id);
       svClashNote(box, items(), "area");
       for (const inp of box.querySelectorAll("tr[data-key] input[type=color]")) svSetTaken(inp, items(), inp.closest("tr").dataset.key);
     });
     svSetTaken(colour.querySelector("input"), items(), a.id);
-    const colourVal = () => colour.querySelector("input").value;
-    paintPill(name.value, colourVal());
+    paintPill(colour.querySelector("input").value);
     name.oninput = () => {
       sdSet("areas", "name|" + a.id, name.value, `${a.name} name`, baseOf(a.id, "name"));
-      paintPill(name.value, colourVal());
       sdMarkRow(tr, "areas", a.id);
     };
-    svCell(tr, colour, "sv-c-sw");
-    svCell(tr, name);
-    svCell(tr, pill);
-    svCell(tr, String(people.length), "sv-c-num tnum");
-    svCell(tr, String(hosts), "sv-c-num tnum");
-    svCell(tr, String(missions), "sv-c-num tnum");
-    // Delete: straight away for an empty area; one that still has people moves them first, here
-    const del = svDeleteBtn(people.length ? "Move & delete…" : "Delete…", people.length ? `Move the people in ${a.name} to another area, then delete it` : `Delete ${a.name}`);
-    del.onclick = () => {
-      if (!people.length) {
-        showConfirm(`Delete ${a.name}?`,
-          `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
-          ` It has no employees, so nobody loses their area. This cannot be undone.`,
-          () => safely(async () => {
-            await cloud.deleteArea(a.id);
-            for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
-            renderSettings();
-          }));
-        return;
-      }
-      svAreaMoveRow(tr, a, people, hosts);
+    const cell = document.createElement("div");
+    cell.className = "sv-area-cell";
+    cell.append(colour, name);
+    svCell(tr, cell);
+    svCell(tr, areaLocationButton(a, canEdit));
+    // the numbers open that list, filtered to the area
+    const numLink = (n, title, go) => {
+      if (!n) return `<span class="tnum sv-zero">0</span>`;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sv-num-link tnum";
+      b.textContent = String(n);
+      b.title = title;
+      b.onclick = go;
+      return b;
     };
-    svCell(tr, del, "sv-c-act");
+    svCell(tr, numLink(people.length, `Show the people in ${a.name} on the Manpower tab`, () => svOpenListForArea("emplist", a.id)), "sv-c-num");
+    svCell(tr, numLink(hosts, `Show the hosts in ${a.name} on the Host tab`, () => svOpenListForArea("hostlist", a.id)), "sv-c-num");
+    svCell(tr, numLink(missions, `Show ${a.name}'s open missions on the Missions tab`, () => svOpenListForArea("missions", a.id)), "sv-c-num");
+    // ⋯: Delete straight away for an empty area; one that still has people moves them first, in the line below
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "sv-more";
+    more.setAttribute("aria-label", `More for ${a.name}`);
+    more.title = "More";
+    more.textContent = "⋯";
+    more.onclick = (ev) => {
+      ev.stopPropagation();
+      const doDelete = () => {
+        if (!people.length) {
+          showConfirm(`Delete ${a.name}?`,
+            `This removes the service area.` + (hosts ? ` ${hosts} host${hosts === 1 ? "" : "s"} using it will have no area set.` : "") +
+            ` It has no employees, so nobody loses their area. This cannot be undone.`,
+            () => safely(async () => {
+              await cloud.deleteArea(a.id);
+              for (const k of Object.keys(sdMap("areas"))) if (k.split("|")[1] === a.id) delete sdMap("areas")[k];
+              renderSettings();
+            }));
+          return;
+        }
+        svAreaMoveRow(tr, a, people, hosts);
+      };
+      const its = [{ label: areaHasPin(a) ? "Change location…" : "Add location…", ico: "pin", fn: () => openAreaLocation(a.id) }];
+      if (canEdit) its.push({ label: people.length ? `Move ${people.length} ${people.length === 1 ? "person" : "people"} and delete…` : "Delete…", ico: "close", fn: doDelete, cls: "ctx-danger" });
+      openRowMenu(its, more, a.name);
+    };
+    svCell(tr, more, "sv-c-act");
     sdMarkRow(tr, "areas", a.id);
     body.appendChild(tr);
   }
   box.appendChild(wrap);
   svClashNote(box, items(), "area");
+  const pinned = D().areas.filter(areaHasPin).length, missing = D().areas.length - pinned;
+  const note = document.createElement("p");
+  note.className = "sv-loc-note";
+  note.innerHTML = !D().areaPinsReady
+    ? `<span>Locations need a one-time database update (<code>migration-2026-12-02-area-pins.sql</code>) before they can be saved.</span>`
+    : missing ? `<span>${pinned} of ${D().areas.length} areas on the map.</span> <span>${missing === 1 ? "1 area needs" : `${missing} areas need`} a location for the Manpower map.</span>` : `<span>Every area is on the map.</span>`;
+  box.appendChild(note);
 }
+/* the Location cell: what the area's base is, and the button that opens its panel */
+function areaLocationButton(a, canEdit) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "sv-loc";
+  const src = { link: "from link", placed: "placed", hosts: "middle of its hosts" }[a.pinSource] || "";
+  if (!D().areaPinsReady) {
+    b.classList.add("is-muted");
+    b.innerHTML = `${icon("pin")}<span>Needs a database update</span>`;
+    b.title = "Run migration-2026-12-02-area-pins.sql once in Supabase, then add the area's location here.";
+  } else if (areaHasPin(a)) {
+    b.classList.add("is-ok");
+    const rings = a.ringInner != null || a.ringOuter != null ? AreaMap.ringsOf(a) : null;
+    b.innerHTML = `${icon("pin")}<span>On map</span>${src ? `<small> · ${escapeHtml(src)}</small>` : ""}${rings ? `<small> · ${rings[0]} / ${rings[1]} km</small>` : ""}`;
+    b.title = canEdit ? `Change ${a.name}'s location` : `${a.name}'s location`;
+  } else if (a.mapUrl) {
+    b.classList.add("is-warn");
+    b.innerHTML = `${icon("alert")}<span>Link has no position</span>`;
+    b.title = "The link holds no position. Open the panel to place the pin on the map.";
+  } else {
+    b.classList.add("is-add");
+    b.innerHTML = canEdit ? `${icon("plus")}<span>Add location</span>` : `<span class="sv-zero">No location</span>`;
+    b.title = canEdit ? `Add ${a.name}'s location` : "";
+  }
+  b.disabled = !D().areaPinsReady || (!canEdit && !areaHasPin(a));
+  b.onclick = () => openAreaLocation(a.id);
+  return b;
+}
+/* People / Hosts / Open missions: that tab, filtered to the area */
+function svOpenListForArea(list, areaId) {
+  const go = () => {
+    if (list === "emplist") { state.emplist.filters.areaId = [areaId]; state.emplist.view = "list"; D().activeBoardId = EMPLIST_ID; }
+    else if (list === "hostlist") { state.hostlist.filters.areaId = [areaId]; state.hostlist.view = "list"; D().activeBoardId = HOSTLIST_ID; }
+    else { state.missions.filters.areaId = [areaId]; state.missions.status = "open"; D().activeBoardId = MISSIONS_ID; }
+    refreshAndRender();
+  };
+  if (state.settingsOpen) { closeSettingsView(); if (state.settingsOpen) return; }
+  go();
+}
+
+/* ---------- An area's location: its base on the maps ----------
+   The same steps as a host's pin: paste a Google Maps link (a phone's short link is followed by the
+   resolve-map-link function), check the pin on the small map, drag it or click the map to place it by hand, or
+   put it at the middle of the area's hosts. A changed link replaces a pin read from the old link, and keeps one
+   placed by hand or set from the hosts until that is changed here. */
+const areaLoc = { id: null, mapUrl: "", pin: null, placing: false, map: null, marker: null, rings: null, seq: 0, readTimer: 0 };
+function openAreaLocation(id) {
+  const a = D().areas.find(x => x.id === id);
+  if (!a) return;
+  const canEdit = can("settings", "edit");
+  areaLoc.id = id;
+  areaLoc.mapUrl = a.mapUrl || "";
+  areaLoc.pin = areaHasPin(a) ? { lat: a.lat, lng: a.lng, pinSource: a.pinSource || "placed" } : null;
+  areaLoc.placing = false;
+  const form = $("#form-area-loc");
+  form.reset();
+  form.mapUrl.value = areaLoc.mapUrl;
+  form.mapUrl.disabled = !canEdit;
+  form.ringInner.value = a.ringInner == null ? "" : a.ringInner;
+  form.ringOuter.value = a.ringOuter == null ? "" : a.ringOuter;
+  form.ringInner.disabled = form.ringOuter.disabled = !canEdit || !D().areaPinsReady;
+  $("#area-loc-name").textContent = a.name;
+  $("#area-loc-error").classList.add("hidden");
+  for (const sel of ["#area-loc-place", "#area-loc-middle", "#area-loc-clear", "#area-loc-save"]) $(sel).classList.toggle("hidden", !canEdit);
+  const hosts = (D().hosts || []).filter(h => h.areaId === id && !h.archived && h.lat != null && h.lng != null);
+  const mid = $("#area-loc-middle");
+  mid.textContent = hosts.length ? `Use the middle of its ${hosts.length} host${hosts.length === 1 ? "" : "s"}` : "Use the middle of its hosts";
+  mid.disabled = !hosts.length;
+  mid.title = hosts.length ? "Put the base at the middle of the area's hosts on the map" : "None of this area's hosts is on the map yet";
+  areaLocStatus(areaLoc.pin ? { text: areaLocSourceText(areaLoc.pin), kind: "ok" } : areaLoc.mapUrl ? { text: "This link holds no position. Place the pin on the map.", kind: "warn" } : { text: "", kind: "" });
+  openModal("#modal-area-loc");
+  areaLocMap();
+}
+function areaLocSourceText(pin) {
+  const at = `${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`;
+  return pin.pinSource === "link" ? `Pin read from the link: ${at}` : pin.pinSource === "hosts" ? `At the middle of its hosts: ${at}` : `Placed on the map: ${at}`;
+}
+function areaLocStatus({ text, kind }) {
+  const el = $("#area-loc-read");
+  el.textContent = text;
+  el.className = "area-loc-read" + (kind ? " is-" + kind : "");
+  const open = $("#area-loc-open");
+  open.classList.toggle("hidden", !areaLoc.pin);
+  if (areaLoc.pin) open.href = HostPin.googleMapsAt(areaLoc.pin);
+}
+/* the small map in the panel: the pin, draggable; a click places it while Place pin is on */
+async function areaLocMap() {
+  const el = $("#area-loc-map");
+  const seq = ++areaLoc.seq;
+  if (areaLoc.map) { try { areaLoc.map.stop(); areaLoc.map.off(); areaLoc.map.remove(); } catch (e) { /* already gone */ } areaLoc.map = null; areaLoc.marker = null; areaLoc.rings = null; }
+  el.innerHTML = "";
+  let L;
+  try { L = await HostMap.ensureLeaflet(); } catch (e) { el.textContent = "The map could not be loaded."; return; }
+  if (seq !== areaLoc.seq || $("#modal-area-loc").classList.contains("hidden")) return;
+  const a = D().areas.find(x => x.id === areaLoc.id);
+  const hosts = (D().hosts || []).filter(h => h.areaId === areaLoc.id && h.lat != null && h.lng != null);
+  const start = areaLoc.pin || AreaMap.middleOf(hosts) || { lat: 13.2, lng: 100.95 };
+  // no zoom or pan animation: the panel's map is made again each time it opens, and one left animating errors
+  const map = L.map(el, { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 18, zoomSnap: 0.5, zoomAnimation: false, markerZoomAnimation: false, fadeAnimation: false }).setView([start.lat, start.lng], areaLoc.pin ? 12 : hosts.length ? 11 : 8);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors', crossOrigin: true }).addTo(map);
+  map.getPane("markerPane").setAttribute("data-no-i18n", "");
+  if (map.attributionControl) map.attributionControl.getContainer().setAttribute("data-no-i18n", "");
+  // the area's hosts, small, in its colour: where the base should sit among them
+  for (const h of hosts) L.circleMarker([h.lat, h.lng], { radius: 5, color: "#003a66", weight: 1.2, opacity: .6, fillColor: a ? a.color : "#94a3b8", fillOpacity: 1, interactive: false }).bindTooltip(escapeHtml(h.name), { direction: "right", offset: [6, 0], className: "hmap-label" }).addTo(map);
+  areaLoc.map = map;
+  map.on("click", (e) => { if (areaLoc.placing) areaLocSetPin({ lat: e.latlng.lat, lng: e.latlng.lng }, "placed"); });
+  areaLocDrawPin();
+  requestAnimationFrame(() => { if (areaLoc.map === map) { map.invalidateSize(); areaLocFit(); } });
+}
+/* the reach rings typed in the panel, in km: [inner, outer] with the default for an empty box, or null when they do
+   not make sense (the error says why) */
+function areaLocRingsTyped() {
+  const f = $("#form-area-loc"), d = AreaMap.RINGS_KM;
+  const num = (v) => (String(v).trim() === "" ? null : Number(v));
+  const inner = num(f.ringInner.value), outer = num(f.ringOuter.value);
+  const ok = (v) => v == null || (Number.isInteger(v) && v >= 1 && v <= 300);
+  if (!ok(inner) || !ok(outer)) return { error: "Reach rings are whole km from 1 to 300." };
+  const i = inner == null ? d[0] : inner, o = outer == null ? d[1] : outer;
+  if (i >= o) return { error: "The inner ring must be smaller than the outer ring." };
+  return { inner, outer, km: [i, o] };
+}
+/* the panel's map shows the whole outer ring around the pin, and the area's hosts */
+function areaLocFit() {
+  const map = areaLoc.map;
+  if (!map || !areaLoc.rings || !areaLoc.rings.length) return;
+  map.fitBounds(areaLoc.rings[areaLoc.rings.length - 1].getBounds(), { padding: [12, 12], animate: false });
+}
+function areaLocDrawRings() {
+  const map = areaLoc.map, L = window.L;
+  if (!map || !L) return;
+  if (areaLoc.rings) { for (const c of areaLoc.rings) c.remove(); areaLoc.rings = null; }
+  const r = areaLocRingsTyped();
+  if (!areaLoc.pin || r.error) return;
+  const a = D().areas.find(x => x.id === areaLoc.id), col = a ? a.color : "#7fb8ec";
+  areaLoc.rings = r.km.map((k, i) => L.circle([areaLoc.pin.lat, areaLoc.pin.lng], { radius: k * 1000, color: col, weight: 1.5, opacity: .9, dashArray: i ? "6 6" : null, fill: !i, fillColor: col, fillOpacity: .07, interactive: false, className: "area-loc-ring" }).addTo(map));
+}
+function areaLocDrawPin() {
+  const map = areaLoc.map, L = window.L;
+  if (!map || !L) return;
+  areaLocDrawRings();
+  if (!areaLoc.pin) { if (areaLoc.marker) { areaLoc.marker.remove(); areaLoc.marker = null; } return; }
+  const at = [areaLoc.pin.lat, areaLoc.pin.lng];
+  if (!areaLoc.marker) {
+    areaLoc.marker = L.marker(at, { draggable: can("settings", "edit"), autoPan: true, keyboard: true, title: "The area's base",
+      icon: L.divIcon({ className: "hmap-pin-icon", html: '<span class="hmap-pin"></span>', iconSize: [26, 34], iconAnchor: [13, 33] }) }).addTo(map);
+    areaLoc.marker.on("dragend", () => { const p = areaLoc.marker.getLatLng(); areaLocSetPin({ lat: p.lat, lng: p.lng }, "placed", { move: false }); });
+    areaLoc.marker.on("drag", () => { const p = areaLoc.marker.getLatLng(); for (const c of areaLoc.rings || []) c.setLatLng(p); });
+  } else areaLoc.marker.setLatLng(at);
+}
+function areaLocSetPin(at, source, { move = true } = {}) {
+  areaLoc.pin = at ? { lat: Math.round(at.lat * 1e6) / 1e6, lng: Math.round(at.lng * 1e6) / 1e6, pinSource: source } : null;
+  areaLocDrawPin();
+  if (areaLoc.pin && move && areaLoc.map) areaLoc.map.setView([areaLoc.pin.lat, areaLoc.pin.lng], Math.max(areaLoc.map.getZoom(), 12), { animate: false });
+  areaLocStatus(areaLoc.pin ? { text: areaLocSourceText(areaLoc.pin), kind: "ok" } : { text: "No location: the area is listed under Not on map.", kind: "" });
+}
+/* reading the link as it is typed or pasted (a short link through the resolve-map-link function) */
+function areaLocLinkChanged() {
+  const url = $("#form-area-loc").mapUrl.value.trim();
+  clearTimeout(areaLoc.readTimer);
+  areaLoc.readTimer = setTimeout(async () => {
+    if (url === areaLoc.mapUrl) return;
+    const prevUrl = areaLoc.mapUrl;
+    areaLoc.mapUrl = url;
+    if (!url) { if (areaLoc.pin && areaLoc.pin.pinSource === "link") areaLocSetPin(null); else areaLocStatus({ text: areaLoc.pin ? areaLocSourceText(areaLoc.pin) : "", kind: areaLoc.pin ? "ok" : "" }); return; }
+    if (!safeHttpUrl(url)) { areaLocStatus({ text: "That is not a web link. Paste the address from Google Maps.", kind: "warn" }); return; }
+    let at = HostPin.fromLink(url), problem = null;
+    if (!at && HostPin.isShortLink(url)) {
+      areaLocStatus({ text: "Finding the place…", kind: "" });
+      ({ pin: at, problem } = await cloud.readMapLink(url));
+      if (areaLoc.mapUrl !== url) return;
+    }
+    if (at) { areaLocSetPin(at, "link"); if (!at.exact) areaLocStatus({ text: areaLocSourceText(areaLoc.pin) + " (the map's centre: check the pin)", kind: "warn" }); return; }
+    // no position: a pin read from the old link pointed at the old place, one placed by hand stays
+    if (areaLoc.pin && areaLoc.pin.pinSource === "link" && prevUrl !== url) { areaLoc.pin = null; areaLocDrawPin(); }
+    areaLocStatus({ text: problem || "This link holds no position. Open it in Google Maps and copy the link from the address bar, or place the pin on the map.", kind: "warn" });
+  }, 350);
+}
+function areaLocTogglePlace() {
+  areaLoc.placing = !areaLoc.placing;
+  const b = $("#area-loc-place");
+  b.setAttribute("aria-pressed", String(areaLoc.placing));
+  b.classList.toggle("active", areaLoc.placing);
+  $("#area-loc-map").classList.toggle("is-placing", areaLoc.placing);
+  if (areaLoc.placing) areaLocStatus({ text: "Click the map where the base is, or drag the pin.", kind: "" });
+  else areaLocStatus(areaLoc.pin ? { text: areaLocSourceText(areaLoc.pin), kind: "ok" } : { text: "", kind: "" });
+}
+function areaLocMiddle() {
+  const hosts = (D().hosts || []).filter(h => h.areaId === areaLoc.id && !h.archived && h.lat != null && h.lng != null);
+  const mid = AreaMap.middleOf(hosts);
+  if (mid) areaLocSetPin(mid, "hosts");
+}
+function saveAreaLocationFromModal(ev) {
+  ev.preventDefault();
+  const id = areaLoc.id, a = D().areas.find(x => x.id === id);
+  if (!a || !can("settings", "edit")) return;
+  const url = $("#form-area-loc").mapUrl.value.trim();
+  const err = $("#area-loc-error");
+  if (url && !safeHttpUrl(url)) { err.textContent = "That is not a web link. Paste the address from Google Maps."; err.classList.remove("hidden"); return; }
+  const rings = areaLocRingsTyped();
+  if (rings.error) { err.textContent = rings.error; err.classList.remove("hidden"); $("#form-area-loc").ringInner.focus(); return; }
+  err.classList.add("hidden");
+  safely(async () => {
+    try { await cloud.saveAreaLocation(id, { mapUrl: url, pin: areaLoc.pin, rings: { inner: rings.inner, outer: rings.outer } }); }
+    catch (e) {
+      if (e && e.message === "migration") { err.textContent = "Saving a location needs a one-time database update (migration-2026-12-02-area-pins.sql) before it can be used."; err.classList.remove("hidden"); return; }
+      throw e;
+    }
+    closeModal();
+    if (state.settingsOpen) renderSettings(); else render();
+    toast(areaLoc.pin ? `Location saved for ${a.name}.` : `${a.name} has no location now.`, "success");
+  });
+}
+
 /* the line under an area that still has people: pick where they go, then Move and delete */
 function svAreaMoveRow(tr, a, people, hosts) {
   const next = tr.nextElementSibling;
@@ -16057,6 +16569,7 @@ function xlsxRows() {
         leader: e.id === leadId,
         empId: e.id, name: e.name, nameEn: e.nameEn || "", trigoId: e.trigoId || "", contract: e.contract === "oncall" ? "On-call" : "Permanent",
         position: pos ? pos.label : "", phone: e.phone || "", startDate: e.startDate || "", area: area ? area.name : "", mission: m.number, host: m.host,
+        km: (() => { const k = kmFromBase(e, m.host); return k == null ? "" : k; })(),
         customer: m.customer, ppe, shift: m.shift === "night" ? "Night" : "Day", start: m.startTime, end: m.endTime,
         engineer: eng ? eng.name : "", remark: m.remark || "",
       });
@@ -21906,6 +22419,17 @@ function wireApp() {
   $("#btn-add-engineer-cancel").onclick = reopenSettings;
   $("#btn-add-area").onclick = openAddAreaModal;
   $("#form-add-area").onsubmit = addAreaFromModal;
+  $("#form-area-loc").onsubmit = saveAreaLocationFromModal;
+  $("#form-area-loc").mapUrl.addEventListener("input", areaLocLinkChanged);
+  $("#area-loc-place").onclick = areaLocTogglePlace;
+  $("#area-loc-middle").onclick = areaLocMiddle;
+  for (const n of ["ringInner", "ringOuter"]) $("#form-area-loc")[n].addEventListener("input", () => {
+    const r = areaLocRingsTyped(), err = $("#area-loc-error");
+    err.textContent = r.error || ""; err.classList.toggle("hidden", !r.error);
+    areaLocDrawRings();
+    areaLocFit();
+  });
+  $("#area-loc-clear").onclick = () => { $("#form-area-loc").mapUrl.value = ""; areaLoc.mapUrl = ""; areaLocSetPin(null); };
   $("#form-highlight").onsubmit = saveHighlightNote;
   $("#form-add-area").areaColor.oninput = (ev) => { ev.target.parentElement.querySelector("b").textContent = swHex(ev.target.value); };
 
@@ -22431,7 +22955,8 @@ function wireUpdateCheck() {
    per browser session (a reload does not bring it back) until they tick "Don't show this again", which unlocks when
    they have scrolled to the end of the page. The choice is kept in this browser, per signed-in person and per page:
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
-const WHATS_NEW = { id: "2026-12", url: "design/december-2026-updates/index.html" };
+// a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map)
+const WHATS_NEW = { id: "2026-12b", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;

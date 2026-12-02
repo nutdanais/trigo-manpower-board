@@ -290,17 +290,21 @@ async function step(name, fn) {
       assert.equal(await p.locator("#settings-areas tr.sv-trow").nth(1).locator('input[type=text]').inputValue(), "Rayong West");
     });
 
+    // Delete sits in each line's ⋯ menu (design/service-area-map-proposal.html, section 06)
+    const delItem = async (row) => { await row.locator(".sv-more").click(); const it = p.locator("#context-menu .ctx-item.ctx-danger"); await it.waitFor(); return it; };
     await step("deleting an area: one with people moves them first, in its own line; an empty one is confirmed", async () => {
       const first = await openRow("areas", 0);
-      assert.match(await first.locator(".sv-del").innerText(), /Move & delete/, "an area in use offers to move its people first");
-      await first.locator(".sv-del").click();
+      const d1 = await delItem(first);
+      assert.match(await d1.innerText(), /Move \d+ (people|person) and delete/, "an area in use offers to move its people first");
+      await d1.click();
       assert.equal(await p.locator("#settings-areas tr.sv-move").count(), 1, "the move line opens under it");
       assert.match(await p.locator("#settings-areas tr.sv-move").innerText(), /Move its \d+ (people|person) to/);
       await p.locator("#settings-areas tr.sv-move .sv-move-cancel").click();
       assert.equal(await p.locator("#settings-areas tr.sv-move").count(), 0, "Cancel closes it");
       const second = await openRow("areas", 1);
-      assert.match(await second.locator(".sv-del").innerText(), /^Delete/, "an empty area is deleted straight away");
-      await second.locator(".sv-del").click();
+      const d2 = await delItem(second);
+      assert.match(await d2.innerText(), /^Delete/, "an empty area is deleted straight away");
+      await d2.click();
       assert.match(await p.locator("#confirm-title").innerText(), /Delete Rayong West/);
       await p.click("#btn-confirm-yes");
       await p.waitForFunction(() => document.querySelectorAll("#settings-areas tr.sv-trow").length === 1);
@@ -317,7 +321,7 @@ async function step(name, fn) {
       const to = db.t("service_areas").find((r) => r.name === "Rayong Two");
       const theirs = db.t("employees").filter((e) => e.area_id === from.id).map((e) => e.id);
       assert.ok(theirs.length > 0, "the first area has people");
-      await p.locator(`#settings-areas tr.sv-trow[data-key="${from.id}"] .sv-del`).click();
+      await (await delItem(p.locator(`#settings-areas tr.sv-trow[data-key="${from.id}"]`))).click();
       await p.selectOption("#settings-areas tr.sv-move select", to.id);
       await p.locator("#settings-areas tr.sv-move .sv-move-go").click();
       await p.waitForFunction(() => document.querySelectorAll("#settings-areas tr.sv-trow").length === 1);

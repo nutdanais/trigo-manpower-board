@@ -293,9 +293,10 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     <div class="hero-grid">
       <div>
         <h1 data-th="มีอะไรใหม่เดือนนี้">What's new this month</h1>
-        <p class="sub" data-th="ใหม่: บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">New: boards, hosts and missions on a <b>Map</b>. And the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
+        <p class="sub" data-th="ใหม่ล่าสุด: คนของแต่ละพื้นที่บริการบน<b>แผนที่กำลังคน</b> เดือนนี้ยังมี: บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">Newest: each service area's people on the <b>Manpower map</b>. Also this month: boards, hosts and missions on a <b>Map</b>, and the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
         <div class="ctas">
-          <a class="btn btn-green" href="#map" data-th="ดูแผนที่">See the Map</a>
+          <a class="btn btn-green" href="#manpower-map" data-th="ดูแผนที่กำลังคน">See the Manpower map</a>
+          <a class="btn btn-ghost" href="#map" data-th="ดูแผนที่">See the Map</a>
           <a class="btn btn-ghost" href="#dec1" data-th="ดูสิ่งที่เปลี่ยน">See what changed</a>
           <a class="btn btn-ghost" href="#edit" data-th="การแก้ไขข้อมูล">Editing</a>
         </div>
@@ -309,8 +310,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>2</b><span data-th="อัปเดต">updates</span></div>
-    <div role="listitem"><b>3</b><span data-th="ชั้นแผนที่">map layers</span></div>
+    <div role="listitem"><b>3</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>4</b><span data-th="ชั้นแผนที่">map layers</span></div>
     <div role="listitem"><b>3</b><span data-th="หน้าต่างรายละเอียดใหม่">panels redesigned</span></div>
     <div role="listitem"><b>3</b><span data-th="รายการเรียงลำดับได้">sortable lists</span></div>
     <div role="listitem"><b>3</b><span data-th="ประวัติย้อนหลังแบบเลือกช่วง">history views with a range</span></div>
@@ -320,7 +321,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <nav class="jump" aria-label="Sections">
   <div class="wrap">
     <div class="links">
-      <a href="#map" class="teal" data-th="ใหม่: แผนที่">New: Map</a>
+      <a href="#manpower-map" class="teal" data-th="ใหม่: แผนที่กำลังคน">New: Manpower map</a>
+      <a href="#map" data-th="แผนที่">Map</a>
       <a href="#dec1" data-th="ล่าสุด 1 ธ.ค.">Latest: 1 Dec</a>
       <a href="#manpower" data-th="กำลังคน">Manpower</a>
       <a href="#missions" data-th="มิชชั่น">Missions</a>
@@ -332,6 +334,48 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 </nav>
 
 <main>
+<section id="manpower-map">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="ใหม่: แผนที่กำลังคน">New: the Manpower map</h2>
+      <p data-th="คนของแต่ละพื้นที่บริการที่ <b>ฐาน</b> ของพื้นที่: มีกี่คน เป็นออนคอลกี่คน และวันนี้ทำอะไรอยู่ ดูได้สองที่: ชั้น <b>กำลังคน</b> บนแผนที่ในภาพรวม และแท็บ <b>กำลังคน</b> (รายการ | แผนที่)">Each service area's people at the area's <b>base</b>: how many, how many are on-call, and what they are doing. In two places: the <b>Manpower</b> layer of the Overview map, and the <b>Manpower</b> tab (List | Map).</p>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="ภาพรวม → แผนที่ → กำลังคน">Overview → Map → Manpower</h3>
+        <p data-th="วงกลมหนึ่งวงต่อพื้นที่บริการ ขนาดตามจำนวนคน อยู่ที่ฐานของพื้นที่">One bubble per service area, sized by its people, at the area's base.</p>
+        <ul class="ticks">
+          <li data-th="วงรอบนอกแบ่งเป็น <b>ประจำ</b> (สีน้ำเงิน) และ <b>ออนคอล</b> (สีส้ม) หรือเลือก <b>สถานะวันนี้</b>: อยู่ในมิชชั่น สแตนด์บาย ลา ออนคอลว่าง">The ring splits <b>permanent</b> (blue) and <b>on-call</b> (orange), or <b>today's status</b>: on mission, standby, leave, on-call free.</li>
+          <li data-th="ขอบสีแดง: โฮสต์ในพื้นที่ต้องการคนมากกว่าที่พื้นที่มี">A red edge: the area's hosts ask for more people than it has.</li>
+          <li data-th="คลิกพื้นที่เพื่อดูการ์ด: สัญญา สถานะวันนี้ งานที่โฮสต์ของพื้นที่ (ยืม ให้ยืม ส่วนต่าง) และพนักงานประจำแยกตามตำแหน่ง">Click an area for its card: the contract split, today, the work at its hosts (borrowed, lent, the gap) and its permanent people by position.</li>
+          <li data-th="บนแผนที่เล็ก คลิกพื้นที่เพื่อเปิดแผนที่ในแท็บกำลังคน">On the small map, an area opens the Manpower tab's Map.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Overview → Map → Manpower: each area's people at its base, the ring split by contract, and LCB's card." data-cap-th="ภาพรวม → แผนที่ → กำลังคน: คนของแต่ละพื้นที่ที่ฐาน วงแบ่งตามสัญญา และการ์ดของ LCB"><img src="img/mp-overview.jpg" alt="" loading="lazy" width="1252" height="782"></button>
+      </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="แท็บกำลังคน: รายการ | แผนที่">Manpower tab: List | Map</h3>
+        <p data-th="คนชุดเดียวกับในรายการ ใช้การค้นหาและตัวกรองเดียวกัน">The same people as the list: search and Filters apply.</p>
+        <ul class="ticks">
+          <li data-th="คลิกพื้นที่เพื่อดูรายชื่อคน สถานะวันนี้ และทำงานที่ไหน คลิกชื่อเพื่อเปิดโปรไฟล์">Click an area to list its people, their status today and where they work; a name opens the Profile.</li>
+          <li data-th="ค้นหาเหลือไม่กี่คน จะเห็นเส้นจากฐานไปยังที่ที่แต่ละคนทำงานวันนี้">Search down to a few people to see a line from each one's base to where they work today.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Manpower tab → Map: AMATA's card and its people." data-cap-th="แท็บกำลังคน → แผนที่: การ์ดของ AMATA และรายชื่อคน"><img src="img/mp-tab.jpg" alt="" loading="lazy" width="1252" height="782"></button>
+      </div>
+    </div>
+    <div class="trio">
+      <figure><button class="shot" type="button" data-cap="Lines to hosts: who works at a host in another area. Reach rings: each base's inner and outer ring, and the hosts far from any base." data-cap-th="เส้นไปยังโฮสต์: ใครทำงานที่โฮสต์ในพื้นที่อื่น วงรัศมี: วงในและวงนอกของแต่ละฐาน และโฮสต์ที่ไกลจากทุกฐาน"><img src="img/mp-rings.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>เส้นและวงรัศมี</b>ใครทำงานในพื้นที่อื่น วงรัศมีของแต่ละฐาน และโฮสต์ที่ไกลจากทุกฐาน"><b>Lines and reach rings</b>Who works in another area, each base's rings, and the hosts far from any base.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Today | Period: the map averaged over the Period's dates, here by status." data-cap-th="วันนี้ | ช่วงเวลา: แผนที่เป็นค่าเฉลี่ยตามวันที่ของช่วงเวลา ในภาพแบ่งตามสถานะ"><img src="img/mp-period.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>วันนี้ | ช่วงเวลา</b>ผู้ที่ดูประวัติได้ เลือกดูแผนที่เป็นค่าเฉลี่ยต่อวันทำงานของช่วงเวลาได้"><b>Today | Period</b>Roles that see History can show the map as a working-day average over a period.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Settings → Service areas → Location: a Google Maps link, the pin, and the area's reach rings." data-cap-th="ตั้งค่า → พื้นที่บริการ → ที่ตั้ง: ลิงก์ Google Maps หมุด และวงรัศมีของพื้นที่"><img src="img/mp-location.jpg" alt="" loading="lazy" width="1252" height="782"></button><figcaption data-th="<b>ตั้งค่าครั้งเดียว</b>ตั้งค่า → พื้นที่บริการ → ที่ตั้ง: วางลิงก์ Google Maps ปักหมุด หรือใช้กึ่งกลางของโฮสต์ และตั้งวงรัศมี"><b>Set up once</b>Settings → Service areas → Location: paste a Google Maps link, place the pin or use the middle of its hosts, and set its reach rings.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section id="map">
   <div class="wrap">
     <div class="sec-head">

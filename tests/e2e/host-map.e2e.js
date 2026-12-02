@@ -161,7 +161,10 @@ async function step(name, fn) {
       assert.match(side, /not on map/i);
       assert.match(side, /Hirota and Sumida/);
       assert.match(side, /Alpha Industry/);
-      await p.locator(`${W} .hmap-side .hmap-row`, { hasText: "Hirota and Sumida" }).click();
+      // Hirota and Sumida has no pin of its own: it is drawn at LCB's base (approximate) and listed under Not on map as that
+      const notOnMap = p.locator(`${W} .hmap-side .hmap-row`, { hasText: "Hirota and Sumida" }).filter({ hasText: "Shown at its area's base" });
+      assert.equal(await notOnMap.count(), 1, "listed under Not on map, shown at its area's base");
+      await notOnMap.click();
       await p.locator(`${W} .hmap-card [data-place]`, { hasText: "Place pin" }).click();
       await p.waitForSelector(`${W} .hmap-place:not(.hidden)`);
       assert.equal(await p.locator(`${W} [data-save-place]`).isDisabled(), true, "nothing to save before a click");
@@ -176,6 +179,7 @@ async function step(name, fn) {
       assert.ok(rec.lat > 5 && rec.lat < 21 && rec.lng > 97 && rec.lng < 106, `${rec.lat}, ${rec.lng} is in Thailand`);
       await p.waitForTimeout(400);
       assert.doesNotMatch(await p.locator(`${W} .hmap-side`).innerText(), /Hirota and Sumida[\s\S]*Link has no position/);
+      assert.equal(await p.locator(`${W} .hmap-side .hmap-row`, { hasText: "Hirota and Sumida" }).filter({ hasText: "Shown at its area's base" }).count(), 0, "off the Not on map list");
     });
 
     await step("Place pin also takes a pasted position", async () => {
@@ -279,7 +283,7 @@ async function step(name, fn) {
 
     await step("Overview → Map: the Host tab's layers; a site opens the Host tab's Map on it (by keyboard)", async () => {
       const layers = await p.locator('.ov-map-sec [aria-label="Map layer"] button').allInnerTexts();
-      assert.deepEqual(layers.map((t) => t.trim()), ["Crew today", "Coverage", "Engineers"]);
+      assert.deepEqual(layers.map((t) => t.trim()), ["Crew today", "Coverage", "Engineers", "Manpower"], "the Overview adds Manpower (area-map.e2e.js)");
       await p.locator('.ov-map-sec [data-k="coverage"]').click();
       await p.waitForSelector(".ov-map-sec .hmap-mark");
       assert.ok(await p.locator(".ov-map-sec .hmap-dia").count() >= 1, "at-risk sites are marked");

@@ -377,7 +377,12 @@ const cloud = {
   async _loadAreas() {
     const { data, error } = await sb.from("service_areas").select("*").order("name");
     if (error) throw error;
-    this.data.areas = data.map((a) => ({ id: a.id, name: a.name, color: a.color }));
+    // the home base on the map (migration-2026-12-02-area-pins.sql); a database without it has no "lat" key
+    this.data.areas = data.map((a) => ({ id: a.id, name: a.name, color: a.color, mapUrl: a.map_url || "",
+      lat: a.lat == null ? null : Number(a.lat), lng: a.lng == null ? null : Number(a.lng), pinSource: a.pin_source || null,
+      // the reach rings around the base, in km; null = the default (area-map.js RINGS_KM)
+      ringInner: a.ring_inner_km == null ? null : Number(a.ring_inner_km), ringOuter: a.ring_outer_km == null ? null : Number(a.ring_outer_km) }));
+    this.data.areaPinsReady = !(data || []).length || "lat" in data[0];
   },
   async _loadEngineers() {
     const { data, error } = await sb.from("engineers").select("*").order("name");
@@ -1645,6 +1650,20 @@ const cloud = {
      born with them rather than as a "New Area" placeholder that gets renamed in
      a second write (which could fail and leave the placeholder behind). With no
      arguments it still adds the old placeholder. */
+  /* An area's home base: its Google Maps link, its pin ({ lat, lng, pinSource }, all null = no pin) and its reach
+     rings ({ inner, outer } in km, null for the default; undefined leaves them). Throws "migration" when the database
+     has not run migration-2026-12-02-area-pins.sql (the columns are missing). */
+  async saveAreaLocation(id, { mapUrl, pin, rings }) {
+    const row = { map_url: String(mapUrl || "").trim() || null };
+    if (pin !== undefined) Object.assign(row, { lat: pin ? pin.lat : null, lng: pin ? pin.lng : null, pin_source: pin ? pin.pinSource : null });
+    if (rings !== undefined) Object.assign(row, { ring_inner_km: rings && rings.inner != null ? rings.inner : null, ring_outer_km: rings && rings.outer != null ? rings.outer : null });
+    const { error } = await sb.from("service_areas").update(row).eq("id", id);
+    if (error) {
+      if (this._missingColumnFromError(error)) { const e = new Error("migration"); e.code = "migration"; throw e; }
+      throw error;
+    }
+    await this._loadAreas();
+  },
   async addArea(name, color) {
     const { error } = await sb.from("service_areas").insert({ name: (name || "").trim() || "New Area", color: color || "#9ca3af" });
     if (error) throw error;
@@ -1751,6 +1770,7 @@ const cloud = {
           roster: emps.map((e) => e.id),   // who was on this board that day (Worked : Leave's available days)
           workEmp: {},                     // { employeeId: 1 } — on a (non-hidden) mission that day
           nightEmp: {},                    // { employeeId: 1 } — on a night mission that day
+          hostEmp: {},                     // { employeeId: host } — the host of their mission that day (Overview map over a period)
           assigned: 0, leave: 0, headcount: emps.length,
           oncallAssigned: 0, oncallLeave: 0, oncallHeadcount: emps.filter((e) => e.contract === "oncall").length,
           missions: 0, staffedMissions: 0, byEngineer: {},
@@ -1786,6 +1806,7 @@ const cloud = {
         if (!bucket) continue;
         bucket.assigned++;
         bucket.workEmp[a.employee_id] = 1;
+        if (missionHost.get(a.mission_id)) bucket.hostEmp[a.employee_id] = missionHost.get(a.mission_id);
         if (missionNight.has(a.mission_id)) bucket.nightEmp[a.employee_id] = 1;
         if (isOncall) { bucket.oncallAssigned++; bucket.oncallEmp[a.employee_id] = 1; }
       } else if (a.zone && ZONES.includes(a.zone)) {

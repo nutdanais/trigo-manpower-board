@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-02c">
+<link rel="stylesheet" href="styles.css?v=2026-12-02g">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-02c"></script>
+<script src="version.js?v=2026-12-02g"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -379,7 +379,7 @@
 
       <div class="settings-pane" data-pane="areas">
         <div class="sv-wrap">
-          <p class="settings-hint">The colour is the pill shown on employee cards, mission cards and the lists. Click a colour or a name to change it. An area that still has people moves them to another area before it is deleted.</p>
+          <p class="settings-hint">The pill shows on cards and lists. The location is the area's base on the maps.</p>
           <div id="settings-areas" class="sv-list"></div>
           <p class="settings-count" id="areas-count"></p>
         </div>
@@ -802,7 +802,6 @@
   <section id="overview-panel" class="hidden"></section>
   <section id="orgchart-panel" class="hidden"></section>
   <section id="emplist-panel" class="hidden">
-    <div id="emplist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <div id="emplist-bulkbar" class="hidden">
       <span id="emplist-bulk-count"></span>
       <select id="emplist-bulk-contract" data-picker aria-label="Set contract">
@@ -830,7 +829,15 @@
       <button type="button" class="btn btn-danger btn-small" id="emplist-bulk-deactivate"><svg class="ic" aria-hidden="true"><use href="#i-ban"></use></svg> Deactivate</button>
       <button type="button" class="btn btn-small" id="emplist-bulk-clear">Clear selection</button>
     </div>
-    <div class="table-wrap">
+    <!-- The list's top strip (design/list-view-bar-options.html, B): the views as tabs on the table's top edge, the
+         filters that are on at its right end. List | Map: the same people (search and Filters apply). Map: each
+         service area's people at the area's base (Settings → Service areas → Location), host-map.js's Manpower layer. -->
+    <div id="emplist-viewbar" class="lv-strip">
+      <div class="ov-trend-btns" id="emplist-views" role="group" aria-label="Manpower view"></div>
+      <div id="emplist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
+    </div>
+    <div class="hidden" id="emplist-map-wrap"></div>
+    <div class="table-wrap" id="emplist-list-wrap">
       <table id="emplist-table">
         <thead>
           <tr>
@@ -864,7 +871,6 @@
        anyone has given it a location yet. -->
   <section id="capacity-panel" class="hidden"></section>
   <section id="hostlist-panel" class="hidden">
-    <div id="hostlist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <!-- Duplicate finder: hosts whose names look like each other (see
          hostDuplicateGroups in app.js). It only ever suggests — merging is a
          deliberate action taken one group at a time from the host's own row. -->
@@ -873,23 +879,25 @@
       <span id="hostlist-dup-text"></span>
       <button type="button" class="btn btn-small" id="btn-hostlist-dups">Review duplicates</button>
     </div>
-    <!-- List | Skills matrix: the same hosts, filtered by the same search and Filter popover. The matrix says,
-         for each host, who has worked there, who is experienced (Settings → Host experience, 5 days until changed) and when the site is at risk. -->
-    <div id="hostlist-viewbar">
-      <div class="ov-trend-btns" id="hostlist-views" role="group" aria-label="Host view"></div>
-      <label id="hostlist-person-wrap" class="hidden">Person
-        <select id="hostlist-person" aria-label="Show the hosts one person has worked"></select></label>
-    </div>
-    <div class="table-wrap hidden" id="hostlist-matrix-wrap"></div>
-    <!-- Map: the same hosts on OpenStreetMap, with the board's date (host-map.js). Pins come from each host's
-         Google Maps link (host-pin.js); a host without one is listed under Not on map. -->
-    <div class="hidden" id="hostlist-map-wrap"></div>
     <div id="hostlist-bulkbar" class="hidden">
       <span id="hostlist-bulk-count"></span>
       <button type="button" class="btn btn-small" id="hostlist-bulk-archive">Archive</button>
       <button type="button" class="btn btn-small" id="hostlist-bulk-activate">Make active</button>
       <button type="button" class="btn btn-small" id="hostlist-bulk-clear">Clear selection</button>
     </div>
+    <!-- The list's top strip, as on Manpower: List | Skills matrix | Map as tabs, the filters that are on at its right
+         end. The same hosts in each, filtered by the same search and Filters. The matrix says, for each host, who has
+         worked there, who is experienced (Settings → Host experience, 5 days until changed) and when the site is at risk. -->
+    <div id="hostlist-viewbar" class="lv-strip">
+      <div class="ov-trend-btns" id="hostlist-views" role="group" aria-label="Host view"></div>
+      <label id="hostlist-person-wrap" class="hidden">Person
+        <select id="hostlist-person" aria-label="Show the hosts one person has worked"></select></label>
+      <div id="hostlist-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
+    </div>
+    <div class="table-wrap hidden" id="hostlist-matrix-wrap"></div>
+    <!-- Map: the same hosts on OpenStreetMap, with the board's date (host-map.js). Pins come from each host's
+         Google Maps link (host-pin.js); a host without one is listed under Not on map. -->
+    <div class="hidden" id="hostlist-map-wrap"></div>
     <div class="table-wrap" id="hostlist-list-wrap">
       <table id="hostlist-table">
         <thead>
@@ -915,13 +923,16 @@
   <!-- Missions tab: the Mission register (migration-2026-11-09), one row per board + number +
        shift. Open missions carry over; Close ends one. renderMissionList() in app.js. -->
   <section id="missions-panel" class="hidden">
-    <div id="missions-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     <div id="missions-alert" class="hidden" role="status"></div>
     <div id="missions-numfix" class="hidden" role="status"></div>
     <div id="missions-bulkbar" class="hidden">
       <span id="missions-bulk-count"></span>
       <button type="button" class="btn btn-small" id="missions-bulk-close">Close…</button>
       <button type="button" class="btn btn-small" id="missions-bulk-clear">Clear selection</button>
+    </div>
+    <!-- The list's top strip, as on Manpower and Host, with only the filters that are on (no views here) -->
+    <div id="missions-viewbar" class="lv-strip">
+      <div id="missions-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     </div>
     <div class="table-wrap" id="missions-list-wrap">
       <table id="missions-table">
@@ -1299,6 +1310,35 @@
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Add area</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- An area's location: its base on the maps (Settings → Service areas → Location, migration-2026-12-02-area-pins.sql) -->
+  <div class="modal modal-side hidden" id="modal-area-loc" role="dialog" aria-modal="true" aria-labelledby="area-loc-title">
+    <h3 id="area-loc-title"><span>Location · <span id="area-loc-name" data-no-i18n></span></span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <form id="form-area-loc" autocomplete="off">
+      <label>Google Maps link <input name="mapUrl" type="url" inputmode="url" placeholder="Paste the area's base from Google Maps" maxlength="2000"></label>
+      <p id="area-loc-read" class="area-loc-read" role="status" aria-live="polite"></p>
+      <div id="area-loc-map" class="area-loc-map" role="application" aria-label="Map of the area's base"></div>
+      <div class="area-loc-acts">
+        <button type="button" class="btn btn-small" id="area-loc-place" aria-pressed="false">Place pin on map</button>
+        <button type="button" class="btn btn-small" id="area-loc-middle">Use the middle of its hosts</button>
+        <a class="btn btn-small hidden" id="area-loc-open" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+        <button type="button" class="btn btn-small btn-quiet" id="area-loc-clear">Remove location</button>
+      </div>
+      <p class="import-note">The base is where the area's people start from. The Manpower map draws the area's roster here, and distances are measured from it.</p>
+      <!-- the Manpower map's reach rings around this base (service_areas.ring_inner_km / ring_outer_km) -->
+      <fieldset class="area-loc-rings">
+        <legend>Reach rings</legend>
+        <label>Inner <span class="area-loc-km"><input name="ringInner" type="number" inputmode="numeric" min="1" max="299" step="1" placeholder="15"> km</span></label>
+        <label>Outer <span class="area-loc-km"><input name="ringOuter" type="number" inputmode="numeric" min="2" max="300" step="1" placeholder="30"> km</span></label>
+        <p class="import-note">Straight-line distance from the base. Leave empty for 15 and 30 km. A host with work outside every base's outer ring is listed as far from any base.</p>
+      </fieldset>
+      <p id="area-loc-error" class="import-note settings-error hidden" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="area-loc-save">Save location</button>
       </div>
     </form>
   </div>
@@ -1902,24 +1942,25 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-02c"></script>
-<script src="i18n-th.js?v=2026-12-02c"></script>
-<script src="planning.js?v=2026-12-02c"></script>
-<script src="employee-id.js?v=2026-12-02c"></script>
-<script src="mission-number.js?v=2026-12-02c"></script>
-<script src="mission-activity.js?v=2026-12-02c"></script>
-<script src="host-pin.js?v=2026-12-02c"></script>
-<script src="host-map.js?v=2026-12-02c"></script>
+<script src="i18n.js?v=2026-12-02g"></script>
+<script src="i18n-th.js?v=2026-12-02g"></script>
+<script src="planning.js?v=2026-12-02g"></script>
+<script src="employee-id.js?v=2026-12-02g"></script>
+<script src="mission-number.js?v=2026-12-02g"></script>
+<script src="mission-activity.js?v=2026-12-02g"></script>
+<script src="host-pin.js?v=2026-12-02g"></script>
+<script src="area-map.js?v=2026-12-02g"></script>
+<script src="host-map.js?v=2026-12-02g"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-02c"></script>
-<script src="cloud.js?v=2026-12-02c"></script>
-<script src="charts.js?v=2026-12-02c"></script>
-<script src="xlsx-export.js?v=2026-12-02c"></script>
-<script src="orgchart-pptx.js?v=2026-12-02c"></script>
-<script src="bulk-edit.js?v=2026-12-02c"></script>
-<script src="app.js?v=2026-12-02c"></script>
-<script src="report.js?v=2026-12-02c"></script>
-<script src="present.js?v=2026-12-02c"></script>
+<script src="demo/demo-gate.js?v=2026-12-02g"></script>
+<script src="cloud.js?v=2026-12-02g"></script>
+<script src="charts.js?v=2026-12-02g"></script>
+<script src="xlsx-export.js?v=2026-12-02g"></script>
+<script src="orgchart-pptx.js?v=2026-12-02g"></script>
+<script src="bulk-edit.js?v=2026-12-02g"></script>
+<script src="app.js?v=2026-12-02g"></script>
+<script src="report.js?v=2026-12-02g"></script>
+<script src="present.js?v=2026-12-02g"></script>
 </body>
 </html>

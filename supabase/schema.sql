@@ -40,6 +40,27 @@ create table if not exists service_areas (
   name text not null,
   color text not null default '#9ca3af'
 );
+-- the area's home base on the map: a Google Maps link and the pin read from it ('link'), put there by a
+-- planner ('placed') or the middle of its hosts ('hosts'). Both coordinates or neither.
+-- See migration-2026-12-02-area-pins.sql.
+alter table service_areas add column if not exists map_url text;
+alter table service_areas add column if not exists lat double precision;
+alter table service_areas add column if not exists lng double precision;
+alter table service_areas add column if not exists pin_source text;
+alter table service_areas drop constraint if exists service_areas_pin_pair;
+alter table service_areas add constraint service_areas_pin_pair check ((lat is null) = (lng is null));
+alter table service_areas drop constraint if exists service_areas_pin_range;
+alter table service_areas add constraint service_areas_pin_range check (lat is null or (lat between -90 and 90 and lng between -180 and 180));
+alter table service_areas drop constraint if exists service_areas_pin_source_check;
+alter table service_areas add constraint service_areas_pin_source_check
+  check (pin_source is null or (pin_source in ('link', 'placed', 'hosts') and lat is not null));
+-- the Manpower map's reach rings around the base, per area, in km (NULL = 15 and 30; inner below outer)
+alter table service_areas add column if not exists ring_inner_km integer;
+alter table service_areas add column if not exists ring_outer_km integer;
+alter table service_areas drop constraint if exists service_areas_rings_check;
+alter table service_areas add constraint service_areas_rings_check check (
+  (ring_inner_km is null or ring_inner_km between 1 and 300) and (ring_outer_km is null or ring_outer_km between 1 and 300)
+  and (ring_inner_km is null or ring_outer_km is null or ring_inner_km < ring_outer_km));
 
 -- ===== Per-board, per-date overrides (force a date working or non-working) =====
 -- is_working=false: a normally-working day taken off (holiday)
