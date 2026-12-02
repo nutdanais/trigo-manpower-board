@@ -8572,9 +8572,12 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-splitbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line, #eceff3); margin: 3px 0 2px; }
 .hmap-splitbar i { display: block; height: 100%; }
 .hmap-rsub .hmap-splitbar { height: 5px; margin: 4px 0 3px; }
-.hmap-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; margin: 0; font-size: 12.5px; }
+.hmap-kv { display: grid; grid-template-columns: minmax(50%, 1fr) auto; gap: 3px 12px; margin: 0; font-size: 12.5px; }
 .hmap-kv dt { color: var(--muted); min-width: 0; }
 .hmap-kv dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.hmap-kv dd.hmap-kv-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: -1px 0 3px; padding-left: 10px; border-left: 2px solid var(--border); font-weight: 400; font-size: 12px; text-align: left; color: var(--muted); }
+.hmap-kv-item { white-space: nowrap; }
+.hmap-kv-item b { font-weight: 600; color: var(--text); }
 .hmap-row.is-static { cursor: default; }
 .hmap-row.is-static:hover { background: transparent; }
 .hmap-st-mission { color: var(--chart-assigned, #2a78d6) !important; }

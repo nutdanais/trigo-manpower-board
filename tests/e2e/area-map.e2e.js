@@ -198,6 +198,9 @@ async function step(name, fn) {
       assert.match(kv, new RegExp(`Permanent\\s+${split[0]}`));
       assert.match(kv, new RegExp(`On-call\\s+${split[1]} ·`));
       assert.match(await p.locator(`${OV} .hmap-card`).innerText(), /Hosts here asked for/);
+      const squeezed = await p.evaluate((ov) => [...document.querySelectorAll(`${ov} .hmap-card .hmap-kv dt`)]
+        .filter((dt) => dt.getBoundingClientRect().width < dt.parentElement.getBoundingClientRect().width * 0.45).map((dt) => dt.textContent), OV);
+      assert.deepEqual(squeezed, [], "every label keeps at least half the card's width (a long breakdown goes on its own line)");
       assert.match(await p.locator(`${OV} .hmap-card`).innerText(), /Reach rings: 10 and 25 km/, "LCB's own rings");
       await p.locator(`${OV} [data-back-area]`).click();
     });

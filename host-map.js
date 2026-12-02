@@ -709,7 +709,9 @@
     }
     /* the side panel of the Manpower layer: the areas, then one area's card */
     const splitBar = (segs) => `<span class="hmap-splitbar" aria-hidden="true">${segs.filter((x) => x[0] > 0).map(([f, c]) => `<i style="width:${(f * 100).toFixed(1)}%;background:${c}"></i>`).join("")}</span>`;
-    const kv = (rows) => `<dl class="hmap-kv">${rows.map(([k, v, c]) => `<dt>${c ? `<i class="hmap-edot" style="background:${c}"></i>` : ""}${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+    /* rows of [label, value, dot colour?, detail?]: a detail (a breakdown by area) gets its own full-width line
+       under the row, so a long list never widens the value column and squeezes every label */
+    const kv = (rows) => `<dl class="hmap-kv">${rows.map(([k, v, c, d]) => `<dt>${c ? `<i class="hmap-edot" style="background:${c}"></i>` : ""}${k}</dt><dd>${v}</dd>${d ? `<dd class="hmap-kv-sub">${d}</dd>` : ""}`).join("")}</dl>`;
     function mpSub(a) {
       return st.mp.split === "status"
         ? `${fmtN(a.status.mission)} <span>on missions</span> · ${fmtN(a.status.standby)} <span>standby</span> · ${fmtN(a.status.leave)} <span>leave</span> · ${fmtN(a.status.free)} <span>on-call free</span>`
@@ -741,7 +743,7 @@
     function areaCard(a, mp) {
       const maps = hasPin(a) && root.HostPin ? root.HostPin.googleMapsAt(a) : "";
       const per = mp.period ? ` <span class="hmap-muted">a day</span>` : "";
-      const list = (xs) => xs.length ? ` <span class="hmap-muted">(${xs.map((x) => `<span data-no-i18n>${esc(x.name)}</span> ${fmtN(x.n)}`).join(", ")})</span>` : "";
+      const list = (xs) => xs.map((x) => `<span class="hmap-kv-item"><span data-no-i18n>${esc(x.name)}</span> <b>${x.n > 0 && x.n < 0.05 ? "&lt;0.1" : fmtN(x.n)}</b></span>`).join("");
       const statusRows = STATUS_C.filter(([k]) => k !== "holiday" || a.status.holiday > 0).map(([k, l, c]) => [esc(l), fmtN(a.status[k]), c]);
       const posLabel = (mp.positionLabels || {});
       const pos = Object.entries(a.positions || {}).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
@@ -758,7 +760,7 @@
           ${kv(statusRows)}
           ${a.demand || a.lentOut ? `<div class="hmap-sec"><span>Work at its hosts</span><span></span></div>
             ${kv([["Hosts here asked for", fmtN(a.demand) + per], [`<span>From</span> <span data-no-i18n>${esc(a.name)}</span> <span>itself</span>`, fmtN(a.own)],
-              ["Borrowed from other areas", fmtN(a.borrowedIn) + list(a.borrowed)], ["Its people working in other areas", fmtN(a.lentOut) + list(a.lent)],
+              ["Borrowed from other areas", fmtN(a.borrowedIn), "", list(a.borrowed)], ["Its people working in other areas", fmtN(a.lentOut), "", list(a.lent)],
               ["Gap: people less demand", `<span class="hmap-tag ${a.short ? "bad" : ""}">${a.gap > 0 ? "+" : ""}${fmtN(a.gap)}</span>`]])}` : ""}
           ${a.kmAvg != null ? `<p class="hmap-note">${esc(`Its people worked about ${a.kmAvg} km from the base on average (straight line).`)}</p>` : ""}
           ${hasPin(a) && a.rings ? `<p class="hmap-note">${esc(`Reach rings: ${a.rings[0]} and ${a.rings[1]} km`)}${a.ringsSet ? "" : ` <span>(the default)</span>`}</p>` : ""}
