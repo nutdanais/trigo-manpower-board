@@ -9,7 +9,7 @@
      - the board's Map button shows only that board's hosts and closes with Escape;
      - Overview → Map, after the KPI tiles and before By board: a card per board in scope (a click shows only that
        board), Combined / Side by side / A vs B, the three layers (remembered), a site opening the Host tab's Map; no
-       map left in Host coverage; Expand filling the window, the wheel zooming it there, Escape and Close;
+       map left in Host coverage; Expand filling the window, the wheel zooming it there, Escape and Close; expanded, a side panel (board chips, a board card narrowing only the map, search, a site's card, fold, Open on Host tab);
      - a viewer gets no Place pin; Thai shows no new English; at 390 px nothing scrolls sideways, and Overview's
        map is one folded line until tapped.
    The map tiles come from the internet and are blocked here: the pins, lines and lists do not need them.
@@ -313,7 +313,9 @@ async function step(name, fn) {
       await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
       await p.waitForSelector(".ov-map-sec .hmap-bcard", { timeout: 15000 });
       for (const k of ["side", "vs", "together"]) { await p.locator(`.ov-map-sec [data-k="${k}"]`).click(); await p.waitForTimeout(500); }
-      await p.locator(".ov-map-sec .ov-map-expand").click(); await p.waitForTimeout(400);
+      await p.locator(".ov-map-sec .ov-map-expand").click(); await p.waitForSelector(".ov-map-sec .hmap-sidebox .hmap-row");
+      await p.locator(".ov-map-sec .hmap-bcard").first().click(); await p.waitForTimeout(300);
+      await p.locator(".ov-map-sec .hmap-sidebox .hmap-row").first().click(); await p.waitForTimeout(300);
       await p.keyboard.press("Escape"); await p.waitForTimeout(300);
       const mine = (await p.evaluate(() => I18N.missing())).filter((m) => !before.includes(m));
       assert.deepEqual(mine, [], mine.join(" | "));
@@ -342,6 +344,58 @@ async function step(name, fn) {
       await p.locator(".ov-map-sec .ov-map-expand").click();
       await p.locator(".ov-map-sec .ov-map-unmax").click();
       await p.waitForSelector(".ov-map-sec:not(.is-max) .ov-map-expand");
+    });
+
+    await step("Overview → Map expanded: a side panel to explore; a board card narrows only the map; a site's card opens in the panel", async () => {
+      await p.locator(".ov-map-sec .ov-map-expand").click();
+      const S = ".ov-map-sec .hmap-sidebox";
+      await p.waitForSelector(`${S} .hmap-row`);
+      assert.deepEqual((await p.locator(`${S} .hmap-chip`).allInnerTexts()).map((t) => t.trim()), ["Non-Rayong", "Rayong"]);
+      const all = await p.locator(`${S} .hmap-row`).count();
+      // a board's card shows only that board on this map; the Overview's boards are not changed
+      await p.locator(".ov-map-sec .hmap-bcard", { hasText: "Rayong" }).filter({ hasNotText: "Non-Rayong" }).click();
+      await p.waitForSelector(`${S} .hmap-chip-all`);
+      assert.deepEqual(await p.evaluate(() => state.overview.boardIds), [], "the page's boards are untouched");
+      assert.equal(await p.locator(".ov-map-sec.is-max").count(), 1);
+      assert.equal(await p.locator('.ov-map-sec [aria-label="Map view"]').count(), 1, "Combined / Side by side / A vs B stay");
+      assert.deepEqual((await p.locator(`${S} .hmap-chip.is-on`).allInnerTexts()).map((t) => t.trim()), ["Rayong"]);
+      const few = await p.locator(`${S} .hmap-row`).count();
+      assert.ok(few > 0 && few < all, `${few} of ${all} hosts`);
+      await p.locator(`${S} .hmap-chip-all`).click();
+      await p.waitForFunction((n) => document.querySelectorAll(".ov-map-sec .hmap-sidebox .hmap-row").length === n, all);
+      // a chip hides a board; the last one stays on
+      await p.locator(`${S} .hmap-chip`, { hasText: "Non-Rayong" }).click();
+      await p.locator(`${S} .hmap-chip`, { hasText: "Rayong" }).filter({ hasNotText: "Non-Rayong" }).click();
+      assert.deepEqual((await p.locator(`${S} .hmap-chip.is-on`).allInnerTexts()).map((t) => t.trim()), ["Rayong"], "one board stays on");
+      await p.locator(`${S} .hmap-chip-all`).click();
+      // search narrows the list
+      const name = (await p.locator(`${S} .hmap-row .hmap-rname > span`).first().innerText()).trim();
+      await p.locator(`${S} .hmap-search input`).fill(name.slice(0, 4).toLowerCase());
+      assert.ok(await p.locator(`${S} .hmap-row`).count() < all, "search narrows the list");
+      await p.locator(`${S} .hmap-search input`).fill("");
+      // a site opens its card in the panel, the map stays; ← All hosts goes back
+      const mk = p.locator(".ov-map-sec .leaflet-marker-icon").filter({ has: p.locator(".hmap-bub") }).first();
+      const title = await mk.getAttribute("title");
+      await mk.focus(); await p.keyboard.press("Enter");
+      await p.waitForSelector(`${S} .hmap-card h4`);
+      assert.ok(title.startsWith((await p.locator(`${S} .hmap-card h4`).innerText()).trim()), title);
+      assert.equal(await p.locator(".ov-map-sec.is-max").count(), 1, "still expanded");
+      assert.equal(await p.locator(`${S} [data-open-host]`).count(), 1, "Open on Host tab is offered");
+      await p.locator(`${S} [data-back]`).click();
+      await p.waitForSelector(`${S} .hmap-row`);
+      // the panel folds away for the whole map
+      const w = async () => (await p.locator(".ov-map-sec .hmap-map").boundingBox()).width;
+      const w0 = await w();
+      await p.locator(".ov-map-sec .hmap-fold").click(); await p.waitForTimeout(300);
+      assert.ok(await w() > w0 + 200, "folded: the map is wider");
+      await p.locator(".ov-map-sec .hmap-fold").click();
+      // Open on Host tab leaves the expanded map
+      await p.locator(`${S} .hmap-row`).first().click();
+      await p.locator(`${S} [data-open-host]`).click();
+      await p.waitForSelector(`${W}:not(.hidden) .hmap-card h4`, { timeout: 15000 });
+      assert.equal(await p.locator(".ov-map-sec.is-max").count(), 0);
+      await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
+      await p.waitForSelector(".ov-map-sec:not(.is-max) .ov-map-expand", { timeout: 15000 });
     });
 
     await step("no page errors", async () => { assert.deepEqual(a.errors, []); });

@@ -10381,7 +10381,9 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   };
   const together = modelFor(boards);
   const out = together.boards.reduce((n, b) => n + b.out, 0);
-  const sec = ovSection("Map", `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
+  const sec = ovSection("Map", ovMapMax
+    ? `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "A board's card or chip shows only that board on this map; a" : "A"} site shows its missions in the list.`
+    : `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
   sec.classList.add("ov-map-sec");
   // Present mode is already the whole screen: no Expand there
   const canMax = !document.body.classList.contains("presenting");
@@ -10463,10 +10465,21 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
 
   if (!ovMapBody) { ovMapBody = document.createElement("div"); ovMapBody.className = "ov-map-body"; }
   sec.appendChild(ovMapBody);
-  const key = view + ":" + ids.join(",");
+  const key = view + ":" + ids.join(",") + (ovMapMax ? ":max" : "");
+  // expanded: each map has the side panel (open on Combined, folded on the per-board maps until a site is picked);
+  // a board card narrows only that map, a site opens its card there
   const mountOne = (host, cards) => HostMap.mount(host, { mode: "mini", layer, colorBy: "board", cards,
-    wheel: ovMapMax, onBoard: (id) => { if (boards.length > 1) setOvBoard(id); },
-    onOpenHost: (name) => { if (ovMapMax) { ovMapMax = false; if (ovMapFs && ovFsOn() && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) { /* already out */ } } ovMapFs = false; } openHostMapAt(name); } });
+    side: ovMapMax, sideOpen: view === "together", wheel: ovMapMax, onBoard: (id) => { if (boards.length > 1) setOvBoard(id); },
+    onOpenHost: (name) => {
+      if (ovMapMax) {
+        ovMapMax = false;
+        if (ovMapFs && ovFsOn() && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) { /* already out */ } }
+        ovMapFs = false;
+        // the Overview is not drawn again on the way out: the expanded section must not stay over the page (or hold its scroll)
+        document.querySelectorAll(".ov-map-sec.is-max").forEach((el) => el.classList.remove("is-max"));
+      }
+      openHostMapAt(name);
+    } });
   if (key !== ovMapKey) {
     ovMapDestroy();
     ovMapKey = key;
