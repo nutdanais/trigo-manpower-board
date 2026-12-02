@@ -195,3 +195,9 @@ working day. A lookup page (TRIGO ID + a short check), B personal links, C a who
 out: on-call staff would see every host), D a LINE Official Account, E crew accounts. Phone mockups
 in English or Thai, a comparison, what permanent and on-call staff see, decisions, and a
 recommendation (A for permanent staff with B's links for on-call). Not loaded by the app.
+
+`crew-mission-link-final.html` is the chosen design, for approval before building: option A for everyone
+(TRIGO ID, or mobile number for on-call staff, plus one 4-digit PIN per board, with one person per phone),
+a **Send to crew** button that sends the crew a fixed copy, Changed notes and "saw the old plan" after
+a re-send, today's mission until tomorrow's is sent, and a pilot on Non-Rayong. Crew and planner screens,
+the exact rules and what gets built.
