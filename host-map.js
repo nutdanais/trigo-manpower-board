@@ -99,6 +99,7 @@
       model: null, fitted: false,
       // Overview: hosts in their board's colour, each board's areas shaded in it, and a card per board
       colorBy: opts.colorBy === "board" ? "board" : "area", cards: !!opts.cards,
+      wheel: !!opts.wheel,                             // a "mini" map zooms with the wheel only when asked (Overview's expanded map)
     };
     /* the board a host is drawn for (its first board that day), and that board's colour */
     const boardOf = (h) => (st.model && st.model.boards || []).find((b) => (h.boardIds || []).includes(b.id)) || null;
@@ -142,7 +143,7 @@
     async function start() {
       try { L = await ensureLeaflet(); } catch (e) { showMsg((e && e.message) || "The map could not be loaded."); return; }
       if (destroyed) return;
-      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full", worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
+      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full" || st.wheel, worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
         // a "mini" map is made and removed as the Overview redraws: without zoom animation none is left running on a
         // removed map (Leaflet's own error, "_leaflet_pos" of undefined)
         zoomAnimation: st.mode === "full", markerZoomAnimation: st.mode === "full", fadeAnimation: st.mode === "full" })
@@ -577,6 +578,7 @@
       setLayer(layer) { if (st.layer === layer) return; st.layer = layer; st.eng = null; draw(); },
       get layer() { return st.layer; },
       resize() { if (map) map.invalidateSize(); },
+      setWheel(on) { st.wheel = !!on; if (map && st.mode !== "full") map.scrollWheelZoom[on ? "enable" : "disable"](); },
       fit() { fitAll(); },
       destroy() { destroyed = true; if (map) { try { map.stop(); map.off(); map.remove(); } catch (e) { /* already gone */ } } map = null; container.innerHTML = ""; container.classList.remove("hmap", "hmap-" + st.mode); },
     };

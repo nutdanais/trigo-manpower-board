@@ -9,7 +9,7 @@
      - the board's Map button shows only that board's hosts and closes with Escape;
      - Overview → Map, after the KPI tiles and before By board: a card per board in scope (a click shows only that
        board), Combined / Side by side / A vs B, the three layers (remembered), a site opening the Host tab's Map; no
-       map left in Host coverage;
+       map left in Host coverage; Expand filling the window, the wheel zooming it there, Escape and Close;
      - a viewer gets no Place pin; Thai shows no new English; at 390 px nothing scrolls sideways, and Overview's
        map is one folded line until tapped.
    The map tiles come from the internet and are blocked here: the pins, lines and lists do not need them.
@@ -313,9 +313,35 @@ async function step(name, fn) {
       await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
       await p.waitForSelector(".ov-map-sec .hmap-bcard", { timeout: 15000 });
       for (const k of ["side", "vs", "together"]) { await p.locator(`.ov-map-sec [data-k="${k}"]`).click(); await p.waitForTimeout(500); }
+      await p.locator(".ov-map-sec .ov-map-expand").click(); await p.waitForTimeout(400);
+      await p.keyboard.press("Escape"); await p.waitForTimeout(300);
       const mine = (await p.evaluate(() => I18N.missing())).filter((m) => !before.includes(m));
       assert.deepEqual(mine, [], mine.join(" | "));
       await p.evaluate(() => { I18N.setLang("en"); localStorage.removeItem("manpower.ovMap"); });
+    });
+
+    await step("Overview → Map: Expand fills the window, the wheel zooms it there, and Escape puts it back", async () => {
+      await p.evaluate(() => { D().activeBoardId = OVERVIEW_ID; return refreshAndRender(); });
+      await p.waitForSelector(".ov-map-sec .hmap-icon", { timeout: 15000 });
+      const spread = () => p.evaluate(() => { const m = [...document.querySelectorAll(".ov-map-sec .leaflet-marker-icon")].map((e) => e.getBoundingClientRect()); let d = 0; for (const a of m) for (const b of m) d = Math.max(d, Math.hypot(a.x - b.x, a.y - b.y)); return Math.round(d); });
+      const centre = async () => { const bb = await p.locator(".ov-map-sec .hmap-map").boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); };
+      // in the Overview the wheel is the page's
+      let before = await spread(); await centre(); await p.mouse.wheel(0, -300); await p.waitForTimeout(600);
+      assert.equal(await spread(), before, "the wheel does not zoom the map in the Overview");
+      await p.locator(".ov-map-sec .ov-map-expand").click();
+      await p.waitForSelector(".ov-map-sec.is-max");
+      await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const s = document.querySelector(".ov-map-sec").getBoundingClientRect(), m = document.querySelector(".ov-map-sec .hmap-map").getBoundingClientRect(); return { w: s.width, h: s.height, x: s.x, y: s.y, mh: m.height, vw: innerWidth, vh: innerHeight }; });
+      assert.deepEqual([r.x, r.y, r.w, r.h], [0, 0, r.vw, r.vh], "the section fills the window");
+      assert.ok(r.mh > r.vh * 0.6, `the map takes most of the height (${r.mh} of ${r.vh})`);
+      assert.deepEqual((await p.locator(".ov-map-sec .ov-map-size button").allInnerTexts()).map((t) => t.trim()), ["Full screen", "Close"]);
+      before = await spread(); await centre(); await p.mouse.wheel(0, -400); await p.waitForTimeout(800);
+      assert.notEqual(await spread(), before, "the wheel zooms the expanded map");
+      await p.keyboard.press("Escape");
+      await p.waitForSelector(".ov-map-sec:not(.is-max) .ov-map-expand");
+      await p.locator(".ov-map-sec .ov-map-expand").click();
+      await p.locator(".ov-map-sec .ov-map-unmax").click();
+      await p.waitForSelector(".ov-map-sec:not(.is-max) .ov-map-expand");
     });
 
     await step("no page errors", async () => { assert.deepEqual(a.errors, []); });

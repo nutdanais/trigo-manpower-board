@@ -8472,6 +8472,22 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 /* Overview → Map (renderOverviewMap): the boards in scope on one map, or one per board */
 .ov-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
 .ov-map-hide { margin-left: auto; }
+/* Expand: the section fills the window; its map(s) take the height left after the heading, controls and legend */
+.ov-map-size { margin-left: auto; display: inline-flex; gap: 6px; }
+.ov-map-hide + .ov-map-size { margin-left: 0; }
+.ov-map-size .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ov-map-size .ic { width: 14px; height: 14px; }
+.ov-map-sec.is-max { position: fixed; inset: 0; z-index: 890; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; min-height: 0;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+body:has(.ov-map-sec.is-max) { overflow: hidden; }
+.ov-map-sec.is-max > h3, .ov-map-sec.is-max > .ov-section-sub, .ov-map-sec.is-max > .ov-map-bar, .ov-map-sec.is-max > .ov-map-legend { flex: none; }
+.ov-map-sec.is-max > .ov-section-sub { margin-bottom: 8px; }
+.ov-map-sec.is-max > .ov-map-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.ov-map-sec.is-max .ov-map-one, .ov-map-sec.is-max .ov-map-one > .hmap, .ov-map-sec.is-max .hmap-body, .ov-map-sec.is-max .hmap-mapcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ov-map-sec.is-max .hmap-map, .ov-map-sec.is-max .ov-map-body > .ov-map-one .hmap-map, .ov-map-sec.is-max .ov-map-cell .hmap-map { flex: 1 1 auto; height: auto; min-height: 260px; }
+.ov-map-sec.is-max .ov-map-grid { flex: 1 1 auto; grid-auto-rows: minmax(320px, 1fr); }
+.ov-map-sec.is-max .ov-map-cell { display: flex; flex-direction: column; }
+.ov-map-sec.is-max .ov-map-cmp { flex: none; }
 .ov-map-body { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-width: 0; }
 .ov-map-one { min-width: 0; }
 .ov-map-one .hmap { border: 0; border-radius: 0; }

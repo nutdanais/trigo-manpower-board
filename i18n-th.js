@@ -3878,6 +3878,13 @@ I18N.add({
   "Short / at risk": "ขาดคน / เสี่ยง",
   "Map view": "มุมมองแผนที่",
   "Fold the map": "พับแผนที่",
+  "Expand": "ขยาย",
+  "Show the map in the whole window": "แสดงแผนที่เต็มหน้าต่าง",
+  "Full screen": "เต็มจอ",
+  "Hide the browser's bars too": "ซ่อนแถบของเบราว์เซอร์ด้วย",
+  "Exit full screen": "ออกจากเต็มจอ",
+  "Back to the window, the map still filling it": "กลับสู่หน้าต่าง โดยแผนที่ยังเต็มหน้าต่าง",
+  "Put the map back in the Overview (Esc)": "นำแผนที่กลับไปที่ภาพรวม (Esc)",
   "Sites sized by people out": "ขนาดตามจำนวนคนที่ออกปฏิบัติงาน",
 }, {
   "{num} short": "ขาดคน {num}",
