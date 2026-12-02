@@ -4,9 +4,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
 <style>
 /* Design collateral, not app code: the final design of the crew mission link (Non-Rayong pilot),
-   for approval before building. Base styles shared with crew-mission-link-options.html; tokens
-   copied from styles.css so the mockups read like the app. Light only, like the app.
-   Layout: one reading column; phone mockups in wrapping rows; planner dialogs as cards; rules in pairs. */
+   for approval before building, revised after the UX review. Base styles shared with
+   crew-mission-link-options.html; tokens copied from styles.css so the mockups read like the app.
+   Light only, like the app. Layout: one reading column; phone mockups in wrapping rows; planner
+   dialogs as cards; rules in pairs. */
 :root {
   --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
   --primary: #003a66; --navy: #062a44; --hover-tint: #eef3fb; --brand-green: #97c21d; --green-d: #5f7f10;
@@ -240,17 +241,22 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 .chosen div { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13.5px; }
 .chosen b.n { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 11px; margin-top: 1px; }
 @media (max-width: 720px) { .chosen { grid-template-columns: 1fr; } }
+.ic { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; flex: none; }
+.ic svg { width: 100%; height: 100%; display: block; }
 .dlg { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(6,42,68,.16); display: grid; align-content: start; min-width: 0; max-width: min(100%, 540px); flex: 1 1 360px; overflow: hidden; }
 .dlg-h { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
-.dlg-h b { font-size: 15px; }
+.dlg-h b { font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
 .dlg-b { padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; min-width: 0; }
 .dlg-f { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .counts { display: flex; flex-wrap: wrap; gap: 6px; }
 .counts span { background: var(--bg); border-radius: 8px; padding: 4px 9px; font-size: 12.5px; }
 .counts b { font-variant-numeric: tabular-nums; }
 .diff { list-style: none; display: grid; gap: 4px; }
-.diff li { display: grid; grid-template-columns: minmax(0, 150px) 1fr; gap: 8px; font-size: 12.5px; padding: 5px 8px; border-radius: 7px; background: var(--bg); }
+.diff li { display: grid; grid-template-columns: minmax(0, 120px) 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 6px 8px; border-radius: 7px; background: var(--bg); }
 .diff li s { color: var(--muted); }
+.kind { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.kind.major { background: var(--warn-bg); color: var(--warn); }
+.kind.minor { background: var(--neutral-bg); color: var(--muted); }
 .pinrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pinbig { font-size: 22px; font-weight: 700; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
 .radio { display: grid; gap: 6px; }
@@ -260,6 +266,10 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 .sentpill { display: inline-flex; gap: 6px; align-items: center; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
 .sentpill.ok { background: var(--ok-bg); color: var(--ok); }
 .sentpill.chg { background: var(--warn-bg); color: var(--warn); }
+.sentpill.late { background: var(--warn-bg); color: var(--warn); border: 1px solid #f1cf94; }
+.tick.wait { background: var(--neutral-bg); color: var(--muted); }
+.dbtn { display: inline-flex; align-items: center; gap: 5px; }
+.dbtn.hot { box-shadow: 0 0 0 3px rgba(151,194,29,.35); }
 .rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .rules > div { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
 .rules ul { padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
@@ -272,12 +282,62 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 .tl li.crew time { color: var(--green-d); }
 .tl span { font-size: 13px; color: var(--muted); }
 .tl b { font-size: 13.5px; }
-.who-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--neutral-bg); color: var(--muted); margin-left: 4px; }
+.review { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; counter-reset: r; }
+.review li { counter-increment: r; display: grid; grid-template-columns: 24px 1fr; gap: 6px; font-size: 13px; }
+.review li::before { content: counter(r); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--ok-bg); color: var(--ok); font-size: 11px; font-weight: 700; margin-top: 1px; }
+.review li.you::before { content: "★"; background: var(--primary); color: #fff; }
+@media (max-width: 720px) { .review { grid-template-columns: 1fr; } }
+
+/* crew card at real-ish sizes: body 16px and time/host 20px+ on the built page; scaled here to fit the phone frames */
+.sc { font-size: 13px; }
+.hdr { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.hdr b { color: var(--text); font-size: 12.5px; }
+.daysw { display: grid; grid-template-columns: 1fr 1fr; background: var(--neutral-bg); border-radius: 10px; padding: 3px; gap: 3px; }
+.daysw span { text-align: center; padding: 6px 4px; border-radius: 8px; font-weight: 600; font-size: 12px; color: var(--muted); }
+.daysw span.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.daysw span small { display: block; font-size: 10.5px; font-weight: 500; }
+.bigtime { display: flex; gap: 7px; align-items: center; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bigtime .ic { font-size: 18px; }
+.bigtime.day .ic { color: #b98a00; }
+.bigtime.night .ic { color: var(--night-fg); }
+.daylbl { font-size: 12px; font-weight: 700; color: var(--muted); }
+.mcard .top { gap: 8px; }
+.host { font-size: 20px; }
+.loc { font-size: 12.5px; }
+.mapbtn { display: flex; gap: 6px; align-items: center; justify-content: center; background: var(--brand-green); color: #16300a; border-radius: 9px; padding: 10px; font-weight: 700; font-size: 13.5px; }
+.callbtn { display: flex; gap: 6px; align-items: center; justify-content: center; border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 8px; font-weight: 600; font-size: 12.5px; color: var(--primary); }
+.rows div { font-size: 12.5px; grid-template-columns: 82px 1fr; padding: 6px 11px; }
+.okbtn { display: flex; gap: 6px; align-items: center; justify-content: center; background: var(--navy); color: #fff; border-radius: 8px; padding: 8px; font-weight: 700; font-size: 13px; margin-top: 4px; }
+.banner { font-size: 12px; }
+.banner.done { background: var(--ok-bg); color: var(--ok); border: 1px solid #b9dfc8; }
+.banner.off { background: #eef0f3; color: var(--text); border: 1px solid var(--border); }
+.banner .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.linkish { color: var(--primary); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.recog { font-size: 11px; font-weight: 700; color: var(--ok); display: inline-flex; gap: 4px; align-items: center; }
+.inpwrap { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 0 10px 0 0; }
+.inpwrap .inp { border: 0; flex: 1; }
+.inpwrap .eye { color: var(--muted); font-size: 18px; }
+.foot .linkish { font-weight: 600; font-size: 10.5px; color: var(--muted); }
+
+/* planner phone */
+.pboard .sc { background: var(--bg); }
+.psum { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 4px; }
+.psum b { font-size: 16px; }
+.pstatus { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.callrow { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.callrow:last-child { border-bottom: 0; }
+.callrow time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary); }
+.fchip { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: #fff; }
+.fchip.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.okline { color: var(--ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; }
+.toast { display: flex; gap: 10px; align-items: center; background: var(--navy); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.toast .dbtn { margin-left: auto; }
 </style>
 
 <div class="topbar">
   <div class="topbar-in">
     <nav class="toc" aria-label="Contents">
+      <a href="#review">After the review</a>
       <a href="#day">A day</a>
       <a href="#crew">Crew screens</a>
       <a href="#planner">Planner screens</a>
@@ -294,22 +354,51 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 
 <header class="part">
   <div class="part-head">
-    <span class="eyebrow">Final design for approval · Manpower Board · 2 Dec 2026</span>
+    <span class="eyebrow">Final design for approval · Manpower Board · revised 2 Dec 2026 after the UX review</span>
     <h1>Crew mission link: final design for the Non-Rayong pilot</h1>
     <p class="lede">One fixed link. Each person types their ID and the board's PIN once, and from then on their phone opens straight to their own mission. The crew sees a fixed copy that a planner sends, never the live board. Nothing is built yet. This page is for you to approve or change first. Sample data is invented.</p>
   </div>
   <div class="answer">
     <h3>What you chose</h3>
     <div class="chosen">
-      <div><b class="n">1</b><span><b>Option A for everyone.</b> Permanent staff type their TRIGO ID; on-call staff type their mobile number.</span></div>
+      <div><b class="n">1</b><span><b>Option A for everyone.</b> One field takes a TRIGO ID or a mobile number, so on-call staff use their mobile.</span></div>
       <div><b class="n">2</b><span><b>Send to crew</b> saves a fixed copy of the plan. That copy is what the crew sees, and later edits wait for the next send.</span></div>
-      <div><b class="n">3</b><span><b>After a re-send</b>, changed cards say what changed, and the planner sees who had looked at the old copy, with names to call.</span></div>
-      <div><b class="n">4</b><span><b>One 4-digit PIN per board</b>, which the planner can change just before sending. <b>One person per phone</b>: a phone that has opened one person can't open another until the engineer clears it.</span></div>
-      <div><b class="n">5</b><span><b>Today's mission shows</b> until tomorrow's plan is sent, then the page switches to tomorrow.</span></div>
+      <div><b class="n">3</b><span><b>After a re-send</b>, only the people whose plan changed get a Changed note and a <b>Got it</b> button. The planner calls only those who haven't pressed it.</span></div>
+      <div><b class="n">4</b><span><b>One 4-digit PIN per board</b>, which the planner can change before sending. <b>One person per phone</b> (in practice, per browser; see Rules).</span></div>
+      <div><b class="n">5</b><span><b>Today's mission shows until tomorrow's is sent.</b> A card then stays until its shift ends, and a Today / Tomorrow switch shows both.</span></div>
       <div><b class="n">6</b><span><b>Pilot on Non-Rayong.</b> The other boards stay as they are until you turn it on for them.</span></div>
     </div>
   </div>
 </header>
+
+<section class="part" id="review">
+  <div class="part-head">
+    <span class="eyebrow">What changed on this page</span>
+    <h2>Taken from the UX review</h2>
+    <p class="muted">All the review's points, plus your note on Got it (★).</p>
+  </div>
+  <ol class="review">
+    <li>A night shift that starts tonight stays on screen after tomorrow is sent; night shifts read "Wed 2 Dec 20:00 → Thu 05:00".</li>
+    <li>"One person per phone" described as it really works (per browser); crew told to always open from the pinned LINE message; planners see anyone on 3 or more phones.</li>
+    <li>Send to crew turns green and highlighted when everyone has ticked; at the board's reminder time an amber "Not sent to crew yet" shows on the toolbar and Overview.</li>
+    <li>Re-send: the group post is optional and off when only a few people changed. Only host, mission, shift, time, Leader, leave and PPE count as a change; a remark edit updates quietly.</li>
+    <li>One sign-in field for a TRIGO ID or a mobile number, recognised as you type; number keypad, paste allowed, show/hide PIN.</li>
+    <li>Real page text at least 16px, time and host 20px or more.</li>
+    <li>Card opens with time and place, a full-width green Open map, then Call engineer. Name and ID move to a small header line.</li>
+    <li>Last card kept on the phone for no signal, marked "Saved 05:52, may have changed", with Refresh.</li>
+    <li class="you">Got it only on a changed card, only for that person. The planner sees who confirmed and calls only the rest.</li>
+    <li>Today / Tomorrow switch when both cards exist.</li>
+    <li>"Not you?" becomes "This isn't me", which explains how to get the phone cleared and shows the engineer's number.</li>
+    <li>One button: Send &amp; copy message (Send &amp; share on a phone).</li>
+    <li>PIN hidden in the Send dialog until Show.</li>
+    <li>On a phone, Send to crew sits on the status line under the summary card.</li>
+    <li>"Can't sign in" names open the person's Profile at the missing field.</li>
+    <li>"Not seen yet" sorted by start time, with numbers to call and a "Starts before 08:00" filter.</li>
+    <li>Withdraw a send made too early or for the wrong day; the crew sees "Plan being revised".</li>
+    <li>Proper icons instead of emoji.</li>
+    <li>Check again button on "not sent yet", instead of reopening the link.</li>
+  </ol>
+</section>
 
 <section class="part" id="day">
   <div class="part-head">
@@ -317,13 +406,15 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     <h2>A day with the crew link</h2>
   </div>
   <ol class="tl">
-    <li><time>16:50</time><b>Engineers plan Thursday and tick Planned</b><span>The board reads Ready to share with crew. The crew still sees Wednesday, today's mission.</span></li>
-    <li><time>17:10</time><b>The planner presses Send to crew</b><span>The dialog shows tomorrow's numbers and the PIN. They change the PIN to 4821 and send. Thursday's copy is fixed for the crew, and the app gives them a short message to paste in the group chat: <i>Thursday's plan is out</i>.</span></li>
-    <li class="crew"><time>17:30</time><b>Somsak opens the link</b><span>His phone already knows him. It opens straight to Thursday: TTKM, Day 08:00–17:00.</span></li>
-    <li><time>19:40</time><b>The planner moves Somsak to MCT(9)</b><span>The crew still sees the 17:10 copy. The board says <i>Changed since sent · 2 people</i>.</span></li>
-    <li><time>19:45</time><b>The planner presses Send again</b><span>The dialog lists the 2 changes, and that Somsak already looked at 17:30. The planner calls him and posts <i>Plan updated: open the link again</i>.</span></li>
-    <li class="crew"><time>21:05</time><b>Somsak looks again</b><span>His card says <i>Changed at 19:45 · Host was TTKM</i>.</span></li>
-    <li class="crew"><time>Thu 06:10</time><b>Before leaving home</b><span>Still Thursday, now labelled Today, until Friday's plan is sent.</span></li>
+    <li><time>16:50</time><b>Engineers plan Thursday and tick Planned</b><span>When the last one ticks, Send to crew turns green and highlighted. The crew still sees Wednesday.</span></li>
+    <li><time>17:00</time><b>Reminder time</b><span>Not sent yet, so the toolbar and Overview show <i>Thursday not sent to crew</i>.</span></li>
+    <li><time>17:10</time><b>The planner presses Send &amp; copy message</b><span>Thursday's copy is fixed for the crew; the group message is copied, and the planner pastes it in the LINE group.</span></li>
+    <li class="crew"><time>17:30</time><b>Somsak opens the link from the pinned message</b><span>His day shift today has ended, so it opens on Thursday: TTKM, Day 08:00–17:00.</span></li>
+    <li class="crew"><time>18:05</time><b>Nattaphon (on-call) opens it</b><span>He works tonight, so it opens on <i>Tonight · Wed 20:00 → Thu 05:00</i>, with Tomorrow one tap away.</span></li>
+    <li><time>19:45</time><b>The planner moves Somsak to MCT(9), puts Preecha on TTKM, and presses Send again</b><span>The dialog marks both as changes and a remark edit as quiet. Somsak already looked at 17:30. Only 2 people changed, so the group post stays off.</span></li>
+    <li class="crew"><time>21:06</time><b>Somsak sees the Changed note and presses Got it</b><span>The Crew panel shows <i>Confirmed 21:06</i>: no call needed.</span></li>
+    <li><time>21:30</time><b>Preecha hasn't confirmed</b><span>He's the only one left on the panel's call list, with his number. The planner calls him.</span></li>
+    <li class="crew"><time>Thu 06:10</time><b>At the gate, no signal</b><span>The card saved at 05:52 opens anyway, marked as saved.</span></li>
   </ol>
 </section>
 
@@ -331,10 +422,11 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   <div class="part-head">
     <span class="eyebrow">What the crew sees</span>
     <h2>Crew screens</h2>
-    <p class="muted">A small page on the board's own site, for example <code>trigo-manpower.netlify.app/crew</code>. It doesn't load the board app, so it's quick on a weak signal. Thai is the default, with an English switch.</p>
+    <p class="muted">A small page on the board's own site, <code>trigo-manpower.netlify.app/crew</code>. It doesn't load the board app, so it's quick on a weak signal. Thai is the default, with an English switch. The phone frames are scaled down; on the built page body text is at least 16px, and the time and host 20px or more.</p>
   </div>
   <div class="phones" id="crew-signin"></div>
   <div class="phones" id="crew-cards"></div>
+  <div class="phones" id="crew-more"></div>
   <h3>Other things a person can see</h3>
   <div class="states" id="states"></div>
 </section>
@@ -345,36 +437,64 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     <h2>Planner screens</h2>
     <p class="muted">On the board toolbar, next to the Planned ticks, for anyone who can edit the board. A viewer sees the status but no buttons.</p>
   </div>
-  <div class="frame"><div class="frame-cap"><span>Board toolbar, three moments on Thu 3 Dec · Non-Rayong</span><span>desktop</span></div>
+  <div class="frame"><div class="frame-cap"><span>Board toolbar · Non-Rayong · Thu 3 Dec · five moments</span><span>desktop</span></div>
     <div class="frame-body">
-      <div class="tbline"><span class="tick">✓ Planned · 3 of 3</span><b style="color:var(--ok)">Ready to share with crew</b><span class="dbtn pri">Send to crew</span><span class="small muted">Before sending</span></div>
-      <div class="tbline"><span class="sentpill ok">✓ Sent to crew 17:10</span><span class="dbtn">Crew</span><span class="small muted">After sending, no changes since</span></div>
-      <div class="tbline"><span class="sentpill chg">● Changed since sent · 2 people</span><span class="dbtn pri">Send again</span><span class="dbtn">Crew</span><span class="small muted">After a planner moved someone</span></div>
-      <p class="small muted">On a phone the same status sits under the summary card, and Send to crew is in the ⋯ menu.</p>
+      <div class="tbline"><span class="tick wait">Planned · 2 of 3</span><span class="small muted">Waiting for Pimchanok.R</span><span class="dbtn">Send to crew</span></div>
+      <div class="tbline"><span class="tick"><i data-ic="check"></i> Planned · 3 of 3</span><b style="color:var(--ok)">Ready to share with crew</b><span class="dbtn pri hot">Send to crew</span><span class="small muted">Everyone ticked: the button turns green</span></div>
+      <div class="tbline"><span class="sentpill late"><i data-ic="clock"></i> 17:00 · Thursday not sent to crew yet</span><span class="dbtn pri hot">Send to crew</span><span class="small muted">The board's reminder time; also on Overview's attention card</span></div>
+      <div class="tbline"><span class="sentpill ok"><i data-ic="check"></i> Sent to crew 17:10</span><span class="dbtn">Crew</span></div>
+      <div class="tbline"><span class="sentpill chg"><i data-ic="dot"></i> Changed since sent · 2 people</span><span class="dbtn pri">Send again</span><span class="dbtn">Crew</span></div>
     </div></div>
   <div class="phones">
     <div class="dlg">
       <div class="dlg-h"><b>Send Thursday's plan to the crew</b><span class="small muted">Non-Rayong · Thu 3 Dec · first send</span></div>
       <div class="dlg-b">
-        <div class="counts"><span><b>88</b> people</span><span><b>74</b> on a mission</span><span><b>6</b> on leave</span><span><b>8</b> Standby</span></div>
-        <div class="pinrow"><span class="muted">Board PIN</span><span class="pinbig">4821</span><span class="dbtn">Change PIN…</span></div>
-        <div class="banner chg"><b>3 people can't sign in</b><span>No TRIGO ID or mobile number in Manpower: Anucha S., Thanawat R. (on-call), Nantana M. Tell them another way, or add the number.</span></div>
-        <p class="small muted">The crew will see this copy until you send again. Edits you make after sending don't reach them on their own.</p>
+        <div class="counts"><span><b>88</b> people</span><span><b>74</b> on a mission</span><span><b>6</b> on leave</span><span><b>8</b> Standby</span><span class="okline"><i data-ic="check"></i> Planned 3 of 3</span></div>
+        <div class="pinrow"><span class="muted">Board PIN</span><span class="pinbig">••••</span><span class="dbtn"><i data-ic="eye"></i> Show</span><span class="dbtn">Change PIN…</span></div>
+        <div class="banner chg"><b>3 people can't sign in</b><span>No TRIGO ID or mobile number in Manpower. Open each to add it: <span class="call">Anucha S.</span>, <span class="call">Thanawat R. (on-call)</span>, <span class="call">Nantana M.</span></span></div>
+        <p class="small muted">The crew will see this copy until you send again. The group message is copied as you send; on a phone the share menu opens.</p>
       </div>
-      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send to crew</span></div>
+      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send &amp; copy message</span></div>
     </div>
     <div class="dlg">
       <div class="dlg-h"><b>Send again</b><span class="small muted">Non-Rayong · Thu 3 Dec · changes since 17:10</span></div>
       <div class="dlg-b">
         <ul class="diff">
-          <li><b>Somsak K.</b><span><s>TTKM</s> → MCT(9) · AMATA.26.0011</span></li>
-          <li><b>Preecha B.</b><span><s>Standby</s> → TTKM · AMATA.26.0004</span></li>
+          <li><b>Somsak K.</b><span><s>TTKM</s> → MCT(9) · AMATA.26.0011</span><span class="kind major">Asks to confirm</span></li>
+          <li><b>Preecha B.</b><span><s>Standby</s> → TTKM · AMATA.26.0004</span><span class="kind major">Asks to confirm</span></li>
+          <li><b>TTKM crew</b><span>Remark <s>ชาย 4</s> → ชาย 5</span><span class="kind minor">Updates quietly</span></li>
         </ul>
-        <div class="banner chg"><b>1 person saw the old plan</b><span>Somsak K. looked at 17:30. Call him: <span class="call">092-618-4470</span></span></div>
-        <p class="small muted">Only these 2 cards get a "Changed" note. Everyone else's card stays as it was.</p>
+        <div class="banner chg"><b>Somsak K. already looked at the old plan (17:30)</b><span>His card asks him to press Got it. The Crew panel shows who confirmed; call whoever hasn't.</span></div>
+        <div class="chk"><i style="background:#fff;border:1px solid var(--border)"></i>Also post "plan updated" in the group <span class="muted small">· off: only 2 people changed</span></div>
       </div>
       <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send again</span></div>
     </div>
+  </div>
+  <div class="phones">
+    <div class="frame"><div class="frame-cap"><span>Crew panel · Non-Rayong · Thu 3 Dec</span><span>opens from Crew</span></div>
+      <div class="frame-body">
+        <div class="linkbox"><code>trigo-manpower.netlify.app/crew</code><span class="dbtn">Copy</span><span class="dbtn">Message for the group</span></div>
+        <div class="seen"><div style="display:flex;justify-content:space-between"><b>Changed at 19:45 · 2 people</b><span>1 confirmed</span></div>
+          <div class="callrow"><time>08:00</time><span>Somsak K. · MCT(9)</span><span class="okline"><i data-ic="check"></i> Confirmed 21:06</span></div>
+          <div class="callrow"><time>08:00</time><span>Preecha B. · TTKM · looked 20:10, not confirmed</span><span class="call">081-773-2045</span></div>
+        </div>
+        <div class="seen"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Not seen yet · by start time</b><span><span class="fchip on">Starts before 08:00</span> <span class="fchip">All 24</span></span></div>
+          <div class="callrow"><time>06:00</time><span>Surachet P. · Eastern Toyoda(9)</span><span class="call">089-220-5196</span></div>
+          <div class="callrow"><time>07:30</time><span>Weera T. · TTKM (Leader)</span><span class="call">086-341-7782</span></div>
+          <div class="callrow"><time>07:30</time><span>Kanokwan C. · MCT(9)</span><span class="call">094-608-1327</span></div>
+        </div>
+        <dl class="kv"><dt>Looked at Thursday</dt><dd>61 of 85</dd><dt>Check phones</dt><dd>Thanawat R. signed in on 3 phones · <span class="call">Clear</span></dd><dt>Sent</dt><dd>17:10, again 19:45 by Somchai.P · <span class="call" style="color:var(--bad)">Withdraw…</span></dd></dl>
+      </div></div>
+    <div class="dlg" style="flex-basis:300px">
+      <div class="dlg-h"><b>Withdraw Thursday's plan?</b><span class="small muted">Non-Rayong · sent 17:10, again 19:45</span></div>
+      <div class="dlg-b">
+        <p>The crew will see <b>"Plan being revised. Check again later."</b> instead of their Thursday card, until you send again.</p>
+        <p class="small muted">For a send made too early or for the wrong day. Nothing on the board changes.</p>
+      </div>
+      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn" style="color:var(--bad);border-color:#f0b4ae">Withdraw</span></div>
+    </div>
+  </div>
+  <div class="phones">
     <div class="dlg">
       <div class="dlg-h"><b>Change the board PIN</b><span class="small muted">Non-Rayong</span></div>
       <div class="dlg-b">
@@ -386,20 +506,11 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       </div>
       <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Change PIN</span></div>
     </div>
-  </div>
-  <div class="phones">
-    <div class="frame"><div class="frame-cap"><span>Crew panel · Non-Rayong · Thu 3 Dec</span><span>opens from Crew</span></div>
+    <div id="planner-phone" class="phones" style="flex:0 1 282px"></div>
+    <div class="frame" style="flex-basis:300px"><div class="frame-cap"><span>Profile · Somsak Kaewmanee · T1047</span><span>Manpower</span></div>
       <div class="frame-body">
-        <div class="linkbox"><code>trigo-manpower.netlify.app/crew</code><span class="dbtn">Copy</span></div>
-        <div style="display:flex;gap:12px;align-items:center"><span class="qr" role="img" aria-label="QR code placeholder"></span><span class="small muted">The link never changes. Pin it in the group chat once, or print the QR for the site office. The PIN is shown in Send to crew. <b>Message for the group</b> copies the day's message again.</span></div>
-        <div class="seen"><div style="display:flex;justify-content:space-between"><b>Looked at Thursday</b><span>61 of 85</span></div><div class="bar"><i style="width:72%"></i></div>
-          <span class="small muted">Not yet: Kanokwan C., Surachet P., Weera T. and 21 more · <span class="call">All names</span></span></div>
-        <dl class="kv"><dt>Sent</dt><dd>17:10, again 19:45 by Somchai.P</dd><dt>Phones set up</dt><dd>79 people</dd><dt>Can't sign in</dt><dd>3 people · <span class="call">Who</span></dd></dl>
-      </div></div>
-    <div class="frame"><div class="frame-cap"><span>Profile · Somsak Kaewmanee · T1047</span><span>Manpower</span></div>
-      <div class="frame-body">
-        <dl class="kv"><dt>Crew link</dt><dd>1 phone, set up 2 Dec · <span class="call">Clear phone</span></dd><dt>Last looked</dt><dd>Wed 2 Dec 21:05 · Thursday's plan</dd><dt>Signs in with</dt><dd>TRIGO ID T1047 + Non-Rayong PIN</dd></dl>
-        <p class="small muted"><b>Clear phone</b> lets that phone be used by someone else, for example a new phone or a shared one. The person signs in again with their ID and the PIN. Deactivating someone clears their phones on its own.</p>
+        <dl class="kv"><dt>Crew link</dt><dd>1 phone, set up 2 Dec · <span class="call">Clear phone</span></dd><dt>Last looked</dt><dd>Wed 2 Dec 21:05 · Thursday's plan</dd><dt>Confirmed</dt><dd>Change of 19:45, at 21:06</dd><dt>Signs in with</dt><dd>T1047 + Non-Rayong PIN</dd></dl>
+        <p class="small muted"><b>Clear phone</b> frees that phone for someone else (a new or shared phone). Deactivating someone clears their phones on its own.</p>
       </div></div>
   </div>
 </section>
@@ -408,29 +519,26 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   <div class="part-head">
     <span class="eyebrow">From the planner, in the group chat</span>
     <h2>What the crew gets each day</h2>
-    <p class="muted">The crew gets a short text message in the group chat. It holds no plan and no host names: it says the plan is out and points to the link. The app writes the message; the planner pastes it. On a phone, <b>Share</b> opens the phone's share menu, so it goes to LINE in two taps. The app doesn't post to LINE by itself; that would need a company LINE account, option D.</p>
+    <p class="muted">The crew gets a short text message in the group chat, in Thai. It holds no plan and no host names: it says the plan is out and points to the link. <b>Send &amp; copy message</b> copies it as the plan is sent; on a phone the share menu opens instead, so it goes to LINE in two taps. The app doesn't post to LINE by itself; that would need a company LINE account, option D.</p>
   </div>
   <div class="phones">
     <div class="dlg">
-      <div class="dlg-h"><b>Sent to the crew ✓</b><span class="small muted">Non-Rayong · Thu 3 Dec · 17:10 · second step of Send to crew</span></div>
+      <div class="toast"><i data-ic="check"></i><span>Sent to crew. Message copied: paste it in the group.</span><span class="dbtn">Share…</span></div>
       <div class="dlg-b">
-        <b>Tell the crew</b>
         <div class="today" style="white-space:pre-line;color:var(--text);border-style:solid">แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.
 ดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew</div>
-        <div class="chk"><i style="background:#fff;border:1px solid var(--border)"></i>Include the board PIN <span class="muted small">· ticked on its own on a day the PIN changed</span></div>
-        <p class="small muted">In Thai only. You can edit the text before copying. Not ready to post? Close this; the message is also under Crew → Message for the group.</p>
+        <p class="small muted">In Thai only. The new PIN is added only on a day it changed. The same message is under Crew → Message for the group, to copy again or edit first.</p>
       </div>
-      <div class="dlg-f"><span class="dbtn">Close</span><span class="dbtn">Copy</span><span class="dbtn pri">Share…</span></div>
     </div>
     <div id="daily-phones" class="phones" style="flex:1 1 600px"></div>
   </div>
   <div class="states">
-    <div class="state"><span class="k">Once, at the start</span><span class="big wait">Pinned message</span><p>The link and its QR code, pinned at the top of the group, with "Ask your engineer for the PIN." The engineer gives new people the PIN when they join the board.</p></div>
-    <div class="state"><span class="k">Every working day</span><span class="big wait">"Plan is out"</span><p>After Send to crew. No PIN in it, unless the PIN changed that day.</p></div>
-    <div class="state"><span class="k">After Send again</span><span class="big wait">"Plan updated"</span><p>Says how many people changed, not who or where. The planner calls anyone who already saw the old plan.</p></div>
+    <div class="state"><span class="k">Once, at the start</span><span class="big wait">Pinned message</span><p>The link and its QR code, pinned at the top of the group: "Always open from here." The engineer gives new people the PIN when they join the board.</p></div>
+    <div class="state"><span class="k">Every working day</span><span class="big wait">"Plan is out"</span><p>Copied by Send &amp; copy message. No PIN in it, unless the PIN changed that day.</p></div>
+    <div class="state"><span class="k">After Send again</span><span class="big wait">Usually nothing</span><p>The changed people get Got it on their card, and the planner calls whoever doesn't confirm. "Plan updated" in the group only when the planner ticks it, for a big change.</p></div>
     <div class="state"><span class="k">When the PIN changes</span><span class="big wait">New PIN line</span><p>Says whether phones already set up keep working or everyone types it again.</p></div>
   </div>
-  <p class="small muted">Anyone in the group sees the PIN on the day it's posted, so keep the group to people on the board and remove leavers. Someone who has left the group, or the company, and still knows the PIN would need a phone that isn't set up and a colleague's ID to get in, and the next PIN change shuts them out.</p>
+  <p class="small muted">Anyone in the group sees the PIN on the day it's posted, so keep the group to people on the board and remove leavers. Someone who has left and still knows the PIN would need a browser that isn't set up and a colleague's ID to get in; the next PIN change shuts them out.</p>
 </section>
 
 <section class="part" id="rules">
@@ -440,37 +548,48 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   </div>
   <div class="rules">
     <div><h3>Which day the page shows</h3><ul>
-      <li>The newest copy sent for the person's board whose date is today or later, in Bangkok time.</li>
-      <li>Until tomorrow's copy is sent, that's today's copy, labelled <b>Today</b>, with a line saying tomorrow isn't sent yet.</li>
-      <li>After a Friday send for Monday, it shows Monday. The weekend has no copy, so it's skipped.</li>
-      <li>Nothing sent for today or later: "No plan has been sent yet."</li>
+      <li>Every card from the sent copies whose shift hasn't ended yet, in Bangkok time. A day shift ends at its end time; a night shift ends the next morning.</li>
+      <li>One card: shown alone. Two (tonight's and tomorrow's): a <b>Today / Tomorrow</b> switch, opening on the one that starts first.</li>
+      <li>Until tomorrow's copy is sent: today's card, a line saying tomorrow isn't sent yet, and <b>Check again</b>.</li>
+      <li>After a Friday send for Monday, it shows Monday. Nothing sent: "No plan has been sent yet."</li>
     </ul></div>
     <div><h3>Send to crew</h3><ul>
-      <li>For the board's next working day, or today. Not a forecast day and not a past day.</li>
-      <li>Anyone who can edit the board can send. Planned ticks aren't required, but the dialog warns when engineers are still missing.</li>
-      <li>Each send is a full copy, numbered 1, 2, 3… for that board and day. A card is marked Changed when it differs from the copy before.</li>
-      <li>Cards are built in the database from the board as it is at that moment, so nothing on a planner's screen can make the copy differ.</li>
+      <li>For the board's next working day, or today. Not a forecast day and not a past day. Anyone who can edit the board can send.</li>
+      <li>The button turns green when every engineer has ticked Planned; before that it still works, and the dialog names who hasn't ticked.</li>
+      <li>At the board's reminder time (Settings → Boards, 17:00 to begin with) an unsent next working day shows amber on the toolbar and Overview.</li>
+      <li>Each send is a full copy built in the database, numbered 1, 2, 3… for that board and day. <b>Withdraw</b> hides the latest copy until the next send.</li>
+    </ul></div>
+    <div><h3>Changes and Got it</h3><ul>
+      <li>A <b>change</b> is a different host, mission, shift, start or end time, Leader, leave or PPE for that person. Their card shows what it was, and <b>Got it</b>.</li>
+      <li>Got it appears only on that person's own changed card. Pressing it is logged; the Crew panel shows <i>Confirmed</i> and drops them from the call list.</li>
+      <li>A remark edit is <b>quiet</b>: the card updates and says "Updated 19:45", with no Got it.</li>
+      <li>The group post after Send again is optional, and off when 5 or fewer people changed.</li>
     </ul></div>
     <div><h3>Signing in</h3><ul>
-      <li>Permanent staff use their TRIGO ID; on-call staff use their mobile number. Both use the PIN of the board they belong to.</li>
-      <li>5 wrong tries on a phone lock that phone for 15 minutes. The message never says whether the ID or the PIN was wrong.</li>
-      <li>A successful sign-in sets up the phone for that person for 180 days. A person may have more than one phone; a phone opens only one person.</li>
-      <li>A phone set up for someone else gets "This phone is set up for Somsak K." Only an engineer's <b>Clear phone</b> frees it.</li>
+      <li>One field: T and digits is a TRIGO ID (<code>1047</code> and <code>t1047</code> accepted); 9 or 10 digits is a mobile number (dashes, spaces and +66 accepted). The page says which it recognised.</li>
+      <li>The PIN field opens the number keypad, allows paste, and has show/hide.</li>
+      <li>5 wrong tries lock that browser for 15 minutes. The message never says whether the ID or the PIN was wrong.</li>
+      <li>A successful sign-in sets up that browser for that person for 180 days, renewed with each use.</li>
+    </ul></div>
+    <div><h3>What "one person per phone" really means</h3><ul>
+      <li>The page remembers a person in the browser's own storage. So LINE's built-in browser and Chrome or Safari on the same phone count as two "phones".</li>
+      <li>iPhones erase that storage after about 7 days without use (after a leave, say): the person types the PIN once more.</li>
+      <li>A second browser on the same phone could sign in as someone else. It stops casual peeking, not a determined colleague. Planners see anyone signed in on 3 or more browsers.</li>
+      <li>So the pinned message says: always open the link from here.</li>
     </ul></div>
     <div><h3>What a card holds</h3><ul>
-      <li>Permanent: date, shift and hours, host with location and map link, customer, mission number, PPE, remark, engineer and phone, Leader, crew names.</li>
-      <li>On-call: the same, but only the Leader's name and a crew count.</li>
-      <li>Leave shows the leave type. No mission shows Standby.</li>
+      <li>Order: day, shift time, host and location, <b>Open map</b>, <b>Call engineer</b>, then customer, mission number, PPE, remark, Leader and crew. Name and ID in a small line at the top.</li>
+      <li>On-call: only the Leader's name and a crew count. Leave shows the leave type; no mission shows Standby.</li>
+      <li>The last card is kept in the browser and opens with no signal, marked "Saved 05:52, may have changed", with Refresh.</li>
       <li>Never: other missions, other hosts, or anyone's phone except the engineer's.</li>
     </ul></div>
     <div><h3>Who saw what</h3><ul>
-      <li>Every time a card is opened, the page logs who, which send and when. That drives "Looked at" and "saw the old plan".</li>
-      <li>The log is kept for 90 days, then deleted.</li>
+      <li>Opening a card and pressing Got it are logged with the send number and time. That drives "Looked at", "Confirmed" and the call lists.</li>
+      <li>"Not seen yet" is sorted by start time, with numbers to call. The log is kept for 90 days, then deleted.</li>
     </ul></div>
     <div><h3>Turning it on</h3><ul>
-      <li>Settings → Boards → <b>Crew link</b>, on or off per board. The pilot turns it on for Non-Rayong only.</li>
-      <li>Off: no Send to crew button, and the page answers "Not in use for your board".</li>
-      <li>The JPG, PDF and Excel exports stay as they are.</li>
+      <li>Settings → Boards → <b>Crew link</b>, on or off per board, with the reminder time. The pilot turns it on for Non-Rayong only.</li>
+      <li>Off: no Send to crew button, and the page answers "Not in use for your board". The JPG, PDF and Excel exports stay as they are.</li>
     </ul></div>
   </div>
 </section>
@@ -482,28 +601,27 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   </div>
   <div class="tech">
     <div><h3>Database (one migration file)</h3><ul>
-      <li><code>crew_sends</code>: board, date, send number, who and when.</li>
-      <li><code>crew_cards</code>: one fixed card per person per send, and whether it changed.</li>
-      <li><code>crew_board_pins</code>: the PIN, stored only as a hash, and when it was changed.</li>
-      <li><code>crew_phones</code>: set-up phones, stored only as hashes, one person each.</li>
-      <li><code>crew_views</code> and <code>crew_attempts</code>: the 90-day log and the try limit.</li>
-      <li>A <code>crew_link</code> switch on <code>boards</code>.</li>
+      <li><code>crew_sends</code>: board, date, send number, who and when, withdrawn or not.</li>
+      <li><code>crew_cards</code>: one fixed card per person per send, whether it changed, and whether the change asks to confirm.</li>
+      <li><code>crew_board_pins</code>: the PIN, stored only as a hash. <code>crew_phones</code>: set-up browsers, stored only as hashes.</li>
+      <li><code>crew_views</code> (opened, confirmed) and <code>crew_attempts</code>: the 90-day log and the try limit.</li>
+      <li>On <code>boards</code>: the Crew link switch and the reminder time.</li>
     </ul></div>
     <div><h3>Database functions</h3><ul>
-      <li>Crew page, the only door for the public key: <code>crew_sign_in(id, pin)</code> returns a phone key; <code>crew_card(phone key)</code> returns that one person's card.</li>
-      <li>Planners, signed in as now: <code>crew_send(board, date)</code>, <code>crew_send_preview</code> (the counts, changes and "saw the old plan" for the dialog), <code>crew_set_pin</code>, <code>crew_clear_phone</code>.</li>
+      <li>Crew page, the only door for the public key: <code>crew_sign_in(id, pin)</code>, <code>crew_cards_for(phone key)</code>, <code>crew_confirm(phone key, send)</code>.</li>
+      <li>Planners, signed in as now: <code>crew_send</code>, <code>crew_send_preview</code> (counts, changes, who saw the old plan), <code>crew_withdraw</code>, <code>crew_set_pin</code>, <code>crew_clear_phone</code>, <code>crew_status</code> (the Crew panel).</li>
       <li>The crew tables stay closed to the public key, exactly as the board's tables are today.</li>
     </ul></div>
     <div><h3>App</h3><ul>
-      <li>New <code>crew.html</code> + <code>crew.js</code>: the crew page.</li>
-      <li>Board toolbar: the sent status, Send to crew / Send again, Crew panel; the three dialogs.</li>
-      <li>Profile: the Crew link row with Clear phone. Settings → Boards: the switch.</li>
-      <li>Thai for every new string.</li>
+      <li>New <code>crew.html</code> + <code>crew.js</code>: the crew page, keeping the last card for no signal.</li>
+      <li>Board toolbar status, Send / Send again / Withdraw, the Crew panel, the dialogs, the reminder on Overview; on a phone, the status line under the summary card.</li>
+      <li>Profile: Crew link row with Clear phone. Settings → Boards: the switch and the reminder time.</li>
+      <li>Thai for every new string; icons as SVG like the rest of the app.</li>
     </ul></div>
     <div><h3>Demo and tests</h3><ul>
       <li><code>/crew?demo</code> and the board's Send to crew work on the sample data, with <code>demo/fake-db.js</code> imitating the new functions.</li>
-      <li>SQL tests: no card leaks another person, the try limit, one person per phone, the PIN change modes, send numbering and Changed marks.</li>
-      <li>End-to-end tests: send, re-send, sign in, the states and the phone layout.</li>
+      <li>SQL tests: no card leaks another person, the try limit, one person per browser, PIN change modes, send numbering, change vs quiet update, Got it, withdraw.</li>
+      <li>End-to-end tests: send, re-send, confirm, withdraw, sign in, night shift across midnight, the states, and the phone layout.</li>
       <li>The demo doesn't prove the real migration, row-level security, or live data.</li>
     </ul></div>
   </div>
@@ -518,12 +636,12 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   <div class="decisions">
     <div class="dec"><div><h3>People lent to Non-Rayong from another board</h3><p class="small muted">They use their own board's PIN, and that board doesn't have the crew link yet.</p></div>
       <div class="ch"><div class="pick">During the pilot they're told another way; the dialog names them</div><div>Let them sign in with Non-Rayong's PIN while they're on loan</div></div></div>
-    <div class="dec"><div><h3>Should sending wait for every Planned tick?</h3><p class="small muted">Today the ticks are a flag, not a lock.</p></div>
-      <div class="ch"><div class="pick">No, the dialog warns and names who hasn't ticked</div><div>Yes, Send to crew stays grey until all have ticked</div></div></div>
-    <div class="dec"><div><h3>How long a phone stays set up</h3><p class="small muted">Shorter means people type the PIN more often.</p></div>
+    <div class="dec"><div><h3>Should sending wait for every Planned tick?</h3><p class="small muted">The button now turns green when all have ticked.</p></div>
+      <div class="ch"><div class="pick">No, it works earlier; the dialog names who hasn't ticked</div><div>Yes, Send to crew stays grey until all have ticked</div></div></div>
+    <div class="dec"><div><h3>How long a browser stays set up</h3><p class="small muted">Shorter means people type the PIN more often.</p></div>
       <div class="ch"><div class="pick">180 days, renewed each time it's used</div><div>30 days</div><div>Until cleared</div></div></div>
-    <div class="dec"><div><h3>Customer name on on-call cards</h3><p class="small muted">Shown in the options page's suggestion.</p></div>
-      <div class="ch"><div class="pick">Show it (needed at the gate)</div><div>Hide it from on-call staff</div></div></div>
+    <div class="dec"><div><h3>Customer name on on-call cards</h3><p class="small muted">Usually needed at the gate.</p></div>
+      <div class="ch"><div class="pick">Show it</div><div>Hide it from on-call staff</div></div></div>
   </div>
 </section>
 
@@ -537,119 +655,155 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const nm = (p) => (LANG === "th" ? p.th : p.en);
 
+  /* stroke icons, one weight */
+  const P = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+    map: '<path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/>',
+    phone: '<path d="M5 3.5h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 6.5 6.5l1.4-2.3 4.6 1.8V19a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 5.5a2 2 0 0 1 2-2z"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>',
+    eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+    pin: '<path d="M9 3.5h6l-1 5.5 3.5 3.5h-11L10 9z"/><path d="M12 12.5V21"/>',
+    nosignal: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M19 12.6a10 10 0 0 0-2.7-1.8M2 9a15 15 0 0 1 4.4-2.8M22 9a15 15 0 0 0-11.3-3.9"/><circle cx="12" cy="20" r=".8" fill="currentColor"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>'
+  };
+  const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
+
   const SOMSAK = { th: "สมศักดิ์ แก้วมณี", en: "Somsak Kaewmanee", id: "T1047", kind: "pm" };
   const NATT = { th: "ณัฐพล ศรีสุข", en: "Nattaphon Srisuk", id: "", kind: "oc" };
-  const TODAYM = {
-    when: { en: "Today · Wed 2 Dec", th: "วันนี้ · พ. 2 ธ.ค." }, shift: "day", hours: "08:00–17:00",
-    host: "TBKS(9)", loc: { en: "Amata City, Chonburi", th: "นิคมอมตะซิตี้ ชลบุรี" }, customer: "MKC", number: "AMATA.26.0006",
-    ppe: "หมวกแก๊ป", remark: "", eng: "Kittipong.W", engPhone: "089-412-7735",
-    lead: { th: "ปรีชา บุญมา", en: "Preecha Boonma" }, crew: [{ th: "ปรีชา บุญมา", en: "Preecha Boonma" }]
-  };
-  const TOMM = {
-    when: { en: "Tomorrow · Thu 3 Dec", th: "พรุ่งนี้ · พฤ. 3 ธ.ค." }, shift: "day", hours: "08:00–17:00",
-    host: "TTKM", loc: { en: "Amata City, Chonburi", th: "นิคมอมตะซิตี้ ชลบุรี" }, customer: "Wolfen Electric", number: "AMATA.26.0004",
-    ppe: "หมวกแก๊ป, รองเท้าเซฟตี้", remark: "ชาย 4", eng: "Kittipong.W", engPhone: "089-412-7735",
+  const L = { amata: { en: "Amata City, Chonburi", th: "นิคมอมตะซิตี้ ชลบุรี" }, lkb: { en: "Lat Krabang, Bangkok", th: "ลาดกระบัง กรุงเทพฯ" } };
+  const TODAYM = { day: { en: "Today · Wed 2 Dec", th: "วันนี้ · พ. 2 ธ.ค." }, shift: "day", time: { en: "08:00–17:00", th: "08:00–17:00" },
+    host: "TBKS(9)", loc: L.amata, customer: "MKC", number: "AMATA.26.0006", ppe: "หมวกแก๊ป", remark: "", eng: "Kittipong.W", engPhone: "089-412-7735",
+    lead: { th: "ปรีชา บุญมา", en: "Preecha Boonma" }, crew: [{ th: "ปรีชา บุญมา", en: "Preecha Boonma" }] };
+  const TOMM = { day: { en: "Tomorrow · Thu 3 Dec", th: "พรุ่งนี้ · พฤ. 3 ธ.ค." }, shift: "day", time: { en: "08:00–17:00", th: "08:00–17:00" },
+    host: "TTKM", loc: L.amata, customer: "Wolfen Electric", number: "AMATA.26.0004", ppe: "หมวกแก๊ป, รองเท้าเซฟตี้", remark: "ชาย 4", eng: "Kittipong.W", engPhone: "089-412-7735",
     lead: { th: "วีระ ทองดี", en: "Weera Thongdee" },
-    crew: [{ th: "วีระ ทองดี", en: "Weera Thongdee" }, { th: "อนุชา ศรีวงศ์", en: "Anucha Sriwong" }, { th: "Kanokwan Chaiyo", en: "Kanokwan Chaiyo" }, { th: "สุรเชษฐ์ พลอยงาม", en: "Surachet Ploy-ngam" }, { th: "Thanawat Rakdee", en: "Thanawat Rakdee" }]
-  };
-  const CHGM = Object.assign({}, TOMM, { host: "MCT(9)", customer: "Guanghe Welling", number: "AMATA.26.0011", remark: "เปิด 1 line ช 2 ญ 1", lead: { th: "นันทนา มีสุข", en: "Nantana Meesuk" }, crew: [{ th: "นันทนา มีสุข", en: "Nantana Meesuk" }, { th: "Kanokwan Chaiyo", en: "Kanokwan Chaiyo" }] });
-  const NIGHTM = {
-    when: { en: "Tomorrow · Thu 3 Dec", th: "พรุ่งนี้ · พฤ. 3 ธ.ค." }, shift: "night", hours: "20:00–05:00",
-    host: "Tigra W/H Ladkrabang", loc: { en: "Lat Krabang, Bangkok", th: "ลาดกระบัง กรุงเทพฯ" }, customer: "Ningbo ARK Audio", number: "BANGN.26.0158",
-    ppe: "รองเท้าเซฟตี้", remark: "ลงข้อมูล paperless", eng: "Pimchanok.R", engPhone: "081-237-6604",
-    lead: { th: "ชัยวัฒน์ อินทร์แก้ว", en: "Chaiwat Inkaew" }, crew: [{}, {}, {}]
-  };
+    crew: [{ th: "วีระ ทองดี", en: "Weera Thongdee" }, { th: "อนุชา ศรีวงศ์", en: "Anucha Sriwong" }, { th: "Kanokwan Chaiyo", en: "Kanokwan Chaiyo" }, { th: "สุรเชษฐ์ พลอยงาม", en: "Surachet Ploy-ngam" }, { th: "Thanawat Rakdee", en: "Thanawat Rakdee" }] };
+  const CHGM = Object.assign({}, TOMM, { host: "MCT(9)", customer: "Guanghe Welling", number: "AMATA.26.0011", remark: "เปิด 1 line ช 2 ญ 1",
+    lead: { th: "นันทนา มีสุข", en: "Nantana Meesuk" }, crew: [{ th: "นันทนา มีสุข", en: "Nantana Meesuk" }, { th: "Kanokwan Chaiyo", en: "Kanokwan Chaiyo" }] });
+  const TONIGHT = { day: { en: "Tonight · Wed 2 Dec", th: "คืนนี้ · พ. 2 ธ.ค." }, shift: "night", time: { en: "Wed 20:00 → Thu 05:00", th: "พ. 20:00 → พฤ. 05:00" },
+    host: "Tigra W/H Ladkrabang", loc: L.lkb, customer: "Ningbo ARK Audio", number: "BANGN.26.0158", ppe: "รองเท้าเซฟตี้", remark: "ลงข้อมูล paperless", eng: "Pimchanok.R", engPhone: "081-237-6604",
+    lead: { th: "ชัยวัฒน์ อินทร์แก้ว", en: "Chaiwat Inkaew" }, crew: [{}, {}, {}] };
+  const THUSAVED = Object.assign({}, TOMM, { day: { en: "Today · Thu 3 Dec", th: "วันนี้ · พฤ. 3 ธ.ค." } });
 
   const sbar = (time) => `<div class="sbar"><span>${time}</span><span>5G ▮▮▮</span></div>`;
-  const head = (right) => `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${T("My mission", "มิชชั่นของฉัน")}</b>${right ? `<span class="sub">${right}</span>` : ""}</div>`;
+  const sbarOff = (time) => `<div class="sbar"><span>${time}</span><span>${T("No service", "ไม่มีสัญญาณ")}</span></div>`;
+  const head = () => `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${T("My mission", "มิชชั่นของฉัน")}</b><span class="sub">ไทย · EN</span></div>`;
   const phone = (cap, inner) => `<figure class="shot"><div class="phone"><div class="screen">${inner}</div></div><figcaption>${cap}</figcaption></figure>`;
 
   function card(p, m, opt = {}) {
     const isOC = p.kind === "oc";
-    const shiftLbl = m.shift === "day" ? `☀ ${T("Day", "กะกลางวัน")} · ${m.hours}` : `☾ ${T("Night", "กะกลางคืน")} · ${m.hours}`;
     const crewRow = isOC
       ? `<div><dt>${T("Crew", "ทีมงาน")}</dt><dd>${T(`${m.crew.length + 2} people`, `${m.crew.length + 2} คน`)}</dd></div>`
       : `<div><dt>${T("Crew", "ทีมงาน")}</dt><dd><span class="crew">${m.crew.map((c) => `<span class="${nm(c) === nm(m.lead) ? "lead" : ""}">${esc(nm(c))}</span>`).join("")}</span></dd></div>`;
     return `
+      <div class="hdr"><b>${esc(nm(p))}</b>${p.id ? `<span>${p.id}</span>` : ""}<span class="pill ${isOC ? "oc" : "pm"}">${isOC ? T("On-call", "ออนคอล") : T("Permanent", "ประจำ")}</span><span style="margin-left:auto">Non-Rayong</span></div>
+      ${opt.sw || ""}
       ${opt.top || ""}
-      <div class="when"><b>${nm(m.when)}</b><span>Non-Rayong</span></div>
-      <div class="who"><b>${esc(nm(p))}</b>${p.id ? `<span>${p.id}</span>` : ""}<span class="pill ${isOC ? "oc" : "pm"}">${isOC ? T("On-call", "ออนคอล") : T("Permanent", "ประจำ")}</span></div>
       <div class="mcard${m.shift === "night" ? " night" : ""}">
         <div class="top">
-          <span class="shift ${m.shift}">${shiftLbl}</span>
+          <span class="daylbl">${nm(m.day)}</span>
+          <span class="bigtime ${m.shift}">${ic(m.shift === "day" ? "sun" : "moon")}${m.shift === "day" ? T("Day", "กะกลางวัน") : T("Night", "กะกลางคืน")} · ${nm(m.time)}</span>
           <div><div class="host">${esc(m.host)}</div><div class="loc">${nm(m.loc)}</div></div>
-          <div class="maprow"><span class="gbtn">${T("Open in Google Maps", "เปิดใน Google Maps")}</span><span class="gbtn">${T("Call engineer", "โทรหาวิศวกร")}</span></div>
+          <span class="mapbtn">${ic("map")}${T("Open map", "เปิดแผนที่")}</span>
+          <span class="callbtn">${ic("phone")}${T("Call engineer", "โทรหาวิศวกร")} · ${m.eng}</span>
         </div>
         <dl class="rows">
           <div><dt>${T("Customer", "ลูกค้า")}</dt><dd>${esc(m.customer)}</dd></div>
           <div><dt>${T("Mission no.", "หมายเลขมิชชั่น")}</dt><dd>${m.number}</dd></div>
           <div><dt>PPE</dt><dd>${esc(m.ppe)}</dd></div>
           ${m.remark ? `<div><dt>${T("Remark", "หมายเหตุ")}</dt><dd>${esc(m.remark)}</dd></div>` : ""}
-          <div><dt>${T("Engineer", "วิศวกร")}</dt><dd>${m.eng} · <span class="call">${m.engPhone}</span></dd></div>
-          <div><dt>${T("Leader", "หัวหน้าทีม")}</dt><dd>♛ ${esc(nm(m.lead))}</dd></div>
+          <div><dt>${T("Leader", "หัวหน้าทีม")}</dt><dd>${ic("crown")} ${esc(nm(m.lead))}</dd></div>
           ${crewRow}
+          <div><dt>${T("Engineer", "วิศวกร")}</dt><dd>${m.eng} · <span class="call">${m.engPhone}</span></dd></div>
         </dl>
       </div>
-      <div class="foot"><span>${opt.sent || T("Sent to crew 17:10", "ส่งให้ทีมงาน 17:10")}</span><span>${T("Not you?", "ไม่ใช่คุณ?")}</span></div>`;
+      <div class="foot"><span>${opt.sent || T("Sent to crew 17:10", "ส่งให้ทีมงาน 17:10")}</span><span class="linkish">${T("This isn't me", "นี่ไม่ใช่ฉัน")}</span></div>`;
   }
+  const sw = (a, b, on) => `<div class="daysw"><span class="${on === 0 ? "on" : ""}">${a[0]}<small>${a[1]}</small></span><span class="${on === 1 ? "on" : ""}">${b[0]}<small>${b[1]}</small></span></div>`;
 
-  function signIn(tab) {
-    const oc = tab === "oc";
+  function signIn(oc) {
     return `<div class="sc">
       <div class="when"><b>${T("See your mission", "ดูมิชชั่นของคุณ")}</b></div>
-      <div class="tabs2"><span class="${oc ? "" : "on"}">${T("TRIGO ID", "รหัส TRIGO")}</span><span class="${oc ? "on" : ""}">${T("On-call", "ออนคอล")}</span></div>
-      <div class="fld"><label>${oc ? T("Mobile number", "เบอร์มือถือ") : "TRIGO ID"}</label><div class="inp">${oc ? "086 551 2390" : "T1047"}</div></div>
-      <div class="fld"><label>${T("Board PIN (4 digits)", "PIN ของบอร์ด (4 หลัก)")}</label><div class="inp">• • • •</div></div>
+      <div class="fld"><label>${T("TRIGO ID or mobile number", "รหัส TRIGO หรือเบอร์มือถือ")}</label><div class="inp">${oc ? "086-551-2390" : "t1047"}</div>
+        <span class="recog">${ic("check")}${oc ? T("Mobile number", "เบอร์มือถือ") : T("TRIGO ID T1047", "รหัส TRIGO T1047")}</span></div>
+      <div class="fld"><label>${T("Board PIN (4 digits)", "PIN ของบอร์ด (4 หลัก)")}</label><div class="inpwrap"><div class="inp">${oc ? "4 8 2 1" : "• • • •"}</div><span class="eye" title="${T("Show PIN", "แสดง PIN")}">${ic("eye")}</span></div></div>
       <div class="pbtn">${T("Show my mission", "ดูมิชชั่นของฉัน")}</div>
-      <p class="note">${T("Your engineer gives you the PIN. You type it once: this phone then opens your mission straight away. This phone will open only your missions.", "รับ PIN จากวิศวกร พิมพ์ครั้งเดียว ครั้งต่อไปโทรศัพท์เครื่องนี้จะเปิดมิชชั่นของคุณทันที และเปิดได้เฉพาะของคุณเท่านั้น")}</p></div>`;
+      <p class="note">${T("Get the PIN from your engineer. You type it once; after that this phone opens your mission straight away, and only yours. Always open the link from the pinned message in the group.", "รับ PIN จากวิศวกร พิมพ์ครั้งเดียว ครั้งต่อไปโทรศัพท์เครื่องนี้จะเปิดมิชชั่นของคุณทันที และเปิดได้เฉพาะของคุณ · เปิดลิงก์จากข้อความที่ปักหมุดในกลุ่มทุกครั้ง")}</p></div>`;
   }
 
   function render() {
     document.documentElement.lang = LANG;
     document.getElementById("lang-en").setAttribute("aria-pressed", LANG === "en");
     document.getElementById("lang-th").setAttribute("aria-pressed", LANG === "th");
+    document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ic(el.dataset.ic); });
 
     document.getElementById("crew-signin").innerHTML = [
-      phone(`<b>1 · First time, permanent.</b> TRIGO ID and the board's PIN. Afterwards the phone remembers them.`, sbar("12:20") + head() + signIn("pm")),
-      phone(`<b>2 · First time, on-call.</b> Mobile number and the same board PIN.`, sbar("12:22") + head() + signIn("oc")),
-      phone(`<b>3 · Before tomorrow is sent.</b> Today's mission, with a line saying tomorrow isn't sent yet.`, sbar("12:25") + head() + `<div class="sc">${card(SOMSAK, TODAYM, {
-        top: `<div class="banner info"><b>${T("Tomorrow's plan isn't sent yet", "แผนพรุ่งนี้ยังไม่ได้ส่ง")}</b><span>${T("Usually by 17:30. Open this link again later.", "ปกติภายใน 17:30 · เปิดลิงก์นี้อีกครั้งภายหลัง")}</span></div>`,
+      phone(`<b>1 · First time, permanent.</b> One field: the page recognises a TRIGO ID, even typed as <i>t1047</i>. The PIN is hidden, with show/hide.`, sbar("12:20") + head() + signIn(false)),
+      phone(`<b>2 · First time, on-call.</b> The same field takes a mobile number, with or without dashes. PIN shown here with the eye button.`, sbar("12:22") + head() + signIn(true)),
+      phone(`<b>3 · Before tomorrow is sent.</b> Today's mission, a line saying tomorrow isn't out yet, and Check again.`, sbar("12:25") + head() + `<div class="sc">${card(SOMSAK, TODAYM, {
+        top: `<div class="banner info"><div class="row"><b>${T("Tomorrow's plan isn't sent yet", "แผนพรุ่งนี้ยังไม่ได้ส่ง")}</b><span class="linkish">${ic("refresh")}${T("Check again", "ตรวจอีกครั้ง")}</span></div><span>${T("Usually by 17:30.", "ปกติภายใน 17:30")}</span></div>`,
         sent: T("Sent to crew Tue 17:05", "ส่งให้ทีมงาน อ. 17:05") })}</div>`)
     ].join("");
 
     document.getElementById("crew-cards").innerHTML = [
-      phone(`<b>4 · After Send to crew.</b> Tomorrow's card. The phone opens straight to it.`, sbar("17:30") + head() + `<div class="sc">${card(SOMSAK, TOMM)}</div>`),
-      phone(`<b>5 · After Send again.</b> Only changed cards get the note, with what it was before.`, sbar("21:05") + head() + `<div class="sc">${card(SOMSAK, CHGM, {
-        top: `<div class="banner chg"><b>${T("Changed at 19:45", "เปลี่ยนเมื่อ 19:45")}</b><span>${T("Host was TTKM (AMATA.26.0004).", "โฮสต์เดิม TTKM (AMATA.26.0004)")}</span></div>`,
-        sent: T("Sent again 19:45", "ส่งใหม่ 19:45") })}</div>`),
-      phone(`<b>6 · On-call, night shift.</b> The Leader's name and a crew count, no other names.`, sbar("18:05") + head() + `<div class="sc">${card(NATT, NIGHTM)}</div>`)
+      phone(`<b>4 · After Send to crew.</b> Today's day shift has ended, so only tomorrow shows: time and place first, then Open map.`, sbar("17:30") + head() + `<div class="sc">${card(SOMSAK, TOMM)}</div>`),
+      phone(`<b>5 · Night shift tonight, tomorrow already sent.</b> Tonight stays until 05:00; Tomorrow is one tap away. On-call: Leader and a crew count only.`, sbar("18:05") + head() + `<div class="sc">${card(NATT, TONIGHT, {
+        sw: sw([T("Tonight", "คืนนี้"), T("Wed 20:00", "พ. 20:00")], [T("Tomorrow", "พรุ่งนี้"), T("Thu 20:00", "พฤ. 20:00")], 0) })}</div>`),
+      phone(`<b>6 · After Send again, for a person whose plan changed.</b> What it was before, and Got it. Nobody else sees this.`, sbar("21:05") + head() + `<div class="sc">${card(SOMSAK, CHGM, {
+        top: `<div class="banner chg"><b>${T("Your mission changed at 19:45", "มิชชั่นของคุณเปลี่ยนเมื่อ 19:45")}</b><span>${T("Was TTKM (AMATA.26.0004). Now MCT(9).", "เดิม TTKM (AMATA.26.0004) · ตอนนี้ MCT(9)")}</span><span class="okbtn">${ic("check")}${T("Got it", "รับทราบ")}</span></div>`,
+        sent: T("Sent again 19:45", "ส่งใหม่ 19:45") })}</div>`)
     ].join("");
 
+    document.getElementById("crew-more").innerHTML = [
+      phone(`<b>7 · After pressing Got it.</b> The note turns green; the planner's call list drops him.`, sbar("21:06") + head() + `<div class="sc">${card(SOMSAK, CHGM, {
+        top: `<div class="banner done"><b>${ic("check")} ${T("You confirmed the change at 21:06", "คุณรับทราบการเปลี่ยนแปลงเมื่อ 21:06")}</b><span>${T("Was TTKM. Now MCT(9).", "เดิม TTKM · ตอนนี้ MCT(9)")}</span></div>`,
+        sent: T("Sent again 19:45", "ส่งใหม่ 19:45") })}</div>`),
+      phone(`<b>8 · No signal at the site.</b> The last card opens from the phone, marked as saved, with Refresh.`, sbarOff("06:10") + head() + `<div class="sc">${card(SOMSAK, THUSAVED, {
+        top: `<div class="banner off"><div class="row"><b>${ic("nosignal")} ${T("No signal", "ไม่มีสัญญาณ")}</b><span class="linkish">${ic("refresh")}${T("Refresh", "รีเฟรช")}</span></div><span>${T("Saved 05:52. It may have changed since.", "บันทึกไว้ 05:52 · อาจมีการเปลี่ยนแปลง")}</span></div>`,
+        sent: T("Sent again Wed 19:45", "ส่งใหม่ พ. 19:45") })}</div>`)
+    ].join("");
+
+    document.getElementById("states").innerHTML = [
+      [T("On leave", "ลา"), "leave", T("Annual Leave", "ลาพักร้อน"), T("Tomorrow · Thu 3 Dec. Your next working day after that shows once it's sent.", "พรุ่งนี้ · พฤ. 3 ธ.ค. · วันทำงานถัดไปจะแสดงเมื่อส่งแผนแล้ว")],
+      [T("No mission", "ไม่มีมิชชั่น"), "sb", T("Standby", "สแตนด์บาย"), T("No mission tomorrow yet. Keep your phone on; your engineer may call.", "พรุ่งนี้ยังไม่มีมิชชั่น · เปิดโทรศัพท์ไว้ วิศวกรอาจโทรหา")],
+      [T("Small update", "อัปเดตเล็กน้อย"), "wait", T("Updated 19:45", "อัปเดต 19:45"), T("Remark: ชาย 5. Shown on the card, with no Got it.", "หมายเหตุ: ชาย 5 · แสดงบนการ์ด ไม่ต้องกดรับทราบ")],
+      [T("Withdrawn", "ถอนแผน"), "wait", T("Plan being revised", "กำลังแก้ไขแผน"), T("Check again later. Your engineer will tell the group.", "ตรวจอีกครั้งภายหลัง · วิศวกรจะแจ้งในกลุ่ม")],
+      [T("Not in the sent plan", "ไม่อยู่ในแผนที่ส่ง"), "wait", T("You're not on Thursday's plan", "คุณไม่อยู่ในแผนวันพฤหัส"), T("Ask your engineer. You may have been added after it was sent.", "ติดต่อวิศวกร · อาจถูกเพิ่มหลังส่งแผน")],
+      [T("This isn't me", "นี่ไม่ใช่ฉัน"), "bad", T("This phone is set up for Somsak K.", "โทรศัพท์นี้ตั้งไว้ให้ สมศักดิ์ ก."), T("Each phone opens one person. Ask Kittipong.W (089-412-7735) to clear it, then sign in.", "หนึ่งเครื่องเปิดได้หนึ่งคน · ให้ Kittipong.W (089-412-7735) ล้างการตั้งค่า แล้วเข้าสู่ระบบใหม่")],
+      [T("Wrong details", "ข้อมูลไม่ถูกต้อง"), "bad", T("Those details don't match", "ข้อมูลไม่ตรงกัน"), T("Check your ID or mobile number and the board PIN. 3 tries left.", "ตรวจรหัสหรือเบอร์มือถือ และ PIN ของบอร์ด · เหลืออีก 3 ครั้ง")],
+      [T("Too many tries", "ลองเกินจำนวน"), "bad", T("Locked until 18:25", "ล็อกถึง 18:25"), T("Ask your engineer for the current PIN.", "สอบถาม PIN ปัจจุบันจากวิศวกร")],
+      [T("Signed out by a PIN change", "PIN เปลี่ยน"), "wait", T("The board PIN has changed", "PIN ของบอร์ดเปลี่ยนแล้ว"), T("Type your ID or mobile number and the new PIN from your engineer.", "พิมพ์รหัสหรือเบอร์มือถือ และ PIN ใหม่จากวิศวกร")],
+      [T("Board not using it", "บอร์ดยังไม่ใช้"), "wait", T("Not in use for your board", "บอร์ดของคุณยังไม่ใช้ระบบนี้"), T("Your engineer will share the plan as before.", "วิศวกรจะส่งแผนให้เหมือนเดิม")]
+    ].map(([k, cls, big, p]) => `<div class="state"><span class="k">${k}</span><span class="big ${cls}">${big}</span><p>${p}</p></div>`).join("");
+
+    document.getElementById("planner-phone").innerHTML = phone(`<b>Planner on a phone.</b> The status line sits under the summary card, with Send to crew on it, not hidden in ⋯.`,
+      sbar("17:02") + `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Non-Rayong</b><span class="sub">${T("Thu 3 Dec · Planned", "พฤ. 3 ธ.ค. · วางแผนแล้ว")}</span></div>
+      <div class="sc" style="background:var(--bg)">
+        <div class="psum"><b>74/88 ${T("assigned", "มอบหมายแล้ว")}</b><span class="small muted">${T("6 leave · 8 Standby · 0 on-call free", "ลา 6 · สแตนด์บาย 8 · ออนคอลว่าง 0")}</span></div>
+        <div class="pstatus"><span class="okline">${ic("check")} ${T("Planned · 3 of 3", "วางแผนแล้ว · 3 จาก 3")}</span>
+          <span class="sentpill late">${ic("clock")} ${T("17:00 · not sent to crew yet", "17:00 · ยังไม่ได้ส่งให้ทีมงาน")}</span>
+          <span class="pbtn">${T("Send & share", "ส่งและแชร์")}</span></div>
+        <div class="today">${T("Missions follow…", "มิชชั่น…")}</div>
+      </div>`);
+
     const gHead = `<div class="chat-head"><span class="av" style="background:var(--green-d)"></span><div><b>${T("Non-Rayong crew", "ทีมงาน Non-Rayong")}</b><span>${T("92 members", "สมาชิก 92 คน")}</span></div></div>`;
-    const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">📌 ${T("Pinned", "ปักหมุด")}: <span>ดูมิชชั่นของคุณ: trigo-manpower.netlify.app/crew · ขอ PIN จากวิศวกร</span></div>`;
+    const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">${ic("pin")} <span>ดูมิชชั่นของคุณ: trigo-manpower.netlify.app/crew · เปิดลิงก์จากข้อความนี้ทุกครั้ง · ขอ PIN จากวิศวกร</span></div>`;
     const from = (who, time, text) => `<div class="msg"><b style="font-size:11px;color:var(--primary)">${who}</b><div style="white-space:pre-line">${text}</div><span class="muted" style="font-size:10px">${time}</span></div>`;
     const me = (text, time) => `<div class="msg me">${text} <span class="muted" style="font-size:10px">${time}</span></div>`;
     document.getElementById("daily-phones").innerHTML = [
-      phone(`<b>A normal day.</b> One message after Send to crew, and one after Send again. No PIN and no host names.`, sbar("21:10") + gHead + pinned + `<div class="sc">
+      phone(`<b>A normal day.</b> One message after Send &amp; copy message. After Send again the changed people confirm on their cards, so the group stays quiet.`, sbar("21:10") + gHead + pinned + `<div class="sc">
         ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew")}
-        ${me(T("Got it", "รับทราบครับ"), "17:20")}
-        ${from("Somchai.P", "19:46", "แผนวันพฤหัสที่ 3 ธ.ค. อัปเดต 19:45 · มิชชั่นเปลี่ยน 2 คน\nเปิดลิงก์ดูอีกครั้ง: trigo-manpower.netlify.app/crew")}
+        ${me("รับทราบครับ", "17:20")}
       </div>`),
       phone(`<b>A day the PIN changed.</b> The new PIN is added, with what it means for phones already set up.`, sbar("17:14") + gHead + pinned + `<div class="sc">
         ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันศุกร์ที่ 4 ธ.ค.\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nPIN ใหม่ของบอร์ด: 5039 ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม")}
       </div>`)
     ].join("");
-
-    document.getElementById("states").innerHTML = [
-      [T("On leave", "ลา"), "leave", T("Annual Leave", "ลาพักร้อน"), T("Tomorrow · Thu 3 Dec. Your next working day after that will show once it's sent.", "พรุ่งนี้ · พฤ. 3 ธ.ค. · วันทำงานถัดไปจะแสดงเมื่อส่งแผนแล้ว")],
-      [T("No mission", "ไม่มีมิชชั่น"), "sb", T("Standby", "สแตนด์บาย"), T("No mission tomorrow yet. Keep your phone on; your engineer may call.", "พรุ่งนี้ยังไม่มีมิชชั่น · เปิดโทรศัพท์ไว้ วิศวกรอาจโทรหา")],
-      [T("Not in the sent plan", "ไม่อยู่ในแผนที่ส่ง"), "wait", T("You're not on Thursday's plan", "คุณไม่อยู่ในแผนวันพฤหัส"), T("Ask your engineer. You may have been added after it was sent.", "ติดต่อวิศวกร · อาจถูกเพิ่มหลังส่งแผน")],
-      [T("Phone set up for someone else", "โทรศัพท์ของคนอื่น"), "bad", T("This phone is set up for Somsak K.", "โทรศัพท์นี้ตั้งไว้ให้ สมศักดิ์ ก."), T("Each phone opens one person. Ask your engineer to clear it.", "หนึ่งเครื่องเปิดได้หนึ่งคน · ให้วิศวกรล้างการตั้งค่า")],
-      [T("Wrong details", "ข้อมูลไม่ถูกต้อง"), "bad", T("Those details don't match", "ข้อมูลไม่ตรงกัน"), T("Check your ID and the board PIN. 3 tries left.", "ตรวจรหัสและ PIN ของบอร์ด · เหลืออีก 3 ครั้ง")],
-      [T("Too many tries", "ลองเกินจำนวน"), "bad", T("Locked until 18:25", "ล็อกถึง 18:25"), T("Ask your engineer for the current PIN.", "สอบถาม PIN ปัจจุบันจากวิศวกร")],
-      [T("Signed out by a PIN change", "PIN เปลี่ยน"), "wait", T("The board PIN has changed", "PIN ของบอร์ดเปลี่ยนแล้ว"), T("Type your ID and the new PIN from your engineer.", "พิมพ์รหัสและ PIN ใหม่จากวิศวกร")],
-      [T("Board not using it", "บอร์ดยังไม่ใช้"), "wait", T("Not in use for your board", "บอร์ดของคุณยังไม่ใช้ระบบนี้"), T("Your engineer will share the plan as before.", "วิศวกรจะส่งแผนให้เหมือนเดิม")]
-    ].map(([k, cls, big, p]) => `<div class="state"><span class="k">${k}</span><span class="big ${cls}">${big}</span><p>${p}</p></div>`).join("");
   }
 
   function setLang(l) { LANG = l; try { localStorage.setItem("crewlink.lang", l); } catch (e) {} render(); }
