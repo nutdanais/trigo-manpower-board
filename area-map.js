@@ -14,8 +14,10 @@
   "use strict";
 
   const STATUSES = ["mission", "standby", "leave", "free", "holiday"];
-  const RINGS_KM = [15, 30];       // the reach rings around each base
-  const FAR_KM = 30;               // a host farther than this from every base is "far from any base"
+  const RINGS_KM = [15, 30];       // the reach rings around a base when its area sets none (service_areas.ring_inner_km / ring_outer_km)
+  const FAR_KM = RINGS_KM[1];      // the default outer ring: a host outside every base's outer ring is "far from any base"
+  /* an area's reach rings in km: its own, else the default */
+  const ringsOf = (a) => [a && a.ringInner != null ? Number(a.ringInner) : RINGS_KM[0], a && a.ringOuter != null ? Number(a.ringOuter) : RINGS_KM[1]];
   const HP = () => root.HostPin || (typeof require === "function" ? require("./host-pin.js") : null);
   const hasPin = (p) => !!p && p.lat != null && p.lng != null;
   const km = (a, b) => HP().distanceKm(a, b);
@@ -43,7 +45,7 @@
   }
 
   /* Count person-days per area.
-       areas      [{ id, name, color, lat, lng, pinSource, mapUrl }]  the service areas
+       areas      [{ id, name, color, lat, lng, pinSource, mapUrl, ringInner, ringOuter }]  the service areas
        records    person-days (above), for every day in the window
        days       how many days the records cover (1 for a single day): every number is per day
        hostOf     (name) -> { name, areaId, lat, lng, approx } | null   the host record (pin may be approximate)
@@ -52,15 +54,18 @@
        areas[i]   the area and, per day: people, perm, oncall, status{…}, positions{key: n} (permanent),
                   demand (people at its hosts), own (of them, its own people), borrowedIn, lentOut,
                   lent [{ id, name, n }] / borrowed [{ id, name, n }], gap (people less demand), kmAvg
-                  (mean distance from the base to the hosts its people worked at), hosts (records)
+                  (mean distance from the base to the hosts its people worked at), hosts (records),
+                  rings [inner, outer] km (its own or the default) and ringsSet (its own)
        noArea     the same for people with no service area (no base, never drawn)
        flows      [{ areaId, host, lat, lng, approx, n }] people of an area at a host in ANOTHER area, per day
-       far        [{ host, km, area, n }] hosts with work and no base within FAR_KM, farthest first */
+       far        [{ host, lat, lng, km, area, n }] hosts with work outside every base's outer ring (km and area: the
+                  nearest base), farthest first */
   function tally({ areas = [], records = [], days = 1, hostOf = () => null, hostCount = () => 0 } = {}) {
     const n = Math.max(1, days);
     const byId = new Map();
     const blank = (a) => ({ id: a ? a.id : "", name: a ? a.name : "No area", color: a ? a.color : "#c3ccd6",
       lat: a && hasPin(a) ? Number(a.lat) : null, lng: a && hasPin(a) ? Number(a.lng) : null, pinSource: a ? a.pinSource || null : null, mapUrl: a ? a.mapUrl || "" : "",
+      rings: ringsOf(a), ringsSet: !!(a && (a.ringInner != null || a.ringOuter != null)),
       people: 0, perm: 0, oncall: 0, status: Object.fromEntries(STATUSES.map((s) => [s, 0])), positions: {},
       demand: 0, own: 0, lentOut: 0, borrowedIn: 0, lentTo: new Map(), borrowedFrom: new Map(), kmSum: 0, kmN: 0, hosts: a ? hostCount(a.id) : 0 });
     for (const a of areas) byId.set(a.id, blank(a));
@@ -96,6 +101,7 @@
       const per = (v) => r1(v / n);
       const out = {
         id: a.id, name: a.name, color: a.color, lat: a.lat, lng: a.lng, pinSource: a.pinSource, mapUrl: a.mapUrl, hosts: a.hosts,
+        rings: a.rings, ringsSet: a.ringsSet,
         people: per(a.people), perm: per(a.perm), oncall: per(a.oncall),
         status: Object.fromEntries(STATUSES.map((s) => [s, per(a.status[s])])),
         positions: Object.fromEntries(Object.entries(a.positions).map(([k, v]) => [k, per(v)])),
@@ -114,7 +120,9 @@
     for (const w of hostWork.values()) {
       if (!w.pin || w.pin.approx || !pinned.length) continue;
       const near = nearestBase(w.pin, pinned);
-      if (near && near.km > FAR_KM) far.push({ host: w.host, lat: Number(w.pin.lat), lng: Number(w.pin.lng), km: Math.round(near.km), area: near.area.name, n: r1(w.n / n) });
+      // far: outside every base's own outer ring (a base with a wide ring can reach a host a nearer one cannot)
+      const reached = pinned.some((a) => km(w.pin, a) <= a.rings[1]);
+      if (near && !reached) far.push({ host: w.host, lat: Number(w.pin.lat), lng: Number(w.pin.lng), km: Math.round(near.km), area: near.area.name, n: r1(w.n / n) });
     }
     far.sort((a, b) => b.km - a.km || b.n - a.n);
     return {
@@ -130,7 +138,7 @@
       .sort((a, b) => (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0));
   }
 
-  const api = { STATUSES, RINGS_KM, FAR_KM, middleOf, nearestBase, kmFromBase, tally, byDistance };
+  const api = { STATUSES, RINGS_KM, FAR_KM, ringsOf, middleOf, nearestBase, kmFromBase, tally, byDistance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AreaMap = api;
 })(typeof window !== "undefined" ? window : globalThis);

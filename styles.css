@@ -8283,6 +8283,12 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .area-loc-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03); }
 .area-loc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .area-loc-acts .btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.area-loc-rings { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px 4px; margin: 12px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.area-loc-rings legend { padding: 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.area-loc-rings label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+.area-loc-km { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.area-loc-km input { width: 76px; }
+.area-loc-rings .import-note { flex-basis: 100%; margin: 2px 0 4px; }
 .sv-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sv-acct select { max-width: 200px; }
 .sv-table .sv-del { white-space: nowrap; }

@@ -157,7 +157,7 @@ class FakeDb {
       : q.table === "mission_register" && !this.missionHosts ? ["hosts"]
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
       : q.table === "hosts" && !this.hostPins ? ["lat", "lng", "pin_source"]
-      : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source"] : [];
+      : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"] : [];
     if (!cols.length) return null;
     const col = cols.find((c) =>
       (typeof q.select === "string" && q.select.split(",").map((x) => x.trim()).includes(c))
@@ -197,6 +197,10 @@ class FakeDb {
           || (v.lat != null && (Math.abs(v.lat) > 90 || Math.abs(v.lng) > 180))
           || (v.pin_source != null && (!["link", "placed", "hosts"].includes(v.pin_source) || v.lat == null))));
         if (bad) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_pin_pair"' } };
+        const ring = (v) => v == null || (Number.isInteger(Number(v)) && v >= 1 && v <= 300);
+        const badRing = [].concat(q.values || []).find((v) => v && ("ring_inner_km" in v || "ring_outer_km" in v) && (
+          !ring(v.ring_inner_km) || !ring(v.ring_outer_km) || (v.ring_inner_km != null && v.ring_outer_km != null && v.ring_inner_km >= v.ring_outer_km)));
+        if (badRing) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_rings_check"' } };
       }
       if (q.table === "app_settings") {
         const refused = this._appSettingsGuard(q, user);
@@ -319,7 +323,7 @@ class FakeDb {
     }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
     if (this.hostPins && table === "hosts") for (const c of ["lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
-    if (this.areaPins && table === "service_areas") for (const c of ["map_url", "lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
+    if (this.areaPins && table === "service_areas") for (const c of ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]) if (!(c in row)) row[c] = null;
     if (TIMESTAMPS.has(table)) {
       const ts = this.now();
       if (!row.created_at && table !== "assignments") row.created_at = ts;

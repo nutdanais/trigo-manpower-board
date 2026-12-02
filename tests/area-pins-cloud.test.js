@@ -43,6 +43,19 @@ test("a location is saved with its source, then cleared; the areas reload", asyn
   assert.equal(row(db, "a-lcb").lat, 13.095);
 });
 
+test("reach rings are saved per area, cleared back to the default, and an inner ring outside the outer is refused", async () => {
+  const { db, cloud } = setup();
+  await cloud._loadAreas();
+  assert.deepEqual([cloud.data.areas[0].ringInner, cloud.data.areas[0].ringOuter], [null, null]);
+  await cloud.saveAreaLocation("a-lcb", { mapUrl: row(db, "a-lcb").map_url, rings: { inner: 10, outer: 25 } });
+  assert.deepEqual([row(db, "a-lcb").ring_inner_km, row(db, "a-lcb").ring_outer_km], [10, 25]);
+  assert.equal(row(db, "a-lcb").lat, 13.095, "the pin is left alone");
+  assert.deepEqual([cloud.data.areas.find((a) => a.id === "a-lcb").ringInner, cloud.data.areas.find((a) => a.id === "a-lcb").ringOuter], [10, 25]);
+  await cloud.saveAreaLocation("a-lcb", { mapUrl: "", rings: { inner: null, outer: null } });
+  assert.deepEqual([row(db, "a-lcb").ring_inner_km, row(db, "a-lcb").ring_outer_km], [null, null]);
+  await assert.rejects(cloud.saveAreaLocation("a-lcb", { mapUrl: "", rings: { inner: 30, outer: 20 } }), (e) => /service_areas_rings_check/.test(e.message));
+});
+
 test("half a pin, out of range or an unknown source is refused as the database refuses it", async () => {
   const { cloud } = setup();
   await cloud._loadAreas();

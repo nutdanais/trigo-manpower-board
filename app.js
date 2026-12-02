@@ -15850,7 +15850,8 @@ function areaLocationButton(a, canEdit) {
     b.title = "Run migration-2026-12-02-area-pins.sql once in Supabase, then add the area's location here.";
   } else if (areaHasPin(a)) {
     b.classList.add("is-ok");
-    b.innerHTML = `${icon("pin")}<span>On map</span>${src ? `<small> · ${escapeHtml(src)}</small>` : ""}`;
+    const rings = a.ringInner != null || a.ringOuter != null ? AreaMap.ringsOf(a) : null;
+    b.innerHTML = `${icon("pin")}<span>On map</span>${src ? `<small> · ${escapeHtml(src)}</small>` : ""}${rings ? `<small> · ${rings[0]} / ${rings[1]} km</small>` : ""}`;
     b.title = canEdit ? `Change ${a.name}'s location` : `${a.name}'s location`;
   } else if (a.mapUrl) {
     b.classList.add("is-warn");
@@ -15882,7 +15883,7 @@ function svOpenListForArea(list, areaId) {
    resolve-map-link function), check the pin on the small map, drag it or click the map to place it by hand, or
    put it at the middle of the area's hosts. A changed link replaces a pin read from the old link, and keeps one
    placed by hand or set from the hosts until that is changed here. */
-const areaLoc = { id: null, mapUrl: "", pin: null, placing: false, map: null, marker: null, seq: 0, readTimer: 0 };
+const areaLoc = { id: null, mapUrl: "", pin: null, placing: false, map: null, marker: null, rings: null, seq: 0, readTimer: 0 };
 function openAreaLocation(id) {
   const a = D().areas.find(x => x.id === id);
   if (!a) return;
@@ -15895,6 +15896,9 @@ function openAreaLocation(id) {
   form.reset();
   form.mapUrl.value = areaLoc.mapUrl;
   form.mapUrl.disabled = !canEdit;
+  form.ringInner.value = a.ringInner == null ? "" : a.ringInner;
+  form.ringOuter.value = a.ringOuter == null ? "" : a.ringOuter;
+  form.ringInner.disabled = form.ringOuter.disabled = !canEdit || !D().areaPinsReady;
   $("#area-loc-name").textContent = a.name;
   $("#area-loc-error").classList.add("hidden");
   for (const sel of ["#area-loc-place", "#area-loc-middle", "#area-loc-clear", "#area-loc-save"]) $(sel).classList.toggle("hidden", !canEdit);
@@ -15923,7 +15927,7 @@ function areaLocStatus({ text, kind }) {
 async function areaLocMap() {
   const el = $("#area-loc-map");
   const seq = ++areaLoc.seq;
-  if (areaLoc.map) { try { areaLoc.map.stop(); areaLoc.map.off(); areaLoc.map.remove(); } catch (e) { /* already gone */ } areaLoc.map = null; areaLoc.marker = null; }
+  if (areaLoc.map) { try { areaLoc.map.stop(); areaLoc.map.off(); areaLoc.map.remove(); } catch (e) { /* already gone */ } areaLoc.map = null; areaLoc.marker = null; areaLoc.rings = null; }
   el.innerHTML = "";
   let L;
   try { L = await HostMap.ensureLeaflet(); } catch (e) { el.textContent = "The map could not be loaded."; return; }
@@ -15943,15 +15947,38 @@ async function areaLocMap() {
   areaLocDrawPin();
   requestAnimationFrame(() => { if (areaLoc.map === map) map.invalidateSize(); });
 }
+/* the reach rings typed in the panel, in km: [inner, outer] with the default for an empty box, or null when they do
+   not make sense (the error says why) */
+function areaLocRingsTyped() {
+  const f = $("#form-area-loc"), d = AreaMap.RINGS_KM;
+  const num = (v) => (String(v).trim() === "" ? null : Number(v));
+  const inner = num(f.ringInner.value), outer = num(f.ringOuter.value);
+  const ok = (v) => v == null || (Number.isInteger(v) && v >= 1 && v <= 300);
+  if (!ok(inner) || !ok(outer)) return { error: "Reach rings are whole km from 1 to 300." };
+  const i = inner == null ? d[0] : inner, o = outer == null ? d[1] : outer;
+  if (i >= o) return { error: "The inner ring must be smaller than the outer ring." };
+  return { inner, outer, km: [i, o] };
+}
+function areaLocDrawRings() {
+  const map = areaLoc.map, L = window.L;
+  if (!map || !L) return;
+  if (areaLoc.rings) { for (const c of areaLoc.rings) c.remove(); areaLoc.rings = null; }
+  const r = areaLocRingsTyped();
+  if (!areaLoc.pin || r.error) return;
+  const a = D().areas.find(x => x.id === areaLoc.id), col = a ? a.color : "#7fb8ec";
+  areaLoc.rings = r.km.map((k, i) => L.circle([areaLoc.pin.lat, areaLoc.pin.lng], { radius: k * 1000, color: col, weight: 1.5, opacity: .9, dashArray: i ? "6 6" : null, fill: !i, fillColor: col, fillOpacity: .07, interactive: false, className: "area-loc-ring" }).addTo(map));
+}
 function areaLocDrawPin() {
   const map = areaLoc.map, L = window.L;
   if (!map || !L) return;
+  areaLocDrawRings();
   if (!areaLoc.pin) { if (areaLoc.marker) { areaLoc.marker.remove(); areaLoc.marker = null; } return; }
   const at = [areaLoc.pin.lat, areaLoc.pin.lng];
   if (!areaLoc.marker) {
     areaLoc.marker = L.marker(at, { draggable: can("settings", "edit"), autoPan: true, keyboard: true, title: "The area's base",
       icon: L.divIcon({ className: "hmap-pin-icon", html: '<span class="hmap-pin"></span>', iconSize: [26, 34], iconAnchor: [13, 33] }) }).addTo(map);
     areaLoc.marker.on("dragend", () => { const p = areaLoc.marker.getLatLng(); areaLocSetPin({ lat: p.lat, lng: p.lng }, "placed", { move: false }); });
+    areaLoc.marker.on("drag", () => { const p = areaLoc.marker.getLatLng(); for (const c of areaLoc.rings || []) c.setLatLng(p); });
   } else areaLoc.marker.setLatLng(at);
 }
 function areaLocSetPin(at, source, { move = true } = {}) {
@@ -16003,9 +16030,11 @@ function saveAreaLocationFromModal(ev) {
   const url = $("#form-area-loc").mapUrl.value.trim();
   const err = $("#area-loc-error");
   if (url && !safeHttpUrl(url)) { err.textContent = "That is not a web link. Paste the address from Google Maps."; err.classList.remove("hidden"); return; }
+  const rings = areaLocRingsTyped();
+  if (rings.error) { err.textContent = rings.error; err.classList.remove("hidden"); $("#form-area-loc").ringInner.focus(); return; }
   err.classList.add("hidden");
   safely(async () => {
-    try { await cloud.saveAreaLocation(id, { mapUrl: url, pin: areaLoc.pin }); }
+    try { await cloud.saveAreaLocation(id, { mapUrl: url, pin: areaLoc.pin, rings: { inner: rings.inner, outer: rings.outer } }); }
     catch (e) {
       if (e && e.message === "migration") { err.textContent = "Saving a location needs a one-time database update (migration-2026-12-02-area-pins.sql) before it can be used."; err.classList.remove("hidden"); return; }
       throw e;
@@ -22388,6 +22417,11 @@ function wireApp() {
   $("#form-area-loc").mapUrl.addEventListener("input", areaLocLinkChanged);
   $("#area-loc-place").onclick = areaLocTogglePlace;
   $("#area-loc-middle").onclick = areaLocMiddle;
+  for (const n of ["ringInner", "ringOuter"]) $("#form-area-loc")[n].addEventListener("input", () => {
+    const r = areaLocRingsTyped(), err = $("#area-loc-error");
+    err.textContent = r.error || ""; err.classList.toggle("hidden", !r.error);
+    areaLocDrawRings();
+  });
   $("#area-loc-clear").onclick = () => { $("#form-area-loc").mapUrl.value = ""; areaLoc.mapUrl = ""; areaLocSetPin(null); };
   $("#form-highlight").onsubmit = saveHighlightNote;
   $("#form-add-area").areaColor.oninput = (ev) => { ev.target.parentElement.querySelector("b").textContent = swHex(ev.target.value); };

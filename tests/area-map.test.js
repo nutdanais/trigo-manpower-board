@@ -91,3 +91,18 @@ test("free people, nearest base first, those without a known distance last", () 
   const areaOf = (p) => AREAS.find((a) => a.id === p.areaId);
   assert.deepEqual(AM.byDistance(people, areaOf, HOSTS.MKTH).map((x) => x.person.id), ["near", "far", "none"]);
 });
+
+test("each area's own reach rings: the default 15 / 30 km when none is set; far means outside every base's outer ring", () => {
+  assert.deepEqual(AM.ringsOf({}), [15, 30]);
+  assert.deepEqual(AM.ringsOf({ ringInner: 10, ringOuter: 20 }), [10, 20]);
+  const records = [{ id: "a", areaId: "lcb", contract: "permanent", status: "mission", host: "Ayutthaya" }];
+  const plain = AM.tally({ areas: AREAS, hostOf, records });
+  assert.deepEqual(plain.areas.find((a) => a.id === "lcb").rings, [15, 30]);
+  assert.equal(plain.areas.find((a) => a.id === "lcb").ringsSet, false);
+  assert.equal(plain.far.length, 1, "Ayutthaya is about 100 km from AMATA, outside its 30 km ring");
+  // AMATA with a 120 km outer ring reaches it: no longer far
+  const wide = AM.tally({ areas: AREAS.map((a) => (a.id === "amata" ? { ...a, ringInner: 40, ringOuter: 120 } : a)), hostOf, records });
+  assert.deepEqual(wide.areas.find((a) => a.id === "amata").rings, [40, 120]);
+  assert.equal(wide.areas.find((a) => a.id === "amata").ringsSet, true);
+  assert.equal(wide.far.length, 0);
+});

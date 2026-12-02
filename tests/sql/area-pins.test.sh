@@ -38,9 +38,16 @@ if $P -d $DB -c "update service_areas set lat = 13, lng = 100, pin_source = 'gue
 $P -d $DB -c "update service_areas set lat = null, lng = null, pin_source = null, map_url = null where name = 'LCB'" >/dev/null
 ok "refuses half a pin, out of range, an unknown source and a source without a pin; clearing is allowed"
 
+$P -d $DB -c "update service_areas set ring_inner_km = 10, ring_outer_km = 25 where name = 'NPT'" >/dev/null
+$P -d $DB -c "update service_areas set ring_inner_km = null, ring_outer_km = null where name = 'NPT'" >/dev/null
+if $P -d $DB -c "update service_areas set ring_inner_km = 30, ring_outer_km = 20 where name = 'NPT'" >/dev/null 2>&1; then fail "an inner ring outside the outer one should be refused"; fi
+if $P -d $DB -c "update service_areas set ring_inner_km = 0 where name = 'NPT'" >/dev/null 2>&1; then fail "a 0 km ring should be refused"; fi
+if $P -d $DB -c "update service_areas set ring_outer_km = 400 where name = 'NPT'" >/dev/null 2>&1; then fail "a 400 km ring should be refused"; fi
+ok "reach rings: inner below outer, 1 to 300 km, empty for the default"
+
 sed -n '/^-- To undo:/,/^$/p' $MIG | sed 's/^--   //; s/^-- *//' | grep -v '^To undo:' > /tmp/area_pins_undo.sql
 $P -d $DB -f /tmp/area_pins_undo.sql >/dev/null
-[ "$($P -d $DB -c "select count(*) from information_schema.columns where table_name = 'service_areas' and column_name in ('map_url', 'lat', 'lng', 'pin_source')")" = 0 ] || fail "undo"
+[ "$($P -d $DB -c "select count(*) from information_schema.columns where table_name = 'service_areas' and column_name in ('map_url', 'lat', 'lng', 'pin_source', 'ring_inner_km', 'ring_outer_km')")" = 0 ] || fail "undo"
 ok "the undo in the header removes the columns"
 
 $P -d postgres -c "drop database $DB" -c "create database $DB" >/dev/null
@@ -48,5 +55,6 @@ $P -d $DB -f tests/sql/supabase-shim.sql >/dev/null 2>&1
 PGOPTIONS='-c client_min_messages=warning' $P -d $DB -f supabase/schema.sql >/dev/null
 $P -d $DB -c "insert into service_areas (name, lat, lng, pin_source) values ('A', 13.08, 100.91, 'hosts')" >/dev/null
 if $P -d $DB -c "insert into service_areas (name, lat) values ('B', 13.08)" >/dev/null 2>&1; then fail "schema.sql should refuse half a pin"; fi
+if $P -d $DB -c "insert into service_areas (name, ring_inner_km, ring_outer_km) values ('C', 30, 20)" >/dev/null 2>&1; then fail "schema.sql should refuse an inner ring outside the outer"; fi
 ok "schema.sql carries the columns and the same rules"
 $P -d postgres -c "drop database $DB" >/dev/null

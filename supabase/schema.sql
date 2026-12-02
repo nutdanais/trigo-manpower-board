@@ -54,6 +54,13 @@ alter table service_areas add constraint service_areas_pin_range check (lat is n
 alter table service_areas drop constraint if exists service_areas_pin_source_check;
 alter table service_areas add constraint service_areas_pin_source_check
   check (pin_source is null or (pin_source in ('link', 'placed', 'hosts') and lat is not null));
+-- the Manpower map's reach rings around the base, per area, in km (NULL = 15 and 30; inner below outer)
+alter table service_areas add column if not exists ring_inner_km integer;
+alter table service_areas add column if not exists ring_outer_km integer;
+alter table service_areas drop constraint if exists service_areas_rings_check;
+alter table service_areas add constraint service_areas_rings_check check (
+  (ring_inner_km is null or ring_inner_km between 1 and 300) and (ring_outer_km is null or ring_outer_km between 1 and 300)
+  and (ring_inner_km is null or ring_outer_km is null or ring_inner_km < ring_outer_km));
 
 -- ===== Per-board, per-date overrides (force a date working or non-working) =====
 -- is_working=false: a normally-working day taken off (holiday)

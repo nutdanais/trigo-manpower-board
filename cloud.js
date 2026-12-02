@@ -379,7 +379,9 @@ const cloud = {
     if (error) throw error;
     // the home base on the map (migration-2026-12-02-area-pins.sql); a database without it has no "lat" key
     this.data.areas = data.map((a) => ({ id: a.id, name: a.name, color: a.color, mapUrl: a.map_url || "",
-      lat: a.lat == null ? null : Number(a.lat), lng: a.lng == null ? null : Number(a.lng), pinSource: a.pin_source || null }));
+      lat: a.lat == null ? null : Number(a.lat), lng: a.lng == null ? null : Number(a.lng), pinSource: a.pin_source || null,
+      // the reach rings around the base, in km; null = the default (area-map.js RINGS_KM)
+      ringInner: a.ring_inner_km == null ? null : Number(a.ring_inner_km), ringOuter: a.ring_outer_km == null ? null : Number(a.ring_outer_km) }));
     this.data.areaPinsReady = !(data || []).length || "lat" in data[0];
   },
   async _loadEngineers() {
@@ -1648,11 +1650,13 @@ const cloud = {
      born with them rather than as a "New Area" placeholder that gets renamed in
      a second write (which could fail and leave the placeholder behind). With no
      arguments it still adds the old placeholder. */
-  /* An area's home base: its Google Maps link and its pin ({ lat, lng, pinSource }, all null = no pin). Throws
-     "migration" when the database has not run migration-2026-12-02-area-pins.sql (the columns are missing). */
-  async saveAreaLocation(id, { mapUrl, pin }) {
+  /* An area's home base: its Google Maps link, its pin ({ lat, lng, pinSource }, all null = no pin) and its reach
+     rings ({ inner, outer } in km, null for the default; undefined leaves them). Throws "migration" when the database
+     has not run migration-2026-12-02-area-pins.sql (the columns are missing). */
+  async saveAreaLocation(id, { mapUrl, pin, rings }) {
     const row = { map_url: String(mapUrl || "").trim() || null };
     if (pin !== undefined) Object.assign(row, { lat: pin ? pin.lat : null, lng: pin ? pin.lng : null, pin_source: pin ? pin.pinSource : null });
+    if (rings !== undefined) Object.assign(row, { ring_inner_km: rings && rings.inner != null ? rings.inner : null, ring_outer_km: rings && rings.outer != null ? rings.outer : null });
     const { error } = await sb.from("service_areas").update(row).eq("id", id);
     if (error) {
       if (this._missingColumnFromError(error)) { const e = new Error("migration"); e.code = "migration"; throw e; }

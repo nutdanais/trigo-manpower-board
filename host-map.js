@@ -639,7 +639,7 @@
       const mp = mpModel(), period = !!(st.model && st.model.period);
       el.innerHTML = `<div class="hmap-seg" role="group" aria-label="Ring split by"><button type="button" data-mp-split="contract" aria-pressed="${st.mp.split === "contract"}">Contract</button><button type="button" data-mp-split="status" aria-pressed="${st.mp.split === "status"}">${period ? "Status" : "Today's status"}</button></div>
         <button type="button" class="hmap-tog" data-mp-toggle="lines" aria-pressed="${st.mp.lines}" title="${esc(tt("A line from each area's base to the hosts its people work at in another area"))}">Lines to hosts</button>
-        <button type="button" class="hmap-tog" data-mp-toggle="rings" aria-pressed="${st.mp.rings}" title="${esc(tt("Circles 15 and 30 km around each base, and the hosts outside them"))}">Reach rings</button>`;
+        <button type="button" class="hmap-tog" data-mp-toggle="rings" aria-pressed="${st.mp.rings}" title="${esc(tt("Each base's inner and outer reach ring, and the hosts outside every outer ring"))}">Reach rings</button>`;
       const anyPin = mp.areas.some(hasPin);
       emptyEl.classList.toggle("hidden", anyPin && mp.total > 0);
       emptyEl.innerHTML = !anyPin
@@ -653,13 +653,15 @@
       const AM = root.AreaMap;
       // reach rings, and the hosts with work outside every 30 km ring
       if (st.mp.rings) {
-        for (const a of pinned) if (a.people > 0 || a.demand > 0) for (const k of (AM ? AM.RINGS_KM : [15, 30])) {
-          layerGroup.addLayer(L.circle([a.lat, a.lng], { radius: k * 1000, color: a.color, weight: 1.5, opacity: 0.9, dashArray: k > 15 ? "6 6" : null,
-            fill: k <= 15, fillColor: a.color, fillOpacity: 0.07, interactive: false }));
-        }
+        // each area's own rings (Settings → Service areas → Location), else 15 / 30 km: the inner one shaded, the outer dashed
+        for (const a of pinned) if (a.people > 0 || a.demand > 0) (a.rings || (AM ? AM.RINGS_KM : [15, 30])).forEach((k, i) => {
+          const c = L.circle([a.lat, a.lng], { radius: k * 1000, color: a.color, weight: 1.5, opacity: 0.9, dashArray: i ? "6 6" : null,
+            fill: !i, fillColor: a.color, fillOpacity: 0.07, interactive: false });
+          layerGroup.addLayer(c);
+        });
         for (const f of mp.far || []) {
           if (!hasPin(f)) continue;
-          const t = `${f.host}: ${f.km} km ${tt("from")} ${f.area}, ${tt("the nearest base")}`;
+          const t = `${f.host}: ${f.km} km ${tt("from")} ${f.area}, ${tt("the nearest base")}`;   // outside every base's outer ring
           const mk = L.marker([f.lat, f.lng], { title: t, alt: t, keyboard: false, icon: L.divIcon({ className: "hmap-icon", html: '<span class="hmap-far"></span>', iconSize: [16, 16], iconAnchor: [8, 8] }) });
           mk.bindTooltip(esc(f.host), { permanent: map.getZoom() >= 10, direction: "right", offset: [8, 0], className: "hmap-label is-risk" });
           layerGroup.addLayer(mk);
@@ -729,9 +731,9 @@
           <span class="hmap-rname"><span data-no-i18n>${esc(x.name)}</span><span class="hmap-rsub">${splitBar(mpSegs(x))}${mpSub(x)}</span></span>
           <span class="hmap-rnum">${fmtN(x.people)}${x.short ? ' <span class="hmap-tag bad">Short</span>' : ""}${!hasPin(x) ? ' <span class="hmap-tag warn">Not on map</span>' : ""}</span></button>`).join("") || '<p class="hmap-muted">Nobody on the roster.</p>'}</div>
         ${mp.noArea.people ? `<p class="hmap-note">${fmtN(mp.noArea.people)} <span>${mp.noArea.people === 1 ? "person has" : "people have"} no service area, so ${mp.noArea.people === 1 ? "is" : "are"} not on the map.</span></p>` : ""}
-        ${st.mp.rings && (mp.far || []).length ? `<div class="hmap-sec"><span>Far from any base · over ${root.AreaMap ? root.AreaMap.FAR_KM : 30} km</span><span>${mp.far.length}</span></div>
+        ${st.mp.rings && (mp.far || []).length ? `<div class="hmap-sec"><span>Far from any base</span><span>${mp.far.length}</span></div>
           <div class="hmap-rows">${mp.far.map((f) => `<div class="hmap-row is-static"><span class="hmap-sw hmap-sw-far"></span><span class="hmap-rname"><span data-no-i18n>${esc(f.host)}</span><span class="hmap-rsub">${f.km} km <span>from</span> <span data-no-i18n>${esc(f.area)}</span>, <span>the nearest base</span></span></span><span class="hmap-rnum">${fmtN(f.n)}</span></div>`).join("")}</div>
-          <p class="hmap-note">Hosts with work and no base within ${root.AreaMap ? root.AreaMap.FAR_KM : 30} km: where the next on-call people would save the most travel.</p>` : ""}
+          <p class="hmap-note">Hosts with work outside every base's outer ring: where the next on-call people would save the most travel.</p>` : ""}
         ${unpinned.length ? `<div class="hmap-sec"><span>Areas not on map</span><span>${unpinned.length}</span></div>
           <div class="hmap-rows">${unpinned.map((x) => `<button type="button" class="hmap-row" data-area="${esc(x.id)}"><span class="hmap-sw is-empty"></span><span class="hmap-rname"><span data-no-i18n>${esc(x.name)}</span><span class="hmap-rsub">No location yet</span></span><span class="hmap-rnum">${fmtN(x.people)}</span></button>`).join("")}</div>
           ${opts.onOpenAreas ? '<button type="button" class="btn btn-small hmap-read" data-open-areas>Add locations in Settings</button>' : ""}` : ""}`;
@@ -759,6 +761,7 @@
               ["Borrowed from other areas", fmtN(a.borrowedIn) + list(a.borrowed)], ["Its people working in other areas", fmtN(a.lentOut) + list(a.lent)],
               ["Gap: people less demand", `<span class="hmap-tag ${a.short ? "bad" : ""}">${a.gap > 0 ? "+" : ""}${fmtN(a.gap)}</span>`]])}` : ""}
           ${a.kmAvg != null ? `<p class="hmap-note">${esc(`Its people worked about ${a.kmAvg} km from the base on average (straight line).`)}</p>` : ""}
+          ${hasPin(a) && a.rings ? `<p class="hmap-note">${esc(`Reach rings: ${a.rings[0]} and ${a.rings[1]} km`)}${a.ringsSet ? "" : ` <span>(the default)</span>`}</p>` : ""}
           ${pos.length ? `<div class="hmap-sec"><span>Permanent by position</span><span></span></div>${kv(pos.map(([k, v]) => [esc(posLabel[k] || (k ? k : "No position")), fmtN(v)]))}` : ""}
           ${ppl.length ? `<div class="hmap-sec"><span>People</span><span>${ppl.length}</span></div><div class="hmap-rows">${ppl.map((p) => `<button type="button" class="hmap-row" data-person="${esc(p.id)}"><span class="hmap-sw" style="background:${p.contract === "oncall" ? C_OC : C_PERM}"></span>
             <span class="hmap-rname"><span data-no-i18n>${esc(p.name)}</span><span class="hmap-rsub"><span>${esc(p.sub || "")}</span>${p.number ? ` · <span data-no-i18n>${esc(p.number)}</span>` : ""}${p.host ? ` · <span data-no-i18n>${esc(p.host)}</span>` : ""}</span></span><span class="hmap-rnum hmap-st-${esc(p.status)}">${esc(p.statusLabel || "")}</span></button>`).join("")}</div>` : ""}
@@ -901,7 +904,7 @@
       const items = (split === "status" ? STATUS_C.slice(0, 4).map(([, l, c]) => [ring(c), l]) : [[ring(C_PERM), "Permanent"], [ring(C_OC), "On-call"]])
         .concat([['<span class="hmap-k-bub">8</span>', period ? "People a day in the area (at its base)" : "People in the area (at its base)"], ['<span class="hmap-k-short"></span>', "Its hosts ask for more people than it has"]],
           lines ? [['<span class="hmap-k-line hmap-k-navy"></span>', "Its people at a host in another area"]] : [],
-          rings ? [['<span class="hmap-k-rings"></span>', "15 and 30 km from a base"], ['<span class="hmap-far"></span>', "Far from any base"]] : []);
+          rings ? [['<span class="hmap-k-rings"></span>', "Each base's reach rings (15 and 30 km unless the area sets its own)"], ['<span class="hmap-far"></span>', "Far from any base"]] : []);
       return items.map(([k, t]) => `<span>${k}${esc(t)}</span>`).join("") + `<span class="hmap-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
     }
     const items = layer === "crew"
