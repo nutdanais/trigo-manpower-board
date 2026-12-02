@@ -15945,7 +15945,7 @@ async function areaLocMap() {
   areaLoc.map = map;
   map.on("click", (e) => { if (areaLoc.placing) areaLocSetPin({ lat: e.latlng.lat, lng: e.latlng.lng }, "placed"); });
   areaLocDrawPin();
-  requestAnimationFrame(() => { if (areaLoc.map === map) map.invalidateSize(); });
+  requestAnimationFrame(() => { if (areaLoc.map === map) { map.invalidateSize(); areaLocFit(); } });
 }
 /* the reach rings typed in the panel, in km: [inner, outer] with the default for an empty box, or null when they do
    not make sense (the error says why) */
@@ -15958,6 +15958,12 @@ function areaLocRingsTyped() {
   const i = inner == null ? d[0] : inner, o = outer == null ? d[1] : outer;
   if (i >= o) return { error: "The inner ring must be smaller than the outer ring." };
   return { inner, outer, km: [i, o] };
+}
+/* the panel's map shows the whole outer ring around the pin, and the area's hosts */
+function areaLocFit() {
+  const map = areaLoc.map;
+  if (!map || !areaLoc.rings || !areaLoc.rings.length) return;
+  map.fitBounds(areaLoc.rings[areaLoc.rings.length - 1].getBounds(), { padding: [12, 12], animate: false });
 }
 function areaLocDrawRings() {
   const map = areaLoc.map, L = window.L;
@@ -22421,6 +22427,7 @@ function wireApp() {
     const r = areaLocRingsTyped(), err = $("#area-loc-error");
     err.textContent = r.error || ""; err.classList.toggle("hidden", !r.error);
     areaLocDrawRings();
+    areaLocFit();
   });
   $("#area-loc-clear").onclick = () => { $("#form-area-loc").mapUrl.value = ""; areaLoc.mapUrl = ""; areaLocSetPin(null); };
   $("#form-highlight").onsubmit = saveHighlightNote;
@@ -22948,7 +22955,8 @@ function wireUpdateCheck() {
    per browser session (a reload does not bring it back) until they tick "Don't show this again", which unlocks when
    they have scrolled to the end of the page. The choice is kept in this browser, per signed-in person and per page:
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
-const WHATS_NEW = { id: "2026-12", url: "design/december-2026-updates/index.html" };
+// a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map)
+const WHATS_NEW = { id: "2026-12b", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;
