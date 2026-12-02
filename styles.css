@@ -8335,6 +8335,27 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hr-p-table .hr-p-exp { display: block; text-align: right; }
 .hr-p-table .hr-p-act { align-items: flex-start; margin-top: 4px; grid-column: auto; }
 .hr-p-table tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
+/* a name and a position each read on one line; dates are short ("29 Oct") so the columns leave them the room */
+.hr-p-table .hr-p-who .lt-act, .hr-p-table .hr-p-who b, .hr-p-table .hr-p-pos > span { white-space: nowrap; overflow-wrap: normal; }
+.hr-p-table .hr-p-area { font-size: 12px; white-space: nowrap; margin-top: 1px; }
+.hr-p-table .hr-p-area:empty { display: none; }
+.hr-p-th-sep { color: var(--muted); font-weight: 600; }
+.hr-p-table .hr-p-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hr-p-table .md-ct-days { width: 36px; }
+.hr-p-table .hr-p-st > span { white-space: nowrap; }
+/* a free person: one Assign to (the suggested mission), ▾ for the others, and why it is suggested */
+.hr-split { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); overflow: hidden; }
+.hr-split .hr-assign { padding: 3px 8px; white-space: nowrap; font-size: 12px; font-weight: 600; border-radius: 0; }
+.hr-split .hr-assign:hover { background: var(--hover-tint); }
+.hr-assign-more { display: grid; place-items: center; width: 24px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--primary-text); cursor: pointer; padding: 0; }
+.hr-assign-more:hover, .hr-assign-more[aria-expanded="true"] { background: var(--hover-tint); }
+.hr-assign-more .ic { width: 13px; height: 13px; }
+.hr-assign-why { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.hr-assign-menu { position: fixed; z-index: 450; min-width: 220px; max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; padding: 5px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(8, 40, 80, .22); display: flex; flex-direction: column; }
+.hr-assign-menu-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 4px 10px 2px; }
+.hr-assign-menu .rp-more-item { flex-wrap: wrap; gap: 0 6px; }
+.hr-assign-menu-sub { flex-basis: 100%; color: var(--muted); font-size: 11.5px; }
+.hr-assign-tag { color: var(--ok-text); font-weight: 700; }
 .pw-days { font-size: 12.5px; margin-top: 6px; background: var(--panel); }
 .pw-days td { padding: 4px 8px; }
 .ov-prof-hosts tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }

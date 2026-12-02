@@ -202,21 +202,53 @@ async function step(name, fn) {
       const rows = () => p.locator("#hr-people .hr-p-row:not(.hr-p-head)").evaluateAll((rs) => rs.map((r) => ({ id: r.dataset.emp, kind: r.dataset.kind, exp: r.classList.contains("is-exp"),
         days: Number(r.querySelector(".hr-p-days b").textContent), last: r.querySelector(".hr-p-last").textContent.trim(), st: r.querySelector(".hr-p-st").textContent.trim(), assign: r.querySelectorAll(".hr-assign").length })));
       const all = await rows();
-      const truth = await p.evaluate((h) => { const r = hostRowByName(h); return r.inspectors.map((i) => ({ id: i.id, days: i.days, last: i.last ? fmtDate(i.last) : "—", kind: empDayStatus(D().employees.find((e) => e.id === i.id)).kind })); }, M.host);
+      const truth = await p.evaluate((h) => { const r = hostRowByName(h); return r.inspectors.map((i) => ({ id: i.id, days: i.days, last: i.last ? shortDay(i.last) : "—", kind: empDayStatus(D().employees.find((e) => e.id === i.id)).kind })); }, M.host);
       assert.deepEqual(all.map((r) => [r.id, r.days, r.last, r.kind]), truth.map((r) => [r.id, r.days, r.last, r.kind]));
-      assert.ok(all.some((r) => r.kind === "busy" && /^On mission/.test(r.st)), "someone is on a mission");
+      assert.ok(all.some((r) => r.kind === "busy" && /^[A-Z]+\.\d+\.\w+$/.test(r.st)), "someone is on a mission: the column (On <day>) shows its number");
       assert.ok(all.some((r) => r.kind === "free"), "someone is free");
       const date = await p.evaluate(() => fmtDayMon(state.date));
       assert.match(await p.locator(".hr-p-count").innerText(), new RegExp(`${all.length} people · ${all.filter((r) => r.kind === "free").length} free on ${date}`));
       await p.locator("[data-pf=free]").click();
       const free = await rows();
       assert.ok(free.length && free.every((r) => r.kind === "free"));
-      assert.ok(free.every((r) => r.assign >= 1), "this host has a mission that day, so every free person can be assigned");
+      assert.ok(free.every((r) => r.assign === 1), "this host has a mission that day: every free person gets one Assign to, not one per mission");
       await p.locator("[data-pf=exp]").click();
       assert.ok((await rows()).every((r) => r.exp));
       await p.locator("[data-pf=all]").click();
       assert.equal((await rows()).length, all.length);
       assert.ok(all.filter((r) => r.kind !== "free").every((r) => r.assign === 0), "only free people have Assign");
+    });
+
+    await step("Assign to suggests the mission the person worked on most here, then the smallest crew; ▾ lists every mission, suggested first", async () => {
+      await p.locator("[data-pf=free]").click();
+      // the history has arrived (first day filled), so the suggestion can use it
+      await p.waitForFunction(() => [...document.querySelectorAll("#hr-people tbody tr")].some((tr) => /\d/.test(tr.querySelector(".hr-p-date").textContent)), null, { timeout: 8000 });
+      const row = p.locator("#hr-people .hr-p-row:not(.hr-p-head)").first();
+      const id = await row.getAttribute("data-emp");
+      const shown = await row.locator(".hr-assign").getAttribute("data-mission");
+      const want = await p.evaluate(async ([e, h]) => {
+        const rows = await cloud.getHostHistory(h);
+        const days = new Map();
+        for (const r of rows) if (r.employee_id === e && r.mission_number) days.set(r.mission_number, (days.get(r.mission_number) || 0) + 1);
+        const emp = D().employees.find((x) => x.id === e);
+        const ms = planOn(empDayStatus(emp).boardId).missions.filter((m) => !m.hidden && sameHost(m.host, h));
+        const d = (m) => days.get(m.number) || 0;
+        ms.sort((a, b) => d(b) - d(a) || a.members.length - b.members.length || a.number.localeCompare(b.number) || (a.shift === "night") - (b.shift === "night"));
+        return { order: ms.map((m) => m.id), first: ms[0] && d(ms[0]) };
+      }, [id, M.host]);
+      assert.equal(shown, want.order[0], "the button's mission is the suggested one");
+      const why = (await row.locator(".hr-assign-why").innerText()).trim();
+      if (want.first) assert.match(why, new RegExp(`Worked on it ${want.first} days?`));
+      else if (want.order.length > 1) assert.match(why, /Smallest crew/);
+      if (want.order.length > 1) {
+        await row.locator(".hr-assign-more").click();
+        const items = await p.locator(".hr-assign-menu [data-mission]").evaluateAll((bs) => bs.map((b) => b.dataset.mission));
+        assert.deepEqual(items, want.order, "the menu lists every mission at the host, suggested first");
+        assert.match(await p.locator(".hr-assign-menu [data-mission]").first().innerText(), /Suggested/);
+        await p.keyboard.press("Escape");
+        assert.equal(await p.locator(".hr-assign-menu").count(), 0, "Escape closes the menu");
+        assert.equal(await p.locator("#modal-host:not(.hidden)").count(), 1, "and leaves the record open");
+      }
     });
 
     await step("Assign in the Host record puts a free person on the host's mission, on their board, with Undo", async () => {
