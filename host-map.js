@@ -653,8 +653,8 @@
       const AM = root.AreaMap;
       // reach rings, and the hosts with work outside every 30 km ring
       if (st.mp.rings) {
-        // each area's own rings (Settings → Service areas → Location), else 15 / 30 km: the inner one shaded, the outer dashed
-        for (const a of pinned) if (a.people > 0 || a.demand > 0) (a.rings || (AM ? AM.RINGS_KM : [15, 30])).forEach((k, i) => {
+        // each area's own rings (Settings → Service areas → Location), else 10 / 20 km: the inner one shaded, the outer dashed
+        for (const a of pinned) if (a.people > 0 || a.demand > 0) (a.rings || (AM ? AM.RINGS_KM : [10, 20])).forEach((k, i) => {
           const c = L.circle([a.lat, a.lng], { radius: k * 1000, color: a.color, weight: 1.5, opacity: 0.9, dashArray: i ? "6 6" : null,
             fill: !i, fillColor: a.color, fillOpacity: 0.07, interactive: false });
           layerGroup.addLayer(c);
@@ -904,7 +904,7 @@
       const items = (split === "status" ? STATUS_C.slice(0, 4).map(([, l, c]) => [ring(c), l]) : [[ring(C_PERM), "Permanent"], [ring(C_OC), "On-call"]])
         .concat([['<span class="hmap-k-bub">8</span>', period ? "People a day in the area (at its base)" : "People in the area (at its base)"], ['<span class="hmap-k-short"></span>', "Its hosts ask for more people than it has"]],
           lines ? [['<span class="hmap-k-line hmap-k-navy"></span>', "Its people at a host in another area"]] : [],
-          rings ? [['<span class="hmap-k-rings"></span>', "Each base's reach rings (15 and 30 km unless the area sets its own)"], ['<span class="hmap-far"></span>', "Far from any base"]] : []);
+          rings ? [['<span class="hmap-k-rings"></span>', "Each base's reach rings (10 and 20 km unless the area sets its own)"], ['<span class="hmap-far"></span>', "Far from any base"]] : []);
       return items.map(([k, t]) => `<span>${k}${esc(t)}</span>`).join("") + `<span class="hmap-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
     }
     const items = layer === "crew"

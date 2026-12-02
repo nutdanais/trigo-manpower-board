@@ -10,7 +10,7 @@
 --                  area's hosts, "Use the middle of its hosts"). NULL when there is no pin.
 --   and two more for the Manpower map's reach rings around the base, set per area:
 --     ring_inner_km, ring_outer_km   the inner and outer ring in whole km (straight line). NULL = the app's default,
---                                    15 and 30. The outer ring is also where a host counts as far from that base.
+--                                    10 and 20. The outer ring is also where a host counts as far from that base.
 --                                    Inner below outer, both between 1 and 300.
 --   Rights and live updates are the ones service_areas already has (Settings edits it).
 --

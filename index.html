@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-02g">
+<link rel="stylesheet" href="styles.css?v=2026-12-02h">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-02g"></script>
+<script src="version.js?v=2026-12-02h"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -1331,9 +1331,9 @@
       <!-- the Manpower map's reach rings around this base (service_areas.ring_inner_km / ring_outer_km) -->
       <fieldset class="area-loc-rings">
         <legend>Reach rings</legend>
-        <label>Inner <span class="area-loc-km"><input name="ringInner" type="number" inputmode="numeric" min="1" max="299" step="1" placeholder="15"> km</span></label>
-        <label>Outer <span class="area-loc-km"><input name="ringOuter" type="number" inputmode="numeric" min="2" max="300" step="1" placeholder="30"> km</span></label>
-        <p class="import-note">Straight-line distance from the base. Leave empty for 15 and 30 km. A host with work outside every base's outer ring is listed as far from any base.</p>
+        <label>Inner <span class="area-loc-km"><input name="ringInner" type="number" inputmode="numeric" min="1" max="299" step="1" placeholder="10"> km</span></label>
+        <label>Outer <span class="area-loc-km"><input name="ringOuter" type="number" inputmode="numeric" min="2" max="300" step="1" placeholder="20"> km</span></label>
+        <p class="import-note">Straight-line distance from the base. Leave empty for 10 and 20 km. A host with work outside every base's outer ring is listed as far from any base.</p>
       </fieldset>
       <p id="area-loc-error" class="import-note settings-error hidden" role="alert"></p>
       <div class="modal-actions">
@@ -1942,25 +1942,25 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-02g"></script>
-<script src="i18n-th.js?v=2026-12-02g"></script>
-<script src="planning.js?v=2026-12-02g"></script>
-<script src="employee-id.js?v=2026-12-02g"></script>
-<script src="mission-number.js?v=2026-12-02g"></script>
-<script src="mission-activity.js?v=2026-12-02g"></script>
-<script src="host-pin.js?v=2026-12-02g"></script>
-<script src="area-map.js?v=2026-12-02g"></script>
-<script src="host-map.js?v=2026-12-02g"></script>
+<script src="i18n.js?v=2026-12-02h"></script>
+<script src="i18n-th.js?v=2026-12-02h"></script>
+<script src="planning.js?v=2026-12-02h"></script>
+<script src="employee-id.js?v=2026-12-02h"></script>
+<script src="mission-number.js?v=2026-12-02h"></script>
+<script src="mission-activity.js?v=2026-12-02h"></script>
+<script src="host-pin.js?v=2026-12-02h"></script>
+<script src="area-map.js?v=2026-12-02h"></script>
+<script src="host-map.js?v=2026-12-02h"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-02g"></script>
-<script src="cloud.js?v=2026-12-02g"></script>
-<script src="charts.js?v=2026-12-02g"></script>
-<script src="xlsx-export.js?v=2026-12-02g"></script>
-<script src="orgchart-pptx.js?v=2026-12-02g"></script>
-<script src="bulk-edit.js?v=2026-12-02g"></script>
-<script src="app.js?v=2026-12-02g"></script>
-<script src="report.js?v=2026-12-02g"></script>
-<script src="present.js?v=2026-12-02g"></script>
+<script src="demo/demo-gate.js?v=2026-12-02h"></script>
+<script src="cloud.js?v=2026-12-02h"></script>
+<script src="charts.js?v=2026-12-02h"></script>
+<script src="xlsx-export.js?v=2026-12-02h"></script>
+<script src="orgchart-pptx.js?v=2026-12-02h"></script>
+<script src="bulk-edit.js?v=2026-12-02h"></script>
+<script src="app.js?v=2026-12-02h"></script>
+<script src="report.js?v=2026-12-02h"></script>
+<script src="present.js?v=2026-12-02h"></script>
 </body>
 </html>

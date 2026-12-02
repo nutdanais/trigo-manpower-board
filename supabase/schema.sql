@@ -54,7 +54,7 @@ alter table service_areas add constraint service_areas_pin_range check (lat is n
 alter table service_areas drop constraint if exists service_areas_pin_source_check;
 alter table service_areas add constraint service_areas_pin_source_check
   check (pin_source is null or (pin_source in ('link', 'placed', 'hosts') and lat is not null));
--- the Manpower map's reach rings around the base, per area, in km (NULL = 15 and 30; inner below outer)
+-- the Manpower map's reach rings around the base, per area, in km (NULL = 10 and 20; inner below outer)
 alter table service_areas add column if not exists ring_inner_km integer;
 alter table service_areas add column if not exists ring_outer_km integer;
 alter table service_areas drop constraint if exists service_areas_rings_check;
