@@ -4811,10 +4811,11 @@ function historyDayRec(d, boards, hist) {
     for (const engId in (rec.byEngineer || {})) {
       const src = rec.byEngineer[engId];
       const acc = sum.byEngineer[engId] ||
-        (sum.byEngineer[engId] = { missions: 0, crew: 0, permCrew: 0, oncallCrew: 0, nightMissions: 0, hosts: {} });
+        (sum.byEngineer[engId] = { missions: 0, crew: 0, permCrew: 0, oncallCrew: 0, nightMissions: 0, hosts: {}, hostCrew: {} });
       acc.missions += src.missions;
       acc.nightMissions += src.nightMissions || 0;
       for (const h in (src.hosts || {})) acc.hosts[h] = (acc.hosts[h] || 0) + src.hosts[h];
+      for (const h in (src.hostCrew || {})) acc.hostCrew[h] = (acc.hostCrew[h] || 0) + src.hostCrew[h];
       acc.crew += src.crew;
       acc.permCrew += src.permCrew || 0;
       acc.oncallCrew += src.oncallCrew || 0;
@@ -10303,20 +10304,21 @@ function mpRecordsToday(boardIds, only = null) {
 }
 /* the History range for the boards in view: the person-days of every planned working day, and how many days */
 function mpRecordsPeriod(boards, dates, hist) {
-  const records = [];
+  const records = [], used = [];
   let n = 0;
   for (const d of dates) {
     const r = historyDayRec(d, boards, hist);
     if (!r) continue;
     n++;
+    used.push(d);
     for (const id in r.roster) {
       const e = ovEmpName(id);
       if (!e) continue;
       const status = r.workEmp[id] ? "mission" : r.leaveEmp[id] ? "leave" : e.contract === "oncall" ? "free" : "standby";
-      records.push({ id, areaId: e.areaId || "", contract: e.contract, position: e.position || "", status, host: status === "mission" ? (r.hostEmp[id] || "") : "" });
+      records.push({ id, areaId: e.areaId || "", contract: e.contract, position: e.position || "", status, host: status === "mission" ? (r.hostEmp[id] || "") : "", day: d });
     }
   }
-  return { records, days: n };
+  return { records, days: n, dates: used };
 }
 /* the hosts' work over the History range (Crew today's period version): name -> { pd, days, boards } */
 function mpPeriodHosts(boards, dates, hist) {
@@ -10339,11 +10341,39 @@ function mpPeriodHosts(boards, dates, hist) {
   }
   return { hosts: by, n };
 }
+/* each engineer's work over the History range, for the Engineers map over a period: per host, the people on their
+   missions there (person-days) and the days with work; hosts by their record's name */
+function mpPeriodEngineers(boards, dates, hist) {
+  const engById = new Map(D().engineers.map(e => [e.id, e]));
+  const by = new Map();
+  let n = 0;
+  for (const d of dates) {
+    const r = historyDayRec(d, boards, hist);
+    if (!r) continue;
+    n++;
+    for (const engId in r.byEngineer || {}) {
+      const src = r.byEngineer[engId], eng = engById.get(engId);
+      if (!eng) continue;   // missions with no engineer set, or one since removed
+      const e = by.get(engId) || by.set(engId, { id: eng.id, name: eng.name, color: eng.color || "#94a3b8", missions: 0, pd: 0, hosts: new Map() }).get(engId);
+      e.missions += src.missions || 0;
+      for (const raw in src.hostCrew || {}) {
+        const hr = hostRecordOf(raw), name = hr ? hr.name : String(raw || "").trim();
+        if (!name) continue;
+        const h = e.hosts.get(name) || e.hosts.set(name, { name, pd: 0, days: new Set() }).get(name);
+        h.pd += src.hostCrew[raw]; h.days.add(d); e.pd += src.hostCrew[raw];
+      }
+    }
+  }
+  const avg = (v) => Math.round((v / Math.max(1, n)) * 10) / 10;
+  return [...by.values()].map(e => ({ id: e.id, name: e.name, color: e.color, missions: e.missions, pd: e.pd, avg: avg(e.pd),
+    hosts: [...e.hosts.values()].map(h => ({ name: h.name, pd: h.pd, days: h.days.size, avg: avg(h.pd), onDays: Math.round((h.pd / Math.max(1, h.days.size)) * 10) / 10 })).sort((a, b) => b.pd - a.pd || a.name.localeCompare(b.name)) }))
+    .filter(e => e.pd > 0).sort((a, b) => b.pd - a.pd || a.name.localeCompare(b.name));
+}
 /* the Manpower layer's model from person-days */
-function manpowerModel(records, days, extra = {}) {
+function manpowerModel(records, days, extra = {}, dates = null) {
   const count = new Map();
   for (const h of D().hosts || []) if (h.areaId && !h.archived) count.set(h.areaId, (count.get(h.areaId) || 0) + 1);
-  const t = AreaMap.tally({ areas: D().areas, records, days, hostOf: mpHostOf, hostCount: (id) => count.get(id) || 0 });
+  const t = AreaMap.tally({ areas: D().areas, records, days, dates, hostOf: mpHostOf, hostCount: (id) => count.get(id) || 0 });
   return { ...t, positionLabels: Object.fromEntries(Object.entries(POSITIONS).map(([k, v]) => [k, v.label])), ...extra };
 }
 /* the period the Overview map shows, for roles with History: label, dates and whether the range is still loading */
@@ -10571,10 +10601,10 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   // Manpower is By service area
   const layers = HostMap.ALL_LAYERS.filter(([k]) => (k !== "coverage" || can("ov.hostRisk")) && (k !== "engineers" || can("ov.byEngineer")) && (k !== "manpower" || can("ov.byArea")));
   // Today or a period (the Period's dates, the History range): only for roles with History, whose data it reads.
-  // Over a period Coverage and Engineers have nothing to say, so they fall back to Crew today.
+  // Over a period Coverage has nothing to say, so it falls back to Crew today; Engineers shows each one's hosts over the range.
   const when = can("ov.history") && prefs.when === "period" ? "period" : "today";
   const per = when === "period" ? ovMapPeriod(boards) : null;
-  const okLayer = (k) => layers.some(([x]) => x === k) && !(per && (k === "coverage" || k === "engineers"));
+  const okLayer = (k) => layers.some(([x]) => x === k) && !(per && k === "coverage");
   const layer = okLayer(prefs.layer) ? prefs.layer : "crew";
   const view = boards.length < 2 ? "together" : prefs.view === "vs" && boards.length !== 2 ? "side" : prefs.view;
   const date = state.date, cov = state.overview.hostCoverage || null;
@@ -10591,9 +10621,10 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
         return { id: b.id, name: b.name, color: boardColorHex(b), util: row.util == null ? 0 : Math.round(row.util), out: row.deployed == null ? 0 : row.deployed,
           missions: recs.length ? Math.round((recs.reduce((t, r) => t + (r.staffedMissions || 0), 0) / recs.length) * 10) / 10 : 0, sites: its.length, short: 0, risk: 0 };
       });
+      if (layers.some(([k]) => k === "engineers")) m.periodEngineers = mpPeriodEngineers(bs, per.dates, hist);
       if (layers.some(([k]) => k === "manpower")) {
         const r = mpRecordsPeriod(bs, per.dates, hist);
-        m.manpower = manpowerModel(r.records, r.days, { period: { label: per.label, loading: per.loading } });
+        m.manpower = manpowerModel(r.records, r.days, { period: { label: per.label, loading: per.loading } }, r.dates);
       }
       return m;
     }
@@ -10673,7 +10704,7 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
       bar.appendChild(pick);
     }
   }
-  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l, !!per && (k === "coverage" || k === "engineers"), per && (k === "coverage" || k === "engineers") ? "Today only" : ""]), layer, (k) => setOvMapPrefs({ layer: k })));
+  bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l, !!per && k === "coverage", per && k === "coverage" ? "Today only" : ""]), layer, (k) => setOvMapPrefs({ layer: k })));
   if (boards.length > 1) bar.appendChild(seg("Map view", [["together", "Combined"], ["side", "Side by side"],
     ["vs", "A vs B", boards.length !== 2, boards.length === 2 ? "Compare the two boards" : "A vs B needs exactly 2 boards"]], view, (k) => setOvMapPrefs({ view: k })));
   if (ovMapPhone() && !ovMapMax) {

@@ -122,7 +122,7 @@
       layers: opts.layers || LAYERS,                   // the layers the full bar offers
       // the Manpower layer: the ring's split, the lines to hosts in other areas, the reach rings; the area picked
       mp: { split: opts.mp && opts.mp.split === "status" ? "status" : "contract", lines: !!(opts.mp && opts.mp.lines), rings: !!(opts.mp && opts.mp.rings) },
-      selArea: null,
+      selArea: null, selGroup: null, mpSort: null,   // a merged bubble's areas (ids) in the panel; the area list's sort (null: the default)
     };
     /* the board a host is drawn for (its first board that day), and that board's colour */
     const boardOf = (h) => (st.model && st.model.boards || []).find((b) => (h.boardIds || []).includes(b.id)) || null;
@@ -163,7 +163,8 @@
       else if (b.dataset.mpSplit) { st.mp.split = b.dataset.mpSplit; draw(); if (opts.onMp) opts.onMp({ ...st.mp }); }
       else if (b.dataset.mpToggle) { st.mp[b.dataset.mpToggle] = !st.mp[b.dataset.mpToggle]; draw(); if (opts.onMp) opts.onMp({ ...st.mp }); }
       else if (b.dataset.area !== undefined) { pickArea(b.dataset.area); }
-      else if (b.dataset.backArea !== undefined) { st.selArea = null; draw(); }
+      else if (b.dataset.backArea !== undefined) { st.selArea = null; st.selGroup = null; draw(); }
+      else if (b.dataset.mpSort) { st.mpSort = b.dataset.mpSort; drawSide(); }
       else if (b.dataset.showPeople !== undefined) { if (opts.onShowPeople) opts.onShowPeople(b.dataset.showPeople); }
       else if (b.dataset.openAreas !== undefined) { if (opts.onOpenAreas) opts.onOpenAreas(); }
       else if (b.dataset.person) { if (opts.onOpenPerson) opts.onOpenPerson(b.dataset.person); }
@@ -286,7 +287,7 @@
     function toggleEngineer(id) {
       st.eng = st.eng === id ? null : id;
       st.sel = null;
-      const e = st.eng && engineersOf(visibleHosts()).find((x) => String(x.id) === String(id));
+      const e = st.eng && (st.model && st.model.period ? periodEngineers() : engineersOf(visibleHosts())).find((x) => String(x.id) === String(id));
       if (map && e && e.mapped.length) {
         if (e.mapped.length === 1) map.setView([e.mapped[0].lat, e.mapped[0].lng], 13);
         else map.fitBounds(e.mapped.map((h) => [h.lat, h.lng]), { padding: [40, 40], maxZoom: 14 });
@@ -353,7 +354,7 @@
       if (st.mode === "full") {
         container.querySelectorAll("[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layer === st.layer)));
         container.querySelectorAll("[data-shift]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shift === st.shift)));
-        container.querySelectorAll("[data-layer]").forEach((b) => { const off = !!(st.model && st.model.period) && (b.dataset.layer === "coverage" || b.dataset.layer === "engineers"); b.disabled = off; b.title = off ? tt("Today only") : ""; });
+        container.querySelectorAll("[data-layer]").forEach((b) => { const off = !!(st.model && st.model.period) && b.dataset.layer === "coverage"; b.disabled = off; b.title = off ? tt("Today only") : ""; });
         const shiftSeg = $(".hmap-shift");
         if (shiftSeg) shiftSeg.classList.toggle("hidden", st.layer !== "crew" || !!(st.model && st.model.period));
         const dl = $(".hmap-date-label");
@@ -579,7 +580,48 @@
     }
 
     /* Engineers: one route per engineer, pins split between engineers, dashed multi-host missions */
+    /* the engineers over a period (model.periodEngineers, from app.js): each with its hosts, the host records joined in
+       for their pins; mapped: the hosts with a pin of their own; spread: the km between the two farthest */
+    function periodEngineers() {
+      const byName = new Map((st.model.hosts || []).map((h) => [h.name, h]));
+      return (st.model.periodEngineers || []).map((e) => {
+        const hosts = e.hosts.map((x) => ({ ...x, host: byName.get(x.name) || null }));
+        const mapped = hosts.filter((x) => x.host && exact(x.host)).map((x) => x.host);
+        return { ...e, hosts, mapped, spread: spread(mapped) };
+      });
+    }
+    /* Engineers over a period: each one's hosts joined in a route; the engineer picked shows bubbles sized by the
+       average people a day at each host on their missions, labelled with the days that had work there */
+    function drawEngineersPeriod() {
+      const engs = periodEngineers(), cur = st.eng && engs.find((e) => String(e.id) === String(st.eng));
+      for (const e of engs) {
+        if (e.mapped.length < 2) continue;
+        const dim = cur && cur !== e;
+        layerGroup.addLayer(L.polyline(route(e.mapped).map((h) => [h.lat, h.lng]), { color: e.color, weight: cur === e ? 5 : 3, opacity: dim ? 0.1 : 0.8, interactive: false }));
+      }
+      if (cur) {
+        for (const x of cur.hosts.slice().sort((a, b) => b.avg - a.avg)) {
+          const h = x.host;
+          if (!h || !hasPin(h)) continue;
+          const r = Math.max(9, radius(x.avg) - 2);
+          const html = `<span class="hmap-engbub${h.approx ? " is-approx" : ""}" style="--r:${r}px;--c:${esc(cur.color)}"><span class="hmap-core">${fmtN(x.avg)}</span></span>`;
+          const title = `${h.name}: ${fmtN(x.avg)} ${tt("people a day")} · ${tt(plural(x.days, "day with work", "days with work"))}`;
+          const mk = addHostMarker(h, L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 8, 2 * r + 8], iconAnchor: [r + 4, r + 4] }), title);
+          label(mk, { ...h, name: `${h.name} · ${tt(`${x.days} d`)}` }, r + 2);
+        }
+        return;
+      }
+      const at = new Map();
+      for (const e of engs) for (const x of e.hosts) if (x.host && hasPin(x.host)) { const k = x.host.name; (at.get(k) || at.set(k, { h: x.host, engs: [] }).get(k)).engs.push(e); }
+      for (const { h, engs: es } of at.values()) {
+        const step = 360 / es.length, bg = es.length === 1 ? es[0].color : `conic-gradient(${es.map((e, i) => `${e.color} ${i * step}deg ${(i + 1) * step}deg`).join(",")})`;
+        const mk = addHostMarker(h, L.divIcon({ className: "hmap-icon", html: `<span class="hmap-eng${st.sel === h.name ? " is-sel" : ""}" style="background:${bg}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+          `${h.name}: ${es.map((e) => e.name).join(", ")}`);
+        if (st.sel === h.name || map.getZoom() >= 12) label(mk, h, 8);
+      }
+    }
     function drawEngineers() {
+      if (st.model.period) { drawEngineersPeriod(); return; }
       const list = visibleHosts().filter(hasPin), engs = engineersOf(visibleHosts());
       for (const e of engs) {
         if (e.mapped.length < 2) continue;
@@ -624,6 +666,7 @@
       // the small Overview map: an area opens its people on the Manpower tab
       if (st.mode === "mini" && !st.side) { if (opts.onShowPeople) opts.onShowPeople(id); return; }
       st.selArea = st.selArea === id ? null : id;
+      if (st.selArea) st.selGroup = null;
       if (st.side && !st.sideOpen) setFold(true);
       drawSide(); drawMarkers();
       const a = st.selArea && mpModel() && mpModel().areas.find((x) => x.id === st.selArea);
@@ -684,52 +727,124 @@
         const a = pinned.find((x) => x.id === p.areaId);
         if (a && hasPin(p)) line(a, p, 2.5, true, false, `${p.name} · ${p.host}`);
       }
-      // bubbles, the biggest first so a small one sits on top
+      // bubbles, the biggest first so a small one sits on top. Bases on one spot (one bubble's centre inside
+      // another's) merge into one bubble: the total, the ring split by area, and a list of the areas on a click
       const drawn = pinned.filter((a) => a.people > 0).sort((x, y) => y.people - x.people);
+      const groups = [];
       for (const a of drawn) {
-        const r = radius(a.people), isSel = sel === a.id;
-        const html = `<span class="hmap-mp${isSel ? " is-sel" : ""}${a.short ? " is-short" : ""}" style="--r:${r}px;--c:${a.color};--ink:${inkOn(a.color)}"><span class="hmap-mp-ring" style="background:${conic(mpSegs(a))}"></span><span class="hmap-core">${fmtN(a.people)}</span></span>`;
-        const title = `${a.name}: ${fmtN(a.people)} ${tt("people")}${mp.period ? " " + tt("a day") : ""}, ${fmtN(a.oncall)} ${tt("on-call")}${a.short ? ", " + tt("its hosts ask for more people than it has") : ""}`;
-        const mk = L.marker([a.lat, a.lng], { icon: L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 16, 2 * r + 16], iconAnchor: [r + 8, r + 8] }),
-          title, alt: title, keyboard: true, riseOnHover: true, zIndexOffset: 400 });
-        mk.on("click", (e) => { L.DomEvent.stopPropagation(e); pickArea(a.id); });
-        mk.on("keypress", (e) => { if (isEnter(e)) pickArea(a.id); });
+        const p = map.latLngToLayerPoint([a.lat, a.lng]), r = radius(a.people);
+        const g = groups.find((c) => Math.hypot(c.x - p.x, c.y - p.y) < Math.max(c.r, r));
+        if (g) g.items.push(a); else groups.push({ x: p.x, y: p.y, r, items: [a] });
+      }
+      const plates = [];
+      for (const g of groups) {
+        if (g.items.length === 1) {
+          const a = g.items[0], r = radius(a.people), isSel = sel === a.id;
+          const html = `<span class="hmap-mp${isSel ? " is-sel" : ""}${a.short ? " is-short" : ""}" style="--r:${r}px;--c:${a.color};--ink:${inkOn(a.color)}"><span class="hmap-mp-ring" style="background:${conic(mpSegs(a))}"></span><span class="hmap-core">${fmtN(a.people)}</span></span>`;
+          const title = `${a.name}: ${fmtN(a.people)} ${tt("people")}${mp.period ? " " + tt("a day") : ""}, ${fmtN(a.oncall)} ${tt("on-call")}${a.short ? ", " + tt("its hosts ask for more people than it has") : ""}`;
+          const mk = L.marker([a.lat, a.lng], { icon: L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 16, 2 * r + 16], iconAnchor: [r + 8, r + 8] }),
+            title, alt: title, keyboard: true, riseOnHover: true, zIndexOffset: 400 });
+          mk.on("click", (e) => { L.DomEvent.stopPropagation(e); pickArea(a.id); });
+          mk.on("keypress", (e) => { if (isEnter(e)) pickArea(a.id); });
+          layerGroup.addLayer(mk);
+          const sub = st.mp.split === "contract" ? (a.oncall && a.perm ? `${pct(a.oncall, a.people)}% ${tt("on-call")}` : a.oncall ? tt("all on-call") : "") : (a.short ? tt("short") : "");
+          plates.push({ lat: a.lat, lng: a.lng, r, name: a.name, sub });
+          continue;
+        }
+        const items = g.items, tot = Math.round(items.reduce((s, a) => s + a.people, 0) * 10) / 10, r = radius(tot) + 2;
+        const lat = items.reduce((s, a) => s + a.lat, 0) / items.length, lng = items.reduce((s, a) => s + a.lng, 0) / items.length;
+        const ids = items.map((a) => a.id), shortN = items.filter((a) => a.short).length;
+        const isSel = (st.selGroup && st.selGroup.some((id) => ids.includes(id))) || ids.includes(sel);
+        const ring = conic(items.map((a) => [tot ? a.people / tot : 0, a.color]));
+        const html = `<span class="hmap-mp hmap-mpg${isSel ? " is-sel" : ""}${shortN ? " is-short" : ""}" style="--r:${r}px;--c:#fff;--ink:#1f2937"><span class="hmap-mp-ring" style="background:${ring}"></span><span class="hmap-core">${fmtN(tot)}</span><span class="hmap-mpg-n">${esc(tt(`${items.length} areas`))}</span></span>`;
+        const title = `${tt(`${items.length} areas at one base`)}: ${items.map((a) => `${a.name} ${fmtN(a.people)}`).join(", ")}${mp.period ? " " + tt("a day") : ""}${shortN ? `. ${tt(`${shortN} short`)}` : ""}`;
+        const mk = L.marker([lat, lng], { icon: L.divIcon({ className: "hmap-icon", html, iconSize: [2 * r + 16, 2 * r + 16], iconAnchor: [r + 8, r + 8] }),
+          title, alt: title, keyboard: true, riseOnHover: true, zIndexOffset: 450 });
+        const open = () => pickGroup(ids, mk);
+        mk.on("click", (e) => { L.DomEvent.stopPropagation(e); open(); });
+        mk.on("keypress", (e) => { if (isEnter(e)) open(); });
         layerGroup.addLayer(mk);
+        plates.push({ lat, lng, r, name: `${items[0].name} +${items.length - 1}`, sub: shortN ? tt(`${shortN} short`) : "" });
       }
       // the name on a white plate under each bubble, where it does not cover another
-      for (const a of drawn) {
-        const r = radius(a.people), p = map.latLngToContainerPoint([a.lat, a.lng]);
-        const sub = st.mp.split === "contract" ? (a.oncall && a.perm ? `${pct(a.oncall, a.people)}% ${tt("on-call")}` : a.oncall ? tt("all on-call") : "") : (a.short ? tt("short") : "");
-        const w = (a.name.length + sub.length) * 6.4 + 22, box = [p.x - w / 2, p.y + r + 9, w, 20];
+      for (const pl of plates) {
+        const p = map.latLngToContainerPoint([pl.lat, pl.lng]);
+        const w = (pl.name.length + pl.sub.length) * 6.4 + 22, box = [p.x - w / 2, p.y + pl.r + 9, w, 20];
         if (labelBoxes.some(([X, Y, W, H]) => box[0] < X + W && box[0] + box[2] > X && box[1] < Y + H && box[1] + box[3] > Y)) continue;
         labelBoxes.push(box);
-        layerGroup.addLayer(L.marker([a.lat, a.lng], { interactive: false, keyboard: false, zIndexOffset: 300,
-          icon: L.divIcon({ className: "hmap-icon", html: `<span class="hmap-plate"><b data-no-i18n>${esc(a.name)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</span>`, iconSize: [0, 0], iconAnchor: [0, -(r + 9)] }) }));
+        layerGroup.addLayer(L.marker([pl.lat, pl.lng], { interactive: false, keyboard: false, zIndexOffset: 300,
+          icon: L.divIcon({ className: "hmap-icon", html: `<span class="hmap-plate"><b data-no-i18n>${esc(pl.name)}</b>${pl.sub ? `<span>${esc(pl.sub)}</span>` : ""}</span>`, iconSize: [0, 0], iconAnchor: [0, -(pl.r + 9)] }) }));
       }
+    }
+    /* a merged bubble: its areas in the side panel, or, on a small map without one, in a popup over the map */
+    function pickGroup(ids, mk) {
+      const mp = mpModel();
+      if (!mp) return;
+      if (st.mode === "mini" && !st.side) {
+        const g = ids.map((id) => mp.areas.find((x) => x.id === id)).filter(Boolean);
+        const html = `<div class="hmap-pop"><b>${esc(tt(`${g.length} areas at one base`))}</b>${g.map((a) => `<button type="button" class="hmap-pop-row" data-pop-area="${esc(a.id)}"><i class="hmap-edot" style="background:${esc(a.color)}"></i><span data-no-i18n>${esc(a.name)}</span><b>${fmtN(a.people)}</b>${a.short ? `<span class="hmap-tag bad">${esc(tt("Short"))}</span>` : ""}</button>`).join("")}</div>`;
+        const pop = L.popup({ closeButton: true, autoPan: true, className: "hmap-popup", offset: [0, -6] }).setLatLng(mk.getLatLng()).setContent(html);
+        pop.openOn(map);
+        const el = pop.getElement();
+        if (el) el.querySelectorAll("[data-pop-area]").forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); map.closePopup(); pickArea(b.dataset.popArea); }; });
+        return;
+      }
+      const same = st.selGroup && st.selGroup.length === ids.length && ids.every((id) => st.selGroup.includes(id));
+      st.selGroup = same && !st.selArea ? null : ids;
+      st.selArea = null;
+      if (st.side && !st.sideOpen) setFold(true);
+      drawSide(); drawMarkers();
     }
     /* the side panel of the Manpower layer: the areas, then one area's card */
     const splitBar = (segs) => `<span class="hmap-splitbar" aria-hidden="true">${segs.filter((x) => x[0] > 0).map(([f, c]) => `<i style="width:${(f * 100).toFixed(1)}%;background:${c}"></i>`).join("")}</span>`;
-    const kv = (rows) => `<dl class="hmap-kv">${rows.map(([k, v, c]) => `<dt>${c ? `<i class="hmap-edot" style="background:${c}"></i>` : ""}${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+    /* rows of [label, value, dot colour?, detail?]: a detail (a breakdown by area) gets its own full-width line
+       under the row, so a long list never widens the value column and squeezes every label */
+    const kv = (rows) => `<dl class="hmap-kv">${rows.map(([k, v, c, d]) => `<dt>${c ? `<i class="hmap-edot" style="background:${c}"></i>` : ""}${k}</dt><dd>${v}</dd>${d ? `<dd class="hmap-kv-sub">${d}</dd>` : ""}`).join("")}</dl>`;
     function mpSub(a) {
       return st.mp.split === "status"
         ? `${fmtN(a.status.mission)} <span>on missions</span> · ${fmtN(a.status.standby)} <span>standby</span> · ${fmtN(a.status.leave)} <span>leave</span> · ${fmtN(a.status.free)} <span>on-call free</span>`
         : `${fmtN(a.perm)} <span>permanent</span> · ${fmtN(a.oncall)} <span>on-call</span>${a.people ? ` (${pct(a.oncall, a.people)}%)` : ""}`;
+    }
+    /* the sort of the area list: People (today's default), Short (the period's default: person-days short),
+       On-call (the share of the work at its hosts on-call people did) or Travel (the average distance to work) */
+    const mpSortOf = () => st.mpSort || (mpModel() && mpModel().period ? "short" : "people");
+    function mpSorted(list, period) {
+      const by = mpSortOf(), nm = (x, y) => x.name.localeCompare(y.name);
+      const key = by === "short" ? (x) => (period ? (x.shortPd || 0) * 1000 - x.gap : -x.gap)
+        : by === "oncall" ? (x) => (x.oncallShare == null ? -1 : x.oncallShare)
+        : by === "km" ? (x) => (x.kmAvg == null ? -1 : x.kmAvg) : (x) => x.people;
+      return list.slice().sort((x, y) => key(y) - key(x) || y.people - x.people || nm(x, y));
+    }
+    /* one square per working day: red where its hosts asked for more than it had, darker by 5 or more */
+    const dayStrip = (a) => `<span class="hmap-strip" aria-hidden="true">${(a.daily || []).map((d) => { const g = d.demand - d.people; return `<i class="${g >= 5 ? "is-bad2" : g > 0 ? "is-bad" : d.demand ? "is-ok" : ""}"></i>`; }).join("")}</span>`;
+    function mpMeta(a, mp) {
+      const bits = [];
+      if (mp.period && a.daily && a.shortDays) bits.push(`<span>short</span> ${a.shortDays}/${a.daily.length} <span>days</span> · ${a.shortPd} <span>person-days</span>`);
+      if (a.oncallShare != null) bits.push(`<span>on-call</span> ${a.oncallShare}%`);
+      if (a.kmAvg != null) bits.push(`${a.kmAvg} km`);
+      return (mp.period && a.daily ? dayStrip(a) : "") + (bits.length ? `<span class="hmap-rmeta">${bits.join(" · ")}</span>` : "");
     }
     function drawMpSide() {
       const mp = mpModel();
       if (!mp) { side.innerHTML = '<p class="hmap-muted">Loading…</p>'; return; }
       const a = st.selArea && mp.areas.find((x) => x.id === st.selArea);
       if (a) { side.innerHTML = areaCard(a, mp); return; }
-      const shown = mp.areas.filter((x) => x.people > 0 || x.demand > 0).sort((x, y) => y.people - x.people || x.name.localeCompare(y.name));
+      const g = st.selGroup && st.selGroup.map((id) => mp.areas.find((x) => x.id === id)).filter(Boolean);
+      if (g && g.length) { side.innerHTML = groupCard(g, mp); return; }
+      const shown = mpSorted(mp.areas.filter((x) => x.people > 0 || x.demand > 0), !!mp.period);
       const oc = mp.areas.reduce((s, x) => s + x.oncall, 0) + mp.noArea.oncall;
       const unpinned = mp.areas.filter((x) => !hasPin(x) && x.people > 0);
       const shortN = mp.areas.filter((x) => x.short).length;
+      const sortBtn = (k, l) => `<button type="button" data-mp-sort="${k}" aria-pressed="${mpSortOf() === k}">${l}</button>`;
       side.innerHTML = `<div class="hmap-tiles"><div><b>${fmtN(mp.total)}</b><span>${mp.period ? "people a day" : "people"}</span></div><div><b>${pct(oc, mp.total)}%</b><span>on-call</span></div><div><b class="${shortN ? "bad" : ""}">${shortN}</b><span>areas short</span></div></div>
         ${mp.period ? `<p class="hmap-note">${esc(mp.period.label)}: <span>averages over</span> ${mp.days} <span>working days</span>.</p>` : ""}
         <div class="hmap-sec"><span>Service areas</span><span>${st.mp.split === "contract" ? "Permanent · On-call" : "By status"}</span></div>
+        <div class="hmap-seg hmap-mpsort" role="group" aria-label="Sort the areas by">${sortBtn("people", "People")}${sortBtn("short", "Short")}${sortBtn("oncall", "On-call")}${sortBtn("km", "Travel")}</div>
         <div class="hmap-rows">${shown.map((x) => `<button type="button" class="hmap-row" data-area="${esc(x.id)}"><span class="hmap-sw" style="background:${esc(x.color)}"></span>
-          <span class="hmap-rname"><span data-no-i18n>${esc(x.name)}</span><span class="hmap-rsub">${splitBar(mpSegs(x))}${mpSub(x)}</span></span>
+          <span class="hmap-rname"><span data-no-i18n>${esc(x.name)}</span><span class="hmap-rsub">${splitBar(mpSegs(x))}${mpSub(x)}${mpMeta(x, mp)}</span></span>
           <span class="hmap-rnum">${fmtN(x.people)}${x.short ? ' <span class="hmap-tag bad">Short</span>' : ""}${!hasPin(x) ? ' <span class="hmap-tag warn">Not on map</span>' : ""}</span></button>`).join("") || '<p class="hmap-muted">Nobody on the roster.</p>'}</div>
+        ${mp.period && shown.some((x) => x.daily) ? '<p class="hmap-note">One square per working day: red where its hosts asked for more people than it had, darker when short by 5 or more.</p>' : ""}
+        ${lendingHtml(mp)}
         ${mp.noArea.people ? `<p class="hmap-note">${fmtN(mp.noArea.people)} <span>${mp.noArea.people === 1 ? "person has" : "people have"} no service area, so ${mp.noArea.people === 1 ? "is" : "are"} not on the map.</span></p>` : ""}
         ${st.mp.rings && (mp.far || []).length ? `<div class="hmap-sec"><span>Far from any base</span><span>${mp.far.length}</span></div>
           <div class="hmap-rows">${mp.far.map((f) => `<div class="hmap-row is-static"><span class="hmap-sw hmap-sw-far"></span><span class="hmap-rname"><span data-no-i18n>${esc(f.host)}</span><span class="hmap-rsub">${f.km} km <span>from</span> <span data-no-i18n>${esc(f.area)}</span>, <span>the nearest base</span></span></span><span class="hmap-rnum">${fmtN(f.n)}</span></div>`).join("")}</div>
@@ -738,29 +853,120 @@
           <div class="hmap-rows">${unpinned.map((x) => `<button type="button" class="hmap-row" data-area="${esc(x.id)}"><span class="hmap-sw is-empty"></span><span class="hmap-rname"><span data-no-i18n>${esc(x.name)}</span><span class="hmap-rsub">No location yet</span></span><span class="hmap-rnum">${fmtN(x.people)}</span></button>`).join("")}</div>
           ${opts.onOpenAreas ? '<button type="button" class="btn btn-small hmap-read" data-open-areas>Add locations in Settings</button>' : ""}` : ""}`;
     }
+    /* Who lends to whom: people of one area at another area's hosts, most first (a day; over a period, person-days) */
+    function lendingHtml(mp) {
+      const ls = (mp.lending || []).filter((l) => l.pd > 0);
+      if (!ls.length) return "";
+      const top = ls.slice(0, 8), col = (id) => ((mp.areas.find((x) => x.id === id) || {}).color || "#c3ccd6");
+      const max = Math.max(...top.map((l) => l.pd));
+      return `<div class="hmap-sec"><span>Who lends to whom</span><span>${mp.period ? "person-days" : "people"}</span></div>
+        <div class="hmap-lend">${top.map((l) => `<div class="hmap-lend-row"><span class="hmap-lend-pair"><i class="hmap-edot" style="background:${esc(col(l.from))}"></i><span data-no-i18n>${esc(l.fromName)}</span><span class="hmap-lend-arrow" aria-label="lends to">→</span><i class="hmap-edot" style="background:${esc(col(l.to))}"></i><span data-no-i18n>${esc(l.toName)}</span></span>
+          <b>${mp.period ? l.pd : fmtN(l.n)}</b>${mp.period ? `<span class="hmap-muted hmap-lend-per">${fmtN(l.n)} <span>a day</span></span>` : ""}<span class="hmap-meter"><i style="width:${(l.pd / max) * 100}%"></i></span></div>`).join("")}</div>
+        ${ls.length > top.length ? `<p class="hmap-note">${esc(tt(`and ${ls.length - top.length} more`))}</p>` : ""}
+        <p class="hmap-note">People of one area working at another area's hosts. A steady flow is a case for moving people between the rosters.</p>`;
+    }
+    /* several areas whose bubbles sit on one spot: the total and each area, to open its own card */
+    function groupCard(g, mp) {
+      const tot = Math.round(g.reduce((s, a) => s + a.people, 0) * 10) / 10, dem = Math.round(g.reduce((s, a) => s + a.demand, 0) * 10) / 10;
+      const per = mp.period ? ` <span>a day</span>` : "";
+      return `<button type="button" class="hmap-back" data-back-area>← All areas</button>
+        <div class="hmap-card">
+          <div class="hmap-sec"><span>${esc(tt(`At one base · ${g.length} areas`))}</span><span>${fmtN(tot)}</span></div>
+          ${splitBar(g.map((a) => [tot ? a.people / tot : 0, a.color]))}
+          <div class="hmap-rows">${mpSorted(g, !!mp.period).map((a) => `<button type="button" class="hmap-row" data-area="${esc(a.id)}"><span class="hmap-sw" style="background:${esc(a.color)}"></span>
+            <span class="hmap-rname"><span data-no-i18n>${esc(a.name)}</span><span class="hmap-rsub"><span>asked for</span> ${fmtN(a.demand)} · <span>has</span> ${fmtN(a.people)}${per}</span></span>
+            <span class="hmap-rnum">${fmtN(a.people)}${a.short ? ' <span class="hmap-tag bad">Short</span>' : ""}</span></button>`).join("")}</div>
+          <p class="hmap-note"><span>Together: asked for</span> ${fmtN(dem)}, <span>has</span> ${fmtN(tot)}${per}. <span>Click an area for its own card.</span></p>
+        </div>`;
+    }
+    const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dayLabel = (iso) => { const d = new Date(String(iso) + "T00:00:00"); return isNaN(d) ? String(iso) : `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+    const shortDay = (iso) => { const d = new Date(String(iso) + "T00:00:00"); return isNaN(d) ? String(iso) : `${d.getDate()} ${MON[d.getMonth()]}`; };
+    const hex = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : "#c3ccd6");
+    /* Work at its hosts as two bars on one scale: what its hosts asked for (its own people, then each area that lent),
+       and its people (at its hosts, lent out, at hosts with no area, not on a mission), with the gap hatched */
+    function balance(a, mp) {
+      const r = (v) => Math.max(0, Math.round(v * 10) / 10);
+      const scale = Math.max(a.demand, a.people, 0.1), w = (v) => (v / scale) * 100;
+      const col = (id) => hex((mp.areas.find((x) => x.id === id) || {}).color);
+      const seg = (v, c, label, title, cls = "") => (v > 0.04 ? `<i class="${cls}" style="width:${w(v).toFixed(1)}%;background:${c};color:${inkOn(c)}" title="${esc(title)}">${w(v) >= 18 ? `<span>${label}</span>` : ""}</i>` : "");
+      const list = (xs) => xs.map((x) => `<span class="hmap-kv-item"><span data-no-i18n>${esc(x.name)}</span> <b>${x.n > 0 && x.n < 0.05 ? "&lt;0.1" : fmtN(x.n)}</b></span>`).join("");
+      const elsewhere = r(a.status.mission - a.own - a.lentOut), off = r(a.people - a.status.mission), gap = r(a.demand - a.people);
+      const me = `<span data-no-i18n>${esc(a.name)}</span>`;
+      const asked = seg(a.own, hex(a.color), `${me} ${fmtN(a.own)}`, `${a.name} ${fmtN(a.own)}`)
+        + a.borrowed.map((x) => seg(x.n, x.id ? col(x.id) : "#c3ccd6", `<span data-no-i18n>${esc(x.name)}</span> ${fmtN(x.n)}`, `${x.name} ${fmtN(x.n)}`)).join("");
+      const mine = seg(a.own, hex(a.color), `${fmtN(a.own)}`, `${tt("At its hosts")} ${fmtN(a.own)}`) + seg(a.lentOut, "#8a96a8", fmtN(a.lentOut), `${tt("Lent out")} ${fmtN(a.lentOut)}`)
+        + seg(elsewhere, "#b8c2d0", fmtN(elsewhere), `${tt("At hosts with no area")} ${fmtN(elsewhere)}`) + seg(off, "#dfe4ea", fmtN(off), `${tt("Not on a mission")} ${fmtN(off)}`)
+        + (gap > 0.04 ? `<i class="is-gap" style="width:${w(gap).toFixed(1)}%" title="${esc(`${tt("Short")} ${fmtN(gap)}`)}">${w(gap) >= 18 ? `<span><span>short</span> ${fmtN(gap)}</span>` : ""}</i>` : "");
+      const key = (c, label, v, extra = "") => `<span><i class="hmap-edot" style="background:${c}"></i><span>${label}</span> <b>${fmtN(v)}</b>${extra}</span>`;
+      return `<div class="hmap-bal">
+          <div class="hmap-bal-row"><div class="hmap-bal-top"><span>Asked for at its hosts</span><b>${fmtN(a.demand)}</b></div>
+            <div class="hmap-bal-bar">${asked}</div>
+            <div class="hmap-bal-key">${key(hex(a.color), "Own people", a.own)}${a.borrowedIn ? `<span><span>Borrowed</span> <b>${fmtN(a.borrowedIn)}</b>${a.borrowed.length ? `: ${list(a.borrowed)}` : ""}</span>` : ""}</div></div>
+          <div class="hmap-bal-row"><div class="hmap-bal-top"><span>Its people</span><b>${fmtN(a.people)}</b></div>
+            <div class="hmap-bal-bar">${mine}</div>
+            <div class="hmap-bal-key">${key(hex(a.color), "At its hosts", a.own)}${a.lentOut ? key("#8a96a8", "Lent out", a.lentOut, a.lent.length ? `: ${list(a.lent)}` : "") : ""}${elsewhere > 0.04 ? key("#b8c2d0", "At hosts with no area", elsewhere) : ""}${off > 0.04 ? key("#dfe4ea", "Not on a mission", off) : ""}</div></div>
+        </div>`;
+    }
+    /* each working day of the period: what its hosts asked for (grey, red above its people) and its people (the line) */
+    function dayChart(a) {
+      const ds = a.daily || [];
+      if (!ds.length) return "";
+      const W = 300, H = 104, L0 = 22, R0 = 4, T0 = 6, B0 = 16;
+      const max = Math.max(1, ...ds.map((d) => Math.max(d.demand, d.people)));
+      const top = max <= 5 ? Math.ceil(max) : Math.ceil(max / 5) * 5;
+      const step = (W - L0 - R0) / ds.length, bw = Math.max(1, step - (ds.length > 40 ? 0.5 : 1.5));
+      const x = (i) => L0 + i * step, y = (v) => T0 + (H - T0 - B0) * (1 - v / top);
+      let svg = `<svg class="hmap-daychart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tt("Asked for and its people on each working day"))}">`;
+      for (const t of [0, top / 2, top]) svg += `<line x1="${L0}" x2="${W - R0}" y1="${y(t)}" y2="${y(t)}" stroke="#e6eaef"/><text x="${L0 - 4}" y="${y(t) + 3.5}" font-size="9" text-anchor="end" fill="#6b7280">${Math.round(t * 10) / 10}</text>`;
+      ds.forEach((d, i) => {
+        const h = Math.min(d.demand, d.people);
+        svg += `<g><title>${esc(`${dayLabel(d.day)}: ${tt("asked for")} ${d.demand}, ${tt("had")} ${d.people}`)}</title>`;
+        if (h > 0) svg += `<rect x="${x(i)}" y="${y(h)}" width="${bw}" height="${y(0) - y(h)}" fill="#c7cfdb"/>`;
+        if (d.demand > d.people) svg += `<rect x="${x(i)}" y="${y(d.demand)}" width="${bw}" height="${y(d.people) - y(d.demand)}" fill="#d23b33"/>`;
+        svg += `<rect x="${x(i)}" y="${T0}" width="${step}" height="${H - T0 - B0}" fill="transparent"/></g>`;
+      });
+      svg += `<polyline fill="none" stroke="#003a66" stroke-width="1.8" stroke-linejoin="round" points="${ds.map((d, i) => `${(x(i) + bw / 2).toFixed(1)},${y(d.people).toFixed(1)}`).join(" ")}"/>`;
+      svg += `<text x="${L0}" y="${H - 3}" font-size="9" fill="#6b7280">${esc(shortDay(ds[0].day))}</text><text x="${W - R0}" y="${H - 3}" font-size="9" text-anchor="end" fill="#6b7280">${esc(shortDay(ds[ds.length - 1].day))}</text>`;
+      return svg + "</svg>";
+    }
     function areaCard(a, mp) {
       const maps = hasPin(a) && root.HostPin ? root.HostPin.googleMapsAt(a) : "";
-      const per = mp.period ? ` <span class="hmap-muted">a day</span>` : "";
-      const list = (xs) => xs.length ? ` <span class="hmap-muted">(${xs.map((x) => `<span data-no-i18n>${esc(x.name)}</span> ${fmtN(x.n)}`).join(", ")})</span>` : "";
+      const perW = mp.period ? " a day" : "";
       const statusRows = STATUS_C.filter(([k]) => k !== "holiday" || a.status.holiday > 0).map(([k, l, c]) => [esc(l), fmtN(a.status[k]), c]);
       const posLabel = (mp.positionLabels || {});
       const pos = Object.entries(a.positions || {}).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
       const ppl = (mp.people || []).filter((p) => p.areaId === a.id);
+      const work = a.demand > 0 || a.lentOut > 0;
+      const gap = Math.round((a.demand - a.people) * 10) / 10;
+      const verdict = !work ? "" : a.demand <= 0
+        ? `<div class="hmap-verdict"><b>No work at its hosts</b><span>${esc(tt(`Its people worked at other areas' hosts: ${fmtN(a.lentOut)}${perW}.`))}</span></div>`
+        : `<div class="hmap-verdict ${gap > 0.04 ? "is-bad" : "is-ok"}"><b>${esc(tt(gap > 0.04 ? `Short ${fmtN(gap)} people${perW}` : "Enough people"))}</b><span>${esc(tt(`Its hosts asked for ${fmtN(a.demand)}${perW}. It has ${fmtN(a.people)}.`))}</span></div>`;
+      const days = mp.period && a.daily ? a.daily.length : 0;
+      const periodPart = days && a.demand > 0 ? `<div class="hmap-tiles"><div><b class="${a.shortDays ? "bad" : ""}">${a.shortDays}/${days}</b><span>days short</span></div>
+          <div><b class="${a.worst ? "bad" : ""}">${a.worst ? a.worst.n : 0}</b><span>${a.worst ? `<span>short at worst</span> <span class="hmap-nowrap">${esc(dayLabel(a.worst.day))}</span>` : "short at worst"}</span></div>
+          <div><b class="${a.shortPd ? "bad" : ""}">${a.shortPd}</b><span>person-days short</span></div></div>
+        <div class="hmap-sec"><span>Each working day</span><span></span></div>
+        ${dayChart(a)}
+        <div class="hmap-chartkey"><span><i style="background:#c7cfdb"></i>Asked for at its hosts</span><span><i style="background:#d23b33"></i>More than it had</span><span><i class="is-line"></i>Its people</span></div>` : "";
+      const facts = [];
+      if (a.oncallShare != null) facts.push(["Work done by on-call people", `${a.oncallShare}%`, "", "<span>of the work at its hosts</span>"]);
+      if (a.kmAvg != null) facts.push(["Distance to work", `${a.kmAvg} km`, "", "<span>on average, in a straight line from the base</span>"]);
+      const sentence = a.demand > 0 ? `<p class="hmap-sentence"><span>${esc(tt(`Own people covered ${fmtN(a.own)} of the ${fmtN(a.demand)} people${perW} its hosts asked for.`))}</span>${a.borrowedIn ? ` <span>${esc(tt(`Other areas lent ${fmtN(a.borrowedIn)}.`))}</span>` : ""}${a.lentOut ? ` <span>${esc(tt(`It lent ${fmtN(a.lentOut)} of its own to other areas.`))}</span>` : ""}</p>` : "";
       return `<button type="button" class="hmap-back" data-back-area>← All areas</button>
         <div class="hmap-card">
           <div class="hmap-meta">${areaPill(a)}${!hasPin(a) ? '<span class="hmap-tag warn">Not on map</span>' : a.pinSource === "hosts" ? '<span class="hmap-muted">base at the middle of its hosts</span>' : a.pinSource === "placed" ? '<span class="hmap-muted">base placed by hand</span>' : ""}${a.short ? '<span class="hmap-tag bad">Short</span>' : ""}</div>
           <div class="hmap-big"><b>${fmtN(a.people)}</b><span>${mp.period ? "people a day on the roster" : "people on the roster"}</span></div>
+          ${verdict}
+          ${periodPart}
+          ${work ? `<div class="hmap-sec"><span>Work at its hosts</span><span class="hmap-sec-note">${mp.period ? "a day" : ""}</span></div>${balance(a, mp)}${sentence}` : ""}
+          ${facts.length ? kv(facts).replace('class="hmap-kv"', 'class="hmap-kv hmap-facts"') : ""}
           <div class="hmap-sec"><span>Contract</span><span></span></div>
           ${splitBar([[a.people ? a.perm / a.people : 0, C_PERM], [a.people ? a.oncall / a.people : 0, C_OC]])}
           ${kv([["Permanent", fmtN(a.perm), C_PERM], ["On-call", `${fmtN(a.oncall)} · ${pct(a.oncall, a.people)}%`, C_OC]])}
           <div class="hmap-sec"><span>${mp.period ? "Status, a day" : "Today"}</span><span></span></div>
           ${splitBar(STATUS_C.map(([k, , c]) => [a.people ? a.status[k] / a.people : 0, c]))}
           ${kv(statusRows)}
-          ${a.demand || a.lentOut ? `<div class="hmap-sec"><span>Work at its hosts</span><span></span></div>
-            ${kv([["Hosts here asked for", fmtN(a.demand) + per], [`<span>From</span> <span data-no-i18n>${esc(a.name)}</span> <span>itself</span>`, fmtN(a.own)],
-              ["Borrowed from other areas", fmtN(a.borrowedIn) + list(a.borrowed)], ["Its people working in other areas", fmtN(a.lentOut) + list(a.lent)],
-              ["Gap: people less demand", `<span class="hmap-tag ${a.short ? "bad" : ""}">${a.gap > 0 ? "+" : ""}${fmtN(a.gap)}</span>`]])}` : ""}
-          ${a.kmAvg != null ? `<p class="hmap-note">${esc(`Its people worked about ${a.kmAvg} km from the base on average (straight line).`)}</p>` : ""}
           ${hasPin(a) && a.rings ? `<p class="hmap-note">${esc(`Reach rings: ${a.rings[0]} and ${a.rings[1]} km`)}${a.ringsSet ? "" : ` <span>(the default)</span>`}</p>` : ""}
           ${pos.length ? `<div class="hmap-sec"><span>Permanent by position</span><span></span></div>${kv(pos.map(([k, v]) => [esc(posLabel[k] || (k ? k : "No position")), fmtN(v)]))}` : ""}
           ${ppl.length ? `<div class="hmap-sec"><span>People</span><span>${ppl.length}</span></div><div class="hmap-rows">${ppl.map((p) => `<button type="button" class="hmap-row" data-person="${esc(p.id)}"><span class="hmap-sw" style="background:${p.contract === "oncall" ? C_OC : C_PERM}"></span>
@@ -862,6 +1068,8 @@
           <div class="hmap-rows">${short.map((h) => { const m = h.missions.find((x) => x.short || x.noCrew); return row(h, m.short ? `<span data-no-i18n>${esc(m.number)}</span> · Not enough manpower` : `<span data-no-i18n>${esc(m.number)}</span> has no crew`, tri, areaPill(h.area)); }).join("") || '<p class="hmap-muted">None</p>'}</div>
           ${(st.model.loans || []).length ? `<div class="hmap-sec"><span>Between boards</span><span>${st.model.loans.reduce((s, l) => s + l.count, 0)}</span></div>${st.model.loans.map((l) => `<p class="hmap-note">${esc(`${plural(l.count, "person", "people")} lent from ${l.from} to ${l.to}`)}</p>`).join("")}` : ""}
           ${notOnMap(hosts)}`;
+      } else if (st.model.period) {
+        side.innerHTML = engineersPeriodSide();
       } else {
         const engs = engineersOf(hosts).sort((a, b) => b.spread - a.spread || a.name.localeCompare(b.name));
         const cur = st.eng && engs.find((e) => String(e.id) === String(st.eng));
@@ -880,6 +1088,27 @@
       }
     }
 
+    /* the side panel of Engineers over a period: each engineer by people a day, then the one picked, host by host */
+    function engineersPeriodSide() {
+      const engs = periodEngineers(), cur = st.eng && engs.find((e) => String(e.id) === String(st.eng)), n = st.model.period.days;
+      const kmTag = (e) => { const k = Math.round(e.spread); return e.mapped.length < 2 ? `<span class="hmap-tag">${e.mapped.length ? "1 site" : "not on map"}</span>` : `<span class="hmap-tag ${k >= 60 ? "bad" : k >= 20 ? "warn" : ""}">${k} km</span>`; };
+      const rows = engs.map((e) => `<button type="button" class="hmap-row${cur === e ? " is-cur" : ""}" data-eng="${esc(e.id)}" aria-pressed="${cur === e}"><span class="hmap-sw" style="background:${esc(e.color)}"></span><span class="hmap-rname"><span data-no-i18n>${esc(e.name)}</span><span class="hmap-rsub">${plural(e.hosts.length, "host", "hosts")} · ${plural(e.missions, "mission", "missions")} · ${kmTag(e)}</span></span><span class="hmap-rnum">${fmtN(e.avg)}</span></button>`).join("");
+      const head = `<p class="hmap-note">${esc(st.model.period.label)}: <span>averages over</span> ${n} <span>working days</span>.</p>`;
+      if (!cur) return `${head}<div class="hmap-sec"><span>Engineers by people a day</span><span>${engs.length}</span></div>
+        <div class="hmap-rows">${rows || '<p class="hmap-muted">No missions with an engineer in this period.</p>'}</div>
+        <p class="hmap-note">Click an engineer to see their hosts over the period, sized by the people on their missions there a day. The distance is the straight line between their two farthest hosts.</p>`;
+      const share = (x) => (cur.pd ? Math.round((x.pd / cur.pd) * 100) : 0);
+      const top = cur.hosts[0];
+      return `<button type="button" class="hmap-back" data-eng="${esc(cur.id)}">← All engineers</button>
+        <div class="hmap-card">
+          <div class="hmap-meta"><span class="hmap-sw" style="background:${esc(cur.color)}"></span><b class="hmap-card-name" data-no-i18n>${esc(cur.name)}</b>${kmTag(cur)}</div>
+          <div class="hmap-tiles"><div><b>${fmtN(cur.avg)}</b><span>people a day</span></div><div><b>${cur.hosts.length}</b><span>hosts</span></div><div><b>${cur.missions}</b><span>missions</span></div></div>
+          <table class="hmap-htable"><thead><tr><th>Host</th><th>A day</th><th>Days</th><th>Share</th></tr></thead>
+            <tbody>${cur.hosts.map((x) => `<tr${x.host ? ` data-host="${esc(x.name)}"` : ""}><td data-no-i18n>${esc(x.name)}${x.host && exact(x.host) ? "" : ' <span class="hmap-tag warn">Not on map</span>'}</td><td>${fmtN(x.avg)}</td><td>${x.days}</td><td><span class="hmap-share"><span>${share(x)}%</span><span class="hmap-meter"><i style="width:${share(x)}%;background:${esc(cur.color)}"></i></span></span></td></tr>`).join("")}</tbody></table>
+          <p class="hmap-note">${esc(tt(`"A day" is over all ${n} working days.`))}${top ? ` <span>${esc(tt(`On the days with work at ${top.name}, it was ${fmtN(top.onDays)} people a day.`))}</span>` : ""}</p>
+        </div>`;
+    }
+
     start();
     return {
       update(model) { st.full = model; applyFilter(); if (st.sel && !model.hosts.some((h) => h.name === st.sel)) st.sel = null; draw(); },
@@ -887,7 +1116,7 @@
       place(name) { if (map) startPlacing(name); else setTimeout(() => this.place(name), 200); },
       setLayer(layer) { if (st.layer === layer) return; st.layer = layer; st.eng = null; draw(); },
       setMp(p) { Object.assign(st.mp, p || {}); draw(); },
-      selectArea(id) { st.selArea = id || null; if (st.side && id && !st.sideOpen) setFold(true); draw(); },
+      selectArea(id) { st.selArea = id || null; st.selGroup = null; if (st.side && id && !st.sideOpen) setFold(true); draw(); },
       get mp() { return { ...st.mp }; },
       get layer() { return st.layer; },
       resize() { if (map) map.invalidateSize(); },
@@ -914,8 +1143,11 @@
       : layer === "coverage"
         ? [['<span class="hmap-k-area"></span>', "Service area (people today)"], ['<span class="hmap-k-dot"></span>', "Covered"],
           ['<span class="hmap-k-dia"></span>', `At risk: ${riskMax} or fewer experienced`], ['<span class="hmap-k-tri"></span>', "Short today"]]
-        : [['<span class="hmap-k-line"></span>', "One engineer's hosts that day"], ['<span class="hmap-k-split"></span>', "Host shared by two engineers"],
-          ['<span class="hmap-k-dash"></span>', "One mission at several hosts"]];
+        : period
+          ? [['<span class="hmap-k-line"></span>', "One engineer's hosts over the period"], ['<span class="hmap-k-split"></span>', "Host shared by two engineers"],
+            ['<span class="hmap-k-bub">2.5</span>', "Pick an engineer: people a day at each of their hosts"]]
+          : [['<span class="hmap-k-line"></span>', "One engineer's hosts that day"], ['<span class="hmap-k-split"></span>', "Host shared by two engineers"],
+            ['<span class="hmap-k-dash"></span>', "One mission at several hosts"]];
     return items.map(([k, t, data]) => `<span>${k}${data ? `<span data-no-i18n>${esc(t)}</span>` : esc(t)}</span>`).join("")
       + `<span class="hmap-legend-note">Map © OpenStreetMap · straight-line distances</span>`;
   }

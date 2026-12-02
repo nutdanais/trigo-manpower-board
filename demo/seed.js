@@ -25,11 +25,12 @@ const FORECAST = nextWorking(NEXT);       // first forecast day
 /* Each area's home base on the map (migration-2026-12-02-area-pins.sql), approximate spots at the demo's town names:
    most read from a Google Maps link, BENZ set to the middle of its hosts, MTP placed by hand, and Wellgrow with no
    location yet, so Settings → Service areas and the map's "Not on map" have something to show. NPT, in Bangkok's traffic,
-   has tighter reach rings (6 / 12 km) than the default 10 / 20. */
+   has tighter reach rings (6 / 12 km) than the default 10 / 20. MTP works out of RYG's office, so the two share one base
+   and the map merges them into one bubble with a list of both. */
 const AREA_BASE = {
   "a-amata": [13.432, 101.024, "link"], "a-ayt": [14.275, 100.620, "link"], "a-npt": [13.680, 100.735, "link"],
   "a-lcb": [13.095, 100.925, "link"], "a-benz": [13.620, 100.675, "hosts"], "a-ryg": [12.955, 101.210, "link"],
-  "a-mtp": [12.705, 101.150, "placed"],
+  "a-mtp": [12.955, 101.210, "placed"],
 };
 const AREAS = [
   { id: "a-amata", name: "AMATA", color: "#7fb8ec" },

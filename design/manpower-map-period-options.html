@@ -1,0 +1,478 @@
+<title>Manpower Map Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Design collateral, not loaded by the app. Light only, in the app's own palette (styles.css tokens), like the app.
+   Layout: one reading column for each question, a wide mock window per answer, a choices panel at the end. */
+:root{
+  color-scheme:light;
+  --bg:#eef1f4; --panel:#ffffff; --panel-2:#f7f9fb; --soft:#eef1f5; --line:#d8dde4; --line-2:#e6eaef;
+  --text:#1f2937; --text-2:#4b5563; --muted:#6b7280;
+  --navy:#003a66; --navy-tint:#e8f0f7; --navy-line:#b9cfe3; --green:#a8c855;
+  --perm:#2a78d6; --oncall:#eb6834; --oncall-free:#f2a07b; --assigned:#2a78d6; --standby:#e34948; --leave:#eda100;
+  --ok-s:#f7faef; --ok-l:#cfdcae; --ok-t:#4d6810;
+  --warn-s:#fdf8ef; --warn-l:#e0c9a4; --warn-t:#8a4f10;
+  --bad:#d23b33; --bad-s:#fef2f2; --bad-l:#e6c2be; --bad-t:#a3271f;
+  --land:#ece9f1; --road:#ffffff; --road-2:#f3c99c;
+  --shadow:0 1px 2px rgba(0,42,74,.08),0 10px 28px -10px rgba(0,42,74,.28);
+  --font:"Geist","Noto Sans Thai",Arial,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding-block:0 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.topbar{background:var(--navy);color:#fff;border-bottom:3px solid var(--green)}
+.topbar .wrap{display:flex;align-items:center;gap:10px;padding-block:14px;font-weight:600;font-size:15px}
+.topbar .logo{width:26px;height:26px;border-radius:6px;background:#fff;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px}
+.topbar .logo i{background:var(--navy);border-radius:1px}.topbar .logo i:nth-child(2){background:var(--green)}
+.topbar .crumb{font-weight:400;opacity:.75;font-size:13px}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.9px;margin:40px 0 12px;font-weight:650;text-wrap:balance;max-width:22ch}
+h2{font-size:23px;line-height:1.2;letter-spacing:-.45px;margin:0 0 8px;font-weight:650;text-wrap:balance}
+h3{font-size:15px;line-height:1.3;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px;color:var(--text-2);max-width:68ch;text-wrap:pretty}
+p b,li b,td b{color:var(--text);font-weight:600}
+ul{margin:0 0 12px;padding-left:20px;color:var(--text-2)} li{margin:4px 0;max-width:70ch}
+.lede{font-size:16px;max-width:64ch}
+section{margin-top:64px;scroll-margin-top:16px}
+.sec-head{display:grid;gap:4px;margin-bottom:16px}
+.num{font:600 12px/1 var(--mono);color:var(--navy);background:var(--navy-tint);border:1px solid var(--navy-line);border-radius:5px;padding:4px 6px;justify-self:start}
+code{font:500 12.5px/1 var(--mono);background:var(--soft);border:1px solid var(--line-2);border-radius:4px;padding:2px 5px;color:var(--text)}
+.tnum{font-variant-numeric:tabular-nums}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.toc a{font:500 12.5px/1 var(--font);color:var(--navy);text-decoration:none;padding:7px 10px;border-radius:7px;background:var(--panel);border:1px solid var(--line);transition:background .2s,border-color .2s}
+.toc a:hover{background:var(--navy-tint);border-color:var(--navy-line)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.tag{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/1 var(--font);padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--text-2);background:var(--panel-2);white-space:nowrap}
+.tag.rec{color:var(--ok-t);background:var(--ok-s);border-color:var(--ok-l)}
+.tag.bad{color:var(--bad-t);background:var(--bad-s);border-color:var(--bad-l)}
+.tag.warn{color:var(--warn-t);background:var(--warn-s);border-color:var(--warn-l)}
+
+/* option layout: a mock beside its explanation */
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px;align-items:start}
+.opt{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.opt.is-rec{border-color:var(--ok-l);box-shadow:0 0 0 3px var(--ok-s)}
+.opt-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt-head h3{margin:0}
+.opt p{margin:0;font-size:13.5px}
+.why{font-size:13px;color:var(--text-2);display:grid;gap:4px;padding:0;margin:0;list-style:none}
+.why li{padding-left:16px;position:relative;margin:0}
+.why li::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.why li.plus::before{background:var(--ok-t)} .why li.minus::before{background:var(--warn-t)}
+
+/* a mock of the app's side panel */
+.side{background:var(--panel-2);border:1px solid var(--line-2);border-radius:12px;padding:12px;display:grid;gap:10px;font-size:12.5px;max-width:360px;width:100%;justify-self:center}
+.back{color:var(--navy);font-weight:600;font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:9px}
+.meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.pill{font:700 11.5px/1 var(--font);padding:4px 7px;border-radius:5px;color:#1f2937}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font-size:26px;line-height:1;letter-spacing:-.4px}
+.big span{font-size:12px;color:var(--muted)}
+.sec{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(50%,1fr) auto;gap:3px 12px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.kv .sub{grid-column:1/-1;font-weight:400;text-align:left;color:var(--muted);font-size:12px;padding-left:10px;border-left:2px solid var(--line);margin:-1px 0 3px}
+.splitbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line-2)} .splitbar i{display:block;height:100%}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.muted{color:var(--muted)}
+
+/* 1: the balance — two bars on one scale */
+.verdict{display:grid;gap:2px;padding:10px 12px;border-radius:9px;background:var(--bad-s);border:1px solid var(--bad-l)}
+.verdict b{font-size:15px;color:var(--bad-t);letter-spacing:-.2px}
+.verdict span{font-size:12px;color:var(--text-2)}
+.verdict.ok{background:var(--ok-s);border-color:var(--ok-l)} .verdict.ok b{color:var(--ok-t)}
+.bal{display:grid;gap:10px}
+.bal-row{display:grid;gap:4px}
+.bal-top{display:flex;justify-content:space-between;gap:10px;font-size:12px}
+.bal-top b{font-variant-numeric:tabular-nums}
+.bal-bar{position:relative;height:22px;display:flex;border-radius:5px;overflow:hidden;background:repeating-linear-gradient(135deg,#f3f4f6 0 5px,#e5e7eb 5px 10px)}
+.bal-bar i{display:flex;align-items:center;justify-content:center;height:100%;font:600 10.5px/1 var(--font);font-style:normal;color:#fff;white-space:nowrap;overflow:hidden;border-right:1px solid rgba(255,255,255,.7)}
+.bal-bar i.lt{color:#1f2937}
+.bal-bar .gapzone{background:repeating-linear-gradient(135deg,var(--bad-s) 0 5px,#f6d5d2 5px 10px);color:var(--bad-t);border:1px dashed var(--bad)}
+.bal-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted)}
+.bal-key b{color:var(--text);font-variant-numeric:tabular-nums}
+.sentence{font-size:12px;color:var(--text-2);line-height:1.5;margin:0}
+.rowlist{display:grid;gap:6px}
+.r{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start;font-size:12.5px}
+.r .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:700 12px/1 var(--mono)}
+.r .t{color:var(--text-2)} .r .t b{color:var(--text)}
+.r .v{font-weight:650;font-variant-numeric:tabular-nums}
+
+/* map mocks */
+.mapbox{position:relative;height:300px;border-radius:12px;overflow:hidden;background:var(--land);border:1px solid var(--line)}
+.mapbox::before{content:"";position:absolute;inset:0;background:
+  linear-gradient(32deg,transparent 47%,var(--road) 47% 51%,transparent 51%) 0 0/100% 100%,
+  linear-gradient(-58deg,transparent 60%,var(--road) 60% 63%,transparent 63%) 0 0/100% 100%,
+  linear-gradient(0deg,transparent 70%,#d9dbe4 70% 72%,transparent 72%) 0 0/100% 100%}
+.bub{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%}
+.bub .ring{position:absolute;inset:0;border-radius:50%}
+.bub .core{position:relative;width:calc(100% - 12px);height:calc(100% - 12px);border-radius:50%;display:grid;place-items:center;font:700 15px/1 var(--font);box-shadow:0 0 0 2px #fff}
+.bub.short{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--bad)}
+.badge{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);background:#fff;border-radius:6px;padding:3px 7px;font:600 12px/1.2 var(--font);white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.badge span{color:var(--muted);font-weight:500}
+.count{position:absolute;right:-8px;top:-6px;background:var(--navy);color:#fff;font:700 10.5px/1 var(--font);padding:4px 6px;border-radius:9px;box-shadow:0 0 0 2px #fff}
+.mapnote{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border-radius:7px;padding:6px 8px;font-size:11.5px;color:var(--text-2);max-width:72%}
+.leader{position:absolute;height:2px;background:var(--navy);transform-origin:0 50%;opacity:.5}
+.hub{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--navy);transform:translate(-50%,-50%);box-shadow:0 0 0 2px #fff}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:720px){.split{grid-template-columns:minmax(0,1fr)}}
+.lrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line-2)}
+.lrow .sw{width:10px;height:10px;border-radius:3px}
+.lrow b{font-variant-numeric:tabular-nums}
+.lrow small{display:block;color:var(--muted);font-size:11.5px}
+
+/* 3: the day chart and the strip */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tiles div{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:8px;display:grid;gap:3px}
+.tiles b{font-size:17px;line-height:1.05;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.tiles b.bad{color:var(--bad-t)}
+.tiles span{font-size:11px;color:var(--muted);line-height:1.3}
+.chart svg{display:block;width:100%;height:auto}
+.chart-key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted)}
+.sw2{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.strip{display:grid;grid-template-columns:repeat(22,1fr);gap:2px}
+.strip i{display:block;height:12px;border-radius:2px;background:#dbe6c2}
+.strip i.s{background:#f0a19b} .strip i.ss{background:var(--bad)}
+.arow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px;border-radius:8px;background:var(--panel);border:1px solid var(--line-2)}
+.arow .sw{width:10px;height:10px;border-radius:3px}
+.arow .strip{grid-column:2/-1}
+.arow b{font-variant-numeric:tabular-nums}
+
+/* 4: engineers */
+.erow{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line-2)}
+.erow.on{border-color:var(--navy-line);background:var(--navy-tint)}
+.erow .sw{width:12px;height:12px;border-radius:50%}
+.erow small{display:block;color:var(--muted);font-size:11.5px}
+.htable{width:100%;border-collapse:collapse;font-size:12px}
+.htable th{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:right;font-weight:700;padding:4px 4px}
+.htable th:first-child,.htable td:first-child{text-align:left}
+.htable td{padding:6px 4px;border-top:1px solid var(--line-2);text-align:right;font-variant-numeric:tabular-nums}
+.htable td:first-child{font-weight:500}
+.meter{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--line-2);vertical-align:1px;margin-left:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--perm)}
+
+/* 5: ideas */
+.ideas{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.ideas th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:10px 12px;background:var(--panel-2);border-bottom:1px solid var(--line)}
+.ideas td{padding:12px;border-bottom:1px solid var(--line-2);vertical-align:top;color:var(--text-2)}
+.ideas tr:last-child td{border-bottom:0}
+.ideas td:first-child{color:var(--text);font-weight:600;min-width:170px}
+.tablewrap{overflow-x:auto;border-radius:12px}
+
+/* choices */
+.choices{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px}
+.choice{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.choice .n{font:600 12px/1 var(--mono);color:var(--navy);background:var(--navy-tint);border:1px solid var(--navy-line);border-radius:5px;padding:5px 0;text-align:center}
+.choice p{margin:0}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+</style>
+
+<div class="topbar"><div class="wrap"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Manpower board <span class="crumb">/ Design / The Manpower map</span></div></div>
+<div class="wrap">
+  <h1>The Manpower map: five asks from the managers</h1>
+  <p class="lede">Each section shows the screen as it would look, with the option I recommend marked. The numbers are examples in the shape of the demo, not your real data. Nothing here is built yet: pick at the end and I build what you choose.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#card">1 · The area card</a><a href="#stack">2 · Bases in one place</a><a href="#period">3 · An area over a period</a><a href="#eng">4 · Engineers over a period</a><a href="#more">5 · Other angles</a><a href="#pick">Choices</a>
+  </nav>
+
+  <!-- 1 ------------------------------------------------------------------>
+  <section id="card">
+    <div class="sec-head"><span class="num">1</span><h2>Make the area card easy to understand</h2>
+      <p>Today the card lists six numbers under <b>Work at its hosts</b>, and you have to work out how they relate. They answer one question: <b>does this area have enough people for the work at its own hosts?</b> Both options lead with that answer, then show where the people came from.</p></div>
+    <div class="opts">
+      <div class="opt is-rec">
+        <div class="opt-head"><h3>A · Has vs asked for, as two bars</h3><span class="tag rec">Recommended</span></div>
+        <div class="side">
+          <span class="back">← All areas</span>
+          <div class="card">
+            <div class="meta"><span class="pill" style="background:#f2cf6b">NPT</span>base placed by hand<span class="tag bad">Short</span></div>
+            <div class="verdict"><b>Short 8.4 people a day</b><span>Its hosts asked for 22. NPT has 13.6 on its roster.</span></div>
+            <div class="sec"><span>Work at its hosts</span><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">a day</span></div>
+            <div class="bal">
+              <div class="bal-row">
+                <div class="bal-top"><span>Asked for at NPT's hosts</span><b>22</b></div>
+                <div class="bal-bar" aria-hidden="true">
+                  <i class="lt" style="width:49.1%;background:#f2cf6b">NPT 10.8</i><i style="width:27.7%;background:#5a9be0">AMATA 6.1</i><i class="lt" style="width:15%;background:#d6b38a">BENZ 3.3</i><i class="lt" style="width:5%;background:#a8d98a"></i><i class="lt" style="width:3.2%;background:#f6a06b"></i>
+                </div>
+                <div class="bal-key"><span><span class="dot" style="background:#f2cf6b"></span>NPT's own <b>10.8</b></span><span>Borrowed <b>11.2</b>: AMATA 6.1 · BENZ 3.3 · AYT 1.1 · Wellgrow 0.8</span></div>
+              </div>
+              <div class="bal-row">
+                <div class="bal-top"><span>NPT's people</span><b>13.6</b></div>
+                <div class="bal-bar" aria-hidden="true">
+                  <i class="lt" style="width:49.1%;background:#f2cf6b">At its hosts 10.8</i><i style="width:9.5%;background:#8a96a8">2.1</i><i class="lt" style="width:3.2%;background:#cbd5e1"></i><i class="gapzone" style="width:38.2%">short 8.4</i>
+                </div>
+                <div class="bal-key"><span><span class="dot" style="background:#8a96a8"></span>Lent out <b>2.1</b>: BENZ 1.8 · LCB 0.3</span><span><span class="dot" style="background:#cbd5e1"></span>Not on a mission <b>0.7</b></span></div>
+              </div>
+            </div>
+            <p class="sentence">NPT's own people covered 10.8 of the 22 people a day its hosts asked for. Other areas lent 11.2, and NPT lent 2.1 of its own to BENZ and LCB.</p>
+            <div class="sec"><span>Roster</span><span></span></div>
+            <div class="splitbar"><i style="width:73.5%;background:var(--perm)"></i><i style="width:26.5%;background:var(--oncall)"></i></div>
+            <dl class="kv"><dt><span class="dot" style="background:var(--perm)"></span>Permanent</dt><dd>10</dd><dt><span class="dot" style="background:var(--oncall)"></span>On-call</dt><dd>3.6 · 26%</dd></dl>
+          </div>
+        </div>
+        <ul class="why">
+          <li class="plus">The answer comes first, in words: short or not, and by how much.</li>
+          <li class="plus">Both bars use one scale, and the shared "NPT's own" part lines up, so the gap shows without any reading.</li>
+          <li class="plus">The plain sentence under the bars is there for anyone who prefers words, and for screen readers.</li>
+          <li class="minus">Taller than today's six rows, by about the height of the two bars.</li>
+        </ul>
+      </div>
+      <div class="opt">
+        <div class="opt-head"><h3>B · One line per fact, with a symbol</h3></div>
+        <div class="side">
+          <div class="card">
+            <div class="verdict"><b>Short 8.4 people a day</b><span>Its hosts asked for 22. NPT has 13.6.</span></div>
+            <div class="rowlist">
+              <div class="r"><span class="ic" style="background:var(--navy-tint);color:var(--navy)">22</span><span class="t"><b>Asked for</b> at NPT's hosts</span><span class="v">22</span></div>
+              <div class="r"><span class="ic" style="background:#fbf1d2;color:#7a5b00">=</span><span class="t">covered by <b>NPT's own</b> people</span><span class="v">10.8</span></div>
+              <div class="r"><span class="ic" style="background:#e3eefb;color:#1d5fae">+</span><span class="t"><b>borrowed</b> from AMATA 6.1 · BENZ 3.3 · AYT 1.1 · Wellgrow 0.8</span><span class="v">11.2</span></div>
+              <div class="r"><span class="ic" style="background:#eef0f3;color:#4b5563">→</span><span class="t">NPT's people <b>lent out</b> to BENZ 1.8 · LCB 0.3</span><span class="v">2.1</span></div>
+              <div class="r"><span class="ic" style="background:var(--bad-s);color:var(--bad-t)">−</span><span class="t"><b>Gap</b>: NPT's people less what its hosts asked for</span><span class="v" style="color:var(--bad-t)">−8.4</span></div>
+            </div>
+          </div>
+        </div>
+        <ul class="why">
+          <li class="plus">Compact, and close to today's card, so there's less to relearn.</li>
+          <li class="plus">The + and − show how the numbers add up.</li>
+          <li class="minus">Still something to read; nothing shows the size of the gap at a glance.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">The same change applies to the Manpower tab's map, which uses the same card.</p>
+  </section>
+
+  <!-- 2 ------------------------------------------------------------------>
+  <section id="stack">
+    <div class="sec-head"><span class="num">2</span><h2>Several service areas at one base</h2>
+      <p>When two or more areas have their base in the same place, their bubbles are drawn exactly on top of each other. Only the top one can be clicked, and zooming in never pulls them apart. Both options merge them first and let you open each one.</p></div>
+    <div class="opts">
+      <div class="opt is-rec">
+        <div class="opt-head"><h3>A · One merged bubble, and a list in the side panel</h3><span class="tag rec">Recommended</span></div>
+        <div class="split">
+          <div class="mapbox" aria-label="Map example: one merged bubble">
+            <div class="bub short" style="left:52%;top:46%;width:74px;height:74px"><span class="ring" style="background:conic-gradient(#b7d98f 0 166deg,#7fb8ec 166deg 277deg,#f4a3c0 277deg 360deg)"></span><span class="core" style="background:#fff">13</span><span class="count">3 areas</span>
+              <span class="badge">FTM +2 <span>· 1 short</span></span></div>
+            <div class="mapnote">The ring is split by area. A red edge means at least one of them is short. Click to list them.</div>
+          </div>
+          <div class="side" style="max-width:none">
+            <span class="back">← All areas</span>
+            <div class="card">
+              <div class="sec"><span>At one base · 3 areas</span><span>13</span></div>
+              <div class="splitbar"><i style="width:46%;background:#b7d98f"></i><i style="width:31%;background:#7fb8ec"></i><i style="width:23%;background:#f4a3c0"></i></div>
+              <div class="lrow"><span class="sw" style="background:#b7d98f"></span><span>FTM<small>asked for 9 · has 6</small></span><span><b>6</b> <span class="tag bad">Short</span></span></div>
+              <div class="lrow"><span class="sw" style="background:#7fb8ec"></span><span>PNT<small>asked for 3 · has 4</small></span><b>4</b></div>
+              <div class="lrow"><span class="sw" style="background:#f4a3c0"></span><span>KBN<small>asked for 2 · has 3</small></span><b>3</b></div>
+              <span class="muted" style="font-size:11.5px">Click an area for its own card. Together: asked for 14, has 13.</span>
+            </div>
+          </div>
+        </div>
+        <ul class="why">
+          <li class="plus">Always clickable, at every zoom, and the total number stays honest.</li>
+          <li class="plus">Bases that are close but not in the same spot also merge while they overlap, and split apart when you zoom in, like hosts on the Crew layer.</li>
+          <li class="plus">On the small Overview map (no side panel) the same list opens as a small popup over the map.</li>
+          <li class="minus">One extra click to reach a single area's card.</li>
+        </ul>
+      </div>
+      <div class="opt">
+        <div class="opt-head"><h3>B · Fan out on click</h3></div>
+        <div class="mapbox" aria-label="Map example: bubbles fanned out around their base">
+          <div class="hub" style="left:50%;top:50%"></div>
+          <div class="leader" style="left:50%;top:50%;width:84px;transform:rotate(-140deg)"></div>
+          <div class="leader" style="left:50%;top:50%;width:84px;transform:rotate(-40deg)"></div>
+          <div class="leader" style="left:50%;top:50%;width:84px;transform:rotate(90deg)"></div>
+          <div class="bub short" style="left:calc(50% - 64px);top:calc(50% - 54px);width:52px;height:52px"><span class="ring" style="background:conic-gradient(var(--perm) 0 260deg,var(--oncall) 260deg 360deg)"></span><span class="core" style="background:#b7d98f">6</span><span class="badge">FTM <span>short</span></span></div>
+          <div class="bub" style="left:calc(50% + 64px);top:calc(50% - 54px);width:46px;height:46px"><span class="ring" style="background:conic-gradient(var(--perm) 0 300deg,var(--oncall) 300deg 360deg)"></span><span class="core" style="background:#7fb8ec">4</span><span class="badge">PNT</span></div>
+          <div class="bub" style="left:50%;top:calc(50% + 84px);width:42px;height:42px"><span class="ring" style="background:conic-gradient(var(--perm) 0 360deg)"></span><span class="core" style="background:#f4a3c0">3</span><span class="badge">KBN</span></div>
+          <div class="mapnote">Click the merged bubble: the areas spread out around their base. Click one to open its card.</div>
+        </div>
+        <ul class="why">
+          <li class="plus">Stays on the map, and each area keeps its own ring and colour.</li>
+          <li class="minus">With five or more areas at one base, the fan covers its neighbours.</li>
+          <li class="minus">The fanned-out bubbles are no longer exactly where the base is.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ------------------------------------------------------------------>
+  <section id="period">
+    <div class="sec-head"><span class="num">3</span><h2>An area over the selected period</h2>
+      <p>On <b>Overview → Map → Period → Manpower</b> the card already averages the period ("13.6 people a day"), but an average hides the days that hurt. An area that is fine on Monday and 12 short on Tuesday averages out as "a bit short". To decide on <b>extra people or overtime</b>, managers need <b>how often</b> the area was short, <b>by how much at worst</b> and <b>how many person-days</b> it needed from elsewhere.</p></div>
+    <div class="opts">
+      <div class="opt is-rec">
+        <div class="opt-head"><h3>The area card in Period: day by day</h3><span class="tag rec">Recommended</span></div>
+        <div class="side">
+          <span class="back">← All areas</span>
+          <div class="card">
+            <div class="meta"><span class="pill" style="background:#f2cf6b">NPT</span>Last 30 days · 22 working days</div>
+            <div class="tiles" id="p-tiles"></div>
+            <div class="sec"><span>Each working day</span><span></span></div>
+            <div class="chart" id="p-chart"></div>
+            <div class="chart-key"><span><span class="sw2" style="background:#c7cfdb"></span>Asked for at its hosts</span><span><span class="sw2" style="background:var(--bad)"></span>More than NPT has</span><span><span class="sw2" style="background:var(--navy);height:2px;vertical-align:3px"></span>NPT's people</span></div>
+            <div class="sec"><span>Where the extra came from</span><span></span></div>
+            <dl class="kv" id="p-kv"></dl>
+            <p class="sentence" id="p-sentence"></p>
+          </div>
+        </div>
+        <ul class="why">
+          <li class="plus">The chart shows at once whether the shortfall is every day (hire) or only peak days (overtime or borrowing).</li>
+          <li class="plus"><b>Person-days short</b> is the size of the problem: the person-days the area needed beyond its own roster, whoever covered them.</li>
+          <li class="plus">Uses the History the Period already loads, so no new data and no database change.</li>
+        </ul>
+      </div>
+      <div class="opt">
+        <div class="opt-head"><h3>The list of areas in Period: which needs help most</h3><span class="tag rec">Recommended, with the card</span></div>
+        <div class="side">
+          <div class="sec"><span>Service areas · most short first</span><span>22 days</span></div>
+          <div class="arow"><span class="sw" style="background:#f2cf6b"></span><span><b>NPT</b> <span class="muted" id="s1-days"></span></span><b style="color:var(--bad-t)" id="s1-pd"></b><div class="strip" id="s1"></div></div>
+          <div class="arow"><span class="sw" style="background:#d6b38a"></span><span><b>BENZ</b> <span class="muted">· short 6 of 22 days</span></span><b style="color:var(--bad-t)">31</b><div class="strip" id="s2"></div></div>
+          <div class="arow"><span class="sw" style="background:#7fd1c0"></span><span><b>RYG</b> <span class="muted">· short 2 of 22 days</span></span><b>7</b><div class="strip" id="s3"></div></div>
+          <div class="arow"><span class="sw" style="background:#7fb8ec"></span><span><b>AMATA</b> <span class="muted">· never short</span></span><b>0</b><div class="strip" id="s4"></div></div>
+          <span class="muted" style="font-size:11.5px">The number on the right is person-days short. One square per working day: red where short, darker when short by 5 or more.</span>
+        </div>
+        <ul class="why">
+          <li class="plus">Answers "which area needs extra manpower" before you click anything.</li>
+          <li class="plus">The strips line up by date, so a day when several areas were short at once stands out (a company-wide peak, not one area's problem).</li>
+          <li class="minus">The side list grows by one line per area.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">The bubble's red edge in Period would mean "short on more than a quarter of the days" instead of "short on average", so a peaky area still shows red.</p>
+  </section>
+
+  <!-- 4 ------------------------------------------------------------------>
+  <section id="eng">
+    <div class="sec-head"><span class="num">4</span><h2>Engineers over a period</h2>
+      <p>Today the <b>Engineers</b> layer is greyed out in Period ("Today only"). Turned on for a period, it would show each engineer's hosts over the range, sized by the <b>average people a day</b> at each one: the crew on that engineer's missions there, over the working days in the period.</p></div>
+    <div class="opts">
+      <div class="opt is-rec" style="grid-column:1/-1">
+        <div class="opt-head"><h3>Engineers in Period: pick one, see their hosts</h3><span class="tag rec">Recommended</span></div>
+        <div class="split">
+          <div class="mapbox" style="height:340px" aria-label="Map example: one engineer's hosts over a period">
+            <svg viewBox="0 0 400 340" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+              <polyline points="95,70 170,120 230,95 300,170 250,260" fill="none" stroke="#d9548a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+            </svg>
+            <div class="bub" style="left:23.8%;top:20.6%;width:58px;height:58px"><span class="ring" style="background:#d9548a"></span><span class="core" style="background:#fff">4.1</span><span class="badge">Kodama <span>18 d</span></span></div>
+            <div class="bub" style="left:42.5%;top:35.3%;width:46px;height:46px"><span class="ring" style="background:#d9548a"></span><span class="core" style="background:#fff;font-size:13px">2.6</span><span class="badge">Denko <span>14 d</span></span></div>
+            <div class="bub" style="left:57.5%;top:27.9%;width:38px;height:38px"><span class="ring" style="background:#d9548a"></span><span class="core" style="background:#fff;font-size:12px">1.4</span></div>
+            <div class="bub" style="left:75%;top:50%;width:34px;height:34px"><span class="ring" style="background:#d9548a"></span><span class="core" style="background:#fff;font-size:12px">0.9</span><span class="badge">UT Truck <span>6 d</span></span></div>
+            <div class="bub" style="left:62.5%;top:76.5%;width:30px;height:30px"><span class="ring" style="background:#d9548a"></span><span class="core" style="background:#fff;font-size:11px">0.5</span></div>
+            <div class="mapnote">Sudarat.C, last 30 days. Bubble: average people a day at the host on her missions. Label: days with work there. The line joins her hosts, nearest first.</div>
+          </div>
+          <div class="side" style="max-width:none">
+            <div class="sec"><span>Engineers · Last 30 days</span><span>22 days</span></div>
+            <div class="erow"><span class="sw" style="background:#2a78d6"></span><span>Narin.K<small>7 hosts · 41 km apart at most</small></span><b class="tnum">11.8</b></div>
+            <div class="erow on"><span class="sw" style="background:#d9548a"></span><span>Sudarat.C<small>5 hosts · 24 km apart at most</small></span><b class="tnum">9.5</b></div>
+            <div class="erow"><span class="sw" style="background:#4d9a3a"></span><span>Pathum.C<small>4 hosts · 18 km apart at most</small></span><b class="tnum">7.2</b></div>
+            <div class="card">
+              <div class="meta"><b style="color:var(--text);font-size:14px">Sudarat.C</b><span>· 9.5 people a day · 61 missions</span></div>
+              <table class="htable">
+                <thead><tr><th>Host</th><th>A day</th><th>Days</th><th>Share</th></tr></thead>
+                <tbody>
+                  <tr><td>Kodama คลองส่งน้ำ (6)</td><td>4.1</td><td>18</td><td>43%<span class="meter"><i style="width:43%"></i></span></td></tr>
+                  <tr><td>Denko (5)</td><td>2.6</td><td>14</td><td>27%<span class="meter"><i style="width:27%"></i></span></td></tr>
+                  <tr><td>NSM นิวสมไทย</td><td>1.4</td><td>9</td><td>15%<span class="meter"><i style="width:15%"></i></span></td></tr>
+                  <tr><td>UT Truck (6)</td><td>0.9</td><td>6</td><td>9%<span class="meter"><i style="width:9%"></i></span></td></tr>
+                  <tr><td>Benz Logistics</td><td>0.5</td><td>4</td><td>5%<span class="meter"><i style="width:5%"></i></span></td></tr>
+                </tbody>
+              </table>
+              <span class="muted" style="font-size:11.5px">"A day" is over all 22 working days. On the days she had work at Kodama, it was 5.0 people a day.</span>
+            </div>
+          </div>
+        </div>
+        <ul class="why">
+          <li class="plus">Shows where each engineer's work really is, and how spread out it is, which helps when dividing hosts between engineers.</li>
+          <li class="plus">With no engineer picked, every engineer's hosts show in their colour, as on today's Engineers layer.</li>
+          <li class="minus">Needs a small change to how the app reads History (it already loads each mission's engineer, host and crew; it doesn't yet keep crew per engineer per host). No database change, and the demo works without changes.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ------------------------------------------------------------------>
+  <section id="more">
+    <div class="sec-head"><span class="num">5</span><h2>Other ways the map could help managers</h2>
+      <p>Ideas that use data the app already has. The first three are the ones I'd do next.</p></div>
+    <div class="tablewrap">
+      <table class="ideas">
+        <thead><tr><th>Idea</th><th>What a manager learns</th><th>How it would look</th><th>Size</th></tr></thead>
+        <tbody>
+          <tr><td>Next 2 weeks <span class="tag rec">Next</span></td><td>Which areas <b>will be</b> short, from the forecast missions, before the day comes. Time to move people or plan overtime.</td><td>A third choice beside Today and Period. Same bubbles and card, from the forward plan.</td><td>Medium</td></tr>
+          <tr><td>On-call reliance <span class="tag rec">Next</span></td><td>How much of each area's work on-call people did over the period. Steady on-call use is a case for a permanent hire.</td><td>A line on the card ("on-call did 38% of NPT's work"), and a sort for the side list.</td><td>Small</td></tr>
+          <tr><td>Who lends to whom <span class="tag rec">Next</span></td><td>Over a period, which areas keep borrowing from which. A steady flow means the rosters should move for good.</td><td>A small table under the list: lending area × borrowing area, in person-days. Lines to hosts already show it on the map.</td><td>Small</td></tr>
+          <tr><td>Compare two periods</td><td>Is an area getting busier or quieter? This month against last.</td><td>An arrow and the change on each bubble ("+2.4 a day").</td><td>Medium</td></tr>
+          <tr><td>Where a new base would help</td><td>The hosts outside every reach ring, weighted by person-days, and the spot that would bring most of that work within reach.</td><td>A marker at the suggested spot, under Reach rings.</td><td>Medium</td></tr>
+          <tr><td>Spare people today</td><td>Who is on standby or on-call free right now, by area, nearest to the short missions.</td><td>A "spare" count on each bubble on Today. Near-zero data work: the status split has it.</td><td>Small</td></tr>
+          <tr><td>Leave peaks</td><td>Dates when one area's leave piles up, before they happen.</td><td>The period strip from section 3, coloured by leave instead of shortfall.</td><td>Small</td></tr>
+          <tr><td>Travel load</td><td>How far each area's people travel on average, and whether it's growing. Long trips cost time and fuel.</td><td>A km figure on the card and on the list ("worked 18 km from base on average").</td><td>Small (the card already has the number)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- choices ------------------------------------------------------------>
+  <section id="pick">
+    <div class="sec-head"><h2>What I need from you</h2><p>My recommendation is in bold. Reply with any changes, or "go with the recommendations".</p></div>
+    <div class="choices">
+      <div class="choice"><span class="n">1</span><p>Area card: <b>A, has vs asked for as two bars</b>, or B, one line per fact.</p></div>
+      <div class="choice"><span class="n">2</span><p>Bases in one place: <b>A, one merged bubble with a list</b>, or B, fan out on click.</p></div>
+      <div class="choice"><span class="n">3</span><p>Period: <b>the day-by-day card and the "most short first" list</b>, or only the card.</p></div>
+      <div class="choice"><span class="n">4</span><p>Engineers in Period: <b>build it as shown</b>, or leave it for later.</p></div>
+      <div class="choice"><span class="n">5</span><p>Other angles: which, if any, to add to this round. I'd suggest <b>none yet</b>, and the first three as the next round.</p></div>
+    </div>
+    <p class="note">Everything above works on the demo (<code>/?demo</code>) too: I'd add a few areas sharing one base to the demo's sample data so point 2 can be tried there.</p>
+  </section>
+</div>
+
+<script>
+/* the example period for section 3: 22 working days for NPT, in the shape of the demo (has about 13.6 a day) */
+(function () {
+  const asked = [25, 28, 12, 31, 13, 24, 27, 10, 30, 26, 11, 29, 23, 13, 28, 32, 9, 25, 27, 12, 24, 25];
+  const has = [14, 13, 14, 14, 13, 14, 13, 14, 14, 13, 14, 13, 14, 14, 13, 14, 13, 14, 14, 13, 14, 13];
+  const dates = ["3", "4", "5", "6", "7", "10", "11", "12", "13", "14", "17", "18", "19", "20", "21", "24", "25", "26", "27", "28", "1", "2"];
+  const short = asked.map((a, i) => Math.max(0, a - has[i]));
+  const shortDays = short.filter((s) => s > 0).length;
+  const pdShort = short.reduce((s, v) => s + v, 0);
+  let peak = 0; short.forEach((v, i) => { if (v > short[peak]) peak = i; });
+  const peakDate = (peak >= 20 ? "Dec " : "Nov ") + dates[peak];
+  const fmt = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  document.getElementById("p-tiles").innerHTML =
+    `<div><b class="bad">${shortDays} of 22</b><span>days short</span></div>` +
+    `<div><b class="bad">${short[peak]}</b><span>short at worst, ${peakDate}</span></div>` +
+    `<div><b class="bad">${pdShort}</b><span>person-days short in all</span></div>`;
+  // the chart: a bar per day for what its hosts asked for, red above NPT's people, NPT's people as a line
+  const W = 320, H = 130, pad = { l: 22, r: 4, t: 8, b: 18 }, max = 30;
+  const x = (i) => pad.l + i * ((W - pad.l - pad.r) / asked.length), bw = (W - pad.l - pad.r) / asked.length - 2;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Asked for and NPT's people on each of 22 working days">`;
+  for (const t of [0, 10, 20, 30]) svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#e6eaef"/><text x="${pad.l - 4}" y="${y(t) + 3.5}" font-size="9" text-anchor="end" fill="#6b7280">${t}</text>`;
+  asked.forEach((a, i) => {
+    const h = Math.min(a, has[i]);
+    svg += `<rect x="${x(i) + 1}" y="${y(h)}" width="${bw}" height="${y(0) - y(h)}" fill="#c7cfdb"/>`;
+    if (a > has[i]) svg += `<rect x="${x(i) + 1}" y="${y(a)}" width="${bw}" height="${y(has[i]) - y(a)}" fill="#d23b33"/>`;
+  });
+  svg += `<polyline fill="none" stroke="#003a66" stroke-width="2" points="${has.map((h, i) => `${x(i) + 1 + bw / 2},${y(h)}`).join(" ")}"/>`;
+  [0, 5, 10, 15, 20].forEach((i) => { svg += `<text x="${x(i) + 1 + bw / 2}" y="${H - 5}" font-size="9" text-anchor="middle" fill="#6b7280">${i >= 20 ? "Dec" : "Nov"} ${dates[i]}</text>`; });
+  svg += `<circle cx="${x(peak) + 1 + bw / 2}" cy="${y(asked[peak])}" r="3" fill="#fff" stroke="#a3271f" stroke-width="1.5"/></svg>`;
+  document.getElementById("p-chart").innerHTML = svg;
+  const askedSum = asked.reduce((s, v) => s + v, 0), hasSum = has.reduce((s, v) => s + v, 0);
+  document.getElementById("p-kv").innerHTML =
+    `<dt>Asked for, in all</dt><dd>${askedSum} <span class="muted" style="font-weight:400">· ${fmt(askedSum / 22)} a day</span></dd>` +
+    `<dt>Borrowed from other areas</dt><dd>246</dd><dd class="sub">AMATA 134 · BENZ 73 · AYT 24 · Wellgrow 15</dd>` +
+    `<dt>NPT's people lent out</dt><dd>46</dd><dd class="sub">BENZ 40 · LCB 6</dd>` +
+    `<dt>NPT's people, in all</dt><dd>${hasSum} <span class="muted" style="font-weight:400">· ${fmt(hasSum / 22)} a day</span></dd>`;
+  document.getElementById("p-sentence").textContent = `NPT was short on ${shortDays} of 22 working days, ${pdShort} person-days in all. The worst day was ${peakDate}, short by ${short[peak]}. Most of the gap was covered by AMATA and BENZ.`;
+  // the strips in the side list
+  const strip = (vals) => vals.map((v) => `<i class="${v >= 5 ? "ss" : v > 0 ? "s" : ""}"></i>`).join("");
+  document.getElementById("s1").innerHTML = strip(short);
+  document.getElementById("s1-days").textContent = `· short ${shortDays} of 22 days`;
+  document.getElementById("s1-pd").textContent = pdShort;
+  document.getElementById("s2").innerHTML = strip([0, 3, 6, 0, 0, 0, 4, 7, 0, 0, 0, 3, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  document.getElementById("s3").innerHTML = strip([0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  document.getElementById("s4").innerHTML = strip(new Array(22).fill(0));
+})();
+</script>

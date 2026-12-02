@@ -4,10 +4,11 @@
    Pure logic, no DOM and no database: app.js turns the plans (today) or the History range (a period) into
    person-days, this file counts them per area, host-map.js draws the result, and the tests (node) run it.
 
-   A person-day is { id, areaId, contract, position, status, host }:
+   A person-day is { id, areaId, contract, position, status, host, day }:
      status   "mission" (on a mission, at `host`), "leave", "standby" (permanent, free on a working day),
               "free" (on-call, not called in) or "holiday" (permanent, the board's day off)
      host     the host's name when on a mission, else ""
+     day      the date (over a period: each area's days short, its worst day and person-days short), optional
    Each person counts at THEIR OWN area's base (design/service-area-map-proposal.html, D1); where they worked
    is the host's area, which gives the area's demand and the lines between areas. */
 (function (root) {
@@ -48,6 +49,7 @@
        areas      [{ id, name, color, lat, lng, pinSource, mapUrl, ringInner, ringOuter }]  the service areas
        records    person-days (above), for every day in the window
        days       how many days the records cover (1 for a single day): every number is per day
+       dates      the working days in order, over a period (records carry `day`): the per-day series follow them
        hostOf     (name) -> { name, areaId, lat, lng, approx } | null   the host record (pin may be approximate)
        hostCount  (areaId) -> host records in the area
      Returns { areas, noArea, flows, far, days, total }:
@@ -55,19 +57,30 @@
                   demand (people at its hosts), own (of them, its own people), borrowedIn, lentOut,
                   lent [{ id, name, n }] / borrowed [{ id, name, n }], gap (people less demand), kmAvg
                   (mean distance from the base to the hosts its people worked at), hosts (records),
-                  rings [inner, outer] km (its own or the default) and ringsSet (its own)
+                  rings [inner, outer] km (its own or the default) and ringsSet (its own), oncallShare (the % of
+                  the work at its hosts that on-call people did, null with no demand), pd (person-days in all:
+                  people, demand, borrowedIn, lentOut); lent / borrowed items also carry pd.
+                  Over a period (dates given): daily [{ day, people, demand }], shortDays (days its hosts asked
+                  for more than it had), shortPd (person-days short in all) and worst { day, n } (or null); short
+                  is also true when it was short on more than a quarter of the days, so a peaky area still shows
        noArea     the same for people with no service area (no base, never drawn)
        flows      [{ areaId, host, lat, lng, approx, n }] people of an area at a host in ANOTHER area, per day
        far        [{ host, lat, lng, km, area, n }] hosts with work outside every base's outer ring (km and area: the
-                  nearest base), farthest first */
-  function tally({ areas = [], records = [], days = 1, hostOf = () => null, hostCount = () => 0 } = {}) {
+                  nearest base), farthest first
+       lending    [{ from, fromName, to, toName, n, pd }] people of one area working at another area's hosts, per day
+                  (n) and in person-days (pd), most first
+       dates      the dates given (over a period), else [] */
+  function tally({ areas = [], records = [], days = 1, dates = null, hostOf = () => null, hostCount = () => 0 } = {}) {
     const n = Math.max(1, days);
+    const daily = Array.isArray(dates) && dates.length > 0;
+    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     const byId = new Map();
     const blank = (a) => ({ id: a ? a.id : "", name: a ? a.name : "No area", color: a ? a.color : "#c3ccd6",
       lat: a && hasPin(a) ? Number(a.lat) : null, lng: a && hasPin(a) ? Number(a.lng) : null, pinSource: a ? a.pinSource || null : null, mapUrl: a ? a.mapUrl || "" : "",
       rings: ringsOf(a), ringsSet: !!(a && (a.ringInner != null || a.ringOuter != null)),
       people: 0, perm: 0, oncall: 0, status: Object.fromEntries(STATUSES.map((s) => [s, 0])), positions: {},
-      demand: 0, own: 0, lentOut: 0, borrowedIn: 0, lentTo: new Map(), borrowedFrom: new Map(), kmSum: 0, kmN: 0, hosts: a ? hostCount(a.id) : 0 });
+      demand: 0, own: 0, lentOut: 0, borrowedIn: 0, lentTo: new Map(), borrowedFrom: new Map(), kmSum: 0, kmN: 0, hosts: a ? hostCount(a.id) : 0,
+      demandOncall: 0, dayPeople: new Map(), dayDemand: new Map() });
     for (const a of areas) byId.set(a.id, blank(a));
     const noArea = blank(null);
     const of = (id) => byId.get(id) || noArea;
@@ -75,6 +88,7 @@
     for (const r of records) {
       const a = of(r.areaId || "");
       a.people++;
+      if (daily && r.day) bump(a.dayPeople, r.day);
       if (r.contract === "oncall") a.oncall++; else { a.perm++; const k = r.position || ""; a.positions[k] = (a.positions[k] || 0) + 1; }
       if (STATUSES.includes(r.status)) a.status[r.status]++;
       if (r.status !== "mission" || !r.host) continue;
@@ -86,6 +100,8 @@
       const hostArea = h && h.areaId ? byId.get(h.areaId) : null;
       if (!hostArea) continue;
       hostArea.demand++;
+      if (r.contract === "oncall") hostArea.demandOncall++;
+      if (daily && r.day) bump(hostArea.dayDemand, r.day);
       if (hostArea === a) { hostArea.own++; continue; }
       hostArea.borrowedIn++;
       hostArea.borrowedFrom.set(a.id, (hostArea.borrowedFrom.get(a.id) || 0) + 1);
@@ -99,6 +115,7 @@
     const name = (id) => (id ? (byId.get(id) || {}).name || "?" : "No area");
     const finish = (a) => {
       const per = (v) => r1(v / n);
+      const item = (id, v) => ({ id, name: name(id), n: per(v), pd: v });
       const out = {
         id: a.id, name: a.name, color: a.color, lat: a.lat, lng: a.lng, pinSource: a.pinSource, mapUrl: a.mapUrl, hosts: a.hosts,
         rings: a.rings, ringsSet: a.ringsSet,
@@ -106,15 +123,28 @@
         status: Object.fromEntries(STATUSES.map((s) => [s, per(a.status[s])])),
         positions: Object.fromEntries(Object.entries(a.positions).map(([k, v]) => [k, per(v)])),
         demand: per(a.demand), own: per(a.own), borrowedIn: per(a.borrowedIn), lentOut: per(a.lentOut),
-        lent: [...a.lentTo].map(([id, v]) => ({ id, name: name(id), n: per(v) })).sort((x, y) => y.n - x.n),
-        borrowed: [...a.borrowedFrom].map(([id, v]) => ({ id, name: name(id), n: per(v) })).sort((x, y) => y.n - x.n),
+        lent: [...a.lentTo].map(([id, v]) => item(id, v)).sort((x, y) => y.pd - x.pd),
+        borrowed: [...a.borrowedFrom].map(([id, v]) => item(id, v)).sort((x, y) => y.pd - x.pd),
         kmAvg: a.kmN ? Math.round(a.kmSum / a.kmN) : null,
+        oncallShare: a.demand ? Math.round((a.demandOncall / a.demand) * 100) : null,
+        pd: { people: a.people, demand: a.demand, borrowedIn: a.borrowedIn, lentOut: a.lentOut },
       };
       out.gap = r1(out.people - out.demand);
       out.short = out.demand > 0 && out.gap < -0.05;   // the same line as Boards & areas' Gap: asks for more than it has
+      if (daily) {
+        out.daily = dates.map((d) => ({ day: d, people: a.dayPeople.get(d) || 0, demand: a.dayDemand.get(d) || 0 }));
+        const gaps = out.daily.map((x) => ({ day: x.day, n: x.demand - x.people })).filter((x) => x.n > 0);
+        out.shortDays = gaps.length;
+        out.shortPd = gaps.reduce((t, x) => t + x.n, 0);
+        out.worst = gaps.length ? gaps.reduce((w, x) => (x.n > w.n ? x : w)) : null;
+        if (out.shortDays > dates.length / 4) out.short = true;
+      }
       return out;
     };
     const list = [...byId.values()].map(finish);
+    const lending = [];
+    for (const a of list) for (const l of a.lent) lending.push({ from: a.id, fromName: a.name, to: l.id, toName: l.name, n: l.n, pd: l.pd });
+    lending.sort((x, y) => y.pd - x.pd || x.fromName.localeCompare(y.fromName));
     const pinned = list.filter(hasPin);
     const far = [];
     for (const w of hostWork.values()) {
@@ -128,7 +158,7 @@
     return {
       areas: list, noArea: finish(noArea), days: n,
       flows: [...flows.values()].map((f) => ({ ...f, n: r1(f.n / n) })).filter((f) => f.n > 0).sort((a, b) => b.n - a.n),
-      far, total: r1(records.length / n),
+      far, total: r1(records.length / n), lending, dates: daily ? dates.slice() : [],
     };
   }
 
