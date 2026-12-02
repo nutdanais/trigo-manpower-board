@@ -10318,6 +10318,39 @@ function setOvMapPrefs(patch) {
   render();
 }
 let ovMapBody = null, ovMapViews = [], ovMapKey = "", ovMapPhoneOpen = false;
+/* Expand: the Map section fills the window (controls, cards and legend with it), and Full screen also hides the
+   browser's own bars. Overview draws a new section on every redraw, so the state lives here and is put on each
+   new section; full screen is asked of the whole page, not of the section, so a redraw does not end it. Close,
+   Escape and opening a site on the Host tab put the map back. */
+let ovMapMax = false, ovMapFs = false;
+const ovFsOn = () => !!document.fullscreenElement;
+function setOvMapMax(on, { fs = false } = {}) {
+  ovMapMax = !!on;
+  if (ovMapMax && fs && !ovFsOn() && document.documentElement.requestFullscreen) {
+    try {
+      const p = document.documentElement.requestFullscreen();
+      ovMapFs = true;
+      if (p && p.then) p.catch(() => { ovMapFs = false; render(); });   // refused: the map still fills the window
+    } catch (e) { ovMapFs = false; }
+  }
+  if (!ovMapMax || (!fs && ovMapFs)) {
+    if (ovMapFs && ovFsOn() && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) { /* already out */ } }
+    ovMapFs = false;
+  }
+  render();
+  // the maps were drawn for the box they had: size them to the new one and show all their sites in it
+  requestAnimationFrame(() => { for (const v of ovMapViews) { v.view.setWheel(ovMapMax); v.view.resize(); v.view.fit(); } });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !ovMapMax || e.defaultPrevented || document.querySelector(".modal:not(.hidden)")) return;
+  if (!document.querySelector(".ov-map-sec.is-max")) return;
+  e.preventDefault();
+  setOvMapMax(false);
+});
+// the browser's own way out of full screen (Escape, F11) leaves the map filling the window; the button follows
+document.addEventListener("fullscreenchange", () => {
+  if (!ovFsOn() && ovMapFs) { ovMapFs = false; if (document.querySelector(".ov-map-sec.is-max")) render(); }
+});
 const ovMapPhone = () => !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
 function ovMapDestroy() { for (const v of ovMapViews) v.view.destroy(); ovMapViews = []; ovMapKey = ""; if (ovMapBody) ovMapBody.innerHTML = ""; }
 /* a board's colour as a value Leaflet can draw with (its SVG attributes do not read CSS variables) */
@@ -10349,12 +10382,18 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   };
   const together = modelFor(boards);
   const out = together.boards.reduce((n, b) => n + b.out, 0);
-  const sec = ovSection("Map", `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
+  const sec = ovSection("Map", ovMapMax
+    ? `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "A board's card or chip shows only that board on this map; a" : "A"} site shows its missions in the list.`
+    : `${dayLabel}. Where each board works today, with its numbers. ${boards.length > 1 ? "Click a board's card to show only that board; a" : "A"} site opens the Host tab's map.`);
   sec.classList.add("ov-map-sec");
+  // Present mode is already the whole screen: no Expand there
+  const canMax = !document.body.classList.contains("presenting");
+  if (!canMax) ovMapMax = false;
+  sec.classList.toggle("is-max", ovMapMax);
   panel.appendChild(sec);
 
   // on a phone: one line until it is tapped open
-  if (ovMapPhone() && !ovMapPhoneOpen) {
+  if (ovMapPhone() && !ovMapPhoneOpen && !ovMapMax) {
     ovMapDestroy();
     const fold = document.createElement("button");
     fold.type = "button";
@@ -10391,7 +10430,7 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
   bar.appendChild(seg("Map layer", layers.map(([k, l]) => [k, l]), layer, (k) => setOvMapPrefs({ layer: k })));
   if (boards.length > 1) bar.appendChild(seg("Map view", [["together", "Combined"], ["side", "Side by side"],
     ["vs", "A vs B", boards.length !== 2, boards.length === 2 ? "Compare the two boards" : "A vs B needs exactly 2 boards"]], view, (k) => setOvMapPrefs({ view: k })));
-  if (ovMapPhone()) {
+  if (ovMapPhone() && !ovMapMax) {
     const hide = document.createElement("button");
     hide.type = "button";
     hide.className = "ov-linkbtn ov-map-hide";
@@ -10399,13 +10438,49 @@ function renderOverviewMap(panel, boards, stats, dayLabel) {
     hide.onclick = () => { ovMapPhoneOpen = false; render(); };
     bar.appendChild(hide);
   }
+  // Expand, and once expanded Full screen and Close
+  if (canMax) {
+    const size = document.createElement("div");
+    size.className = "ov-map-size";
+    const sbtn = (cls, ic, label, title, onclick) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-small " + cls;
+      b.innerHTML = `${icon(ic)}<span>${escapeHtml(label)}</span>`;
+      b.title = title;
+      b.onclick = onclick;
+      size.appendChild(b);
+      return b;
+    };
+    if (!ovMapMax) sbtn("ov-map-expand", "expand", "Expand", "Show the map in the whole window", () => setOvMapMax(true));
+    else {
+      if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+        if (ovFsOn() && ovMapFs) sbtn("ov-map-fs", "shrink", "Exit full screen", "Back to the window, the map still filling it", () => setOvMapMax(true));
+        else sbtn("ov-map-fs", "expand", "Full screen", "Hide the browser's bars too", () => setOvMapMax(true, { fs: true }));
+      }
+      sbtn("ov-map-unmax", "close", "Close", "Put the map back in the Overview (Esc)", () => setOvMapMax(false));
+    }
+    bar.appendChild(size);
+  }
   sec.appendChild(bar);
 
   if (!ovMapBody) { ovMapBody = document.createElement("div"); ovMapBody.className = "ov-map-body"; }
   sec.appendChild(ovMapBody);
-  const key = view + ":" + ids.join(",");
+  const key = view + ":" + ids.join(",") + (ovMapMax ? ":max" : "");
+  // expanded: each map has the side panel (open on Combined, folded on the per-board maps until a site is picked);
+  // a board card narrows only that map, a site opens its card there
   const mountOne = (host, cards) => HostMap.mount(host, { mode: "mini", layer, colorBy: "board", cards,
-    onBoard: (id) => { if (boards.length > 1) setOvBoard(id); }, onOpenHost: (name) => openHostMapAt(name) });
+    side: ovMapMax, sideOpen: view === "together", wheel: ovMapMax, onBoard: (id) => { if (boards.length > 1) setOvBoard(id); },
+    onOpenHost: (name) => {
+      if (ovMapMax) {
+        ovMapMax = false;
+        if (ovMapFs && ovFsOn() && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) { /* already out */ } }
+        ovMapFs = false;
+        // the Overview is not drawn again on the way out: the expanded section must not stay over the page (or hold its scroll)
+        document.querySelectorAll(".ov-map-sec.is-max").forEach((el) => el.classList.remove("is-max"));
+      }
+      openHostMapAt(name);
+    } });
   if (key !== ovMapKey) {
     ovMapDestroy();
     ovMapKey = key;

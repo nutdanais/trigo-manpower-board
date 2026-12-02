@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-01k">
+<link rel="stylesheet" href="styles.css?v=2026-12-02c">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-01k"></script>
+<script src="version.js?v=2026-12-02c"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -122,6 +122,8 @@
 <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
 <symbol id="i-present" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+<symbol id="i-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/></symbol>
 <symbol id="i-appmark"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
 </defs></svg>
@@ -1900,24 +1902,24 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-01k"></script>
-<script src="i18n-th.js?v=2026-12-01k"></script>
-<script src="planning.js?v=2026-12-01k"></script>
-<script src="employee-id.js?v=2026-12-01k"></script>
-<script src="mission-number.js?v=2026-12-01k"></script>
-<script src="mission-activity.js?v=2026-12-01k"></script>
-<script src="host-pin.js?v=2026-12-01k"></script>
-<script src="host-map.js?v=2026-12-01k"></script>
+<script src="i18n.js?v=2026-12-02c"></script>
+<script src="i18n-th.js?v=2026-12-02c"></script>
+<script src="planning.js?v=2026-12-02c"></script>
+<script src="employee-id.js?v=2026-12-02c"></script>
+<script src="mission-number.js?v=2026-12-02c"></script>
+<script src="mission-activity.js?v=2026-12-02c"></script>
+<script src="host-pin.js?v=2026-12-02c"></script>
+<script src="host-map.js?v=2026-12-02c"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-01k"></script>
-<script src="cloud.js?v=2026-12-01k"></script>
-<script src="charts.js?v=2026-12-01k"></script>
-<script src="xlsx-export.js?v=2026-12-01k"></script>
-<script src="orgchart-pptx.js?v=2026-12-01k"></script>
-<script src="bulk-edit.js?v=2026-12-01k"></script>
-<script src="app.js?v=2026-12-01k"></script>
-<script src="report.js?v=2026-12-01k"></script>
-<script src="present.js?v=2026-12-01k"></script>
+<script src="demo/demo-gate.js?v=2026-12-02c"></script>
+<script src="cloud.js?v=2026-12-02c"></script>
+<script src="charts.js?v=2026-12-02c"></script>
+<script src="xlsx-export.js?v=2026-12-02c"></script>
+<script src="orgchart-pptx.js?v=2026-12-02c"></script>
+<script src="bulk-edit.js?v=2026-12-02c"></script>
+<script src="app.js?v=2026-12-02c"></script>
+<script src="report.js?v=2026-12-02c"></script>
+<script src="present.js?v=2026-12-02c"></script>
 </body>
 </html>

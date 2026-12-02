@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Expanded Map Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Design collateral, not loaded by the app. Light theme only, in the app's palette. */
+:root{
+  color-scheme:light;
+  --canvas:#f4f6f8; --surface:#ffffff; --surface-2:#f9fafb; --sunken:#eceff3;
+  --line:#e3e7ec; --line-strong:#cdd4dd;
+  --ink:#0f1b2a; --ink-2:#4a5667; --ink-3:#6f7c8d;
+  --navy:#003a66; --navy-tint:#e8f0f7; --navy-line:#b9cfe3;
+  --nr:#2a78d6; --ry:#e8692e;
+  --ok:#3f6b12; --ok-bg:#f1f7e6; --ok-line:#cfe0a8;
+  --warn:#9a4a07; --warn-bg:#fff6ea; --warn-line:#f0cf9f;
+  --bad:#b42318; --bad-bg:#fef3f2; --bad-line:#f4c3be;
+  --shadow-pop:0 1px 2px rgba(8,28,56,.08),0 8px 24px -6px rgba(8,40,80,.22);
+  --font:"Geist","Noto Sans Thai",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 100px}
+h1{font-size:30px;line-height:1.12;letter-spacing:-.8px;margin:0 0 10px;font-weight:650;text-wrap:balance}
+h2{font-size:22px;letter-spacing:-.4px;margin:52px 0 8px;font-weight:650;text-wrap:balance}
+h3{font-size:15px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px;color:var(--ink-2);max-width:78ch;text-wrap:pretty}
+p b,li b,td b{color:var(--ink);font-weight:600}
+ul{margin:0 0 12px;padding-left:20px;color:var(--ink-2)} li{margin:3px 0}
+.eyebrow{font:600 12px/1 var(--font);letter-spacing:.4px;color:var(--ink-3);margin-bottom:10px}
+.lede{font-size:15.5px;max-width:72ch}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.tag{display:inline-block;font:600 11.5px/1 var(--font);padding:4px 8px;border-radius:6px;border:1px solid var(--line-strong);color:var(--ink-2);background:var(--surface-2)}
+.tag.rec{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.tag.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+.tag.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.opt-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin:52px 0 8px}
+.opt-head h2{margin:0}
+.pros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
+.pros h3{font-size:13px;color:var(--ink-3);font-weight:600}
+table{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--surface-2);font-weight:600;color:var(--ink-2);font-size:12.5px}
+.tablewrap{overflow-x:auto}
+
+/* ---------- the mock window ---------- */
+.win{border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);overflow:hidden;box-shadow:var(--shadow-pop);margin-top:14px}
+.win-head{padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+.win-head .t{font-weight:650;font-size:14px}
+.win-head .s{font-size:11.5px;color:var(--ink-3)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.b{font:500 12px/1 var(--font);padding:6px 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.b.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.b.ghost{border-color:transparent;background:transparent;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--font);padding:6px 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface)}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip.on{border-color:var(--navy);background:var(--navy-tint);color:var(--navy);font-weight:600}
+.chip.off{color:var(--ink-3)} .chip.off i{opacity:.35}
+.body{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
+.body.with-side{grid-template-columns:minmax(0,1fr) 300px}
+.map{position:relative;height:380px;background:
+  radial-gradient(ellipse at 18% 40%,#cfe0ee 0 22%,transparent 23%),
+  radial-gradient(ellipse at 70% 30%,#e3ecd9 0 18%,transparent 19%),
+  radial-gradient(ellipse at 80% 75%,#e3ecd9 0 14%,transparent 15%),
+  linear-gradient(160deg,#eef1ec,#e8ecef);overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.zoom{position:absolute;left:10px;top:10px;display:grid;background:#fff;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
+.zoom span{width:28px;height:26px;display:grid;place-items:center;font-weight:700;color:var(--ink);border-bottom:1px solid var(--line)}
+.zoom span:last-child{border:0}
+.float{position:absolute;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-pop);font-size:12px;padding:8px 10px}
+.float b{font-weight:650}
+.pill-top{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;border-radius:999px;padding:6px 8px 6px 12px;font:500 12px/1 var(--font);box-shadow:var(--shadow-pop);white-space:nowrap}
+.pill-top .x{background:#fff;color:var(--navy);border-radius:999px;padding:4px 8px;font-weight:600}
+.crumb{position:absolute;left:50px;top:10px;right:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.crumb span{background:#fff;border:1px solid var(--line-strong);border-radius:7px;padding:5px 9px}
+.crumb span.cur{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.crumb em{color:var(--ink-3);font-style:normal}
+.side{border-left:1px solid var(--line);padding:10px;display:grid;gap:8px;align-content:start;background:var(--surface);height:380px;overflow:hidden}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tiles div{border:1px solid var(--line);border-radius:8px;padding:5px 7px;display:grid}
+.tiles b{font:650 17px/1.2 var(--font);color:var(--navy);font-variant-numeric:tabular-nums}
+.tiles span{font-size:10.5px;color:var(--ink-3)}
+.search{border:1px solid var(--line-strong);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--ink-3)}
+.sec{display:flex;justify-content:space-between;font:600 10.5px/1 var(--font);letter-spacing:.3px;color:var(--ink-3);text-transform:uppercase;margin-top:2px}
+.row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;padding:6px 7px;border-radius:7px;font-size:12px}
+.row.cur{background:var(--navy-tint);outline:1px solid var(--navy-line)}
+.row i{width:10px;height:10px;border-radius:50%}
+.row small{display:block;color:var(--ink-3);font-size:10.5px}
+.row .n{font:600 12px var(--mono)}
+.mini-tag{font:600 10px/1 var(--font);padding:3px 5px;border-radius:5px;background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line);margin-left:4px}
+.mini-tag.w{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-line)}
+.segs{display:flex;border:1px solid var(--line-strong);border-radius:999px;padding:2px;font-size:11.5px}
+.segs span{flex:1;text-align:center;padding:4px 6px;border-radius:999px;color:var(--ink-2)}
+.segs span.on{background:var(--navy);color:#fff;font-weight:600}
+.back{color:var(--navy);font-weight:600;font-size:12px}
+.hcard h4{margin:0 0 2px;font-size:14px}
+.mrow{border-top:1px solid var(--line);padding:6px 0;font-size:11.5px;color:var(--ink-2)}
+.mrow b{font-family:var(--mono);color:var(--ink);font-weight:600}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:7px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-3)}
+.collapse{position:absolute;right:300px;top:50%;transform:translate(50%,-50%);width:22px;height:44px;border-radius:7px;background:#fff;border:1px solid var(--line-strong);display:grid;place-items:center;font-size:12px;color:var(--ink-2);z-index:2}
+.note{font-size:12.5px;color:var(--ink-3);margin-top:8px}
+.callout{border-left:3px solid var(--navy);background:var(--navy-tint);padding:12px 14px;border-radius:0 10px 10px 0;margin-top:14px}
+.callout p{margin:0;color:var(--ink)}
+@media (max-width:760px){
+  .body.with-side{grid-template-columns:minmax(0,1fr)}
+  .side{border-left:0;border-top:1px solid var(--line);height:auto}
+  .collapse{display:none}
+  .map{height:300px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Overview → Map · expanded view · options</div>
+  <h1>Let the expanded map explore boards, sites and hosts without losing the others</h1>
+  <p class="lede">Today the expanded map shows the picture, but clicking anything takes you somewhere else. Below: what goes wrong now, what people need from a full-window map, and three ways to add it, with a recommendation.</p>
+
+  <h2>What happens now</h2>
+  <div class="grid2">
+    <div class="box"><h3><span class="tag bad">Problem</span> A board card narrows the whole Overview</h3>
+      <p>A click on <b>Rayong</b>'s card calls the page's board selector. Non-Rayong vanishes, and the <b>Combined / Side by side / A vs B</b> buttons go with it (they need two boards). The selector that would bring them back sits <b>under</b> the expanded map, so the only way back is Close, then the selector.</p></div>
+    <div class="box"><h3><span class="tag bad">Problem</span> A site leaves the map</h3>
+      <p>A click on a site closes the expanded map and opens the Host tab. You can't look at one host's missions and then the next one inside the big map.</p></div>
+    <div class="box"><h3><span class="tag warn">Gap</span> No list beside the map</h3>
+      <p>No search and no list of hosts by people, short or at risk. Groups of nearby hosts (<i>3 hosts</i>) have to be zoomed into one by one to see who is inside.</p></div>
+    <div class="box"><h3><span class="tag warn">Gap</span> No Day / Night</h3>
+      <p>The Host tab's map has Day + Night / Day / Night and a side panel. The Overview's small map has neither, and expanding it doesn't add them.</p></div>
+  </div>
+
+  <h2>What a full-window map should let you do</h2>
+  <ul>
+    <li><b>Narrow and widen the boards on the map itself</b>: show one board, then all again, in one click, without changing the rest of the Overview.</li>
+    <li><b>See a site's detail in place</b>: missions, crew, engineer, short or at risk. Then go back to all sites, or on to the next one.</li>
+    <li><b>Find a host</b> by name, or from a list sorted by people, with short and at-risk ones easy to spot.</li>
+    <li><b>Always see where you are and how to go back</b>: "Rayong only · Show all", "← All hosts".</li>
+    <li>Keep <b>Open on Host tab</b> as a choice, not something a click does by accident.</li>
+  </ul>
+
+  <!-- ================= Option A ================= -->
+  <div class="opt-head"><h2>A · Board chips on the map, and a pop-up card for a site</h2><span class="tag">Smallest change</span></div>
+  <p>The expanded map gets its own board chips in its button row. A board card or a chip narrows <b>only the map</b>. A navy pill on the map says what's narrowed and has <b>Show all</b>. A click on a site opens a small card on the map instead of leaving.</p>
+  <div class="win">
+    <div class="win-head"><div class="t">Map</div><div class="s">Thu 3 Dec 2026 · Where each board works today</div>
+      <div class="bar"><span class="b on">Crew today</span><span class="b">Coverage</span><span class="b">Engineers</span>
+        <span style="width:8px"></span>
+        <span class="chip off"><i style="background:var(--nr)"></i>Non-Rayong</span><span class="chip on"><i style="background:var(--ry)"></i>Rayong</span><span class="b ghost">All boards</span>
+        <span class="sp"></span><span class="b">⤢ Full screen</span><span class="b">✕ Close</span></div></div>
+    <div class="body"><div class="map">
+      <svg viewBox="0 0 900 380" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M520 170 L560 250 L540 330" stroke="#e8692e" stroke-opacity=".35" stroke-width="26" fill="none" stroke-linecap="round"/>
+        <circle cx="520" cy="170" r="20" fill="#fff" stroke="#e8692e" stroke-width="4"/><text x="520" y="175" text-anchor="middle" font-size="13" font-weight="700" fill="#003a66">11</text>
+        <circle cx="560" cy="250" r="16" fill="#e8692e"/><text x="560" y="255" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">5</text>
+        <circle cx="540" cy="330" r="13" fill="#e8692e"/><text x="540" y="334" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">3</text>
+        <circle cx="300" cy="120" r="12" fill="#2a78d6" opacity=".18"/><circle cx="360" cy="210" r="16" fill="#2a78d6" opacity=".18"/>
+      </svg>
+      <div class="zoom"><span>+</span><span>−</span></div>
+      <div class="pill-top">Showing Rayong only <span class="x">Show all boards</span></div>
+      <div class="float" style="left:585px;top:205px;width:230px">
+        <b>WHA ESIE 1 (5)</b> <span class="mini-tag w">Short</span><br>
+        <span style="color:var(--ink-3)">Rayong · 5 people · 2 missions</span>
+        <div class="mrow"><b>RYG.26.0141</b> · 3 people · Day 08:00–17:00</div>
+        <div class="mrow"><b>RYG.26.0152</b> · 2 people · Not enough manpower</div>
+        <div class="acts" style="margin-top:6px"><span class="b on">Open on Host tab</span><span class="b">Google Maps ↗</span></div>
+      </div>
+    </div></div>
+    <div class="legend"><span>● Non-Rayong (dimmed)</span><span>● Rayong</span><span>Hosts close together: click to zoom in</span><span>! Short today</span></div>
+  </div>
+  <div class="pros">
+    <div class="box"><h3>Good</h3><ul><li>Fixes both dead ends: the board pill always offers <b>Show all boards</b>, and a site click stays on the map.</li><li>Other boards can stay as faint dots, so you keep your bearings.</li><li>Little new screen space; works on a phone.</li></ul></div>
+    <div class="box"><h3>Less good</h3><ul><li>No list or search: finding a host still means panning and zooming.</li><li>A pop-up card covers part of the map near the site.</li></ul></div>
+  </div>
+
+  <!-- ================= Option B ================= -->
+  <div class="opt-head"><h2>B · A side panel, like the Host tab's map</h2><span class="tag rec">Recommended</span></div>
+  <p>When expanded, the map gets the panel the Host tab's map already has: tiles, a <b>search</b>, the <b>hosts by people</b> with short and at-risk tags, and a host card with <b>← All hosts</b>. On top of it sit the <b>board chips</b> from A, plus <b>Day + Night / Day / Night</b>. The panel folds away with the ‹ tab when you want the whole map. On a phone it becomes a sheet under the map.</p>
+  <div class="win">
+    <div class="win-head"><div class="t">Map</div><div class="s">Thu 3 Dec 2026 · Where each board works today</div>
+      <div class="bar"><span class="b on">Crew today</span><span class="b">Coverage</span><span class="b">Engineers</span><span style="width:8px"></span><span class="b on">Combined</span><span class="b">Side by side</span><span class="b">A vs B</span>
+        <span class="sp"></span><span class="b">⤢ Full screen</span><span class="b">✕ Close</span></div></div>
+    <div class="body with-side">
+      <div class="map">
+        <svg viewBox="0 0 600 380" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M180 90 L230 170 L260 230" stroke="#2a78d6" stroke-opacity=".3" stroke-width="22" fill="none" stroke-linecap="round"/>
+          <circle cx="180" cy="90" r="18" fill="#fff" stroke="#2a78d6" stroke-width="4"/><text x="180" y="95" text-anchor="middle" font-size="12" font-weight="700" fill="#003a66">16</text>
+          <circle cx="230" cy="170" r="20" fill="#fff" stroke="#2a78d6" stroke-width="4"/><text x="230" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#003a66">19</text>
+          <circle cx="270" cy="250" r="26" fill="#fff" stroke="#2a78d6" stroke-width="4"/><text x="270" y="255" text-anchor="middle" font-size="13" font-weight="700" fill="#003a66">46</text>
+          <circle cx="250" cy="250" r="38" fill="none" stroke="#003a66" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M360 270 L390 320" stroke="#e8692e" stroke-opacity=".35" stroke-width="22" fill="none" stroke-linecap="round"/>
+          <circle cx="360" cy="270" r="18" fill="#fff" stroke="#e8692e" stroke-width="4"/><text x="360" y="275" text-anchor="middle" font-size="12" font-weight="700" fill="#003a66">11</text>
+          <circle cx="390" cy="320" r="14" fill="#e8692e"/><text x="390" y="324" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">5</text>
+        </svg>
+        <div class="zoom"><span>+</span><span>−</span></div>
+        <div class="float" style="left:40px;top:250px"><b>Non-Rayong</b><br>100% utilized · 112 out</div>
+        <div class="float" style="left:420px;top:220px"><b>Rayong</b><br>100% utilized · 19 out</div>
+      </div>
+      <div class="collapse" aria-hidden="true">›</div>
+      <aside class="side">
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on"><i style="background:var(--nr)"></i>Non-Rayong</span><span class="chip on"><i style="background:var(--ry)"></i>Rayong</span></div>
+        <div class="segs"><span class="on">Day + Night</span><span>Day</span><span>Night</span></div>
+        <div class="tiles"><div><b>131</b><span>people out</span></div><div><b>22</b><span>hosts</span></div><div><b style="color:var(--bad)">8</b><span>short / risk</span></div></div>
+        <div class="search">Search a host…</div>
+        <div class="sec"><span>Hosts by people</span><span>22</span></div>
+        <div class="row cur"><i style="background:var(--nr)"></i><span>Amata City (3)<small>Non-Rayong · 3 missions</small></span><span class="n">46</span></div>
+        <div class="row"><i style="background:var(--nr)"></i><span>Office AMATA (9)<small>Non-Rayong<span class="mini-tag">At risk</span></small></span><span class="n">19</span></div>
+        <div class="row"><i style="background:var(--nr)"></i><span>KWC คลองส่งน้ำ (6)<small>Non-Rayong</small></span><span class="n">16</span></div>
+        <div class="row"><i style="background:var(--ry)"></i><span>WHA ESIE 1 (5)<small>Rayong<span class="mini-tag w">Short</span></small></span><span class="n">11</span></div>
+        <div class="row"><i style="background:var(--ry)"></i><span>Map Ta Phut (2)<small>Rayong</small></span><span class="n">5</span></div>
+      </aside>
+    </div>
+    <div class="legend"><span>● Non-Rayong</span><span>● Rayong</span><span>Sites sized by people out</span><span>! Short today</span></div>
+  </div>
+  <p class="note">A click on a row (or a site) zooms to it, rings it on the map, and turns the panel into its card:</p>
+  <div class="win" style="max-width:620px">
+    <div class="body with-side" style="grid-template-columns:minmax(0,1fr) 300px">
+      <div class="map" style="height:300px">
+        <svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+          <circle cx="150" cy="150" r="30" fill="#fff" stroke="#2a78d6" stroke-width="5"/><text x="150" y="156" text-anchor="middle" font-size="16" font-weight="700" fill="#003a66">46</text>
+          <circle cx="150" cy="150" r="42" fill="rgba(0,58,102,.08)" stroke="#003a66" stroke-width="2" stroke-dasharray="5 4"/>
+          <circle cx="80" cy="90" r="11" fill="#2a78d6" opacity=".5"/><circle cx="230" cy="220" r="12" fill="#e8692e" opacity=".5"/>
+        </svg>
+      </div>
+      <aside class="side" style="height:300px">
+        <span class="back">← All hosts</span>
+        <div class="hcard"><h4>Amata City (3)</h4><span style="font-size:11.5px;color:var(--ink-3)">Non-Rayong · AMATA · Chonburi</span></div>
+        <div class="tiles"><div><b>7</b><span>experienced</span></div><div><b>46</b><span>out today</span></div><div><b>3</b><span>missions</span></div></div>
+        <div class="mrow"><b>AMATA.26.0004</b> · 18 people · Day · Jirayu.S</div>
+        <div class="mrow"><b>AMATA.26.0031</b> · 16 people · Night</div>
+        <div class="acts"><span class="b on">Open on Host tab</span><span class="b">Google Maps ↗</span></div>
+      </aside>
+    </div>
+  </div>
+  <div class="pros">
+    <div class="box"><h3>Good</h3><ul><li>Covers everything above: boards, search, the host list, a site's detail, the way back.</li><li>Mostly reuse: the Host tab's map already draws this panel, the host card and ← All hosts. Expanding mounts the map in that mode with the board colours and cards.</li><li>Same look in both places, so nothing new to learn.</li></ul></div>
+    <div class="box"><h3>Less good</h3><ul><li>The panel takes about 300 px of width (it folds away).</li><li>More to test: Side by side and A vs B need one shared panel for the maps.</li></ul></div>
+  </div>
+
+  <!-- ================= Option C ================= -->
+  <div class="opt-head"><h2>C · A path bar along the top of the map</h2><span class="tag">Light, map-first</span></div>
+  <p>A path across the top of the map shows how far in you are: <b>All boards › Rayong › WHA ESIE 1 (5)</b>. Each step is a button back to that level. A board card narrows to that board; a site opens a slim card in the bottom corner. No list and no search.</p>
+  <div class="win">
+    <div class="win-head"><div class="t">Map</div>
+      <div class="bar"><span class="b on">Crew today</span><span class="b">Coverage</span><span class="b">Engineers</span><span class="sp"></span><span class="b">⤢ Full screen</span><span class="b">✕ Close</span></div></div>
+    <div class="body"><div class="map">
+      <svg viewBox="0 0 900 380" preserveAspectRatio="none" aria-hidden="true">
+        <circle cx="470" cy="190" r="26" fill="#fff" stroke="#e8692e" stroke-width="5"/><text x="470" y="196" text-anchor="middle" font-size="15" font-weight="700" fill="#003a66">5</text>
+        <circle cx="470" cy="190" r="38" fill="rgba(0,58,102,.08)" stroke="#003a66" stroke-width="2" stroke-dasharray="5 4"/>
+        <circle cx="400" cy="110" r="14" fill="#e8692e" opacity=".55"/><circle cx="560" cy="290" r="12" fill="#e8692e" opacity=".55"/>
+      </svg>
+      <div class="zoom"><span>+</span><span>−</span></div>
+      <div class="crumb"><span>All boards</span><em>›</em><span>Rayong</span><em>›</em><span class="cur">WHA ESIE 1 (5)</span></div>
+      <div class="float" style="left:14px;bottom:14px;width:300px">
+        <b>WHA ESIE 1 (5)</b> <span class="mini-tag w">Short</span>
+        <div class="mrow"><b>RYG.26.0141</b> · 3 people · Day</div>
+        <div class="mrow"><b>RYG.26.0152</b> · 2 people · Not enough manpower</div>
+        <div class="acts" style="margin-top:4px"><span class="b">‹ Previous</span><span class="b">Next ›</span><span class="b on">Open on Host tab</span></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="pros">
+    <div class="box"><h3>Good</h3><ul><li>The map keeps the whole window; the way back is always in sight.</li><li><b>Previous / Next</b> steps through a board's sites without hunting on the map.</li></ul></div>
+    <div class="box"><h3>Less good</h3><ul><li>No overview list, no search, no short / at-risk list.</li><li>A new pattern that the Host tab's map doesn't have.</li></ul></div>
+  </div>
+
+  <h2>Side by side</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>A · Chips + pop-up</th><th>B · Side panel</th><th>C · Path bar</th></tr></thead>
+    <tbody>
+      <tr><td><b>Way back from one board</b></td><td>Show all boards pill</td><td>Board chips in the panel</td><td>"All boards" in the path</td></tr>
+      <tr><td><b>A site's detail</b></td><td>Pop-up on the map</td><td>Card in the panel, ← All hosts</td><td>Corner card, Previous / Next</td></tr>
+      <tr><td><b>Find a host</b></td><td>Pan and zoom</td><td>Search + list by people</td><td>Previous / Next</td></tr>
+      <tr><td><b>Short / at risk</b></td><td>On the map only</td><td>Tags in the list, count in a tile</td><td>On the map only</td></tr>
+      <tr><td><b>Day / Night</b></td><td>—</td><td>Yes</td><td>—</td></tr>
+      <tr><td><b>Map space</b></td><td>Full</td><td>Less 300 px (folds away)</td><td>Full</td></tr>
+      <tr><td><b>Phone</b></td><td>Pop-up as a bottom card</td><td>Sheet under the map</td><td>Path wraps; card at the bottom</td></tr>
+      <tr><td><b>Build</b></td><td>Small</td><td>Medium: reuses the Host tab's panel</td><td>Small–medium, new code</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout"><p><b>Recommendation: B.</b> It answers every need with code the Host tab's map already has, and it looks the same in both places. Whichever option you pick, two rules apply in the expanded view: <b>a board card narrows only the map</b> (never the whole Overview) with a one-click way back, and <b>a site click shows its detail in place</b>, with <b>Open on Host tab</b> as a button.</p></div>
+</main>
+</body>
+</html>

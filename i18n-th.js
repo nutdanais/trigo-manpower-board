@@ -3882,6 +3882,20 @@ I18N.add({
   "Short / at risk": "ขาดคน / เสี่ยง",
   "Map view": "มุมมองแผนที่",
   "Fold the map": "พับแผนที่",
+  "Open on Host tab": "เปิดในแท็บโฮสต์",
+  "Show all boards": "แสดงทุกบอร์ด",
+  "Search a host…": "ค้นหาโฮสต์…",
+  "Search a host": "ค้นหาโฮสต์",
+  "Hide the list": "ซ่อนรายการ",
+  "Show the list": "แสดงรายการ",
+  "Boards on the map": "บอร์ดบนแผนที่",
+  "Expand": "ขยาย",
+  "Show the map in the whole window": "แสดงแผนที่เต็มหน้าต่าง",
+  "Full screen": "เต็มจอ",
+  "Hide the browser's bars too": "ซ่อนแถบของเบราว์เซอร์ด้วย",
+  "Exit full screen": "ออกจากเต็มจอ",
+  "Back to the window, the map still filling it": "กลับสู่หน้าต่าง โดยแผนที่ยังเต็มหน้าต่าง",
+  "Put the map back in the Overview (Esc)": "นำแผนที่กลับไปที่ภาพรวม (Esc)",
   "Sites sized by people out": "ขนาดตามจำนวนคนที่ออกปฏิบัติงาน",
 }, {
   "{num} short": "ขาดคน {num}",
@@ -3894,6 +3908,8 @@ I18N.add({
   "{num} pts": "{num} จุด",
   "{a}. Where each board works today, with its numbers. Click a board's card to show only that board; a site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกการ์ดของบอร์ดเพื่อแสดงเฉพาะบอร์ดนั้น คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
   "{a}. Where each board works today, with its numbers. A site opens the Host tab's map.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกสถานที่เพื่อเปิดแผนที่ของแท็บโฮสต์",
+  "{a}. Where each board works today, with its numbers. A board's card or chip shows only that board on this map; a site shows its missions in the list.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกการ์ดหรือชิปของบอร์ดเพื่อแสดงเฉพาะบอร์ดนั้นบนแผนที่นี้ คลิกสถานที่เพื่อดูภารกิจในรายการ",
+  "{a}. Where each board works today, with its numbers. A site shows its missions in the list.": "{a} แต่ละบอร์ดปฏิบัติงานที่ไหนวันนี้ พร้อมตัวเลข คลิกสถานที่เพื่อดูภารกิจในรายการ",
 });
 
 /* The Map: why a host's link could not be read */

@@ -99,11 +99,17 @@
       model: null, fitted: false,
       // Overview: hosts in their board's colour, each board's areas shaded in it, and a card per board
       colorBy: opts.colorBy === "board" ? "board" : "area", cards: !!opts.cards,
+      wheel: !!opts.wheel,                             // a "mini" map zooms with the wheel only when asked (Overview's expanded map)
+      // a "mini" map with the side panel (Overview's expanded map): a site opens its card in the panel instead of
+      // leaving, and a board card or chip narrows only this map (only: the board ids shown, null for all)
+      side: opts.mode !== "full" && !!opts.side, sideOpen: opts.sideOpen !== false, only: null, q: "", full: null,
     };
     /* the board a host is drawn for (its first board that day), and that board's colour */
     const boardOf = (h) => (st.model && st.model.boards || []).find((b) => (h.boardIds || []).includes(b.id)) || null;
     const colourOf = (h) => st.colorBy === "board" ? ((boardOf(h) || {}).color || "#94a3b8") : (h.area ? h.area.color : "#cbd5e1");
     container.classList.add("hmap", "hmap-" + st.mode);
+    if (st.side) { container.classList.add("hmap-has-side"); container.classList.toggle("is-folded", !st.sideOpen); }
+    const hasSide = st.mode === "full" || st.side;
     container.innerHTML = `
       ${st.mode === "full" ? `<div class="hmap-bar">
         <div class="hmap-seg" role="group" aria-label="Map layer">${LAYERS.map(([k, l]) => `<button type="button" data-layer="${k}">${l}</button>`).join("")}</div>
@@ -114,12 +120,18 @@
         <div class="hmap-mapcol"><div class="hmap-map" role="application" aria-label="Map of hosts"></div>
           <div class="hmap-place hidden" role="status"></div>
           <div class="hmap-msg hidden"></div>
+          ${st.side ? `<button type="button" class="hmap-fold" data-fold aria-expanded="${st.sideOpen}" aria-label="${st.sideOpen ? "Hide the list" : "Show the list"}" title="${st.sideOpen ? "Hide the list" : "Show the list"}">${st.sideOpen ? "›" : "‹"}</button>` : ""}
         </div>
         ${st.mode === "full" ? `<aside class="hmap-side" aria-live="polite"></aside>` : ""}
+        ${st.side ? `<aside class="hmap-sidebox"><div class="hmap-side-head">
+            <div class="hmap-chips" role="group" aria-label="Boards on the map"></div>
+            <div class="hmap-seg hmap-shift" role="group" aria-label="Shift"><button type="button" data-shift="all">Day + Night</button><button type="button" data-shift="day">Day</button><button type="button" data-shift="night">Night</button></div>
+            <label class="hmap-search"><span class="sr-only">Search a host</span><input type="search" placeholder="Search a host…" autocomplete="off"></label>
+          </div><div class="hmap-side" aria-live="polite"></div></aside>` : ""}
       </div>
       ${st.mode === "full" ? `<div class="hmap-legend"></div>` : ""}`;
     const $ = (s) => container.querySelector(s);
-    const mapEl = $(".hmap-map"), side = $(".hmap-side"), placeBar = $(".hmap-place"), msg = $(".hmap-msg");
+    const mapEl = $(".hmap-map"), side = $(".hmap-side"), chipsEl = $(".hmap-chips"), searchEl = $(".hmap-search input"), placeBar = $(".hmap-place"), msg = $(".hmap-msg");
     let map = null, L = null, layerGroup = null, areaPane = null, placeMarker = null, destroyed = false;
 
     container.addEventListener("click", (ev) => {
@@ -134,15 +146,52 @@
       else if (b.dataset.record) { if (opts.onOpenRecord) opts.onOpenRecord(b.dataset.record); }
       else if (b.dataset.readLinks !== undefined) { if (opts.onReadLinks) opts.onReadLinks(); }
       else if (b.dataset.fit !== undefined) { fitAll(); }
+      else if (b.dataset.fold !== undefined) { setFold(!st.sideOpen); }
+      else if (b.dataset.only !== undefined) { showOnly(b.dataset.only ? [b.dataset.only] : null, true); }
+      else if (b.dataset.openHost) { if (opts.onOpenHost) opts.onOpenHost(b.dataset.openHost); }
       else if (b.dataset.host) { focusHost(b.dataset.host, true); }
     });
+
+    if (searchEl) searchEl.addEventListener("input", () => { st.q = searchEl.value.trim().toLowerCase(); if (!st.sel) drawSide(); });
+
+    /* the side panel of a "mini" map: fold it away for the whole map, or open it (a site's card opens it) */
+    function setFold(open) {
+      st.sideOpen = !!open;
+      container.classList.toggle("is-folded", !st.sideOpen);
+      const f = $(".hmap-fold");
+      if (f) { f.textContent = st.sideOpen ? "›" : "‹"; f.setAttribute("aria-expanded", String(st.sideOpen)); f.title = tt(st.sideOpen ? "Hide the list" : "Show the list"); f.setAttribute("aria-label", f.title); }
+      if (map) requestAnimationFrame(() => { if (map) { map.invalidateSize(); drawMarkers(); } });
+    }
+    /* only these boards on this map (null: all of them); a board's card picked again shows all */
+    function showOnly(ids, fit) {
+      const all = ((st.full && st.full.boards) || []).map((b) => b.id);
+      let next = ids && ids.length ? ids.filter((id) => all.includes(id)) : null;
+      if (next && (next.length === all.length || !next.length)) next = null;
+      if (next && st.only && next.length === 1 && st.only.length === 1 && st.only[0] === next[0]) next = null;
+      st.only = next;
+      applyFilter();
+      if (st.sel && !st.model.hosts.some((h) => h.name === st.sel)) st.sel = null;
+      draw();
+      if (fit) fitAll();
+    }
+    /* the model this map draws: the whole one, or its missions on the boards shown */
+    function applyFilter() {
+      const m = st.full;
+      if (!m || !st.only) { st.model = m; return; }
+      const on = new Set(st.only);
+      const hosts = m.hosts.map((h) => {
+        const missions = h.missions.filter((x) => on.has(x.boardId));
+        return missions.length ? { ...h, missions, boardIds: (h.boardIds || []).filter((id) => on.has(id)) } : null;
+      }).filter(Boolean);
+      st.model = { ...m, hosts, boards: (m.boards || []).filter((b) => on.has(b.id)), boardCount: on.size };
+    }
 
     function showMsg(text) { msg.textContent = text || ""; msg.classList.toggle("hidden", !text); }
 
     async function start() {
       try { L = await ensureLeaflet(); } catch (e) { showMsg((e && e.message) || "The map could not be loaded."); return; }
       if (destroyed) return;
-      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full", worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
+      map = L.map(mapEl, { zoomControl: true, attributionControl: true, scrollWheelZoom: st.mode === "full" || st.wheel, worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
         // a "mini" map is made and removed as the Overview redraws: without zoom animation none is left running on a
         // removed map (Leaflet's own error, "_leaflet_pos" of undefined)
         zoomAnimation: st.mode === "full", markerZoomAnimation: st.mode === "full", fadeAnimation: st.mode === "full" })
@@ -168,7 +217,7 @@
       // drawing is measured at the old zoom)
       map.on("zoomend", () => drawMarkers());
       if (st.cards) map.on("moveend", () => drawMarkers());
-      map.on("click", (e) => { if (st.placing) movePlace(e.latlng); else if (st.sel && st.mode === "full") { st.sel = null; drawSide(); drawMarkers(); } });
+      map.on("click", (e) => { if (st.placing) movePlace(e.latlng); else if (st.sel && hasSide) { st.sel = null; drawSide(); drawMarkers(); } });
       // the container may have been laid out after the map was made (a tab that just opened): size the map
       // first, then fit the hosts, or the first view is fitted to a box of the wrong size
       requestAnimationFrame(() => { if (!map) return; map.invalidateSize(); if (st.model) draw(); });
@@ -274,10 +323,33 @@
         days.forEach((b) => b.classList.toggle("hidden", !opts.onDay));
         drawLegend();
         drawSide();
+      } else if (st.side) {
+        container.querySelectorAll("[data-shift]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shift === st.shift)));
+        const shiftSeg = $(".hmap-shift");
+        if (shiftSeg) shiftSeg.classList.toggle("hidden", st.layer !== "crew");
+        drawChips();
+        drawSide();
       }
       if (!map) return;
       if (!st.fitted && st.model && mapEl.clientWidth > 0) { st.fitted = true; map.invalidateSize(); fitAll(); }
       drawMarkers();
+    }
+
+    /* the boards on this map, each a chip that shows or hides it (one always stays) */
+    function drawChips() {
+      if (!chipsEl) return;
+      const bs = (st.full && st.full.boards) || [];
+      chipsEl.classList.toggle("hidden", bs.length < 2);
+      if (bs.length < 2) { chipsEl.innerHTML = ""; return; }
+      const on = (id) => !st.only || st.only.includes(id);
+      chipsEl.innerHTML = bs.map((b) => `<button type="button" class="hmap-chip${on(b.id) ? " is-on" : ""}" data-chip="${esc(b.id)}" aria-pressed="${on(b.id)}"><i style="background:${esc(b.color)}"></i><span data-no-i18n>${esc(b.name)}</span></button>`).join("")
+        + (st.only ? `<button type="button" class="hmap-chip-all" data-only="">All boards</button>` : "");
+      chipsEl.querySelectorAll("[data-chip]").forEach((c) => { c.onclick = (ev) => {
+        ev.stopPropagation();
+        const id = c.dataset.chip, cur = st.only || bs.map((b) => b.id);
+        const next = cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat(id);
+        if (next.length) showOnly(next, true);
+      }; });
     }
 
     function drawLegend() {
@@ -341,10 +413,10 @@
           + `<span class="hmap-bc-row"><span><b>${b.util}%</b> ${esc(tt("utilized"))}</span><span><b>${b.out}</b> ${esc(tt("out"))}</span></span>`
           + `<span class="hmap-bc-row"><span><b>${b.missions}</b> ${esc(tt("missions"))}</span><span><b>${hs.length}</b> ${esc(tt("sites"))}</span></span>`
           + (chips ? `<span class="hmap-bc-chips">${chips}</span>` : "") + `</span>`;
-        const title = st.model.boards.length > 1 ? tt(`Show only ${b.name}`) : b.name;
+        const title = st.side && st.only ? tt("Show all boards") : st.model.boards.length > 1 ? tt(`Show only ${b.name}`) : b.name;
         const mk = L.marker(at, { icon: L.divIcon({ className: "hmap-icon hmap-bcard-icon", html, iconSize: [0, 0], iconAnchor: [0, 0] }),
           title, alt: title, keyboard: true, riseOnHover: true, zIndexOffset: 1000 });
-        const pick = () => { if (opts.onBoard) opts.onBoard(b.id); };
+        const pick = () => { if (st.side) showOnly([b.id], true); else if (opts.onBoard) opts.onBoard(b.id); };
         mk.on("click", (e) => { L.DomEvent.stopPropagation(e); pick(); });
         mk.on("keypress", (e) => { if (isEnter(e)) pick(); });
         layerGroup.addLayer(mk);
@@ -376,8 +448,10 @@
       return mk;
     }
     function select(name) {
-      if (st.mode === "mini") { if (opts.onOpenHost) opts.onOpenHost(name); return; }
-      st.sel = name; drawSide(); drawMarkers();
+      if (st.mode === "mini" && !st.side) { if (opts.onOpenHost) opts.onOpenHost(name); return; }
+      st.sel = name;
+      if (st.side && !st.sideOpen) setFold(true);
+      drawSide(); drawMarkers();
       if (opts.onSelect) opts.onSelect(name);
     }
 
@@ -510,10 +584,12 @@
           <div>${missionRows(h) || '<p class="hmap-muted">No missions on this day.</p>'}</div>
           <div class="hmap-acts">${maps ? `<a class="btn btn-small btn-primary" href="${esc(maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>` : ""}
             ${opts.canEdit && opts.onSavePin ? `<button type="button" class="btn btn-small" data-place="${esc(h.name)}">${hasPin(h) ? "Move pin" : "Place pin"}</button>` : ""}
-            ${opts.onOpenRecord ? `<button type="button" class="btn btn-small" data-record="${esc(h.name)}">Host record</button>` : ""}</div>
+            ${opts.onOpenRecord ? `<button type="button" class="btn btn-small" data-record="${esc(h.name)}">Host record</button>` : ""}
+            ${st.side && opts.onOpenHost ? `<button type="button" class="btn btn-small" data-open-host="${esc(h.name)}">Open on Host tab</button>` : ""}</div>
         </div>`;
     }
     function row(h, sub, mark, num, label = h.name) {
+      if (st.q && !String(label).toLowerCase().includes(st.q) && !String(h.name).toLowerCase().includes(st.q)) return "";
       return `<button type="button" class="hmap-row${st.sel === h.name ? " is-cur" : ""}" data-host="${esc(h.name)}">${mark}<span class="hmap-rname"><span data-no-i18n>${esc(label)}</span><span class="hmap-rsub">${sub}</span></span><span class="hmap-rnum">${num == null ? "" : num}</span></button>`;
     }
     function notOnMap(hosts) {
@@ -537,7 +613,7 @@
         side.innerHTML = `<div class="hmap-tiles"><div><b>${tot}</b><span>people out</span></div><div><b>${hosts.length}</b><span>hosts</span></div><div><b>${st.shift === "day" ? "–" : night}</b><span>on night</span></div></div>
           ${hosts.length ? `<div class="hmap-sec"><span>Hosts by people</span><span>${st.shift === "all" ? "Day + Night" : st.shift === "day" ? "Day" : "Night"}</span></div>` : `<p class="hmap-muted">No missions on this day${st.model.boardCount === 1 ? " on this board" : ""}.</p>`}
           <div class="hmap-rows">${sorted.map((h) => row(h, `<span class="hmap-meter"><i style="width:${people(h, st.shift) / max * 100}%"></i></span>`,
-            `<span class="hmap-sw" style="background:${h.area ? esc(h.area.color) : "#cbd5e1"}"></span>`, `${people(h, st.shift)}${isShort(h) ? ' <span class="hmap-tag bad">Short</span>' : ""}`)).join("")}</div>
+            `<span class="hmap-sw" style="background:${esc(colourOf(h))}"></span>`, `${people(h, st.shift)}${isShort(h) ? ' <span class="hmap-tag bad">Short</span>' : ""}`)).join("")}</div>
           ${notOnMap(hosts)}`;
       } else if (st.layer === "coverage") {
         const risk = hosts.filter((h) => h.atRisk).sort((a, b) => a.active - b.active || a.name.localeCompare(b.name));
@@ -571,12 +647,13 @@
 
     start();
     return {
-      update(model) { st.model = model; if (st.sel && !model.hosts.some((h) => h.name === st.sel)) st.sel = null; draw(); },
+      update(model) { st.full = model; applyFilter(); if (st.sel && !model.hosts.some((h) => h.name === st.sel)) st.sel = null; draw(); },
       focus(name) { focusHost(name, true); },
       place(name) { if (map) startPlacing(name); else setTimeout(() => this.place(name), 200); },
       setLayer(layer) { if (st.layer === layer) return; st.layer = layer; st.eng = null; draw(); },
       get layer() { return st.layer; },
       resize() { if (map) map.invalidateSize(); },
+      setWheel(on) { st.wheel = !!on; if (map && st.mode !== "full") map.scrollWheelZoom[on ? "enable" : "disable"](); },
       fit() { fitAll(); },
       destroy() { destroyed = true; if (map) { try { map.stop(); map.off(); map.remove(); } catch (e) { /* already gone */ } } map = null; container.innerHTML = ""; container.classList.remove("hmap", "hmap-" + st.mode); },
     };
