@@ -28,6 +28,13 @@ test("every local script and stylesheet in index.html carries that version", () 
   assert.ok(indexHtml.includes('src="version.js?v=' + VERSION + '"'), "version.js itself must be loaded");
 });
 
+test("every local script and stylesheet in crew.html carries that version", () => {
+  const crewHtml = fs.readFileSync(path.join(ROOT, "crew.html"), "utf8");
+  const tags = [...crewHtml.matchAll(/(?:src|href)="((?!https?:)[^"?]+\.(?:js|css))(\?v=[^"]*)?"/g)];
+  assert.ok(tags.length >= 3, "expected crew.css, version.js and crew.js, found " + tags.length);
+  for (const [, file, v] of tags) assert.equal(v, "?v=" + VERSION, "crew.html: " + file + " must be loaded as " + file + "?v=" + VERSION + " (run node bump-version.js)");
+});
+
 test("nextVersion: first release of a day, then the next letter", () => {
   assert.equal(nextVersion("2026-10-03b", "2026-10-04"), "2026-10-04a");
   assert.equal(nextVersion("2026-10-04a", "2026-10-04"), "2026-10-04b");

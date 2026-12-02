@@ -11,6 +11,10 @@ New-Item -ItemType Directory -Force $vendor | Out-Null
 Copy-Item (Join-Path $root "index.html") $deploy -Force
 Copy-Item (Join-Path $root "styles.css") $deploy -Force
 Copy-Item (Join-Path $root "app.js") $deploy -Force
+# the crew mission link: its own page, with no app.js
+Copy-Item (Join-Path $root "crew.html") $deploy -Force
+Copy-Item (Join-Path $root "crew.css") $deploy -Force
+Copy-Item (Join-Path $root "crew.js") $deploy -Force
 Copy-Item (Join-Path $root "cloud.js") $deploy -Force
 Copy-Item (Join-Path $root "planning.js") $deploy -Force
 Copy-Item (Join-Path $root "charts.js") $deploy -Force
@@ -35,7 +39,7 @@ Copy-Item (Join-Path $root "icons") $deploy -Recurse -Force
 # the browser-only demo (/?demo): index.html loads demo/demo-gate.js on every visit
 $demo = Join-Path $deploy "demo"
 New-Item -ItemType Directory -Force $demo | Out-Null
-foreach ($f in "demo-gate.js", "demo.js", "fake-db.js", "fake-client.js", "seed.js") { Copy-Item (Join-Path $root "demo\$f") $demo -Force }
+foreach ($f in "demo-gate.js", "demo.js", "fake-db.js", "fake-client.js", "seed.js", "crew-demo.js") { Copy-Item (Join-Path $root "demo\$f") $demo -Force }
 # the month's updates page, which the app's What's new popup opens after sign-in (WHATS_NEW in app.js); change the
 # folder here when WHATS_NEW moves to the next month's page
 $news = Join-Path $deploy "design\december-2026-updates"

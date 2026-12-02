@@ -3,7 +3,8 @@
                                      letter if today already has a release
      node bump-version.js 2026-10-04a   set it explicitly
    Rewrites version.js and every ?v= on a local script / stylesheet in
-   index.html so they all carry the same string. Favicon ?v= are left alone. */
+   index.html and crew.html (the crew mission link) so they all carry the same
+   string. Favicon ?v= are left alone. */
 "use strict";
 
 const fs = require("node:fs");
@@ -11,6 +12,7 @@ const path = require("node:path");
 
 const VERSION_FILE = path.join(__dirname, "version.js");
 const INDEX_FILE = path.join(__dirname, "index.html");
+const CREW_FILE = path.join(__dirname, "crew.html");
 const FORMAT = /^\d{4}-\d{2}-\d{2}[a-z]$/;
 const VERSION_RE = /(window\.APP_VERSION\s*=\s*")([^"]*)(")/;
 // local .js / .css only: <script src="x.js?v=…"> and <link href="x.css?v=…">
@@ -45,5 +47,7 @@ if (require.main === module) {
   const out = apply(version, versionJs, fs.readFileSync(INDEX_FILE, "utf8"));
   fs.writeFileSync(VERSION_FILE, out.versionJs);
   fs.writeFileSync(INDEX_FILE, out.indexHtml);
+  // the crew page's own tags get the same treatment (apply() only touches local ?v= tags)
+  if (fs.existsSync(CREW_FILE)) fs.writeFileSync(CREW_FILE, apply(version, versionJs, fs.readFileSync(CREW_FILE, "utf8")).indexHtml);
   console.log(current + " -> " + version);
 }
