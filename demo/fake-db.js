@@ -88,6 +88,8 @@ class FakeDb {
     this.missionHosts = this.missions && opts.missionHosts !== false;
     // migration-2026-12-01 (hosts.lat, lng, pin_source: the host's pin on the Map); { hostPins: false } is a database without it
     this.hostPins = opts.hostPins !== false;
+    // migration-2026-12-02 (service_areas.map_url, lat, lng, pin_source: the area's base on the map); { areaPins: false } is a database without it
+    this.areaPins = opts.areaPins !== false;
     // migration-2026-11-12b (the capitals trigger on mission numbers); { numberCaps: false } is a database without it
     this.numberCaps = this.missions && opts.numberCaps !== false;
     this.tables = {};
@@ -154,7 +156,8 @@ class FakeDb {
     const cols = q.table === "missions" ? [].concat(this.highlight ? [] : ["highlight", "highlight_note"], this.lead ? [] : ["lead_employee_id"], this.missionHosts ? [] : ["host_unconfirmed"])
       : q.table === "mission_register" && !this.missionHosts ? ["hosts"]
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
-      : q.table === "hosts" && !this.hostPins ? ["lat", "lng", "pin_source"] : [];
+      : q.table === "hosts" && !this.hostPins ? ["lat", "lng", "pin_source"]
+      : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source"] : [];
     if (!cols.length) return null;
     const col = cols.find((c) =>
       (typeof q.select === "string" && q.select.split(",").map((x) => x.trim()).includes(c))
@@ -187,6 +190,13 @@ class FakeDb {
           || (v.lat != null && (Math.abs(v.lat) > 90 || Math.abs(v.lng) > 180))
           || (v.pin_source != null && (!["link", "placed"].includes(v.pin_source) || v.lat == null))));
         if (bad) return { data: null, error: { code: "23514", message: 'new row for relation "hosts" violates check constraint "hosts_pin_pair"' } };
+      }
+      if (q.table === "service_areas" && this.areaPins && q.op !== "select" && q.op !== "delete") {
+        const bad = [].concat(q.values || []).find((v) => v && ("lat" in v || "lng" in v || "pin_source" in v) && (
+          (v.lat == null) !== (v.lng == null)
+          || (v.lat != null && (Math.abs(v.lat) > 90 || Math.abs(v.lng) > 180))
+          || (v.pin_source != null && (!["link", "placed", "hosts"].includes(v.pin_source) || v.lat == null))));
+        if (bad) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_pin_pair"' } };
       }
       if (q.table === "app_settings") {
         const refused = this._appSettingsGuard(q, user);
@@ -309,6 +319,7 @@ class FakeDb {
     }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
     if (this.hostPins && table === "hosts") for (const c of ["lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
+    if (this.areaPins && table === "service_areas") for (const c of ["map_url", "lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
     if (TIMESTAMPS.has(table)) {
       const ts = this.now();
       if (!row.created_at && table !== "assignments") row.created_at = ts;

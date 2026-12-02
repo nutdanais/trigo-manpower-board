@@ -11,7 +11,7 @@
 "use strict";
 
 (function (root) {
-  /* The seventeen exportable columns, in sheet order. `width` is Excel's
+  /* The eighteen exportable columns, in sheet order. `width` is Excel's
      character width. `center` columns are the short ones (shift, times). */
   const COLUMNS = [
     { key: "name",     label: "Name",          th: "ชื่อ",             width: 30 },
@@ -25,6 +25,8 @@
     // the mission's Leader (right-click → Make Leader): "Leader" on their row, blank on the others
     { key: "leader",   label: "Leader",        th: "หัวหน้าทีม",       width: 12, center: true },
     { key: "host",     label: "Host",          th: "โฮสต์",           width: 22 },
+    // straight-line km from the person's service-area base to the host (Settings → Service areas → Location); blank when unknown
+    { key: "km",       label: "km from Base",  th: "ระยะจากฐาน (กม.)", width: 13, center: true },
     { key: "customer", label: "Customer",      th: "ลูกค้า",          width: 24 },
     { key: "ppe",      label: "PPE",           th: "PPE",             width: 31 },
     { key: "shift",    label: "Shift",         th: "กะ",              width: 8, center: true },

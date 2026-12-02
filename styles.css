@@ -7349,6 +7349,7 @@ label > .pk { margin-top: 5px; }
 .deactivate-choice small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; margin-top: 2px; }
 .deactivate-choice.is-disabled { opacity: .6; cursor: not-allowed; }
 #hostlist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 10px; }
+#emplist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin: 0 0 10px; }
 #hostlist-person-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 #hostlist-person { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); max-width: 60vw; }
 .mx-table, .mx-people { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -8235,6 +8236,36 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .sv-inline:hover { border-color: var(--border); }
 .sv-inline:focus { border-color: var(--primary-text); background: var(--panel); outline: none; }
 .sv-tname { font-weight: 600; padding-left: 9px; }
+/* Service areas: the area as its pill (the name box itself), its location, the numbers as links, a quiet ⋯ */
+.sv-area-cell { display: inline-flex; align-items: center; gap: 10px; }
+.sv-pill-input { width: auto; min-width: 70px; max-width: 200px; field-sizing: content; height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, .12); font-size: 12.5px; font-weight: 700; }
+.sv-pill-input:hover { border-color: rgba(0, 58, 102, .45); }
+.sv-pill-input:focus { border-color: var(--primary-text); box-shadow: 0 0 0 3px var(--hover-tint); }
+.sv-loc { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; border: 1px solid transparent; background: transparent; border-radius: var(--r); padding: 4px 8px; margin-left: -8px; cursor: pointer; color: var(--text); white-space: nowrap; }
+.sv-loc .ic { width: 14px; height: 14px; flex: none; }
+.sv-loc small { font-size: 12px; color: var(--muted); }
+.sv-loc:hover:not(:disabled) { background: var(--hover-tint); border-color: var(--border); }
+.sv-loc:disabled { cursor: default; }
+.sv-loc.is-ok .ic { color: var(--ok-dot); }
+.sv-loc.is-warn { color: var(--warn-text); }
+.sv-loc.is-add { color: var(--primary-text); font-weight: 600; }
+.sv-loc.is-muted { color: var(--muted); }
+.sv-num-link { font: inherit; font-weight: 600; color: var(--primary-text); background: none; border: 0; padding: 2px 4px; border-radius: 5px; cursor: pointer; }
+.sv-num-link:hover, .sv-num-link:focus-visible { text-decoration: underline; text-underline-offset: 2px; background: var(--hover-tint); }
+.sv-zero { color: var(--muted); }
+.sv-more { width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; }
+.sv-more:hover, .sv-more:focus-visible { background: var(--bg-soft); color: var(--text); }
+.sv-loc-note { margin: 10px 12px 0; font-size: 12.5px; color: var(--muted); }
+.sv-loc-note code { font-size: 11.5px; }
+/* the location panel */
+.area-loc-read { min-height: 18px; margin: 2px 0 8px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.area-loc-read.is-ok { color: var(--ok-text); }
+.area-loc-read.is-warn { color: var(--warn-text); }
+.area-loc-map { height: 260px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #e8edf1; isolation: isolate; }
+.area-loc-map.is-placing { cursor: crosshair; }
+.area-loc-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03); }
+.area-loc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.area-loc-acts .btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 .sv-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sv-acct select { max-width: 200px; }
 .sv-table .sv-del { white-space: nowrap; }
@@ -8416,7 +8447,7 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-tri { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid var(--warn); filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 1px 1px rgba(0, 0, 0, .3)); }
 .hmap-eng { position: absolute; inset: 1px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); cursor: pointer; }
 .hmap-eng.is-dim { opacity: .2; }
-.hmap-area-lbl { position: absolute; transform: translateX(-50%); white-space: nowrap; font: 700 11px/1 var(--font-ui, inherit); letter-spacing: .3px; color: #3d4a57; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.hmap-area-lbl { position: absolute; transform: translateX(-50%); white-space: nowrap; font: 600 11px/1.3 var(--font-ui, inherit); color: var(--text); background: rgba(255, 255, 255, .95); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; box-shadow: 0 1px 2px rgba(0, 42, 74, .08); }
 .leaflet-tooltip.hmap-label { background: rgba(255, 255, 255, .94); border: 1px solid var(--border); box-shadow: none; padding: 1px 6px; font: 600 11.5px/1.4 var(--font-ui, inherit); color: var(--text); border-radius: 6px; }
 .leaflet-tooltip.hmap-label::before { display: none; }
 .leaflet-tooltip.hmap-label.is-risk { border-color: var(--danger-line); color: var(--danger-text); }
@@ -8487,6 +8518,50 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-k-line { width: 26px; height: 4px; border-radius: 2px; background: #e8a24f; }
 .hmap-k-split { width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#7b3fc4 0 180deg, #e8a24f 0); }
 .hmap-k-dash { width: 26px; border-top: 2px dashed var(--primary); }
+
+/* ---- the Manpower layer: each service area's people at its base (host-map.js, area-map.js) ----
+   A bubble in the area's colour with a ring split by contract (permanent blue, on-call orange) or by status,
+   a red edge when its hosts ask for more people than it has, its name on a white plate under it. */
+.hmap-mp { position: absolute; left: 8px; top: 8px; width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.hmap-mp .hmap-mp-ring { position: absolute; inset: -5px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent calc(var(--r) + .5px), #000 calc(var(--r) + 1px)); mask: radial-gradient(circle, transparent calc(var(--r) + .5px), #000 calc(var(--r) + 1px)); box-shadow: 0 0 0 1.5px #fff; }
+.hmap-mp .hmap-core { position: relative; width: 100%; height: 100%; border-radius: 50%; background: var(--c); color: var(--ink); border: 1.5px solid rgba(0, 58, 102, .55); display: grid; place-items: center; font: 700 13px/1 var(--font-ui, inherit); font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.hmap-mp.is-short::before { content: ""; position: absolute; inset: -8.5px; border-radius: 50%; border: 2.5px solid var(--danger); }
+.hmap-mp.is-sel::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 2px dashed var(--primary); background: rgba(0, 58, 102, .08); pointer-events: none; }
+.hmap-plate { position: absolute; transform: translateX(-50%); white-space: nowrap; display: inline-flex; gap: 5px; align-items: baseline; background: rgba(255, 255, 255, .95); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; font: 600 11.5px/1.3 var(--font-ui, inherit); color: var(--text); box-shadow: 0 1px 2px rgba(0, 42, 74, .08); }
+.hmap-plate span { font-weight: 500; font-size: 10.5px; color: var(--muted); }
+.hmap-far { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--danger); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.hmap-sw-far { background: #fff; border: 2.5px solid var(--danger); }
+.hmap-bub.is-approx .hmap-core { background: #fff; border: 2px dashed var(--c); color: var(--primary-text); }
+.hmap-mark.is-approx > span { opacity: .55; }
+/* the controls over the Manpower map, and its empty state */
+.hmap-mpctl { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 70px); }
+.hmap-mpctl .hmap-seg { background: rgba(255, 255, 255, .96); box-shadow: 0 1px 3px rgba(0, 42, 74, .15); }
+.hmap-tog { font: inherit; font-size: 12.5px; font-weight: 600; border: 1px solid var(--border); background: rgba(255, 255, 255, .96); color: var(--muted); padding: 4px 11px; border-radius: 999px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 42, 74, .15); transition: background .15s, color .15s; }
+.hmap-tog:hover { color: var(--primary-text); background: var(--hover-tint, #eef3fb); }
+.hmap-tog[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.hmap-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.hmap-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 550; width: min(380px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px -8px rgba(0, 42, 74, .3); padding: 16px 18px; display: grid; gap: 8px; justify-items: start; font-size: 13px; color: var(--muted); }
+.hmap-empty b { font-size: 14.5px; color: var(--text); }
+/* the area card */
+.hmap-big { display: flex; align-items: baseline; gap: 8px; }
+.hmap-big b { font-size: 26px; line-height: 1; letter-spacing: -.4px; color: var(--text); font-variant-numeric: tabular-nums; }
+.hmap-big span { font-size: 12px; color: var(--muted); }
+.hmap-splitbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line, #eceff3); margin: 3px 0 2px; }
+.hmap-splitbar i { display: block; height: 100%; }
+.hmap-rsub .hmap-splitbar { height: 5px; margin: 4px 0 3px; }
+.hmap-kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; margin: 0; font-size: 12.5px; }
+.hmap-kv dt { color: var(--muted); min-width: 0; }
+.hmap-kv dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.hmap-row.is-static { cursor: default; }
+.hmap-row.is-static:hover { background: transparent; }
+.hmap-st-mission { color: var(--chart-assigned, #2a78d6) !important; }
+.hmap-st-standby { color: var(--danger-text) !important; }
+.hmap-st-leave { color: var(--warn-text) !important; }
+.hmap-st-free, .hmap-st-holiday { color: var(--muted) !important; font-weight: 600 !important; }
+.hmap-k-ring { width: 13px; height: 13px; border-radius: 50%; border: 3px solid; background: #fff; }
+.hmap-k-short { width: 15px; height: 15px; border-radius: 50%; background: #f4a3c0; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--danger); }
+.hmap-k-navy { background: #003a66; opacity: .6; height: 3px; }
+.hmap-k-rings { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed #7fb8ec; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5.5px #7fb8ec; }
 
 /* the board's Map button opens the map over the page: above the bars and sheets (up to 99), under the dialog
    layer (100), so a host record, a confirm or What's new opened from it comes in front, and toasts (400) show */

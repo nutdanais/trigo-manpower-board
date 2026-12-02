@@ -165,7 +165,7 @@ async function step(name, fn) {
       await p.click("#settings-tabs [data-tab=areas]");
       const lines = p.locator("#settings-areas tr.sv-trow");
       assert.equal(await lines.count(), await p.evaluate(() => D().areas.length));
-      assert.deepEqual((await p.locator("#settings-areas th").allInnerTexts()).map((t) => t.trim()).filter(Boolean), ["Colour", "Name", "On cards", "People", "Hosts", "Open missions"]);
+      assert.deepEqual((await p.locator("#settings-areas th").allInnerTexts()).map((t) => t.trim()).filter(Boolean), ["Area", "Location", "People", "Hosts", "Open missions"]);
       await lines.nth(0).locator("input[type=color]").click();
       await p.locator(".cf-pop").waitFor();
       assert.ok(await p.locator(".cf-pop .cf-sw.cf-taken").count() > 0, "the colours other areas use carry a dot");

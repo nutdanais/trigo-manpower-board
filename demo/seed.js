@@ -22,6 +22,14 @@ const FORECAST = nextWorking(NEXT);       // first forecast day
 
 /* Service areas: the codes the real board shows on a mission's header and at the foot of every person's card.
    The first six are the Non-Rayong board's; RYG and MTP are the Rayong board's. */
+/* Each area's home base on the map (migration-2026-12-02-area-pins.sql), approximate spots at the demo's town names:
+   most read from a Google Maps link, BENZ set to the middle of its hosts, MTP placed by hand, and Wellgrow with no
+   location yet, so Settings → Service areas and the map's "Not on map" have something to show. */
+const AREA_BASE = {
+  "a-amata": [13.432, 101.024, "link"], "a-ayt": [14.275, 100.620, "link"], "a-npt": [13.680, 100.735, "link"],
+  "a-lcb": [13.095, 100.925, "link"], "a-benz": [13.620, 100.675, "hosts"], "a-ryg": [12.955, 101.210, "link"],
+  "a-mtp": [12.705, 101.150, "placed"],
+};
 const AREAS = [
   { id: "a-amata", name: "AMATA", color: "#7fb8ec" },
   { id: "a-ayt", name: "AYT", color: "#a8d98a" },
@@ -31,7 +39,11 @@ const AREAS = [
   { id: "a-well", name: "Wellgrow", color: "#f6a06b" },
   { id: "a-ryg", name: "RYG", color: "#7fd1c0" },
   { id: "a-mtp", name: "MTP", color: "#b9a7ee" },
-];
+].map((a) => {
+  const p = AREA_BASE[a.id];
+  const link = p && p[2] === "link" ? `https://www.google.com/maps/place/${encodeURIComponent(a.name + " base")}/@${p[0]},${p[1]},15z/data=!3m1!4b1!3d${p[0]}!4d${p[1]}` : null;
+  return { ...a, map_url: link, lat: p ? p[0] : null, lng: p ? p[1] : null, pin_source: p ? p[2] : null };
+});
 /* short codes used by the crew and roster tables below */
 const AREA_ID = { A: "a-amata", Y: "a-ayt", N: "a-npt", L: "a-lcb", B: "a-benz", W: "a-well", R: "a-ryg", M: "a-mtp" };
 /* the five positions on a card (POSITIONS in app.js); OC is not a position but the on-call contract, which has none */

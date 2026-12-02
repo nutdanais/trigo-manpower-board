@@ -40,6 +40,20 @@ create table if not exists service_areas (
   name text not null,
   color text not null default '#9ca3af'
 );
+-- the area's home base on the map: a Google Maps link and the pin read from it ('link'), put there by a
+-- planner ('placed') or the middle of its hosts ('hosts'). Both coordinates or neither.
+-- See migration-2026-12-02-area-pins.sql.
+alter table service_areas add column if not exists map_url text;
+alter table service_areas add column if not exists lat double precision;
+alter table service_areas add column if not exists lng double precision;
+alter table service_areas add column if not exists pin_source text;
+alter table service_areas drop constraint if exists service_areas_pin_pair;
+alter table service_areas add constraint service_areas_pin_pair check ((lat is null) = (lng is null));
+alter table service_areas drop constraint if exists service_areas_pin_range;
+alter table service_areas add constraint service_areas_pin_range check (lat is null or (lat between -90 and 90 and lng between -180 and 180));
+alter table service_areas drop constraint if exists service_areas_pin_source_check;
+alter table service_areas add constraint service_areas_pin_source_check
+  check (pin_source is null or (pin_source in ('link', 'placed', 'hosts') and lat is not null));
 
 -- ===== Per-board, per-date overrides (force a date working or non-working) =====
 -- is_working=false: a normally-working day taken off (holiday)
