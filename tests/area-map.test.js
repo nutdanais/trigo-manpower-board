@@ -42,10 +42,10 @@ test("demand at an area's hosts, borrowed and lent, and the lines to another are
   ] });
   const lcb = r.areas.find((a) => a.id === "lcb"), amata = r.areas.find((a) => a.id === "amata");
   assert.equal(amata.demand, 3); assert.equal(amata.own, 1); assert.equal(amata.borrowedIn, 2);
-  assert.deepEqual(amata.borrowed, [{ id: "lcb", name: "LCB", n: 2 }]);
-  assert.equal(lcb.lentOut, 2); assert.deepEqual(lcb.lent, [{ id: "amata", name: "AMATA", n: 2 }]);
+  assert.deepEqual(amata.borrowed, [{ id: "lcb", name: "LCB", n: 2, pd: 2 }]);
+  assert.equal(lcb.lentOut, 2); assert.deepEqual(lcb.lent, [{ id: "amata", name: "AMATA", n: 2, pd: 2 }]);
   assert.equal(lcb.demand, 2, "MKTH asks for 2: one of LCB's own, one with no area");
-  assert.deepEqual(lcb.borrowed, [{ id: "", name: "No area", n: 1 }]);
+  assert.deepEqual(lcb.borrowed, [{ id: "", name: "No area", n: 1, pd: 1 }]);
   assert.deepEqual(r.flows.map((f) => [f.areaId, f.host, f.n]), [["lcb", "TTKM", 2]], "only people working in another area draw a line");
   assert.equal(amata.gap, -2); assert.equal(amata.short, true, "asks for more people than it has");
   assert.equal(lcb.short, false);
@@ -105,4 +105,40 @@ test("each area's own reach rings: the default 10 / 20 km when none is set; far 
   assert.deepEqual(wide.areas.find((a) => a.id === "amata").rings, [40, 120]);
   assert.equal(wide.areas.find((a) => a.id === "amata").ringsSet, true);
   assert.equal(wide.far.length, 0);
+});
+
+test("over a period with dates: each area's days short, its worst day and person-days short", () => {
+  const dates = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"];
+  const records = [];
+  // AMATA has one person every day; its host TTKM asks for 1, 3, 1 and 4 people (LCB lends the rest)
+  const asks = [1, 3, 1, 4];
+  dates.forEach((day, i) => {
+    records.push({ ...rec("am", "amata", "permanent", "mission", "TTKM"), day });
+    for (let k = 1; k < asks[i]; k++) records.push({ ...rec("l" + k, "lcb", k === 1 ? "oncall" : "permanent", "mission", "TTKM"), day });
+  });
+  const r = AM.tally({ areas: AREAS, hostOf, records, days: 4, dates });
+  const amata = r.areas.find((a) => a.id === "amata");
+  assert.deepEqual(amata.daily.map((x) => [x.people, x.demand]), [[1, 1], [1, 3], [1, 1], [1, 4]]);
+  assert.equal(amata.shortDays, 2);
+  assert.equal(amata.shortPd, 5, "2 short on the 3rd and 3 short on the 5th");
+  assert.deepEqual(amata.worst, { day: "2026-11-05", n: 3 });
+  assert.equal(amata.short, true);
+  assert.equal(amata.oncallShare, Math.round((2 / 9) * 100), "LCB's on-call person did 2 of the 9 person-days at TTKM");
+  assert.deepEqual(r.lending.map((l) => [l.fromName, l.toName, l.n, l.pd]), [["LCB", "AMATA", 1.3, 5]]);
+  assert.deepEqual(r.dates, dates);
+  const lcb = r.areas.find((a) => a.id === "lcb");
+  assert.equal(lcb.shortDays, 0); assert.equal(lcb.worst, null); assert.equal(lcb.oncallShare, null, "no work at its hosts: no share");
+});
+
+test("over a period an area short on more than a quarter of the days counts as short, even when fine on average", () => {
+  const dates = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"];
+  const records = [];
+  dates.forEach((day, i) => {
+    for (let k = 0; k < 4; k++) records.push({ ...rec("am" + k, "amata", "permanent", i < 3 ? "mission" : "standby", i < 3 ? "TTKM" : ""), day });
+    if (i < 3) for (let k = 0; k < 2; k++) records.push({ ...rec("l" + k, "lcb", "permanent", "mission", "TTKM"), day });
+  });
+  const amata = AM.tally({ areas: AREAS, hostOf, records, days: 8, dates }).areas.find((a) => a.id === "amata");
+  assert.ok(amata.gap > 0, "on average it has more people than its hosts ask for");
+  assert.equal(amata.shortDays, 3);
+  assert.equal(amata.short, true, "3 of 8 days short is more than a quarter");
 });

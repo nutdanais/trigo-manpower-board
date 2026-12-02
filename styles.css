@@ -8578,6 +8578,73 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-kv dd.hmap-kv-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: -1px 0 3px; padding-left: 10px; border-left: 2px solid var(--border); font-weight: 400; font-size: 12px; text-align: left; color: var(--muted); }
 .hmap-kv-item { white-space: nowrap; }
 .hmap-kv-item b { font-weight: 600; color: var(--text); }
+/* the area card: the verdict, Work at its hosts as two bars on one scale, the period's day chart */
+.hmap-verdict { display: grid; gap: 1px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #f6f8fa; }
+.hmap-verdict b { font-size: 14px; letter-spacing: -.1px; color: var(--text); }
+.hmap-verdict span { font-size: 12px; color: var(--muted); }
+.hmap-verdict.is-bad { background: var(--danger-tint); border-color: rgba(210, 59, 51, .3); }
+.hmap-verdict.is-bad b { color: var(--danger-text); }
+.hmap-verdict.is-ok { background: #f4f8ea; border-color: #d3e2ae; }
+.hmap-verdict.is-ok b { color: #4d6810; }
+.hmap-sec .hmap-sec-note { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.hmap-bal { display: grid; gap: 10px; }
+.hmap-bal-row { display: grid; gap: 4px; }
+.hmap-bal-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+.hmap-bal-top b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hmap-bal-bar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: #eef1f4; }
+.hmap-bal-bar i { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 0; overflow: hidden; white-space: nowrap; font: 600 10.5px/1 var(--font-ui, inherit); font-style: normal; font-variant-numeric: tabular-nums; border-right: 1px solid rgba(255, 255, 255, .75); }
+.hmap-bal-bar i:last-child { border-right: 0; }
+.hmap-bal-bar i.is-gap { background: repeating-linear-gradient(135deg, var(--danger-tint) 0 5px, #f6d5d2 5px 10px); color: var(--danger-text); box-shadow: inset 0 0 0 1px rgba(210, 59, 51, .55); border-radius: 0 5px 5px 0; }
+.hmap-bal-key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11.5px; color: var(--muted); }
+.hmap-bal-key b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hmap-bal-key .hmap-kv-item { margin-left: 6px; }
+.hmap-facts dd.hmap-kv-sub { border-left: 0; padding-left: 0; margin-top: -3px; font-size: 11.5px; }
+.hmap-sentence { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 0; }
+.hmap-daychart { display: block; width: 100%; height: auto; }
+.hmap-chartkey { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--muted); }
+.hmap-chartkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.hmap-chartkey i.is-line { height: 2px; background: var(--primary); vertical-align: 3px; }
+.hmap-nowrap { white-space: nowrap; }
+/* the area list: its sort, one square per working day, the on-call share and travel */
+.hmap-mpsort { justify-self: start; }
+.hmap-mpsort button { padding: 3px 10px; min-height: 26px; font-size: 12px; }
+.hmap-strip { display: flex; gap: 1.5px; margin: 4px 0 2px; }
+.hmap-strip i { flex: 1 1 0; min-width: 2px; max-width: 10px; height: 8px; border-radius: 1.5px; background: #e5e9ee; }
+.hmap-strip i.is-ok { background: #cfdcae; }
+.hmap-strip i.is-bad { background: #f0a19b; }
+.hmap-strip i.is-bad2 { background: var(--danger); }
+.hmap-rmeta { display: block; font-size: 11px; color: var(--muted); }
+/* Who lends to whom */
+.hmap-lend { display: grid; gap: 2px; }
+.hmap-lend-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; padding: 5px 8px; font-size: 12.5px; }
+.hmap-lend-row b { font-variant-numeric: tabular-nums; color: var(--primary-text); }
+.hmap-lend-row .hmap-meter { grid-column: 1 / -1; margin-top: 0; }
+.hmap-lend-pair { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: wrap; }
+.hmap-lend-arrow { color: var(--muted); padding: 0 2px; }
+.hmap-lend-per { font-size: 11px; white-space: nowrap; }
+/* several areas at one base: one merged bubble */
+.hmap-mpg .hmap-core { border-color: rgba(0, 58, 102, .7); }
+.hmap-mpg-n { position: absolute; right: -10px; top: -9px; background: var(--primary); color: #fff; font: 700 10px/1 var(--font-ui, inherit); padding: 3px 5px; border-radius: 8px; white-space: nowrap; box-shadow: 0 0 0 2px #fff; }
+.hmap-popup .leaflet-popup-content { margin: 10px 12px; }
+.hmap-pop { display: grid; gap: 4px; min-width: 170px; font: 12.5px/1.3 var(--font-ui, inherit); }
+.hmap-pop > b { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+.hmap-pop-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; width: 100%; padding: 6px 6px; border: 0; border-radius: 6px; background: transparent; font: inherit; text-align: left; cursor: pointer; min-height: 32px; color: var(--text); }
+.hmap-pop-row:hover { background: var(--hover-tint, #eef3fb); }
+.hmap-pop-row b { font-variant-numeric: tabular-nums; }
+/* Engineers over a period: the engineer picked, host by host */
+.hmap-engbub { position: absolute; left: 4px; top: 4px; width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.hmap-engbub .hmap-core { width: 100%; height: 100%; border-radius: 50%; background: #fff; border: 3px solid var(--c); display: grid; place-items: center; font: 700 12px/1 var(--font-ui, inherit); font-variant-numeric: tabular-nums; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.hmap-engbub.is-approx .hmap-core { border-style: dashed; }
+.hmap-card-name { color: var(--text); font-size: 14px; }
+.hmap-htable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.hmap-htable th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 700; text-align: right; padding: 3px 4px; }
+.hmap-htable th:first-child, .hmap-htable td:first-child { text-align: left; }
+.hmap-htable td { padding: 6px 4px; border-top: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; vertical-align: top; }
+.hmap-htable td:first-child { font-weight: 500; overflow-wrap: anywhere; }
+.hmap-htable tr[data-host] { cursor: pointer; }
+.hmap-htable tr[data-host]:hover td { background: var(--hover-tint, #eef3fb); }
+.hmap-share { display: inline-grid; gap: 2px; min-width: 48px; }
+.hmap-share .hmap-meter { margin-top: 0; }
 .hmap-row.is-static { cursor: default; }
 .hmap-row.is-static:hover { background: transparent; }
 .hmap-st-mission { color: var(--chart-assigned, #2a78d6) !important; }

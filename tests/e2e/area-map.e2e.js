@@ -185,7 +185,10 @@ async function step(name, fn) {
         const located = D().areas.filter((x) => x.lat != null && by[x.id]).length;
         return { total: recs.length, located, by };
       });
-      assert.equal(await p.locator(`${OV} .hmap-mp`).count(), want.located, "one bubble per located area with people");
+      // one bubble per located area with people; areas on one spot (the demo's RYG and MTP share a base) merge into one
+      const singles = await p.locator(`${OV} .hmap-mp:not(.hmap-mpg)`).count();
+      const merged = (await p.locator(`${OV} .hmap-mpg .hmap-mpg-n`).allInnerTexts()).reduce((t, x) => t + parseInt(x, 10), 0);
+      assert.equal(singles + merged, want.located, "one bubble per located area with people, counting those merged");
       assert.ok(await p.locator(`${OV} .hmap-plate`).count() >= 3, "names on white plates");
       await p.click(`${OV} .ov-map-expand`);
       await p.waitForSelector(`${OV}.is-max .hmap-side .hmap-row[data-area]`);
@@ -194,15 +197,52 @@ async function step(name, fn) {
       await p.waitForSelector(`${OV} .hmap-card .hmap-big`);
       assert.equal(Number(await p.locator(`${OV} .hmap-card .hmap-big b`).innerText()), want.by["a-lcb"]);
       const split = await p.evaluate(() => { const r = mpRecordsToday(D().boards.map((b) => b.id)).filter((x) => x.areaId === "a-lcb"); return [r.filter((x) => x.contract !== "oncall").length, r.filter((x) => x.contract === "oncall").length]; });
-      const kv = await p.locator(`${OV} .hmap-card .hmap-kv`).first().innerText();
+      const kv = await p.locator(`${OV} .hmap-card .hmap-kv:not(.hmap-facts)`).first().innerText();
       assert.match(kv, new RegExp(`Permanent\\s+${split[0]}`));
       assert.match(kv, new RegExp(`On-call\\s+${split[1]} ·`));
-      assert.match(await p.locator(`${OV} .hmap-card`).innerText(), /Hosts here asked for/);
+      const card = await p.locator(`${OV} .hmap-card`).innerText();
+      assert.match(card, /Asked for at its hosts[\s\S]*Its people/);
+      assert.match(card, /Short \d+(\.\d)? people|Enough people/, "the card leads with whether the area has enough people");
+      assert.equal(await p.locator(`${OV} .hmap-card .hmap-bal-bar`).count(), 2, "has vs asked for: two bars");
+      assert.match(card, /Work done by on-call people[\s\S]*Distance to work/);
       const squeezed = await p.evaluate((ov) => [...document.querySelectorAll(`${ov} .hmap-card .hmap-kv dt`)]
         .filter((dt) => dt.getBoundingClientRect().width < dt.parentElement.getBoundingClientRect().width * 0.45).map((dt) => dt.textContent), OV);
       assert.deepEqual(squeezed, [], "every label keeps at least half the card's width (a long breakdown goes on its own line)");
       assert.match(await p.locator(`${OV} .hmap-card`).innerText(), /Reach rings: 10 and 25 km/, "LCB's own rings");
       await p.locator(`${OV} [data-back-area]`).click();
+    });
+
+    await step("areas at one base: one merged bubble with the total; a click lists them; one opens its card", async () => {
+      // RYG and MTP share a base in the demo (other bases merge too when the zoom puts them on one spot)
+      const g = p.locator(`${OV} .leaflet-marker-icon[title*="RYG"][title*="MTP"] .hmap-mpg`);
+      assert.equal(await g.count(), 1, "RYG and MTP in one bubble");
+      const want = await p.evaluate(() => { const m = manpowerModel(mpRecordsToday(D().boards.map((b) => b.id)), 1); return ["a-ryg", "a-mtp"].reduce((t, id) => t + m.areas.find((x) => x.id === id).people, 0); });
+      assert.equal(Number(await g.locator(".hmap-core").innerText()), want, "the total of both");
+      assert.match(await g.locator(".hmap-mpg-n").innerText(), /2 areas/);
+      await g.click();
+      await p.waitForSelector(`${OV} .hmap-side .hmap-card .hmap-row[data-area="a-mtp"]`);
+      assert.match(await p.locator(`${OV} .hmap-side .hmap-card`).innerText(), /At one base · 2 areas[\s\S]*RYG[\s\S]*MTP|At one base · 2 areas[\s\S]*MTP[\s\S]*RYG/i);
+      await p.locator(`${OV} .hmap-side .hmap-card .hmap-row[data-area="a-mtp"]`).click();
+      await p.waitForSelector(`${OV} .hmap-card .hmap-big`);
+      assert.match(await p.locator(`${OV} .hmap-card .hmap-area`).innerText(), /MTP/);
+      await p.locator(`${OV} [data-back-area]`).click();
+      await p.waitForSelector(`${OV} .hmap-side .hmap-mpsort`);
+    });
+
+    await step("the area list sorts by people, short, on-call or travel; Who lends to whom lists the flows", async () => {
+      const order = () => p.locator(`${OV} .hmap-side .hmap-rows`).first().locator(".hmap-row[data-area]").evaluateAll((els) => els.map((e) => e.dataset.area));
+      const m = await p.evaluate(() => manpowerModel(mpRecordsToday(D().boards.map((b) => b.id)), 1));
+      const shown = m.areas.filter((x) => x.people > 0 || x.demand > 0);
+      assert.equal(await p.locator(`${OV} [data-mp-sort="people"]`).getAttribute("aria-pressed"), "true", "today: by people");
+      await p.click(`${OV} [data-mp-sort="oncall"]`);
+      const byOc = shown.slice().sort((x, y) => (y.oncallShare ?? -1) - (x.oncallShare ?? -1) || y.people - x.people || x.name.localeCompare(y.name)).map((x) => x.id);
+      assert.deepEqual(await order(), byOc);
+      await p.click(`${OV} [data-mp-sort="km"]`);
+      assert.equal((await order())[0], shown.slice().sort((x, y) => (y.kmAvg ?? -1) - (x.kmAvg ?? -1) || y.people - x.people)[0].id);
+      await p.click(`${OV} [data-mp-sort="people"]`);
+      assert.ok(m.lending.length > 0);
+      const lend = await p.locator(`${OV} .hmap-lend-row`).first().innerText();
+      assert.ok(lend.includes(m.lending[0].fromName) && lend.includes(m.lending[0].toName), "the biggest flow first");
     });
 
     await step("the ring by today's status; lines to hosts in other areas; reach rings and the far hosts", async () => {
@@ -292,6 +332,34 @@ async function step(name, fn) {
       assert.match(await p.locator(`${OV} .hmap-side`).innerText(), /people a day[\s\S]*averages over \d+ working days/);
       const want = await p.evaluate(() => { const bs = ovScopeBoards(); const r = mpRecordsPeriod(bs, historyDates(bs), state.overview.history); return Math.round((r.records.length / Math.max(1, r.days)) * 10) / 10; });
       assert.equal(Number(await tile(p, OV, 0)), want, "people a day over the range");
+      // over a period the list puts the most short first, with a square per working day
+      assert.equal(await p.locator(`${OV} [data-mp-sort="short"]`).getAttribute("aria-pressed"), "true", "a period: most short first");
+      const per = await p.evaluate(() => { const bs = ovScopeBoards(); const r = mpRecordsPeriod(bs, historyDates(bs), state.overview.history); return manpowerModel(r.records, r.days, {}, r.dates); });
+      const npt = per.areas.find((x) => x.id === "a-npt");
+      assert.equal(npt.daily.length, per.days, "a day in the series for every working day");
+      assert.equal(await p.locator(`${OV} .hmap-row[data-area="a-npt"] .hmap-strip i`).count(), per.days);
+      await p.locator(`${OV} .hmap-side .hmap-row[data-area="a-npt"]`).click();
+      await p.waitForSelector(`${OV} .hmap-card .hmap-daychart`);
+      const card = await p.locator(`${OV} .hmap-card`).innerText();
+      assert.match(card, new RegExp(`${npt.shortDays}/${per.days}\\s+days short`));
+      assert.match(card, new RegExp(`${npt.shortPd}\\s+person-days short`));
+      assert.equal(await p.locator(`${OV} .hmap-card .hmap-daychart g`).count(), per.days, "a bar per working day");
+      await p.locator(`${OV} [data-back-area]`).click();
+      // Engineers over the period: each engineer by people a day, then their hosts
+      const eng = p.locator(`${OV} .ov-map-bar [role=group][aria-label="Map layer"] button`, { hasText: "Engineers" });
+      assert.equal(await eng.isDisabled(), false, "Engineers works over a period");
+      await eng.click();
+      await p.waitForSelector(`${OV}.is-max .hmap-side .hmap-row[data-eng]`);
+      const engs = await p.evaluate(() => { const bs = ovScopeBoards(); return mpPeriodEngineers(bs, historyDates(bs), state.overview.history); });
+      assert.ok(engs.length > 0 && engs.every((e) => e.hosts.length));
+      assert.equal(await p.locator(`${OV} .hmap-side .hmap-row[data-eng]`).count(), engs.length);
+      assert.equal(Number(await p.locator(`${OV} .hmap-side .hmap-row[data-eng] .hmap-rnum`).first().innerText()), engs[0].avg, "the busiest first, by people a day");
+      await p.locator(`${OV} .hmap-side .hmap-row[data-eng]`).first().click();
+      await p.waitForSelector(`${OV} .hmap-side .hmap-htable`);
+      assert.equal(await p.locator(`${OV} .hmap-side .hmap-htable tbody tr`).count(), engs[0].hosts.length);
+      const pdSum = engs[0].hosts.reduce((t, h) => t + h.pd, 0);
+      assert.equal(pdSum, engs[0].pd, "the hosts add up to the engineer's person-days");
+      await p.locator(`${OV} .hmap-side [data-eng]`).first().click();
       await p.click(`${OV} .ov-map-unmax`);
       await goOverviewMap(p, { layer: "crew", view: "together", when: "period" });
       assert.match(await p.locator(`${OV} .ov-map-legend`).innerText(), /People a day at the host|Sites sized/);
@@ -334,7 +402,21 @@ async function step(name, fn) {
       await q.waitForTimeout(300);
       await q.click(`${OV} [data-mp-split="status"]`);
       await q.click(`${OV} .ov-map-unmax`);
+      await q.locator(`${OV} .hmap-mpg`).first().click();   // the small map: the areas in a popup
+      await q.waitForSelector(`${OV} .hmap-pop`);
       await goOverviewMap(q, { layer: "manpower", view: "together", when: "period" });
+      await q.click(`${OV} .ov-map-expand`);
+      await q.waitForSelector(`${OV}.is-max .hmap-side .hmap-row[data-area]`);
+      await q.locator(`${OV} .hmap-side .hmap-row[data-area="a-npt"]`).click();
+      await q.waitForTimeout(300);
+      await q.click(`${OV} [data-back-area]`);
+      await q.click(`${OV} .ov-map-unmax`);
+      await goOverviewMap(q, { layer: "engineers", view: "together", when: "period" });
+      await q.click(`${OV} .ov-map-expand`);
+      await q.waitForSelector(`${OV}.is-max .hmap-side .hmap-row[data-eng]`);
+      await q.locator(`${OV} .hmap-side .hmap-row[data-eng]`).first().click();
+      await q.waitForTimeout(300);
+      await q.click(`${OV} .ov-map-unmax`);
       await q.evaluate(() => { state.emplist.view = "map"; D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
       await q.waitForSelector("#emplist-map-wrap .hmap-row[data-area]");
       await q.locator('#emplist-map-wrap .hmap-row[data-area="a-lcb"]').click();
@@ -343,7 +425,7 @@ async function step(name, fn) {
       await q.locator('#settings-areas tr.sv-trow[data-key="a-well"] .sv-loc').click();
       await q.waitForTimeout(800);
       // words only this feature uses (the rest of the page has its own checks in language.e2e.js)
-      const ours = /\bbase\b|location|roster|reach ring|lines to hosts|asked for|borrowed from|a day|its hosts|itself|person-days|split by|far from/i;
+      const ours = /\bbase\b|location|roster|reach ring|lines to hosts|asked for|borrowed|a day|its hosts|itself|person-days|split by|far from|days short|at worst|lends|lent\b|own people|enough people|distance to work|on-call people|engineers by|all engineers|pick an engineer|click an engineer|one base|each working day|per working day|its people|sort the areas|steady flow|more than it had|days with work/i;
       const left = (await q.evaluate(() => I18N.missing())).filter((s) => ours.test(s) && !/^(Map Ta Phut|23 with a location|Paste the link from Google Maps \(Share)/.test(s) && !/[฀-๿]/.test(s));
       assert.deepEqual(left, []);
       assert.deepEqual(t.errors, []);

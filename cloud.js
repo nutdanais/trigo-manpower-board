@@ -1856,11 +1856,12 @@ const cloud = {
       if (hostAreaId) ac.ownArea += m.ids.filter((id) => empArea.get(id) === hostAreaId).length;
       const engId = missionEngineer.get(missionId) || "";
       const rec = bucket.byEngineer[engId] ||
-        (bucket.byEngineer[engId] = { missions: 0, crew: 0, permCrew: 0, oncallCrew: 0, nightMissions: 0, hosts: {} });
+        (bucket.byEngineer[engId] = { missions: 0, crew: 0, permCrew: 0, oncallCrew: 0, nightMissions: 0, hosts: {}, hostCrew: {} });
       rec.missions++;
       if (missionNight.has(missionId)) rec.nightMissions++;
       const host = missionHost.get(missionId);
       if (host) rec.hosts[host] = (rec.hosts[host] || 0) + 1;
+      if (host) rec.hostCrew[host] = (rec.hostCrew[host] || 0) + m.crew;   // people at the host on this engineer's missions (the Engineers map over a period)
       rec.crew += m.crew;
       rec.permCrew += m.permCrew;
       rec.oncallCrew += m.oncallCrew;
