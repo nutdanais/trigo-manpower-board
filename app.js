@@ -10268,18 +10268,19 @@ function openBoardMap() {
   document.body.appendChild(ov);
   ov.addEventListener("click", (e) => { if (e.target === ov) closeBoardMap(); });
   ov.querySelector("#board-map-close").onclick = closeBoardMap;
-  document.addEventListener("keydown", boardMapKey);
+  document.addEventListener("keydown", boardMapKey, true);   // capture: look before Escape closes a dialog on top
   boardMapView = HostMap.mount(ov.querySelector(".hmap-overlay-map"), { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => boardMapModel) });
   renderBoardMap();
   ov.querySelector("#board-map-close").focus();
 }
-function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)")) closeBoardMap(); }
+// Escape closes the map, unless it belongs to a pin being placed or to a dialog opened over the map (a host record)
+function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)") && $("#modal-backdrop").classList.contains("hidden")) closeBoardMap(); }
 function closeBoardMap() {
   const ov = document.getElementById("board-map-overlay");
   if (boardMapView) boardMapView.destroy();
   boardMapView = null;
   if (ov) ov.remove();
-  document.removeEventListener("keydown", boardMapKey);
+  document.removeEventListener("keydown", boardMapKey, true);
 }
 async function renderBoardMap() {
   if (!boardMapView) return;
