@@ -415,11 +415,10 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       <div class="dlg-h"><b>Sent to the crew ✓</b><span class="small muted">Non-Rayong · Thu 3 Dec · 17:10 · second step of Send to crew</span></div>
       <div class="dlg-b">
         <b>Tell the crew</b>
-        <div class="today" style="white-space:pre-line;color:var(--text);border-style:solid">แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค. ส่งแล้ว
-ดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew
-Thursday 3 Dec plan is out. Same link as always.</div>
+        <div class="today" style="white-space:pre-line;color:var(--text);border-style:solid">แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.
+ดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew</div>
         <div class="chk"><i style="background:#fff;border:1px solid var(--border)"></i>Include the board PIN <span class="muted small">· ticked on its own on a day the PIN changed</span></div>
-        <p class="small muted">Thai and English in one message. You can edit the text before copying. Not ready to post? Close this; the message is also under Crew → Message for the group.</p>
+        <p class="small muted">In Thai only. You can edit the text before copying. Not ready to post? Close this; the message is also under Crew → Message for the group.</p>
       </div>
       <div class="dlg-f"><span class="dbtn">Close</span><span class="dbtn">Copy</span><span class="dbtn pri">Share…</span></div>
     </div>
@@ -627,17 +626,17 @@ Thursday 3 Dec plan is out. Same link as always.</div>
     ].join("");
 
     const gHead = `<div class="chat-head"><span class="av" style="background:var(--green-d)"></span><div><b>${T("Non-Rayong crew", "ทีมงาน Non-Rayong")}</b><span>${T("92 members", "สมาชิก 92 คน")}</span></div></div>`;
-    const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">📌 ${T("Pinned", "ปักหมุด")}: <span>แผนงานของคุณ / Your mission: trigo-manpower.netlify.app/crew · ${T("Ask your engineer for the PIN", "ขอ PIN จากวิศวกร")}</span></div>`;
+    const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">📌 ${T("Pinned", "ปักหมุด")}: <span>ดูมิชชั่นของคุณ: trigo-manpower.netlify.app/crew · ขอ PIN จากวิศวกร</span></div>`;
     const from = (who, time, text) => `<div class="msg"><b style="font-size:11px;color:var(--primary)">${who}</b><div style="white-space:pre-line">${text}</div><span class="muted" style="font-size:10px">${time}</span></div>`;
     const me = (text, time) => `<div class="msg me">${text} <span class="muted" style="font-size:10px">${time}</span></div>`;
     document.getElementById("daily-phones").innerHTML = [
       phone(`<b>A normal day.</b> One message after Send to crew, and one after Send again. No PIN and no host names.`, sbar("21:10") + gHead + pinned + `<div class="sc">
-        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค. ส่งแล้ว\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nThursday 3 Dec plan is out. Same link as always.")}
+        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew")}
         ${me(T("Got it", "รับทราบครับ"), "17:20")}
-        ${from("Somchai.P", "19:46", "แผนวันพฤหัสที่ 3 ธ.ค. อัปเดต 19:45 · มิชชั่นเปลี่ยน 2 คน\nเปิดลิงก์ดูอีกครั้ง: trigo-manpower.netlify.app/crew\nThursday's plan updated at 19:45: 2 people's missions changed. Open the link again to check yours.")}
+        ${from("Somchai.P", "19:46", "แผนวันพฤหัสที่ 3 ธ.ค. อัปเดต 19:45 · มิชชั่นเปลี่ยน 2 คน\nเปิดลิงก์ดูอีกครั้ง: trigo-manpower.netlify.app/crew")}
       </div>`),
       phone(`<b>A day the PIN changed.</b> The new PIN is added, with what it means for phones already set up.`, sbar("17:14") + gHead + pinned + `<div class="sc">
-        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันศุกร์ที่ 4 ธ.ค. ส่งแล้ว\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nPIN ใหม่ของบอร์ด: 5039 ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม\nFriday 4 Dec plan is out. New board PIN: 5039, only needed on a new phone. Phones already set up keep working.")}
+        ${from("Somchai.P", "17:12", "แผนงาน Non-Rayong วันศุกร์ที่ 4 ธ.ค.\nดูมิชชั่นของคุณที่ลิงก์เดิม: trigo-manpower.netlify.app/crew\nPIN ใหม่ของบอร์ด: 5039 ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม")}
       </div>`)
     ].join("");
 
