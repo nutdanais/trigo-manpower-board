@@ -8795,7 +8795,13 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .cs-h b { font-size: 14px; }
 .cs-note { color: var(--muted); font-size: 12.5px; max-width: 72ch; }
 .cs-muted { color: var(--muted); }
-.cs-ticks { position: static !important; width: auto !important; box-shadow: none !important; }
+/* Plan: the engineers' ticks in as many columns as the mission cards (--cs-cols, crew-planner.js tickCols) */
+.cs-ticks { display: grid; grid-template-columns: repeat(var(--cs-cols, 3), minmax(0, 1fr)); gap: 8px 12px; }
+.cs-ticks .rd-tk { width: 100%; height: auto; min-height: 40px; padding: 6px 10px 6px 8px; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 7px; text-align: left; }
+.cs-ticks .rd-tk .rd-you { margin-left: -3px; }
+.cs-tk-meta { grid-column: 1 / -1; padding-left: 37px; margin-top: -1px; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-ticks .rd-tk.on .cs-tk-meta { color: var(--ok-text); }
+.cs-pop .cs-h .cs-note { font-weight: 400; }
 .cs-kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 12px; }
 .cs-kv dt { color: var(--muted); }
 .cs-kv dd { min-width: 0; overflow-wrap: anywhere; }

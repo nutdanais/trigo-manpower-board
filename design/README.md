@@ -210,3 +210,7 @@ Send dialogs. The crew screens are unchanged.
 Built (2 Dec 2026): the chosen design is in the app. `crew.html` / `crew.js` (the crew page), `crew-planner.js` (the
 four steps, the Send dialog and the PIN on the board) and `supabase/migration-2026-12-02b-crew-link.sql`; see
 **Crew link** in the README.
+
+`crew-send-panel-options.html`: four cleaner layouts for the details under the Send step (A aligned rows with one
+action column, B three tiles, C two halves, D the message first), and the Plan step's ticks, already changed in the
+app to as many columns as the mission cards.

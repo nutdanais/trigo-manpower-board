@@ -115,8 +115,17 @@
       if (!m.engs.length) return `<p class="cs-note">No engineer has a mission on this day yet.</p>`;
       const me = myEngineer();
       const mine = me && m.engs.some((e) => e.id === me.id) ? me : null;
-      return `<div class="cs-h"><b>Plan · ${m.ticked} of ${m.engs.length} planned</b></div><div class="rd-list cs-ticks" role="group" aria-label="Planned, by engineer">` +
-        m.engs.map((e) => readyTick(e, m.ticks, !!mine && mine.id === e.id)).join("") + `<p class="rd-note">${readyNote(m.engs, mine)}</p></div>`;
+      // one tile per engineer, in as many columns as the mission cards below (the board's masonry rule)
+      const plan = peekPlan(boardId);
+      const tile = (e) => {
+        const ms = plan.missions.filter((x) => !x.hidden && x.engineerId === e.id);
+        const crew = ms.reduce((n, x) => n + ((x.members || []).length), 0);
+        const t = m.ticks[e.id];
+        const meta = `<span class="cs-tk-meta">${plural(ms.length, "mission", "missions")} · ${crew} crew${t ? ` · ticked ${hm(t.at)}` : ""}</span>`;
+        return readyTick(e, m.ticks, !!mine && mine.id === e.id).replace(/<\/button>$/, meta + "</button>");
+      };
+      return `<div class="cs-h"><b>Plan · ${m.ticked} of ${m.engs.length} planned</b><span class="cs-note">${readyNote(m.engs, mine)}</span></div>` +
+        `<div class="cs-ticks" role="group" aria-label="Planned, by engineer" style="--cs-cols:${tickCols()}">` + m.engs.map(tile).join("") + `</div>`;
     }
     if (open === "send") return sendPopHtml(boardId, m);
     if (open === "opened") return openedPopHtml(m);
@@ -147,6 +156,28 @@
       `<button type="button" class="cs-lnk" data-cs-do="pin">Change PIN…</button>`;
   }
   const personLink = (id) => `<button type="button" class="cs-lnk" data-cs-person="${escapeHtml(id)}" data-no-i18n>${escapeHtml(nameOf(id))}</button>`;
+
+  /* As many columns as the mission cards: the board's own rule (layoutMasonry in app.js), worked out from
+     the missions grid's width, so a wider screen shows more ticks side by side, as it shows more cards. */
+  function tickCols() {
+    const grid = document.getElementById("missions-grid");
+    const W = (grid && grid.clientWidth) || 0;
+    if (!W) return 1;
+    return Math.max(1, Math.floor((W + MASONRY_GAP) / (MASONRY_MIN_CARD + MASONRY_GAP)));
+  }
+  // the board re-packs its cards when the grid's width changes; the ticks follow it
+  if (window.ResizeObserver) {
+    let raf = 0;
+    const watch = () => {
+      const grid = document.getElementById("missions-grid");
+      if (!grid) return;
+      new ResizeObserver(() => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => { raf = 0; for (const el of document.querySelectorAll(".cs-ticks")) el.style.setProperty("--cs-cols", tickCols()); });
+      }).observe(grid);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
+  }
 
   /* B: the crew as a flow, sent -> opened / not yet -> nothing to do, changed not confirmed, starts before 08:00, later start */
   function flowSvg(m) {

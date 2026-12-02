@@ -84,6 +84,12 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
     await step("Plan opens the engineers' ticks, and a tick works from there", async () => {
       await page.click('#crew-steps [data-cs="plan"]');
       await page.waitForSelector("#crew-steps .cs-pop .rd-tk");
+      // as many columns as the mission cards below (the board's masonry rule)
+      const cols = await page.evaluate(() => ({
+        ticks: getComputedStyle(document.querySelector("#crew-steps .cs-ticks")).gridTemplateColumns.split(" ").length,
+        cards: new Set([...document.querySelectorAll("#missions-grid .mission-card")].map((c) => c.style.left)).size }));
+      assert.equal(cols.ticks, cols.cards, "the ticks have the mission cards' column count");
+      await shot(page, "0-plan", "#crew-steps");
       const before = await page.evaluate((d) => cloud.data.ready && Object.keys(cloud.readyOn("b1", d) || {}).length, next);
       await page.locator("#crew-steps .cs-pop .rd-tk:not(.on):not([disabled])").first().click();
       await page.waitForFunction(([d, n]) => Object.keys(cloud.readyOn("b1", d) || {}).length === n + 1, [next, before]);
