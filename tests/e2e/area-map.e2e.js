@@ -210,6 +210,13 @@ async function step(name, fn) {
 
     await step("the Manpower tab's Map: List | Map, Filters apply, an area lists its people, a name opens the Profile", async () => {
       assert.deepEqual((await p.locator("#emplist-views button").allInnerTexts()).map((t) => t.trim()), ["List", "Map"]);
+      // on the left, where the Host tab has List | Skills matrix | Map
+      const empX = (await p.locator("#emplist-views").boundingBox()).x;
+      await p.evaluate(() => { D().activeBoardId = HOSTLIST_ID; return refreshAndRender(); });
+      const hostX = (await p.locator("#hostlist-views").boundingBox()).x;
+      assert.ok(Math.abs(empX - hostX) <= 2, `List | Map starts at ${empX} px, the Host tab's views at ${hostX} px`);
+      await p.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
+      await p.waitForSelector("#emplist-map-wrap .hmap-card");
       assert.equal(await p.locator("#emplist-list-wrap").isHidden(), true);
       const lcbPeople = await p.evaluate(() => emplistFilteredSorted().filter((e) => e.areaId === "a-lcb").length);
       assert.equal(await p.locator("#emplist-map-wrap .hmap-card .hmap-row[data-person]").count(), lcbPeople);

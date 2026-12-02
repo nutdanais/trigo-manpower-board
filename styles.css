@@ -7349,7 +7349,7 @@ label > .pk { margin-top: 5px; }
 .deactivate-choice small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; margin-top: 2px; }
 .deactivate-choice.is-disabled { opacity: .6; cursor: not-allowed; }
 #hostlist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 10px; }
-#emplist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin: 0 0 10px; }
+#emplist-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 10px; }
 #hostlist-person-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 #hostlist-person { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); max-width: 60vw; }
 .mx-table, .mx-people { width: 100%; border-collapse: collapse; font-size: 13px; }
