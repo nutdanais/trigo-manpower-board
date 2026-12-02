@@ -1,0 +1,182 @@
+<title>List View Bar Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap">
+<style>
+/* Design collateral, not loaded by the app. Light only, in the app's palette (styles.css).
+   Layout: one column; each option is a cropped mock of the Manpower tab between the area chips and the table. */
+:root{
+  color-scheme:light;
+  --bg:#eef1f4; --panel:#fff; --panel-2:#f7f9fb; --soft:#eef1f5; --line:#d8dde4; --line-2:#e6eaef;
+  --text:#1f2937; --text-2:#4b5563; --muted:#6b7280;
+  --navy:#003a66; --navy-tint:#e8f0f7; --navy-line:#b9cfe3; --green:#a8c855;
+  --ok-s:#f7faef; --ok-l:#cfdcae; --ok-t:#4d6810; --warn-s:#fdf8ef; --warn-l:#e0c9a4; --warn-t:#8a4f10;
+  --mark:#e8692e;
+  --shadow:0 1px 2px rgba(0,42,74,.08),0 10px 28px -12px rgba(0,42,74,.25);
+  --font:"Geist",Arial,sans-serif; --mono:"Geist Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+main{max-width:1060px;margin:0 auto;padding-block:32px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.7px;margin:0 0 10px;font-weight:650;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.3px;margin:0;font-weight:650;text-wrap:balance}
+p{margin:0 0 10px;color:var(--text-2);max-width:68ch;text-wrap:pretty}
+p b,li b{color:var(--text);font-weight:600}
+ul{margin:6px 0 0;padding-left:20px;color:var(--text-2)} li{margin:3px 0}
+.eyebrow{font:600 12px/1 var(--font);letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:0 0 10px}
+.tag{display:inline-flex;align-items:center;font:600 11.5px/1 var(--font);padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--text-2);background:var(--panel-2);white-space:nowrap}
+.tag.rec{background:var(--ok-s);border-color:var(--ok-l);color:var(--ok-t)}
+.tag.save{background:var(--navy-tint);border-color:var(--navy-line);color:var(--navy)}
+.tag.warn{background:var(--warn-s);border-color:var(--warn-l);color:var(--warn-t)}
+section{margin-top:44px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
+.head .id{font:600 12px/1 var(--mono);color:var(--navy);background:var(--navy-tint);border:1px solid var(--navy-line);border-radius:5px;padding:4px 6px}
+
+/* ---- the mock ---- */
+.mock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#eef1f4;box-shadow:var(--shadow);margin-top:12px}
+.m-top{background:var(--panel);padding:10px 14px 8px;border-bottom:1px solid var(--line-2);display:grid;gap:8px}
+.m-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.m-btn{font:500 12.5px/1 var(--font);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.m-btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.m-btn .n{font:700 10.5px/1 var(--font);background:var(--navy);color:#fff;border-radius:4px;padding:2px 4px}
+.m-search{flex:0 1 230px;font:12.5px var(--font);color:var(--muted);padding:7px 10px;border:1px solid var(--line);border-radius:8px}
+.m-gap{flex:1}
+.m-areas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--text-2)}
+.m-chip{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/1 var(--font);padding:5px 8px;border-radius:6px;background:var(--soft);color:var(--text)}
+.m-chip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.m-body{padding:12px 14px 0}
+.m-zone{position:relative}
+.m-zone.mark{outline:2px dashed var(--mark);outline-offset:4px;border-radius:6px}
+.seg{display:inline-flex;gap:4px}
+.seg span{font:500 12.5px/1 var(--font);padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text)}
+.seg span.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;font:500 12.5px/1 var(--font);padding:5px 6px 5px 10px;border:1px solid var(--navy-line);border-radius:999px;background:var(--panel);color:var(--text)}
+.pill b{font-weight:600}
+.pill .x{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:12px}
+.clear{font-size:12.5px;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.vsep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.table{background:var(--panel);border:1px solid var(--line);border-radius:10px 10px 0 0;border-bottom:0;margin-top:10px}
+.thead{display:grid;grid-template-columns:28px 1.6fr 1fr 1.3fr 1fr 1fr;gap:10px;padding:10px 14px;font:600 12px/1 var(--font);color:var(--muted);border-bottom:1px solid var(--line-2)}
+.trow{display:grid;grid-template-columns:28px 1.6fr 1fr 1.3fr 1fr 1fr;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line-2)}
+.trow i{display:block;height:9px;border-radius:5px;background:#e3e8ee}
+.trow i.s{width:60%}
+.box{width:14px;height:14px;border:1.5px solid #b7c0cb;border-radius:3px}
+/* option B: tabs on the table */
+.tabs{display:flex;align-items:flex-end;gap:2px;padding:0 10px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.tabs .t{font:600 12.5px/1 var(--font);color:var(--muted);padding:12px 10px 10px;border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;gap:6px;align-items:center}
+.tabs .t.on{color:var(--navy);border-bottom-color:var(--navy)}
+.tabs .t svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs .right{margin-left:auto;display:flex;align-items:center;gap:8px;padding:6px 4px;flex-wrap:wrap}
+/* option C: icon switch in the toolbar */
+.iseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.iseg span{display:grid;place-items:center;width:32px;height:29px;color:var(--text-2);border-right:1px solid var(--line)}
+.iseg span:last-child{border-right:0}
+.iseg span.on{background:var(--navy);color:#fff}
+.iseg svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.measure{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 20px;margin-top:12px}
+.pros h3{font:600 12px/1 var(--font);color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:0 0 4px}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+.compare{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px;margin-top:12px}
+.compare th,.compare td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.compare th{background:var(--panel-2);font-size:12.5px;color:var(--text-2);font-weight:600}
+.wrapx{overflow-x:auto}
+</style>
+
+<main>
+  <p class="eyebrow">Design options · Manpower and Host tabs</p>
+  <h1>One line for the view and the filters</h1>
+  <p>Today the filter chips (<b>Status: Active · Clear all</b>) and the view switch (<b>List | Map</b>, on Host <b>List | Skills matrix | Map</b>) sit on two rows of their own, about 80 px between the area chips and the table. Each option below keeps everything they do and gives some of that height back to the list. Host gets the same treatment with its three views.</p>
+
+  <section>
+    <div class="head"><span class="id">Now</span><h2>Two rows</h2><span class="tag warn">~80 px</span></div>
+    <div class="mock">
+      <div class="m-top">
+        <div class="m-tools"><span class="m-btn primary">+ New Employee</span><span class="m-search">Search name, TRIGO ID or mobile…</span><span class="m-btn">Filters <span class="n">1</span></span><span class="m-btn">Columns</span><span class="m-gap"></span><span class="m-btn">Bulk edit</span><span class="m-btn">Export</span></div>
+        <div class="m-areas">By area <span class="m-chip"><i style="background:#7fb8ec"></i>AMATA 28</span><span class="m-chip"><i style="background:#a8d98a"></i>AYT 16</span><span class="m-chip"><i style="background:#f4a3c0"></i>LCB 50</span><span class="m-chip"><i style="background:#f6a06b"></i>Wellgrow 7</span></div>
+      </div>
+      <div class="m-body">
+        <div class="m-zone mark">
+          <div class="row"><span class="pill">Status: <b>Active</b><span class="x">×</span></span><span class="clear">Clear all</span></div>
+          <div class="row" style="margin-top:10px"><span class="seg"><span class="on">List</span><span>Map</span></span></div>
+        </div>
+        <div class="table"><div class="thead"><span class="box"></span><span>Person ▲</span><span>Status</span><span>Board and area</span><span>Contract</span><span>Mobile</span></div><div class="trow"><span class="box"></span><i></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">A</span><h2>One row: the view, then the filters</h2><span class="tag save">saves ~40 px</span></div>
+    <p>The view switch keeps its place on the left. The filter chips move up beside it, after a thin divider, and wrap onto a second line only when there are many.</p>
+    <div class="mock">
+      <div class="m-body" style="padding-top:14px">
+        <div class="m-zone mark"><div class="row"><span class="seg"><span class="on">List</span><span>Map</span></span><span class="vsep"></span><span class="pill">Status: <b>Active</b><span class="x">×</span></span><span class="clear">Clear all</span></div></div>
+        <div class="table"><div class="thead"><span class="box"></span><span>Person ▲</span><span>Status</span><span>Board and area</span><span>Contract</span><span>Mobile</span></div><div class="trow"><span class="box"></span><i></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+      </div>
+    </div>
+    <div class="pros"><div><h3>Good</h3><ul><li>The smallest change: the same buttons and chips, one row.</li><li>Works the same on Host and Missions (Missions has only the chips).</li></ul></div><div><h3>Watch</h3><ul><li>Still a row of its own above the table.</li><li>On a phone the chips usually go to a second line.</li></ul></div></div>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">B</span><h2>Tabs on the table, the filters on the same line</h2><span class="tag rec">Recommended</span><span class="tag save">saves ~50 px</span></div>
+    <p>The views become tabs along the top edge of the table, the way a card switches what it shows: <b>List · Map</b> on Manpower, <b>List · Skills matrix · Map</b> on Host. The filter chips sit at the right end of the same strip. The view is visibly part of the list it changes, and the row above the table is gone.</p>
+    <div class="mock">
+      <div class="m-body" style="padding-top:14px">
+        <div class="table" style="margin-top:0">
+          <div class="tabs m-zone mark">
+            <span class="t on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>List</span>
+            <span class="t"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Map</span>
+            <span class="right"><span class="pill">Status: <b>Active</b><span class="x">×</span></span><span class="clear">Clear all</span></span>
+          </div>
+          <div class="thead"><span class="box"></span><span>Person ▲</span><span>Status</span><span>Board and area</span><span>Contract</span><span>Mobile</span></div><div class="trow"><span class="box"></span><i></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Host, the same strip:</p>
+    <div class="mock">
+      <div class="m-body" style="padding-top:14px">
+        <div class="table" style="margin-top:0">
+          <div class="tabs"><span class="t on">List</span><span class="t">Skills matrix</span><span class="t">Map</span><span class="right"><span class="pill">Status: <b>Active</b><span class="x">×</span></span><span class="clear">Clear all</span></span></div>
+          <div class="thead" style="grid-template-columns:28px 1.6fr 1fr 1.3fr 1.6fr 1fr"><span class="box"></span><span>Host ▲</span><span>Status</span><span>Board and area</span><span>People who know the site</span><span>Last worked</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros"><div><h3>Good</h3><ul><li>Gives back the most height without moving anything far.</li><li>Tabs say "this list, shown another way", which is what List / Map is.</li><li>The Map view gets the same strip on top, so switching back is in the same place.</li></ul></div><div><h3>Watch</h3><ul><li>A new look for the view switch (underlined tabs, not buttons).</li><li>On a phone the chips drop under the tabs inside the strip.</li></ul></div></div>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">C</span><h2>An icon switch in the toolbar, the chips after the area chips</h2><span class="tag save">saves ~80 px</span></div>
+    <p>List / Map becomes a small icon switch next to <b>Columns</b> in the toolbar. The filter chips go at the end of the <b>By area</b> line. Nothing is left between the area chips and the table.</p>
+    <div class="mock">
+      <div class="m-top">
+        <div class="m-tools"><span class="m-btn primary">+ New Employee</span><span class="m-search">Search name, TRIGO ID or mobile…</span><span class="m-btn">Filters <span class="n">1</span></span><span class="m-btn">Columns</span>
+          <span class="iseg m-zone mark" title="List / Map"><span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span></span>
+          <span class="m-gap"></span><span class="m-btn">Bulk edit</span><span class="m-btn">Export</span></div>
+        <div class="m-areas">By area <span class="m-chip"><i style="background:#7fb8ec"></i>AMATA 28</span><span class="m-chip"><i style="background:#a8d98a"></i>AYT 16</span><span class="m-chip"><i style="background:#f4a3c0"></i>LCB 50</span><span class="vsep"></span><span class="m-zone mark row" style="gap:6px"><span class="pill">Status: <b>Active</b><span class="x">×</span></span><span class="clear">Clear all</span></span></div>
+      </div>
+      <div class="m-body"><div class="table"><div class="thead"><span class="box"></span><span>Person ▲</span><span>Status</span><span>Board and area</span><span>Contract</span><span>Mobile</span></div><div class="trow"><span class="box"></span><i></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div></div>
+    </div>
+    <div class="pros"><div><h3>Good</h3><ul><li>The most height back: the table starts right under the area chips.</li></ul></div><div><h3>Watch</h3><ul><li>Icons only: "Skills matrix" on Host has no obvious icon, so Host would need words.</li><li>The toolbar is already full; on a phone it goes into ⋯ More, one tap further away.</li><li>Filters and area chips mixed on one line read as one thing.</li></ul></div></div>
+  </section>
+
+  <section>
+    <div class="head"><span class="id">+</span><h2>With any option: hide the default filter</h2><span class="tag">optional</span></div>
+    <p><b>Status: Active</b> is the list's starting filter, so its chip is there on almost every visit. It could show only when the filters differ from the start: the <b>Filters</b> button keeps its count, and its drawer still shows Active ticked. Then most visits have no chips at all. The catch: someone who forgot that inactive people are hidden gets no reminder on the page.</p>
+  </section>
+
+  <section>
+    <h2>Side by side</h2>
+    <div class="wrapx"><table class="compare">
+      <thead><tr><th></th><th>Height back</th><th>How much changes</th><th>Phone</th><th>Host's three views</th></tr></thead>
+      <tbody>
+        <tr><td><b>A</b> One row</td><td>~40 px</td><td>Little: same controls</td><td>Chips wrap to line 2</td><td>Fits</td></tr>
+        <tr><td><b>B</b> Tabs on the table</td><td>~50 px</td><td>A new tab look</td><td>Chips under the tabs</td><td>Fits</td></tr>
+        <tr><td><b>C</b> Toolbar icon switch</td><td>~80 px</td><td>Moves both</td><td>Behind ⋯ More</td><td>Needs words, not icons</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:14px">Tell me <b>A</b>, <b>B</b> or <b>C</b>, and whether to hide the default filter. I'll build it on Manpower, Host and the Missions tab's chips.</p>
+  </section>
+</main>
