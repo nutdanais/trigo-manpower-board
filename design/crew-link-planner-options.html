@@ -1,0 +1,637 @@
+<title>Crew Link Planner Options</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Design collateral, not app code: four ways to show the crew link's process to planners (steps,
+   people flow, evening timeline, next step), replacing the busy planner screens of
+   crew-mission-link-final.html. Base styles shared with the crew link pages; tokens copied from
+   styles.css. Light only, like the app. Layout: one reading column; each option shows its toolbar,
+   what opens behind it and the phone. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
+  --primary: #003a66; --navy: #062a44; --hover-tint: #eef3fb; --brand-green: #97c21d; --green-d: #5f7f10;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #a15c00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --oncall: #eb6834; --oncall-bg: #fdeee6; --neutral-bg: #e3e8ee; --gold: #b7860b;
+  --day-bg: #fff3cc; --day-fg: #7a5b00; --day-bd: #f0d77e; --night-bg: #e4e5f7; --night-fg: #31357d; --night-bd: #c3c6ee;
+  --chat-bg: #dfe6ee; --bubble-me: #c9f2a8; --bubble-them: #ffffff;
+  --font-ui: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1 { font-size: 28px; letter-spacing: -.4px; text-wrap: balance; line-height: 1.2; }
+h2 { font-size: 21px; letter-spacing: -.2px; text-wrap: balance; line-height: 1.25; }
+h3 { font-size: 15px; line-height: 1.3; }
+p, li { max-width: 76ch; }
+.lede { color: var(--muted); margin-top: 6px; font-size: 15px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+.part { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 64px; }
+.part-head { display: grid; gap: 4px; }
+code { font-size: 12.5px; background: var(--neutral-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* sticky bar: contents + mockup language */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: rgba(238,241,244,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.topbar-in { max-width: 1120px; margin: 0 auto; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+nav.toc a { font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 3px 11px; white-space: nowrap; }
+nav.toc a:hover { background: var(--hover-tint); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); flex: none; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 600; border: 0; background: none; padding: 5px 12px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.seg-label { font-size: 12px; color: var(--muted); margin-right: 6px; }
+
+/* answer + callouts */
+.answer { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: grid; gap: 12px; }
+.answer ul { padding-left: 20px; display: grid; gap: 6px; }
+.callout { border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; background: var(--oncall-bg); border: 1px solid #f6c6ad; }
+.callout h3 { color: #8a3a12; }
+.callout ul { padding-left: 20px; display: grid; gap: 5px; }
+
+/* flow */
+.flow { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
+.flow li { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 4px; align-content: start; counter-increment: s; min-width: 0; }
+.flow li::before { content: counter(s); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; }
+.flow li b { font-size: 13.5px; }
+.flow li span { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 860px) { .flow { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .flow { grid-template-columns: 1fr; } }
+
+/* option header */
+.opt { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: grid; gap: 18px; min-width: 0; scroll-margin-top: 64px; }
+.opt.out { background: #f7f8fa; }
+.opt-head { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.opt-letter { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 19px; font-weight: 700; }
+.opt.out .opt-letter { background: #9aa4b1; }
+.opt-title { display: grid; gap: 3px; min-width: 0; flex: 1 1 320px; }
+.opt-title h2 { font-size: 19px; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--neutral-bg); color: var(--muted); white-space: nowrap; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.bad { background: var(--bad-bg); color: var(--bad); }
+.tag.rec { background: var(--primary); color: #fff; }
+
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.facts > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.facts h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.facts ul { padding-left: 18px; display: grid; gap: 3px; }
+.facts li { font-size: 13.5px; }
+.facts .plus li::marker { content: "+  "; color: var(--ok); font-weight: 700; }
+.facts .minus li::marker { content: "−  "; color: var(--bad); font-weight: 700; }
+@media (max-width: 720px) { .facts { grid-template-columns: 1fr; } }
+
+/* phones */
+.phones { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.shot { display: grid; gap: 8px; width: 282px; max-width: 100%; }
+.shot figcaption { font-size: 12.5px; color: var(--muted); }
+.shot figcaption b { color: var(--text); }
+.phone { width: 100%; border-radius: 30px; background: #1d2733; padding: 9px; box-shadow: 0 10px 30px rgba(6,42,68,.18); }
+.screen { border-radius: 22px; overflow: hidden; background: #f4f6f8; height: 600px; display: flex; flex-direction: column; }
+.sbar { display: flex; justify-content: space-between; padding: 7px 16px 3px; font-size: 11px; font-weight: 600; color: #fff; background: var(--navy); flex: none; }
+.ap-head { background: var(--navy); color: #fff; padding: 8px 14px 11px; display: flex; align-items: center; gap: 9px; flex: none; }
+.ap-head b { font-size: 14px; }
+.ap-head .sub { margin-left: auto; font-size: 11px; opacity: .75; }
+.mark { display: grid; grid-template-columns: 7px 7px; gap: 2px; flex: none; }
+.mark i { width: 7px; height: 7px; background: #fff; border-radius: 1.5px; display: block; }
+.mark i:last-child { background: var(--brand-green); }
+.sc { padding: 12px; display: grid; gap: 10px; overflow-y: auto; scrollbar-width: thin; align-content: start; flex: 1; font-size: 12.5px; }
+
+.fld { display: grid; gap: 4px; }
+.fld label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.inp { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 9px 10px; font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+.inp.ph { color: #9aa3ad; font-weight: 500; }
+.inp.err { border-color: var(--bad); }
+.chk { display: flex; gap: 7px; align-items: center; font-size: 12px; }
+.chk i { width: 16px; height: 16px; border-radius: 4px; background: var(--primary); display: grid; place-items: center; color: #fff; font-size: 11px; font-style: normal; }
+.pbtn { background: var(--brand-green); color: #16300a; border-radius: 9px; padding: 10px; text-align: center; font-weight: 700; font-size: 13.5px; }
+.gbtn { border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 8px; text-align: center; font-weight: 600; font-size: 12.5px; color: var(--primary); }
+.tabs2 { display: grid; grid-template-columns: 1fr 1fr; background: var(--neutral-bg); border-radius: 9px; padding: 3px; gap: 3px; }
+.tabs2 span { text-align: center; padding: 6px 4px; border-radius: 7px; font-weight: 600; font-size: 12px; color: var(--muted); }
+.tabs2 span.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.note { font-size: 11.5px; color: var(--muted); }
+.errline { font-size: 11.5px; color: var(--bad); font-weight: 600; }
+
+.when { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.when b { font-size: 16px; }
+.when span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.who { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.who b { color: var(--text); font-size: 12.5px; }
+.pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+.pill.oc { background: var(--oncall-bg); color: #a2430f; }
+.pill.pm { background: var(--neutral-bg); color: var(--muted); }
+.mcard { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.mcard .top { padding: 10px 11px; display: grid; gap: 6px; }
+.shift { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 8px; display: inline-flex; gap: 5px; width: max-content; border: 1px solid; }
+.shift.day { background: var(--day-bg); color: var(--day-fg); border-color: var(--day-bd); }
+.shift.night { background: var(--night-bg); color: var(--night-fg); border-color: var(--night-bd); }
+.mcard.night .top { background: #f1f2fb; }
+.host { font-size: 17px; font-weight: 700; line-height: 1.2; }
+.loc { font-size: 11.5px; color: var(--muted); }
+.maprow { display: flex; gap: 6px; }
+.maprow .gbtn { flex: 1; padding: 6px; font-size: 11.5px; }
+.rows { border-top: 1px solid var(--line); }
+.rows div { display: grid; grid-template-columns: 78px 1fr; gap: 6px; padding: 5px 11px; border-bottom: 1px solid var(--line); font-size: 11.5px; }
+.rows div:last-child { border-bottom: 0; }
+.rows dt { color: var(--muted); }
+.rows dd { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.call { color: var(--primary); text-decoration: underline; }
+.crew { display: flex; flex-wrap: wrap; gap: 3px; }
+.crew span { background: var(--neutral-bg); border-radius: 999px; padding: 0 6px; font-weight: 500; font-size: 10.5px; }
+.crew span.lead { background: #f6fbe8; color: var(--green-d); font-weight: 700; }
+.foot { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--muted); }
+.banner { border-radius: 9px; padding: 7px 9px; font-size: 11.5px; display: grid; gap: 2px; }
+.banner.chg { background: var(--warn-bg); color: #6d3f00; border: 1px solid #f1cf94; }
+.banner.info { background: var(--hover-tint); color: var(--primary); border: 1px solid #cddbef; }
+.today { background: #fff; border: 1px dashed var(--border); border-radius: 10px; padding: 7px 9px; font-size: 11.5px; color: var(--muted); }
+.today b { color: var(--text); }
+
+/* state cards (not phones) */
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.state { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.state .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.state .big { font-size: 16px; font-weight: 700; }
+.state .big.leave { color: #7a3fb0; }
+.state .big.sb { color: var(--warn); }
+.state .big.wait { color: var(--primary); }
+.state .big.bad { color: var(--bad); }
+.state p { font-size: 12.5px; color: var(--muted); }
+
+/* chat mockups (generic messenger, not any app's look) */
+.chat { background: var(--chat-bg); }
+.chat .sc { gap: 8px; }
+.msg { max-width: 86%; padding: 7px 10px; border-radius: 14px; font-size: 12px; line-height: 1.4; background: var(--bubble-them); justify-self: start; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+.msg.me { background: var(--bubble-me); justify-self: end; }
+.msg .lnk { display: grid; gap: 2px; margin-top: 6px; background: #f4f6f8; border-radius: 9px; padding: 7px; }
+.msg .lnk b { font-size: 11.5px; }
+.msg .lnk span { font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
+.chat-head { background: #fff; color: var(--text); padding: 8px 12px; display: flex; gap: 9px; align-items: center; border-bottom: 1px solid var(--border); flex: none; }
+.chat-head .av { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); display: grid; place-items: center; }
+.chat-head b { font-size: 13px; }
+.chat-head span { font-size: 11px; color: var(--muted); display: block; }
+.richmenu { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); flex: none; }
+.richmenu span { background: #fff; padding: 12px 6px; text-align: center; font-weight: 700; font-size: 12px; color: var(--primary); }
+.richmenu span.on { background: #f6fbe8; color: var(--green-d); }
+.minicard { background: #fff; border-radius: 12px; overflow: hidden; max-width: 90%; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.minicard .hd { background: var(--navy); color: #fff; padding: 7px 10px; font-size: 11.5px; font-weight: 600; }
+.minicard .bd { padding: 8px 10px; display: grid; gap: 4px; font-size: 11.5px; }
+.minicard .bd .host { font-size: 15px; }
+
+/* desktop-ish frames for the planner side */
+.frame { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; min-width: 0; overflow: hidden; flex: 1 1 420px; max-width: 100%; }
+.frame-cap { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 7px 12px; background: #f6f8fa; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); }
+.frame-body { padding: 14px; display: grid; gap: 12px; min-width: 0; font-size: 13px; }
+.tbline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+.tick { display: inline-flex; gap: 5px; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 700; font-size: 12px; }
+.dbtn { border: 1px solid var(--border); border-radius: 7px; padding: 5px 11px; background: #fff; font-weight: 600; font-size: 12.5px; color: var(--text); }
+.dbtn.pri { background: var(--brand-green); border-color: var(--brand-green); color: #16300a; }
+.pop { border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(6,42,68,.14); padding: 12px; display: grid; gap: 10px; max-width: 430px; }
+.linkbox { display: flex; gap: 6px; align-items: center; }
+.linkbox code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 6px; }
+.seen { display: grid; gap: 4px; }
+.bar { height: 8px; border-radius: 99px; background: var(--neutral-bg); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); }
+.qr { width: 74px; height: 74px; flex: none; background:
+  conic-gradient(from 90deg at 30% 30%, #000 25%, #fff 0) 0 0/14px 14px; border: 6px solid #fff; outline: 1px solid var(--border); border-radius: 4px; }
+
+/* tables */
+.tblwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 820px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { background: var(--navy); color: #fff; font-size: 11.5px; letter-spacing: .5px; text-transform: uppercase; position: sticky; top: 0; }
+tbody th { font-weight: 600; color: var(--text); width: 210px; background: #fafbfc; }
+tr.key th, tr.key td { background: #fff8f3; }
+td .y { color: var(--ok); font-weight: 700; }
+td .n { color: var(--bad); font-weight: 700; }
+td .m { color: var(--warn); font-weight: 700; }
+td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary); }
+.fieldtbl table { min-width: 560px; }
+
+/* decisions */
+.decisions { display: grid; gap: 10px; counter-reset: d; }
+.dec { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px 22px; counter-increment: d; }
+.dec h3::before { content: counter(d) ". "; color: var(--primary); }
+.dec .ch { display: grid; gap: 5px; }
+.dec .ch div { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.dec .ch div.pick { border-color: var(--primary); background: var(--hover-tint); }
+.dec .ch div.pick::after { content: "  · suggested"; color: var(--primary); font-weight: 600; font-size: 12px; }
+@media (max-width: 720px) { .dec { grid-template-columns: 1fr; } }
+
+.steps { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.step { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.step ul { padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
+@media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+.tech { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tech > div { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tech ul { padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+@media (max-width: 720px) { .tech { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<style>
+/* additions for the planner options page */
+.ic { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; flex: none; }
+.ic svg { width: 100%; height: 100%; display: block; }
+.sample { display: flex; flex-wrap: wrap; gap: 6px; }
+.sample span { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
+.state-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.pair { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.pair > * { min-width: 0; }
+
+/* A: stepper */
+.stepper { display: flex; align-items: center; gap: 0; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; overflow-x: auto; }
+.st { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 9px; white-space: nowrap; }
+.st .c { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; border: 2px solid var(--border); color: var(--muted); background: #fff; }
+.st .t { display: grid; line-height: 1.2; }
+.st .t b { font-size: 13px; }
+.st .t span { font-size: 11.5px; color: var(--muted); }
+.st.done .c { background: var(--ok); border-color: var(--ok); color: #fff; }
+.st.now { background: var(--hover-tint); }
+.st.now .c { border-color: var(--primary); color: var(--primary); }
+.st.warn .c { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.st.open { box-shadow: inset 0 0 0 2px var(--primary); }
+.link { flex: 1 0 18px; height: 2px; background: var(--border); min-width: 18px; }
+.link.done { background: var(--ok); }
+.stbtn { margin-left: 6px; }
+.pop { border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(6,42,68,.14); background: #fff; padding: 12px; display: grid; gap: 10px; width: 100%; max-width: 420px; }
+.pop h4 { font-size: 13.5px; display: flex; justify-content: space-between; gap: 8px; }
+.ring { width: 54px; height: 54px; flex: none; }
+.callrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.callrow:last-child { border-bottom: 0; }
+.callrow time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary); }
+.callbtn2 { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 700; color: var(--primary); border: 1px solid var(--border); border-radius: 7px; padding: 3px 8px; background: #fff; white-space: nowrap; }
+
+/* phone frames reused: .phone .screen .sbar .ap-head from the base styles */
+.vstep { display: grid; gap: 0; }
+.vs { display: grid; grid-template-columns: 28px 1fr; gap: 10px; position: relative; padding-bottom: 14px; }
+.vs::before { content: ""; position: absolute; left: 13px; top: 26px; bottom: 0; width: 2px; background: var(--border); }
+.vs:last-child::before { display: none; }
+.vs.done::before { background: var(--ok); }
+.vs .c { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; border: 2px solid var(--border); color: var(--muted); background: #fff; }
+.vs.done .c { background: var(--ok); border-color: var(--ok); color: #fff; }
+.vs.now .c { border-color: var(--primary); color: var(--primary); }
+.vs.warn .c { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.vs .t { display: grid; gap: 2px; font-size: 12.5px; padding-top: 3px; }
+.vs .t b { font-size: 13.5px; }
+.vs .t span { color: var(--muted); }
+
+/* B: flow */
+.flowsvg { width: 100%; max-width: 680px; height: auto; display: block; }
+.dots { display: flex; flex-wrap: wrap; gap: 4px; max-width: 420px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #c9e6d3; display: block; }
+.dots i.n { background: var(--neutral-bg); }
+.dots i.e { background: #fff; border: 2px solid var(--bad); }
+.dots i.c { background: #fff; border: 2px solid var(--warn); }
+.dots i.ok { background: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 5px; align-items: center; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.chipbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.minibar { display: inline-flex; width: 120px; height: 8px; border-radius: 99px; overflow: hidden; background: var(--neutral-bg); }
+.minibar i { display: block; height: 100%; }
+.crewchip { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; background: #fff; }
+.callpill { display: inline-flex; gap: 5px; align-items: center; background: var(--bad-bg); color: var(--bad); border-radius: 999px; padding: 2px 9px; font-weight: 700; font-size: 12px; }
+.hbars { display: grid; gap: 8px; }
+.hbar { display: grid; gap: 3px; font-size: 12px; }
+.hbar .b { display: flex; height: 14px; border-radius: 5px; overflow: hidden; background: var(--neutral-bg); }
+.hbar .b i { display: block; height: 100%; }
+
+/* C: timeline */
+.tlsvg { width: 100%; height: auto; display: block; }
+.tlwrap { overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.tlwrap svg { min-width: 640px; }
+.spark { display: inline-block; width: 140px; height: 24px; vertical-align: middle; }
+.vt { display: grid; gap: 0; border-left: 2px solid var(--border); margin-left: 6px; }
+.vt div { position: relative; padding: 0 0 10px 14px; font-size: 12px; display: grid; gap: 1px; }
+.vt div::before { content: ""; position: absolute; left: -6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--primary); }
+.vt div.ok::before { border-color: var(--ok); background: var(--ok); }
+.vt div.w::before { border-color: var(--warn); background: var(--warn-bg); }
+.vt div.now::before { border-color: var(--bad); background: var(--bad); }
+.vt time { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+.vt span { color: var(--muted); }
+
+/* D: next step */
+.next { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; flex-wrap: wrap; }
+.next .dots4 { display: flex; gap: 4px; align-items: center; }
+.next .dots4 i { width: 22px; height: 5px; border-radius: 3px; background: var(--neutral-bg); display: block; }
+.next .dots4 i.d { background: var(--ok); }
+.next .dots4 i.w { background: var(--warn); }
+.next .msg2 { display: grid; gap: 1px; flex: 1 1 220px; min-width: 0; }
+.next .msg2 small { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.next .msg2 b { font-size: 14px; }
+.next .msg2 span { font-size: 12.5px; color: var(--muted); }
+.next.warn { border-color: #f1cf94; background: #fffaf0; }
+.next.good { border-color: #b9dfc8; background: #f3faf5; }
+
+/* lighter dialogs */
+.dlg { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(6,42,68,.16); display: grid; align-content: start; min-width: 0; max-width: min(100%, 440px); flex: 1 1 340px; overflow: hidden; }
+.dlg-h { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.dlg-h b { font-size: 15px; }
+.dlg-b { padding: 12px 14px; display: grid; gap: 12px; font-size: 13px; min-width: 0; }
+.dlg-f { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.stackbar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; }
+.stackbar i { display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; }
+.quiet { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.chg { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; font-size: 12.5px; }
+.chg .from, .chg .to { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: grid; gap: 1px; min-width: 0; }
+.chg .from { color: var(--muted); background: var(--bg); }
+.chg .to { border-color: var(--primary); background: var(--hover-tint); }
+.chg .who2 { grid-column: 1 / -1; font-weight: 700; font-size: 13px; }
+.cmp td .y { color: var(--ok); font-weight: 700; } .cmp td .m { color: var(--warn); font-weight: 700; } .cmp td .n { color: var(--bad); font-weight: 700; }
+</style>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <nav class="toc" aria-label="Contents">
+      <a href="#same">Same evening</a>
+      <a href="#a">A · Steps</a>
+      <a href="#b">B · People flow</a>
+      <a href="#c">C · Evening timeline</a>
+      <a href="#d">D · Next step</a>
+      <a href="#dialogs">Lighter dialogs</a>
+      <a href="#compare">Compare</a>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+
+<header class="part">
+  <div class="part-head">
+    <span class="eyebrow">Planner screens · redesign options · 2 Dec 2026</span>
+    <h1>Crew link for planners: four ways to show the process</h1>
+    <p class="lede">The final design put five status pills, a crew panel full of lists and four dialogs on the planner side. These options replace that with one visual of the evening's process. Each option has three parts: what sits on the board toolbar, what opens behind it, and the phone. The crew screens don't change. Sample data is invented.</p>
+  </div>
+  <div class="answer" id="same">
+    <h3>The same evening in every option</h3>
+    <p class="small muted">Non-Rayong, planning Thursday 3 Dec. It's 21:30 on Wednesday.</p>
+    <ol class="vt" style="margin-top:4px">
+      <div class="ok"><time>16:20–16:50</time><span>The three engineers tick Planned.</span></div>
+      <div class="ok"><time>17:10</time><span>Sent to crew: 88 people, of whom 85 can sign in.</span></div>
+      <div class="w"><time>19:45</time><span>Sent again: Somsak and Preecha changed.</span></div>
+      <div class="now"><time>21:30</time><span>61 have opened it. Somsak confirmed; Preecha hasn't. 3 people who start before 08:00 haven't opened it. So there are <b>4 people to call</b>.</span></div>
+    </ol>
+  </div>
+</header>
+
+<!-- ============ A ============ -->
+<section class="opt" id="a">
+  <div class="opt-head">
+    <div class="opt-letter">A</div>
+    <div class="opt-title">
+      <h2>Steps: four steps on one line</h2>
+      <p class="muted">The process as four connected steps on the toolbar: <b>Plan → Send → Crew opened → Changes confirmed</b>. Done steps go green, the current step is highlighted, and only the current step carries a button. Click any step for its details; nothing else is on the toolbar.</p>
+      <div class="badges"><span class="tag rec">Recommended</span><span class="tag ok">Calmest toolbar</span><span class="tag ok">Reads left to right</span></div>
+    </div>
+  </div>
+  <div class="stack">
+    <span class="state-lbl">16:40 · still planning</span>
+    <div class="stepper" id="a1"></div>
+    <span class="state-lbl">17:05 · everyone ticked</span>
+    <div class="stepper" id="a2"></div>
+    <span class="state-lbl">21:30 · sent again, waiting on the crew</span>
+    <div class="stepper" id="a3"></div>
+  </div>
+  <div class="pair">
+    <div class="pop" id="a-pop3"></div>
+    <div class="pop" id="a-pop4"></div>
+    <figure class="shot"><div class="phone"><div class="screen" id="a-phone"></div></div><figcaption><b>Phone.</b> The same four steps, top to bottom, under the summary card.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============ B ============ -->
+<section class="opt" id="b">
+  <div class="opt-head">
+    <div class="opt-letter">B</div>
+    <div class="opt-title">
+      <h2>People flow: where every crew member is</h2>
+      <p class="muted">The toolbar holds one chip: a small bar of how many opened, and a red count of people to call. It opens a flow chart of the crew: everyone sent, who opened, who didn't, and where each group ends up. The groups to call are red, and a dot per person shows the same at a glance.</p>
+      <div class="badges"><span class="tag ok">Most visual</span><span class="tag ok">Shows who to call best</span><span class="tag warn">The flow needs explaining once</span></div>
+    </div>
+  </div>
+  <div class="stack">
+    <span class="state-lbl">Toolbar at 21:30</span>
+    <div class="chipbar"><span class="dbtn">Send again</span><span class="crewchip">Crew <span class="minibar"><i style="width:72%;background:var(--ok)"></i></span> 61/85</span><span class="callpill"><span data-ic="phone"></span> 4 to call</span></div>
+  </div>
+  <div class="frame"><div class="frame-cap"><span>Opens from the Crew chip · Non-Rayong · Thu 3 Dec</span><span>desktop</span></div>
+    <div class="frame-body">
+      <svg class="flowsvg" id="b-flow" viewBox="0 0 680 236" role="img" aria-label="Crew flow: 85 sent, 61 opened, 24 not yet; of those 4 to call"></svg>
+      <div class="dots" id="b-dots" aria-label="One dot per person"></div>
+      <div class="legend"><span><i style="background:#c9e6d3"></i>Opened, nothing to do</span><span><i style="background:var(--ok)"></i>Changed and confirmed</span><span><i style="border:2px solid var(--warn);background:#fff"></i>Changed, not confirmed</span><span><i style="border:2px solid var(--bad);background:#fff"></i>Not opened, starts before 08:00</span><span><i style="background:var(--neutral-bg)"></i>Not opened, later start</span></div>
+      <p class="small muted">Click a red group or a red dot for names and numbers to call.</p>
+    </div></div>
+  <div class="pair">
+    <figure class="shot"><div class="phone"><div class="screen" id="b-phone"></div></div><figcaption><b>Phone.</b> The flow as stacked bars; each red bar opens its call list.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============ C ============ -->
+<section class="opt" id="c">
+  <div class="opt-head">
+    <div class="opt-letter">C</div>
+    <div class="opt-title">
+      <h2>Evening timeline: the process against the clock</h2>
+      <p class="muted">A time axis from the afternoon to the next morning's start. The ticks, the reminder, each send and each confirmation are marks on it, and the crew opening the plan is a rising area. The next morning's earliest starts sit at the right, so a not-opened early starter shows as a red mark coming up. The toolbar shows a small version of the same line.</p>
+      <div class="badges"><span class="tag ok">Shows timing and urgency</span><span class="tag warn">Widest; cramped on a phone</span><span class="tag warn">Most work to build</span></div>
+    </div>
+  </div>
+  <div class="stack">
+    <span class="state-lbl">Toolbar at 21:30</span>
+    <div class="chipbar"><span class="dbtn">Send again</span><span class="crewchip">Crew <svg class="spark" viewBox="0 0 140 24" aria-hidden="true"><path d="M2 22 L20 22 L26 14 L40 8 L60 6 L80 5 L90 5" fill="none" stroke="var(--ok)" stroke-width="2"/><line x1="90" y1="2" x2="90" y2="22" stroke="var(--bad)" stroke-dasharray="2 2"/><circle cx="124" cy="12" r="3.5" fill="var(--bad)"/><circle cx="132" cy="12" r="3.5" fill="var(--bad)"/></svg> 61/85</span><span class="callpill"><span data-ic="phone"></span> 4 to call</span></div>
+  </div>
+  <div class="tlwrap"><svg class="tlsvg" id="c-tl" viewBox="0 0 720 230" role="img" aria-label="Timeline from 16:00 to 09:00: ticks, sends, crew opening, early starts"></svg></div>
+  <div class="pair">
+    <figure class="shot"><div class="phone"><div class="screen" id="c-phone"></div></div><figcaption><b>Phone.</b> The timeline turns into a vertical list of the evening's events.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============ D ============ -->
+<section class="opt" id="d">
+  <div class="opt-head">
+    <div class="opt-letter">D</div>
+    <div class="opt-title">
+      <h2>Next step: one card, one thing to do</h2>
+      <p class="muted">The toolbar shows a single card naming the next thing to do, with one button. A small four-segment bar above it shows how far along the evening is. Everything else is behind <b>Details</b>. The least to read; the least overview.</p>
+      <div class="badges"><span class="tag ok">Least busy</span><span class="tag ok">Easiest to learn</span><span class="tag warn">No overview without opening Details</span></div>
+    </div>
+  </div>
+  <div class="stack" id="d-cards"></div>
+  <div class="pair">
+    <figure class="shot"><div class="phone"><div class="screen" id="d-phone"></div></div><figcaption><b>Phone.</b> The same card under the summary card.</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============ DIALOGS ============ -->
+<section class="part" id="dialogs">
+  <div class="part-head">
+    <span class="eyebrow">Goes with any option</span>
+    <h2>Lighter dialogs</h2>
+    <p class="muted">Send and Send again show a picture instead of lists. Anything needing attention is one line with a link. The PIN, Withdraw and the phone checks move to a ⋯ menu in the step or panel, where they're used rarely.</p>
+  </div>
+  <div class="pair">
+    <div class="dlg">
+      <div class="dlg-h"><b>Send Thursday to the crew</b><span class="small muted">Non-Rayong · 88 people</span></div>
+      <div class="dlg-b">
+        <div class="stackbar"><i style="flex:74;background:var(--primary)">74 on a mission</i><i style="flex:6;background:#7a3fb0">6</i><i style="flex:8;background:var(--warn)">8</i></div>
+        <div class="legend"><span><i style="background:var(--primary)"></i>On a mission</span><span><i style="background:#7a3fb0"></i>Leave</span><span><i style="background:var(--warn)"></i>Standby</span></div>
+        <div class="quiet"><span><span data-ic="alert"></span> 3 people can't sign in</span><span class="call">See who</span></div>
+      </div>
+      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send &amp; copy message</span></div>
+    </div>
+    <div class="dlg">
+      <div class="dlg-h"><b>Send again: 2 changes</b><span class="small muted">Since 17:10</span></div>
+      <div class="dlg-b">
+        <div class="chg"><span class="who2">Somsak K. <span class="small muted">· opened the old plan at 17:30</span></span><span class="from">TTKM<small>AMATA.26.0004</small></span><span data-ic="arrow"></span><span class="to">MCT(9)<small>AMATA.26.0011</small></span></div>
+        <div class="chg"><span class="who2">Preecha B.</span><span class="from">Standby</span><span data-ic="arrow"></span><span class="to">TTKM<small>AMATA.26.0004</small></span></div>
+        <div class="quiet"><span>1 remark edit updates quietly</span><span>Group post: off</span></div>
+      </div>
+      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send again</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COMPARE ============ -->
+<section class="part" id="compare">
+  <div class="part-head">
+    <span class="eyebrow">Side by side</span>
+    <h2>Compare and choose</h2>
+  </div>
+  <div class="tblwrap cmp">
+    <table>
+      <thead><tr><th></th><th class="rec">A · Steps</th><th>B · People flow</th><th>C · Evening timeline</th><th>D · Next step</th></tr></thead>
+      <tbody>
+        <tr><th>How busy the toolbar is</th><td class="rec"><span class="y">One line</span></td><td><span class="y">One chip</span></td><td><span class="y">One chip</span></td><td><span class="y">One card</span></td></tr>
+        <tr><th>See the whole process at a glance</th><td class="rec"><span class="y">Yes, on the toolbar</span></td><td><span class="m">After opening</span></td><td><span class="y">Yes, with timing</span></td><td><span class="n">No</span></td></tr>
+        <tr><th>Who to call</th><td class="rec"><span class="m">One click away</span></td><td><span class="y">Best: red groups and dots</span></td><td><span class="y">Red marks at start times</span></td><td><span class="y">The card names them</span></td></tr>
+        <tr><th>On a phone</th><td class="rec"><span class="y">Vertical steps</span></td><td><span class="y">Stacked bars</span></td><td><span class="m">A list, not the chart</span></td><td><span class="y">Same card</span></td></tr>
+        <tr><th>Learning it</th><td class="rec"><span class="y">Obvious</span></td><td><span class="m">The flow needs a look</span></td><td><span class="m">The axis needs a look</span></td><td><span class="y">Obvious</span></td></tr>
+        <tr><th>Build size</th><td class="rec">Small</td><td>Medium</td><td>Large</td><td>Small</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="answer">
+    <h3>My recommendation: A, with B's flow as the Crew opened step's details</h3>
+    <p>The four steps make the evening readable from the toolbar, are easy to learn, and fit a phone. Clicking <b>Crew opened</b> could open B's flow and dots instead of a list, which gives the most visual answer to "who do I call" where it's needed. D is a fallback if you want even less on screen; C is the richest but the hardest to read on a phone.</p>
+  </div>
+</section>
+
+</main>
+
+<script>
+(() => {
+  const P = {
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    phone: '<path d="M5 3.5h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 6.5 6.5l1.4-2.3 4.6 1.8V19a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 5.5a2 2 0 0 1 2-2z"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    arrow: '<path d="M5 12h13M13 6l6 6-6 6"/>',
+    more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'
+  };
+  const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
+  document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ic(el.dataset.ic); });
+  const $ = (id) => document.getElementById(id);
+  const ring = (n, of, col) => { const r = 22, c = 2 * Math.PI * r, f = n / of; return `<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" fill="none" stroke="var(--neutral-bg)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 27 27)" stroke-linecap="round"/><text x="27" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${Math.round(f * 100)}%</text></svg>`; };
+
+  /* ---------- A ---------- */
+  const step = (cls, n, title, sub, btn) => `<div class="st ${cls}"><span class="c">${cls.includes("done") ? ic("check") : n}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${btn ? `<span class="dbtn pri stbtn">${btn}</span>` : ""}</div>`;
+  const link = (done) => `<span class="link${done ? " done" : ""}"></span>`;
+  $("a1").innerHTML = step("now", 1, "Plan", "2 of 3 planned · waiting for Pimchanok.R") + link() + step("", 2, "Send", "not yet") + link() + step("", 3, "Crew opened", "—") + link() + step("", 4, "Changes", "—");
+  $("a2").innerHTML = step("done", 1, "Plan", "3 of 3 planned") + link(true) + step("now", 2, "Send", "ready", "Send to crew") + link() + step("", 3, "Crew opened", "—") + link() + step("", 4, "Changes", "—");
+  $("a3").innerHTML = step("done", 1, "Plan", "3 of 3") + link(true) + step("done", 2, "Sent", "17:10 · again 19:45") + link(true) + step("warn open", 3, "Crew opened", "61 of 85 · 3 early starters not yet") + link() + step("warn", 4, "Changes", "1 of 2 confirmed");
+  $("a-pop3").innerHTML = `<h4><span>Crew opened · 61 of 85</span><span class="small muted">${ic("more")}</span></h4>
+    <div style="display:flex;gap:12px;align-items:center">${ring(61, 85, "var(--ok)")}<span class="small muted">24 haven't opened it. These start before 08:00:</span></div>
+    <div><div class="callrow"><time>06:00</time><span>Surachet P. · Eastern Toyoda(9)</span><span class="callbtn2">${ic("phone")}Call</span></div>
+    <div class="callrow"><time>07:30</time><span>Weera T. · TTKM (Leader)</span><span class="callbtn2">${ic("phone")}Call</span></div>
+    <div class="callrow"><time>07:30</time><span>Kanokwan C. · MCT(9)</span><span class="callbtn2">${ic("phone")}Call</span></div></div>
+    <span class="call small">All 24 not opened</span>`;
+  $("a-pop4").innerHTML = `<h4><span>Changes · 1 of 2 confirmed</span><span class="small muted">${ic("more")}</span></h4>
+    <div style="display:flex;gap:12px;align-items:center">${ring(1, 2, "var(--warn)")}<span class="small muted">Only the people whose plan changed are asked to confirm.</span></div>
+    <div><div class="callrow"><time>08:00</time><span>Somsak K. · now MCT(9)</span><span class="tag ok">${ic("check")} 21:06</span></div>
+    <div class="callrow"><time>08:00</time><span>Preecha B. · now TTKM · opened 20:10</span><span class="callbtn2">${ic("phone")}Call</span></div></div>`;
+  const sbar = (t) => `<div class="sbar"><span>${t}</span><span>5G ▮▮▮</span></div>`;
+  const ph = (title) => sbar("21:30") + `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${title}</b><span class="sub">Thu 3 Dec</span></div>`;
+  const psum = `<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px"><b style="font-size:16px">74/88 assigned</b><div class="small muted">6 leave · 8 Standby</div></div>`;
+  const vs = (cls, n, t, s, extra = "") => `<div class="vs ${cls}"><span class="c">${cls === "done" ? ic("check") : n}</span><span class="t"><b>${t}</b><span>${s}</span>${extra}</span></div>`;
+  $("a-phone").innerHTML = ph("Non-Rayong") + `<div class="sc" style="background:var(--bg)">${psum}<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px"><div class="vstep">
+    ${vs("done", 1, "Plan", "3 of 3 planned")}${vs("done", 2, "Sent", "17:10 · again 19:45")}
+    ${vs("warn", 3, "Crew opened", "61 of 85", `<span class="callbtn2" style="width:max-content">${ic("phone")} 3 early starters</span>`)}
+    ${vs("warn", 4, "Changes", "1 of 2 confirmed", `<span class="callbtn2" style="width:max-content">${ic("phone")} Call Preecha B.</span>`)}</div></div></div>`;
+
+  /* ---------- B: flow ---------- */
+  const band = (x1, a1, b1, x2, a2, b2, col) => { const m = (x1 + x2) / 2; return `<path d="M${x1} ${a1} C${m} ${a1} ${m} ${a2} ${x2} ${a2} L${x2} ${b2} C${m} ${b2} ${m} ${b1} ${x1} ${b1} Z" fill="${col}"/>`; };
+  const node = (x, y, h, col) => `<rect x="${x}" y="${y}" width="14" height="${h}" rx="3" fill="${col}"/>`;
+  const lbl = (x, y, t, s, col = "var(--text)", anchor = "start") => `<text x="${x}" y="${y}" font-size="12.5" font-weight="700" fill="${col}" text-anchor="${anchor}">${t}<tspan font-weight="500" fill="var(--muted)"> ${s}</tspan></text>`;
+  const X1 = 40, X2 = 250, X3 = 460;
+  $("b-flow").innerHTML =
+    band(X1 + 14, 10, 132, X2, 10, 132, "#d8eee0") + band(X1 + 14, 132, 180, X2, 144, 192, "#e6eaef") +
+    band(X2 + 14, 10, 130, X3, 10, 130, "#d8eee0") + band(X2 + 14, 130, 132, X3, 142, 148, "#f7dca8") +
+    band(X2 + 14, 144, 150, X3, 160, 168, "#f6c3bd") + band(X2 + 14, 150, 192, X3, 180, 222, "#e6eaef") +
+    node(X1, 10, 170, "var(--navy)") + node(X2, 10, 122, "var(--ok)") + node(X2, 144, 48, "#9aa4b1") +
+    node(X3, 10, 120, "var(--ok)") + node(X3, 142, 6, "var(--warn)") + node(X3, 160, 8, "var(--bad)") + node(X3, 180, 42, "#9aa4b1") +
+    `<text x="${X1 + 7}" y="200" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--text)">Sent</text><text x="${X1 + 7}" y="215" font-size="12" text-anchor="middle" fill="var(--muted)">85</text>` +
+    lbl(X2 + 22, 75, "Opened", "61") + lbl(X2 + 22, 172, "Not yet", "24") +
+    lbl(X3 + 22, 74, "Nothing to do", "60", "var(--ok)") + lbl(X3 + 22, 149, "Changed, not confirmed", "1 · call", "var(--warn)") +
+    lbl(X3 + 22, 167, "Starts before 08:00", "3 · call", "var(--bad)") + lbl(X3 + 22, 205, "Later start", "21");
+  const dots = [];
+  for (let i = 0; i < 59; i++) dots.push("");
+  dots.push("ok", "c"); for (let i = 0; i < 3; i++) dots.push("e"); for (let i = 0; i < 21; i++) dots.push("n");
+  $("b-dots").innerHTML = dots.map((c) => `<i class="${c}"></i>`).join("");
+  const hb = (lab, parts) => `<div class="hbar"><span>${lab}</span><span class="b">${parts.map(([f, col]) => `<i style="flex:${f};background:${col}"></i>`).join("")}</span></div>`;
+  $("b-phone").innerHTML = ph("Crew · Non-Rayong") + `<div class="sc">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">61 of 85 opened</b><span class="callpill">${ic("phone")} 4 to call</span></div>
+    <div class="hbars">${hb("Sent 85", [[85, "var(--navy)"]])}${hb("Opened 61 · not yet 24", [[61, "var(--ok)"], [24, "#9aa4b1"]])}</div>
+    <div style="display:grid;gap:6px">
+      <div class="callrow" style="grid-template-columns:1fr auto"><span><b style="color:var(--bad)">3</b> start before 08:00, not opened</span><span class="callbtn2">Call list</span></div>
+      <div class="callrow" style="grid-template-columns:1fr auto"><span><b style="color:var(--warn)">1</b> changed, not confirmed</span><span class="callbtn2">Call list</span></div>
+      <div class="callrow" style="grid-template-columns:1fr auto"><span><b>60</b> nothing to do</span><span></span></div>
+      <div class="callrow" style="grid-template-columns:1fr auto"><span><b>21</b> later start, not opened yet</span><span></span></div>
+    </div></div>`;
+
+  /* ---------- C: timeline ---------- */
+  const H0 = 16, PX = 38.8, x = (h) => (40 + (h - H0) * PX).toFixed(1), Y0 = 150, yN = (n) => (Y0 - n * 90 / 85).toFixed(1);
+  const opened = [[17.17, 0], [17.5, 20], [18, 38], [19, 52], [20, 57], [21.5, 61]];
+  const area = `M${x(17.17)} ${Y0} ` + opened.map(([h, n]) => `L${x(h)} ${yN(n)}`).join(" ") + ` L${x(21.5)} ${Y0} Z`;
+  const ticks = [16, 18, 20, 22, 24, 26, 28, 30, 32].map((h) => `<line x1="${x(h)}" y1="${Y0}" x2="${x(h)}" y2="${Y0 + 5}" stroke="var(--muted)"/><text x="${x(h)}" y="${Y0 + 18}" font-size="11" text-anchor="middle" fill="var(--muted)">${String(h % 24).padStart(2, "0")}:00</text>`).join("");
+  const ev = (h, label, col, row) => `<line x1="${x(h)}" y1="${28 + row * 14}" x2="${x(h)}" y2="${Y0}" stroke="${col}" stroke-width="1.5"/><circle cx="${x(h)}" cy="${28 + row * 14}" r="4.5" fill="${col}"/><text x="${+x(h) + 7}" y="${32 + row * 14}" font-size="11.5" font-weight="700" fill="${col}">${label}</text>`;
+  $("c-tl").innerHTML =
+    `<rect x="${x(30)}" y="20" width="${(2 * PX).toFixed(1)}" height="${Y0 - 20}" fill="var(--hover-tint)"/><text x="${x(31)}" y="16" font-size="11" text-anchor="middle" fill="var(--primary)" font-weight="700">Day shifts start</text>` +
+    `<rect x="${x(21.5)}" y="20" width="${(+x(32) - +x(21.5)).toFixed(1)}" height="${Y0 - 20}" fill="url(#hatch)" opacity=".5"/>` +
+    `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#dfe4ea" stroke-width="2"/></pattern></defs>` +
+    `<path d="${area}" fill="#cfe9d8"/><path d="M${opened.map(([h, n]) => `${x(h)} ${yN(n)}`).join(" L")}" fill="none" stroke="var(--ok)" stroke-width="2"/>` +
+    `<text x="${+x(21.5) - 6}" y="${Y0 - 10}" font-size="11.5" font-weight="700" text-anchor="end" fill="#1d6b3c">61 of 85 opened</text>` +
+    `<line x1="40" y1="${Y0}" x2="${x(33)}" y2="${Y0}" stroke="var(--muted)"/>` + ticks +
+    ev(16.6, "Planned 3/3", "var(--ok)", 0) + ev(17.17, "Sent", "var(--primary)", 1) + ev(19.75, "Sent again · 2 changed", "var(--warn)", 0) + ev(21.1, "Somsak confirmed", "var(--ok)", 2) +
+    `<line x1="${x(21.5)}" y1="74" x2="${x(21.5)}" y2="${Y0}" stroke="var(--bad)" stroke-dasharray="3 3"/><text x="${x(21.5)}" y="${Y0 + 34}" font-size="11.5" font-weight="700" text-anchor="middle" fill="var(--bad)">now 21:30</text>` +
+    [[30, "Surachet P."], [31.5, "Weera T."], [31.5, "Kanokwan C."]].map(([h, n], i) => `<circle cx="${x(h)}" cy="${60 + i * 26}" r="6" fill="#fff" stroke="var(--bad)" stroke-width="2.5"/><text x="${+x(h) - 10}" y="${64 + i * 26}" font-size="11.5" font-weight="700" text-anchor="end" fill="var(--bad)">${n} · not opened</text>`).join("") +
+    `<circle cx="${x(31)}" cy="138" r="6" fill="#fff" stroke="var(--warn)" stroke-width="2.5"/><text x="${+x(31) - 10}" y="142" font-size="11.5" font-weight="700" text-anchor="end" fill="var(--warn)">Preecha B. · not confirmed</text>` +
+    `<text x="40" y="${Y0 + 52}" font-size="11.5" fill="var(--muted)">Wed 2 Dec</text><text x="${x(24)}" y="${Y0 + 52}" font-size="11.5" fill="var(--muted)" text-anchor="middle">Thu 3 Dec</text>`;
+  $("c-phone").innerHTML = ph("Crew · Non-Rayong") + `<div class="sc"><div class="vt">
+    <div class="ok"><time>16:50</time><span>Planned 3 of 3</span></div>
+    <div class="ok"><time>17:10</time><span>Sent to crew</span></div>
+    <div class="w"><time>19:45</time><span>Sent again · 2 changed</span></div>
+    <div class="ok"><time>21:06</time><span>Somsak K. confirmed</span></div>
+    <div class="now"><time>21:30 now</time><span>61 of 85 opened</span></div>
+    <div class="w"><time>06:00</time><span>Surachet P. starts · not opened <span class="callbtn2">${ic("phone")}Call</span></span></div>
+    <div class="w"><time>07:30</time><span>Weera T., Kanokwan C. start · not opened <span class="callbtn2">${ic("phone")}Call</span></span></div>
+    <div class="w"><time>08:00</time><span>Preecha B. starts · not confirmed <span class="callbtn2">${ic("phone")}Call</span></span></div>
+  </div></div>`;
+
+  /* ---------- D ---------- */
+  const seg = (st) => `<span class="dots4">${st.map((s) => `<i class="${s}"></i>`).join("")}</span>`;
+  const nextCard = (cls, segs, small, big, sub, btn, btn2) => `<div class="next ${cls}">${seg(segs)}<span class="msg2"><small>${small}</small><b>${big}</b><span>${sub}</span></span>${btn ? `<span class="dbtn pri">${btn}</span>` : ""}${btn2 ? `<span class="dbtn">${btn2}</span>` : ""}</div>`;
+  $("d-cards").innerHTML =
+    `<span class="state-lbl">16:40</span>` + nextCard("", ["", "", "", ""], "Next", "Waiting for Pimchanok.R to tick Planned", "2 of 3 engineers are done.", "", "Details") +
+    `<span class="state-lbl">17:05</span>` + nextCard("", ["d", "", "", ""], "Next", "Send Thursday to the crew", "Everyone has ticked. 85 people can sign in.", "Send to crew", "Details") +
+    `<span class="state-lbl">21:30</span>` + nextCard("warn", ["d", "d", "w", "w"], "Next", "Call 4 people", "Preecha B. hasn't confirmed his change; 3 early starters haven't opened the plan.", "Call list", "Details") +
+    `<span class="state-lbl">22:15</span>` + nextCard("good", ["d", "d", "d", "d"], "All set", "Everyone who starts before 08:00 has the plan", "64 of 85 opened · both changes confirmed.", "", "Details");
+  $("d-phone").innerHTML = ph("Non-Rayong") + `<div class="sc" style="background:var(--bg)">${psum}
+    <div class="next warn" style="flex-direction:column;align-items:stretch">${seg(["d", "d", "w", "w"])}<span class="msg2" style="flex:none"><small>Next</small><b>Call 4 people</b><span>Preecha B. hasn't confirmed; 3 early starters haven't opened the plan.</span></span><span class="pbtn">Call list</span></div></div>`;
+})();
+</script>

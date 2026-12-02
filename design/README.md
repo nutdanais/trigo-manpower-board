@@ -201,3 +201,8 @@ recommendation (A for permanent staff with B's links for on-call). Not loaded by
 a **Send to crew** button that sends the crew a fixed copy, Changed notes and "saw the old plan" after
 a re-send, today's mission until tomorrow's is sent, and a pilot on Non-Rayong. Crew and planner screens,
 the exact rules and what gets built.
+
+`crew-link-planner-options.html` redesigns the planner side of the crew link, which was too busy: four visual
+ways to show the evening's process (A steps on the toolbar, B a flow chart of the crew, C a timeline against
+the clock, D a single next-step card), each with its toolbar, what opens behind it and the phone, plus lighter
+Send dialogs. The crew screens are unchanged.
