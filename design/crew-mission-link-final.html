@@ -4,10 +4,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
 <style>
 /* Design collateral, not app code: the final design of the crew mission link (Non-Rayong pilot),
-   for approval before building, revised after the UX review. Base styles shared with
-   crew-mission-link-options.html; tokens copied from styles.css so the mockups read like the app.
-   Light only, like the app. Layout: one reading column; phone mockups in wrapping rows; planner
-   dialogs as cards; rules in pairs. */
+   for approval before building: crew screens in Thai first, planner screens as four steps with
+   the crew flow behind Crew opened (chosen from crew-link-planner-options.html). Base styles shared
+   with the other crew link pages; tokens copied from styles.css. Light only, like the app.
+   Layout: one reading column; phone mockups in wrapping rows; planner dialogs as cards. */
 :root {
   --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
   --primary: #003a66; --navy: #062a44; --hover-tint: #eef3fb; --brand-green: #97c21d; --green-d: #5f7f10;
@@ -332,6 +332,101 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 .okline { color: var(--ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; }
 .toast { display: flex; gap: 10px; align-items: center; background: var(--navy); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
 .toast .dbtn { margin-left: auto; }
+
+/* A: stepper */
+.stepper { display: flex; align-items: center; gap: 0; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; overflow-x: auto; }
+.st { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 9px; white-space: nowrap; }
+.st .c { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; border: 2px solid var(--border); color: var(--muted); background: #fff; }
+.st .t { display: grid; line-height: 1.2; }
+.st .t b { font-size: 13px; }
+.st .t span { font-size: 11.5px; color: var(--muted); }
+.st.done .c { background: var(--ok); border-color: var(--ok); color: #fff; }
+.st.now { background: var(--hover-tint); }
+.st.now .c { border-color: var(--primary); color: var(--primary); }
+.st.warn .c { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.st.open { box-shadow: inset 0 0 0 2px var(--primary); }
+.link { flex: 1 0 18px; height: 2px; background: var(--border); min-width: 18px; }
+.link.done { background: var(--ok); }
+.stbtn { margin-left: 6px; }
+.pop { border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(6,42,68,.14); background: #fff; padding: 12px; display: grid; gap: 10px; width: 100%; max-width: 420px; }
+.pop h4 { font-size: 13.5px; display: flex; justify-content: space-between; gap: 8px; }
+.ring { width: 54px; height: 54px; flex: none; }
+.callrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.callrow:last-child { border-bottom: 0; }
+.callrow time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary); }
+.callbtn2 { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 700; color: var(--primary); border: 1px solid var(--border); border-radius: 7px; padding: 3px 8px; background: #fff; white-space: nowrap; }
+
+/* phone frames reused: .phone .screen .sbar .ap-head from the base styles */
+.vstep { display: grid; gap: 0; }
+.vs { display: grid; grid-template-columns: 28px 1fr; gap: 10px; position: relative; padding-bottom: 14px; }
+.vs::before { content: ""; position: absolute; left: 13px; top: 26px; bottom: 0; width: 2px; background: var(--border); }
+.vs:last-child::before { display: none; }
+.vs.done::before { background: var(--ok); }
+.vs .c { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; border: 2px solid var(--border); color: var(--muted); background: #fff; }
+.vs.done .c { background: var(--ok); border-color: var(--ok); color: #fff; }
+.vs.now .c { border-color: var(--primary); color: var(--primary); }
+.vs.warn .c { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.vs .t { display: grid; gap: 2px; font-size: 12.5px; padding-top: 3px; }
+.vs .t b { font-size: 13.5px; }
+.vs .t span { color: var(--muted); }
+
+/* B: flow */
+.flowsvg { width: 100%; max-width: 680px; height: auto; display: block; }
+.dots { display: flex; flex-wrap: wrap; gap: 4px; max-width: 420px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #c9e6d3; display: block; }
+.dots i.n { background: var(--neutral-bg); }
+.dots i.e { background: #fff; border: 2px solid var(--bad); }
+.dots i.c { background: #fff; border: 2px solid var(--warn); }
+.dots i.ok { background: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 5px; align-items: center; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.chipbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.minibar { display: inline-flex; width: 120px; height: 8px; border-radius: 99px; overflow: hidden; background: var(--neutral-bg); }
+.minibar i { display: block; height: 100%; }
+.crewchip { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; background: #fff; }
+.callpill { display: inline-flex; gap: 5px; align-items: center; background: var(--bad-bg); color: var(--bad); border-radius: 999px; padding: 2px 9px; font-weight: 700; font-size: 12px; }
+.hbars { display: grid; gap: 8px; }
+.hbar { display: grid; gap: 3px; font-size: 12px; }
+.hbar .b { display: flex; height: 14px; border-radius: 5px; overflow: hidden; background: var(--neutral-bg); }
+.hbar .b i { display: block; height: 100%; }
+
+/* lighter dialogs */
+.dlg-x { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(6,42,68,.16); display: grid; align-content: start; min-width: 0; max-width: min(100%, 440px); flex: 1 1 340px; overflow: hidden; }
+.dlg-h { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.dlg-h b { font-size: 15px; }
+.dlg-b { padding: 12px 14px; display: grid; gap: 12px; font-size: 13px; min-width: 0; }
+.dlg-f { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.stackbar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; }
+.stackbar i { display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; }
+.quiet { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.chgpair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; font-size: 12.5px; }
+.chgpair .from, .chgpair .to { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: grid; gap: 1px; min-width: 0; }
+.chgpair .from { color: var(--muted); background: var(--bg); }
+.chgpair .to { border-color: var(--primary); background: var(--hover-tint); }
+.chgpair .who2 { grid-column: 1 / -1; font-weight: 700; font-size: 13px; }
+
+.state-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.pair { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.pair > * { min-width: 0; }
+.dlg { max-width: min(100%, 460px); }
+/* the shift: chip on row 1, hours on row 2; the board's day / night chip colours */
+.shiftrow { display: grid; gap: 4px; justify-items: start; }
+.shiftchip { display: inline-flex; gap: 5px; align-items: center; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px; border: 1px solid; }
+.shiftchip.day { background: var(--day-bg); color: var(--day-fg); border-color: var(--day-bd); }
+.shiftchip.night { background: #1c2430; color: #fff; border-color: #1c2430; }
+.shiftchip.night .ic { color: #f3c98a; }
+.bigtime { white-space: nowrap; }
+.bigtime.night { font-size: 15px; }
+/* night: the board's night mission colours (styles.css .mission-card.night) */
+.mcard.night .top { background-color: #1a4478; background-image: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #eaf2fb; }
+.mcard.night .daylbl, .mcard.night .loc { color: #c9d8ec; }
+.mcard.night .host { color: #fff; }
+.mcard.night .bigtime { color: #fff; }
+.mcard.night .bigtime .ic { color: #f3c98a; }
+.mcard.night .nightpill { background: #1c2430; color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 700; width: max-content; display: inline-flex; gap: 5px; align-items: center; }
+.mcard.night .callbtn { background: transparent; color: #eaf2fb; border-color: #6a8ebf; }
 </style>
 
 <div class="topbar">
@@ -346,7 +441,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       <a href="#build">What gets built</a>
       <a href="#open">Before I build</a>
     </nav>
-    <div><span class="seg-label">Phone screens in</span><span class="seg" role="group" aria-label="Language of the phone screens"><button type="button" id="lang-en" aria-pressed="true">English</button><button type="button" id="lang-th" aria-pressed="false">ไทย</button></span></div>
+    <div><span class="seg-label">Phone screens in</span><span class="seg" role="group" aria-label="Language of the phone screens"><button type="button" id="lang-th" aria-pressed="true">ไทย</button><button type="button" id="lang-en" aria-pressed="false">English</button></span></div>
   </div>
 </div>
 
@@ -375,7 +470,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   <div class="part-head">
     <span class="eyebrow">What changed on this page</span>
     <h2>Taken from the UX review</h2>
-    <p class="muted">All the review's points, plus your note on Got it (★).</p>
+    <p class="muted">All the review's points, plus your own changes (★): Got it, Thai first, night colours, the PIN, and the planner steps.</p>
   </div>
   <ol class="review">
     <li>A night shift that starts tonight stays on screen after tomorrow is sent; night shifts read "Wed 2 Dec 20:00 → Thu 05:00".</li>
@@ -391,12 +486,16 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     <li>"Not you?" becomes "This isn't me", which explains how to get the phone cleared and shows the engineer's number.</li>
     <li>One button: Send &amp; copy message (Send &amp; share on a phone).</li>
     <li>PIN hidden in the Send dialog until Show.</li>
-    <li>On a phone, Send to crew sits on the status line under the summary card.</li>
+    <li>On a phone, the same steps sit under the summary card, with the current step's button.</li>
     <li>"Can't sign in" names open the person's Profile at the missing field.</li>
-    <li>"Not seen yet" sorted by start time, with numbers to call and a "Starts before 08:00" filter.</li>
+    <li>Who hasn't opened is grouped by start time; the early starters' group opens their names and numbers.</li>
     <li>Withdraw a send made too early or for the wrong day; the crew sees "Plan being revised".</li>
     <li>Proper icons instead of emoji.</li>
     <li>Check again button on "not sent yet", instead of reopening the link.</li>
+    <li class="you">Crew screens open in Thai, with English as a switch.</li>
+    <li class="you">A night card uses the board's night mission colours: the midnight-blue body and the dark NIGHT label.</li>
+    <li class="you">The board PIN is back in the Send dialog, hidden until Show, with Change PIN.</li>
+    <li class="you">Planner side: four steps on the toolbar (option A), with the crew flow chart (option B) behind Crew opened.</li>
   </ol>
 </section>
 
@@ -412,8 +511,8 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     <li class="crew"><time>17:30</time><b>Somsak opens the link from the pinned message</b><span>His day shift today has ended, so it opens on Thursday: TTKM, Day 08:00–17:00.</span></li>
     <li class="crew"><time>18:05</time><b>Nattaphon (on-call) opens it</b><span>He works tonight, so it opens on <i>Tonight · Wed 20:00 → Thu 05:00</i>, with Tomorrow one tap away.</span></li>
     <li><time>19:45</time><b>The planner moves Somsak to MCT(9), puts Preecha on TTKM, and presses Send again</b><span>The dialog marks both as changes and a remark edit as quiet. Somsak already looked at 17:30. Only 2 people changed, so the group post stays off.</span></li>
-    <li class="crew"><time>21:06</time><b>Somsak sees the Changed note and presses Got it</b><span>The Crew panel shows <i>Confirmed 21:06</i>: no call needed.</span></li>
-    <li><time>21:30</time><b>Preecha hasn't confirmed</b><span>He's the only one left on the panel's call list, with his number. The planner calls him.</span></li>
+    <li class="crew"><time>21:06</time><b>Somsak sees the Changed note and presses Got it</b><span>The Changes step shows <i>Confirmed 21:06</i>: no call needed.</span></li>
+    <li><time>21:30</time><b>Preecha hasn't confirmed</b><span>He's the only one left to call on the Changes step, with his number. The planner calls him.</span></li>
     <li class="crew"><time>Thu 06:10</time><b>At the gate, no signal</b><span>The card saved at 05:52 opens anyway, marked as saved.</span></li>
   </ol>
 </section>
@@ -422,7 +521,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
   <div class="part-head">
     <span class="eyebrow">What the crew sees</span>
     <h2>Crew screens</h2>
-    <p class="muted">A small page on the board's own site, <code>trigo-manpower.netlify.app/crew</code>. It doesn't load the board app, so it's quick on a weak signal. Thai is the default, with an English switch. The phone frames are scaled down; on the built page body text is at least 16px, and the time and host 20px or more.</p>
+    <p class="muted">A small page on the board's own site, <code>trigo-manpower.netlify.app/crew</code>. It doesn't load the board app, so it's quick on a weak signal. Thai is the default, with an English switch; the phone screens on this page open in Thai too. The phone frames are scaled down; on the built page body text is at least 16px, and the time and host 20px or more.</p>
   </div>
   <div class="phones" id="crew-signin"></div>
   <div class="phones" id="crew-cards"></div>
@@ -433,84 +532,72 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 
 <section class="part" id="planner">
   <div class="part-head">
-    <span class="eyebrow">What planners see</span>
+    <span class="eyebrow">What planners see · option A, with B's flow behind Crew opened</span>
     <h2>Planner screens</h2>
-    <p class="muted">On the board toolbar, next to the Planned ticks, for anyone who can edit the board. A viewer sees the status but no buttons.</p>
+    <p class="muted">The whole process is four connected steps on the board toolbar: <b>Plan → Send → Crew opened → Changes</b>. Done steps turn green, the current step is highlighted, and only the current step carries a button. Clicking a step opens its details; nothing else is on the toolbar. Anyone who can edit the board sees the buttons; a viewer sees the steps only.</p>
   </div>
-  <div class="frame"><div class="frame-cap"><span>Board toolbar · Non-Rayong · Thu 3 Dec · five moments</span><span>desktop</span></div>
+  <div class="stack">
+    <span class="state-lbl">16:40 · still planning</span>
+    <div class="stepper" id="a1"></div>
+    <span class="state-lbl">17:00 · everyone ticked, reminder time</span>
+    <div class="stepper" id="a2"></div>
+    <span class="state-lbl">21:30 · sent again, waiting on the crew (Crew opened is open below)</span>
+    <div class="stepper" id="a3"></div>
+  </div>
+  <div class="frame"><div class="frame-cap"><span>Crew opened · Non-Rayong · Thu 3 Dec · opens from step 3</span><span class="small">⋯ Withdraw this send · Clear a phone</span></div>
     <div class="frame-body">
-      <div class="tbline"><span class="tick wait">Planned · 2 of 3</span><span class="small muted">Waiting for Pimchanok.R</span><span class="dbtn">Send to crew</span></div>
-      <div class="tbline"><span class="tick"><i data-ic="check"></i> Planned · 3 of 3</span><b style="color:var(--ok)">Ready to share with crew</b><span class="dbtn pri hot">Send to crew</span><span class="small muted">Everyone ticked: the button turns green</span></div>
-      <div class="tbline"><span class="sentpill late"><i data-ic="clock"></i> 17:00 · Thursday not sent to crew yet</span><span class="dbtn pri hot">Send to crew</span><span class="small muted">The board's reminder time; also on Overview's attention card</span></div>
-      <div class="tbline"><span class="sentpill ok"><i data-ic="check"></i> Sent to crew 17:10</span><span class="dbtn">Crew</span></div>
-      <div class="tbline"><span class="sentpill chg"><i data-ic="dot"></i> Changed since sent · 2 people</span><span class="dbtn pri">Send again</span><span class="dbtn">Crew</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b style="font-size:15px">61 of 85 opened</b><span class="callpill"><span data-ic="phone"></span> 4 to call</span></div>
+      <svg class="flowsvg" id="b-flow" viewBox="0 0 680 236" role="img" aria-label="Crew flow: 85 sent, 61 opened, 24 not yet; of those 4 to call"></svg>
+      <div class="dots" id="b-dots" aria-label="One dot per person"></div>
+      <div class="legend"><span><i style="background:#c9e6d3"></i>Opened, nothing to do</span><span><i style="background:var(--ok)"></i>Changed and confirmed</span><span><i style="border:2px solid var(--warn);background:#fff"></i>Changed, not confirmed</span><span><i style="border:2px solid var(--bad);background:#fff"></i>Not opened, starts before 08:00</span><span><i style="background:var(--neutral-bg)"></i>Not opened, later start</span></div>
+      <div class="pop" style="max-width:520px;box-shadow:none">
+        <h4><span>Starts before 08:00, not opened · 3</span><span class="small muted">clicked the red group</span></h4>
+        <div><div class="callrow"><time>06:00</time><span>Surachet P. · Eastern Toyoda(9)</span><span class="callbtn2"><span data-ic="phone"></span>089-220-5196</span></div>
+        <div class="callrow"><time>07:30</time><span>Weera T. · TTKM (Leader)</span><span class="callbtn2"><span data-ic="phone"></span>086-341-7782</span></div>
+        <div class="callrow"><time>07:30</time><span>Kanokwan C. · MCT(9)</span><span class="callbtn2"><span data-ic="phone"></span>094-608-1327</span></div></div>
+      </div>
+      <p class="small muted">Each red group and each dot opens its names and numbers. The flow follows Realtime: a group shrinks as people open the plan or press Got it. 3 people who can't sign in are listed under Send, not here.</p>
     </div></div>
-  <div class="phones">
+  <div class="pair">
+    <div class="pop" id="a-pop4"></div>
+    <figure class="shot"><div class="phone"><div class="screen" id="planner-phone"></div></div><figcaption><b>Planner on a phone.</b> The same four steps, top to bottom, under the summary card. Crew opened opens the flow as stacked bars.</figcaption></figure>
+  </div>
+  <div class="pair">
     <div class="dlg">
-      <div class="dlg-h"><b>Send Thursday's plan to the crew</b><span class="small muted">Non-Rayong · Thu 3 Dec · first send</span></div>
+      <div class="dlg-h"><b>Send Thursday to the crew</b><span class="small muted">Non-Rayong · 88 people · opens from the Send step</span></div>
       <div class="dlg-b">
-        <div class="counts"><span><b>88</b> people</span><span><b>74</b> on a mission</span><span><b>6</b> on leave</span><span><b>8</b> Standby</span><span class="okline"><i data-ic="check"></i> Planned 3 of 3</span></div>
-        <div class="pinrow"><span class="muted">Board PIN</span><span class="pinbig">••••</span><span class="dbtn"><i data-ic="eye"></i> Show</span><span class="dbtn">Change PIN…</span></div>
-        <div class="banner chg"><b>3 people can't sign in</b><span>No TRIGO ID or mobile number in Manpower. Open each to add it: <span class="call">Anucha S.</span>, <span class="call">Thanawat R. (on-call)</span>, <span class="call">Nantana M.</span></span></div>
-        <p class="small muted">The crew will see this copy until you send again. The group message is copied as you send; on a phone the share menu opens.</p>
+        <div class="stackbar"><i style="flex:74;background:var(--primary)">74 on a mission</i><i style="flex:6;background:#7a3fb0">6</i><i style="flex:8;background:var(--warn)">8</i></div>
+        <div class="legend"><span><i style="background:var(--primary)"></i>On a mission</span><span><i style="background:#7a3fb0"></i>Leave</span><span><i style="background:var(--warn)"></i>Standby</span></div>
+        <div class="pinrow"><span class="muted">Board PIN</span><span class="pinbig">••••</span><span class="dbtn"><span data-ic="eye"></span> Show</span><span class="dbtn">Change PIN…</span></div>
+        <div class="quiet"><span><span data-ic="alert"></span> 3 people can't sign in</span><span class="call">See who</span></div>
       </div>
       <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send &amp; copy message</span></div>
     </div>
     <div class="dlg">
-      <div class="dlg-h"><b>Send again</b><span class="small muted">Non-Rayong · Thu 3 Dec · changes since 17:10</span></div>
+      <div class="dlg-h"><b>Send again: 2 changes</b><span class="small muted">Since 17:10 · opens from the Send step</span></div>
       <div class="dlg-b">
-        <ul class="diff">
-          <li><b>Somsak K.</b><span><s>TTKM</s> → MCT(9) · AMATA.26.0011</span><span class="kind major">Asks to confirm</span></li>
-          <li><b>Preecha B.</b><span><s>Standby</s> → TTKM · AMATA.26.0004</span><span class="kind major">Asks to confirm</span></li>
-          <li><b>TTKM crew</b><span>Remark <s>ชาย 4</s> → ชาย 5</span><span class="kind minor">Updates quietly</span></li>
-        </ul>
-        <div class="banner chg"><b>Somsak K. already looked at the old plan (17:30)</b><span>His card asks him to press Got it. The Crew panel shows who confirmed; call whoever hasn't.</span></div>
-        <div class="chk"><i style="background:#fff;border:1px solid var(--border)"></i>Also post "plan updated" in the group <span class="muted small">· off: only 2 people changed</span></div>
+        <div class="chgpair"><span class="who2">Somsak K. <span class="small muted">· opened the old plan at 17:30</span></span><span class="from">TTKM<small>AMATA.26.0004</small></span><span data-ic="arrow"></span><span class="to">MCT(9)<small>AMATA.26.0011</small></span></div>
+        <div class="chgpair"><span class="who2">Preecha B.</span><span class="from">Standby</span><span data-ic="arrow"></span><span class="to">TTKM<small>AMATA.26.0004</small></span></div>
+        <div class="quiet"><span>1 remark edit updates quietly</span><span><span class="chk" style="display:inline-flex"><i style="background:#fff;border:1px solid var(--border)"></i>Post in the group</span></span></div>
       </div>
       <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Send again</span></div>
     </div>
   </div>
-  <div class="phones">
-    <div class="frame"><div class="frame-cap"><span>Crew panel · Non-Rayong · Thu 3 Dec</span><span>opens from Crew</span></div>
-      <div class="frame-body">
-        <div class="linkbox"><code>trigo-manpower.netlify.app/crew</code><span class="dbtn">Copy</span><span class="dbtn">Message for the group</span></div>
-        <div class="seen"><div style="display:flex;justify-content:space-between"><b>Changed at 19:45 · 2 people</b><span>1 confirmed</span></div>
-          <div class="callrow"><time>08:00</time><span>Somsak K. · MCT(9)</span><span class="okline"><i data-ic="check"></i> Confirmed 21:06</span></div>
-          <div class="callrow"><time>08:00</time><span>Preecha B. · TTKM · looked 20:10, not confirmed</span><span class="call">081-773-2045</span></div>
-        </div>
-        <div class="seen"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Not seen yet · by start time</b><span><span class="fchip on">Starts before 08:00</span> <span class="fchip">All 24</span></span></div>
-          <div class="callrow"><time>06:00</time><span>Surachet P. · Eastern Toyoda(9)</span><span class="call">089-220-5196</span></div>
-          <div class="callrow"><time>07:30</time><span>Weera T. · TTKM (Leader)</span><span class="call">086-341-7782</span></div>
-          <div class="callrow"><time>07:30</time><span>Kanokwan C. · MCT(9)</span><span class="call">094-608-1327</span></div>
-        </div>
-        <dl class="kv"><dt>Looked at Thursday</dt><dd>61 of 85</dd><dt>Check phones</dt><dd>Thanawat R. signed in on 3 phones · <span class="call">Clear</span></dd><dt>Sent</dt><dd>17:10, again 19:45 by Somchai.P · <span class="call" style="color:var(--bad)">Withdraw…</span></dd></dl>
-      </div></div>
-    <div class="dlg" style="flex-basis:300px">
-      <div class="dlg-h"><b>Withdraw Thursday's plan?</b><span class="small muted">Non-Rayong · sent 17:10, again 19:45</span></div>
-      <div class="dlg-b">
-        <p>The crew will see <b>"Plan being revised. Check again later."</b> instead of their Thursday card, until you send again.</p>
-        <p class="small muted">For a send made too early or for the wrong day. Nothing on the board changes.</p>
-      </div>
-      <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn" style="color:var(--bad);border-color:#f0b4ae">Withdraw</span></div>
-    </div>
-  </div>
-  <div class="phones">
+  <div class="pair">
     <div class="dlg">
-      <div class="dlg-h"><b>Change the board PIN</b><span class="small muted">Non-Rayong</span></div>
+      <div class="dlg-h"><b>Change the board PIN</b><span class="small muted">Non-Rayong · from Change PIN… in the Send dialog</span></div>
       <div class="dlg-b">
         <div class="fld"><label>New PIN</label><div class="inp">5 0 3 9</div><span class="small muted">Suggested at random. You can type your own. 0000, 1234 and the current PIN are refused.</span></div>
         <div class="radio">
-          <div class="on"><b>Phones already set up keep working</b><span>Only new sign-ins need the new PIN. Use this for a routine change.</span></div>
+          <div class="on"><b>Phones already set up keep working</b><span>Only new sign-ins need the new PIN.</span></div>
           <div><b>Sign out every phone on this board</b><span>Everyone types the new PIN again. Use this if the PIN got out.</span></div>
         </div>
       </div>
       <div class="dlg-f"><span class="dbtn">Cancel</span><span class="dbtn pri">Change PIN</span></div>
     </div>
-    <div id="planner-phone" class="phones" style="flex:0 1 282px"></div>
-    <div class="frame" style="flex-basis:300px"><div class="frame-cap"><span>Profile · Somsak Kaewmanee · T1047</span><span>Manpower</span></div>
+    <div class="frame" style="flex:1 1 300px"><div class="frame-cap"><span>Profile · Somsak Kaewmanee · T1047</span><span>Manpower</span></div>
       <div class="frame-body">
-        <dl class="kv"><dt>Crew link</dt><dd>1 phone, set up 2 Dec · <span class="call">Clear phone</span></dd><dt>Last looked</dt><dd>Wed 2 Dec 21:05 · Thursday's plan</dd><dt>Confirmed</dt><dd>Change of 19:45, at 21:06</dd><dt>Signs in with</dt><dd>T1047 + Non-Rayong PIN</dd></dl>
-        <p class="small muted"><b>Clear phone</b> frees that phone for someone else (a new or shared phone). Deactivating someone clears their phones on its own.</p>
+        <dl class="kv"><dt>Crew link</dt><dd>1 phone, set up 2 Dec · <span class="call">Clear phone</span></dd><dt>Last opened</dt><dd>Wed 2 Dec 21:05 · Thursday's plan</dd><dt>Confirmed</dt><dd>Change of 19:45, at 21:06</dd><dt>Signs in with</dt><dd>T1047 + Non-Rayong PIN</dd></dl>
       </div></div>
   </div>
 </section>
@@ -561,7 +648,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     </ul></div>
     <div><h3>Changes and Got it</h3><ul>
       <li>A <b>change</b> is a different host, mission, shift, start or end time, Leader, leave or PPE for that person. Their card shows what it was, and <b>Got it</b>.</li>
-      <li>Got it appears only on that person's own changed card. Pressing it is logged; the Crew panel shows <i>Confirmed</i> and drops them from the call list.</li>
+      <li>Got it appears only on that person's own changed card. Pressing it is logged; the Changes step shows <i>Confirmed</i> and drops them from the call list.</li>
       <li>A remark edit is <b>quiet</b>: the card updates and says "Updated 19:45", with no Got it.</li>
       <li>The group post after Send again is optional, and off when 5 or fewer people changed.</li>
     </ul></div>
@@ -609,12 +696,12 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     </ul></div>
     <div><h3>Database functions</h3><ul>
       <li>Crew page, the only door for the public key: <code>crew_sign_in(id, pin)</code>, <code>crew_cards_for(phone key)</code>, <code>crew_confirm(phone key, send)</code>.</li>
-      <li>Planners, signed in as now: <code>crew_send</code>, <code>crew_send_preview</code> (counts, changes, who saw the old plan), <code>crew_withdraw</code>, <code>crew_set_pin</code>, <code>crew_clear_phone</code>, <code>crew_status</code> (the Crew panel).</li>
+      <li>Planners, signed in as now: <code>crew_send</code>, <code>crew_send_preview</code> (counts, changes, who saw the old plan), <code>crew_withdraw</code>, <code>crew_set_pin</code>, <code>crew_clear_phone</code>, <code>crew_status</code> (the steps and the crew flow).</li>
       <li>The crew tables stay closed to the public key, exactly as the board's tables are today.</li>
     </ul></div>
     <div><h3>App</h3><ul>
       <li>New <code>crew.html</code> + <code>crew.js</code>: the crew page, keeping the last card for no signal.</li>
-      <li>Board toolbar status, Send / Send again / Withdraw, the Crew panel, the dialogs, the reminder on Overview; on a phone, the status line under the summary card.</li>
+      <li>The four steps on the board toolbar (Plan, Send, Crew opened with the crew flow, Changes), the dialogs, Withdraw and Clear phone in the steps' ⋯ menus, the reminder on Overview; on a phone, the same steps under the summary card.</li>
       <li>Profile: Crew link row with Clear phone. Settings → Boards: the switch and the reminder time.</li>
       <li>Thai for every new string; icons as SVG like the rest of the app.</li>
     </ul></div>
@@ -649,8 +736,8 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
 
 <script>
 (() => {
-  let LANG = "en";
-  try { const s = localStorage.getItem("crewlink.lang"); if (s === "th" || s === "en") LANG = s; } catch (e) {}
+  let LANG = "th";
+  try { const s = localStorage.getItem("crewlink.lang.v2"); if (s === "th" || s === "en") LANG = s; } catch (e) {}
   const T = (en, th) => (LANG === "th" ? th : en);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const nm = (p) => (LANG === "th" ? p.th : p.en);
@@ -669,7 +756,10 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
     pin: '<path d="M9 3.5h6l-1 5.5 3.5 3.5h-11L10 9z"/><path d="M12 12.5V21"/>',
     nosignal: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M19 12.6a10 10 0 0 0-2.7-1.8M2 9a15 15 0 0 1 4.4-2.8M22 9a15 15 0 0 0-11.3-3.9"/><circle cx="12" cy="20" r=".8" fill="currentColor"/>',
-    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>'
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    arrow: '<path d="M5 12h13M13 6l6 6-6 6"/>',
+    more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'
   };
   const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
 
@@ -707,7 +797,7 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       <div class="mcard${m.shift === "night" ? " night" : ""}">
         <div class="top">
           <span class="daylbl">${nm(m.day)}</span>
-          <span class="bigtime ${m.shift}">${ic(m.shift === "day" ? "sun" : "moon")}${m.shift === "day" ? T("Day", "กะกลางวัน") : T("Night", "กะกลางคืน")} · ${nm(m.time)}</span>
+          <span class="shiftrow"><span class="shiftchip ${m.shift}">${ic(m.shift === "day" ? "sun" : "moon")}${m.shift === "day" ? T("Day", "กะกลางวัน") : T("Night", "กะกลางคืน")}</span><span class="bigtime ${m.shift}">${nm(m.time)}</span></span>
           <div><div class="host">${esc(m.host)}</div><div class="loc">${nm(m.loc)}</div></div>
           <span class="mapbtn">${ic("map")}${T("Open map", "เปิดแผนที่")}</span>
           <span class="callbtn">${ic("phone")}${T("Call engineer", "โทรหาวิศวกร")} · ${m.eng}</span>
@@ -781,16 +871,6 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
       [T("Board not using it", "บอร์ดยังไม่ใช้"), "wait", T("Not in use for your board", "บอร์ดของคุณยังไม่ใช้ระบบนี้"), T("Your engineer will share the plan as before.", "วิศวกรจะส่งแผนให้เหมือนเดิม")]
     ].map(([k, cls, big, p]) => `<div class="state"><span class="k">${k}</span><span class="big ${cls}">${big}</span><p>${p}</p></div>`).join("");
 
-    document.getElementById("planner-phone").innerHTML = phone(`<b>Planner on a phone.</b> The status line sits under the summary card, with Send to crew on it, not hidden in ⋯.`,
-      sbar("17:02") + `<div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Non-Rayong</b><span class="sub">${T("Thu 3 Dec · Planned", "พฤ. 3 ธ.ค. · วางแผนแล้ว")}</span></div>
-      <div class="sc" style="background:var(--bg)">
-        <div class="psum"><b>74/88 ${T("assigned", "มอบหมายแล้ว")}</b><span class="small muted">${T("6 leave · 8 Standby · 0 on-call free", "ลา 6 · สแตนด์บาย 8 · ออนคอลว่าง 0")}</span></div>
-        <div class="pstatus"><span class="okline">${ic("check")} ${T("Planned · 3 of 3", "วางแผนแล้ว · 3 จาก 3")}</span>
-          <span class="sentpill late">${ic("clock")} ${T("17:00 · not sent to crew yet", "17:00 · ยังไม่ได้ส่งให้ทีมงาน")}</span>
-          <span class="pbtn">${T("Send & share", "ส่งและแชร์")}</span></div>
-        <div class="today">${T("Missions follow…", "มิชชั่น…")}</div>
-      </div>`);
-
     const gHead = `<div class="chat-head"><span class="av" style="background:var(--green-d)"></span><div><b>${T("Non-Rayong crew", "ทีมงาน Non-Rayong")}</b><span>${T("92 members", "สมาชิก 92 คน")}</span></div></div>`;
     const pinned = `<div class="banner info" style="border-radius:0;border-width:0 0 1px">${ic("pin")} <span>ดูมิชชั่นของคุณ: trigo-manpower.netlify.app/crew · เปิดลิงก์จากข้อความนี้ทุกครั้ง · ขอ PIN จากวิศวกร</span></div>`;
     const from = (who, time, text) => `<div class="msg"><b style="font-size:11px;color:var(--primary)">${who}</b><div style="white-space:pre-line">${text}</div><span class="muted" style="font-size:10px">${time}</span></div>`;
@@ -806,9 +886,53 @@ td.rec, th.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--
     ].join("");
   }
 
-  function setLang(l) { LANG = l; try { localStorage.setItem("crewlink.lang", l); } catch (e) {} render(); }
+
+  /* ---------- planner screens: steps (A) with the crew flow (B) behind Crew opened; English UI ---------- */
+  function renderPlanner() {
+    const $ = (id) => document.getElementById(id);
+    const ring = (n, of, col) => { const r = 22, c = 2 * Math.PI * r, f = n / of; return `<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" fill="none" stroke="var(--neutral-bg)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 27 27)" stroke-linecap="round"/><text x="27" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${Math.round(f * 100)}%</text></svg>`; };
+    const step = (cls, n, title, sub, btn, btnCls = "pri") => `<div class="st ${cls}"><span class="c">${cls.includes("done") ? ic("check") : n}</span><span class="t"><b>${title}</b><span>${sub}</span></span>${btn ? `<span class="dbtn ${btnCls} stbtn">${btn}</span>` : ""}</div>`;
+    const link = (done) => `<span class="link${done ? " done" : ""}"></span>`;
+    $("a1").innerHTML = step("now", 1, "Plan", "2 of 3 planned · waiting for Pimchanok.R") + link() + step("", 2, "Send", "not yet", "Send to crew", "") + link() + step("", 3, "Crew opened", "—") + link() + step("", 4, "Changes", "—");
+    $("a2").innerHTML = step("done", 1, "Plan", "3 of 3 planned") + link(true) + step("warn", 2, "Send", "17:00 · not sent yet", "Send to crew") + link() + step("", 3, "Crew opened", "—") + link() + step("", 4, "Changes", "—");
+    $("a3").innerHTML = step("done", 1, "Plan", "3 of 3") + link(true) + step("done", 2, "Sent", "17:10 · again 19:45") + link(true) + step("warn open", 3, "Crew opened", "61 of 85 · 4 to call") + link() + step("warn", 4, "Changes", "1 of 2 confirmed");
+    $("a-pop4").innerHTML = `<h4><span>Changes · 1 of 2 confirmed</span><span class="small muted">opens from step 4</span></h4>
+      <div style="display:flex;gap:12px;align-items:center">${ring(1, 2, "var(--warn)")}<span class="small muted">Only the people whose plan changed are asked to confirm. Whoever has confirmed needs no call.</span></div>
+      <div><div class="callrow"><time>08:00</time><span>Somsak K. · now MCT(9)</span><span class="tag ok">${ic("check")} 21:06</span></div>
+      <div class="callrow"><time>08:00</time><span>Preecha B. · now TTKM · opened 20:10</span><span class="callbtn2">${ic("phone")}081-773-2045</span></div></div>`;
+    const band = (x1, a1, b1, x2, a2, b2, col) => { const m = (x1 + x2) / 2; return `<path d="M${x1} ${a1} C${m} ${a1} ${m} ${a2} ${x2} ${a2} L${x2} ${b2} C${m} ${b2} ${m} ${b1} ${x1} ${b1} Z" fill="${col}"/>`; };
+    const node = (x, y, h, col) => `<rect x="${x}" y="${y}" width="14" height="${h}" rx="3" fill="${col}"/>`;
+    const lbl = (x, y, tx, s, col = "var(--text)") => `<text x="${x}" y="${y}" font-size="12.5" font-weight="700" fill="${col}">${tx}<tspan font-weight="500" fill="var(--muted)"> ${s}</tspan></text>`;
+    const X1 = 40, X2 = 250, X3 = 460;
+    $("b-flow").innerHTML =
+      band(X1 + 14, 10, 132, X2, 10, 132, "#d8eee0") + band(X1 + 14, 132, 180, X2, 144, 192, "#e6eaef") +
+      band(X2 + 14, 10, 130, X3, 10, 130, "#d8eee0") + band(X2 + 14, 130, 132, X3, 142, 148, "#f7dca8") +
+      band(X2 + 14, 144, 150, X3, 160, 168, "#f6c3bd") + band(X2 + 14, 150, 192, X3, 180, 222, "#e6eaef") +
+      node(X1, 10, 170, "var(--navy)") + node(X2, 10, 122, "var(--ok)") + node(X2, 144, 48, "#9aa4b1") +
+      node(X3, 10, 120, "var(--ok)") + node(X3, 142, 6, "var(--warn)") + node(X3, 160, 8, "var(--bad)") + node(X3, 180, 42, "#9aa4b1") +
+      `<text x="${X1 + 7}" y="200" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--text)">Sent</text><text x="${X1 + 7}" y="215" font-size="12" text-anchor="middle" fill="var(--muted)">85</text>` +
+      lbl(X2 + 22, 75, "Opened", "61") + lbl(X2 + 22, 172, "Not yet", "24") +
+      lbl(X3 + 22, 74, "Nothing to do", "60", "var(--ok)") + lbl(X3 + 22, 149, "Changed, not confirmed", "1 · call", "var(--warn)") +
+      lbl(X3 + 22, 167, "Starts before 08:00", "3 · call", "var(--bad)") + lbl(X3 + 22, 205, "Later start", "21");
+    const dots = [];
+    for (let i = 0; i < 59; i++) dots.push("");
+    dots.push("ok", "c"); for (let i = 0; i < 3; i++) dots.push("e"); for (let i = 0; i < 21; i++) dots.push("n");
+    $("b-dots").innerHTML = dots.map((c) => `<i class="${c}"></i>`).join("");
+    const vs = (cls, n, tt, s, extra = "") => `<div class="vs ${cls}"><span class="c">${cls === "done" ? ic("check") : n}</span><span class="t"><b>${tt}</b><span>${s}</span>${extra}</span></div>`;
+    const hb = (lab, parts) => `<div class="hbar"><span>${lab}</span><span class="b">${parts.map(([f, col]) => `<i style="flex:${f};background:${col}"></i>`).join("")}</span></div>`;
+    $("planner-phone").innerHTML = `<div class="sbar"><span>21:30</span><span>5G ▮▮▮</span></div><div class="ap-head"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Non-Rayong</b><span class="sub">Thu 3 Dec</span></div>
+      <div class="sc" style="background:var(--bg)">
+        <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px"><b style="font-size:16px">74/88 assigned</b><div class="small muted">6 leave · 8 Standby</div></div>
+        <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px"><div class="vstep">
+          ${vs("done", 1, "Plan", "3 of 3 planned")}${vs("done", 2, "Sent", "17:10 · again 19:45")}
+          ${vs("warn", 3, "Crew opened", "61 of 85 · 4 to call", `<div class="hbars" style="margin-top:4px">${hb("", [[60, "var(--ok)"], [1, "var(--warn)"], [3, "var(--bad)"], [21, "#9aa4b1"]])}</div>`)}
+          ${vs("warn", 4, "Changes", "1 of 2 confirmed", `<span class="callbtn2" style="width:max-content">${ic("phone")} Call Preecha B.</span>`)}</div></div>
+      </div>`;
+  }
+  function setLang(l) { LANG = l; try { localStorage.setItem("crewlink.lang.v2", l); } catch (e) {} render(); }
   document.getElementById("lang-en").addEventListener("click", () => setLang("en"));
   document.getElementById("lang-th").addEventListener("click", () => setLang("th"));
   render();
+  renderPlanner();
 })();
 </script>
