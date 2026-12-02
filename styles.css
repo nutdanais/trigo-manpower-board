@@ -8357,6 +8357,11 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-mini .hmap-mapcol { border-right: 0; }
 .hmap-map { height: min(68vh, 620px); min-height: 360px; background: #e8edf1; }
 .hmap-mini .hmap-map { height: 300px; min-height: 240px; }
+/* Leaflet stacks its layers with z-indexes of 200 to 1000 (tiles, pins, labels, zoom buttons) but
+   leaves its box without a stacking context, so those numbers counted against the whole page: the
+   map painted over the host record (100), every dialog and What's new (100), the login screen (300)
+   and toasts (400). isolation keeps all of them inside the map, which then sits where the page puts it. */
+.hmap-map, .leaflet-container { isolation: isolate; }
 /* the tiles a little quieter, so the pins carry the colour */
 .hmap-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03); }
 .hmap-map.is-placing { cursor: crosshair; }
@@ -8462,8 +8467,9 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-k-split { width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#7b3fc4 0 180deg, #e8a24f 0); }
 .hmap-k-dash { width: 26px; border-top: 2px dashed var(--primary); }
 
-/* the board's Map button opens the map over the page */
-.hmap-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(6, 42, 68, .45); display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+/* the board's Map button opens the map over the page: above the bars and sheets (up to 99), under the dialog
+   layer (100), so a host record, a confirm or What's new opened from it comes in front, and toasts (400) show */
+.hmap-overlay { position: fixed; inset: 0; z-index: 99; background: rgba(6, 42, 68, .45); display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
 .hmap-overlay-box { width: min(1400px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); display: grid; grid-template-rows: auto 1fr; }
 .hmap-overlay-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .hmap-overlay-head h2 { font-size: 16px; margin: 0 auto 0 0; color: var(--primary-text); }
