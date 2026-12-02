@@ -8335,6 +8335,27 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hr-p-table .hr-p-exp { display: block; text-align: right; }
 .hr-p-table .hr-p-act { align-items: flex-start; margin-top: 4px; grid-column: auto; }
 .hr-p-table tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
+/* a name and a position each read on one line; dates are short ("29 Oct") so the columns leave them the room */
+.hr-p-table .hr-p-who .lt-act, .hr-p-table .hr-p-who b, .hr-p-table .hr-p-pos > span { white-space: nowrap; overflow-wrap: normal; }
+.hr-p-table .hr-p-area { font-size: 12px; white-space: nowrap; margin-top: 1px; }
+.hr-p-table .hr-p-area:empty { display: none; }
+.hr-p-th-sep { color: var(--muted); font-weight: 600; }
+.hr-p-table .hr-p-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hr-p-table .md-ct-days { width: 36px; }
+.hr-p-table .hr-p-st > span { white-space: nowrap; }
+/* a free person: one Assign to (the suggested mission), ▾ for the others, and why it is suggested */
+.hr-split { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); overflow: hidden; }
+.hr-split .hr-assign { padding: 3px 8px; white-space: nowrap; font-size: 12px; font-weight: 600; border-radius: 0; }
+.hr-split .hr-assign:hover { background: var(--hover-tint); }
+.hr-assign-more { display: grid; place-items: center; width: 24px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--primary-text); cursor: pointer; padding: 0; }
+.hr-assign-more:hover, .hr-assign-more[aria-expanded="true"] { background: var(--hover-tint); }
+.hr-assign-more .ic { width: 13px; height: 13px; }
+.hr-assign-why { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.hr-assign-menu { position: fixed; z-index: 450; min-width: 220px; max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; padding: 5px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(8, 40, 80, .22); display: flex; flex-direction: column; }
+.hr-assign-menu-h { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 4px 10px 2px; }
+.hr-assign-menu .rp-more-item { flex-wrap: wrap; gap: 0 6px; }
+.hr-assign-menu-sub { flex-basis: 100%; color: var(--muted); font-size: 11.5px; }
+.hr-assign-tag { color: var(--ok-text); font-weight: 700; }
 .pw-days { font-size: 12.5px; margin-top: 6px; background: var(--panel); }
 .pw-days td { padding: 4px 8px; }
 .ov-prof-hosts tr.is-exp td:first-child { box-shadow: inset 3px 0 0 var(--ok-dot); }
@@ -8357,6 +8378,11 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-mini .hmap-mapcol { border-right: 0; }
 .hmap-map { height: min(68vh, 620px); min-height: 360px; background: #e8edf1; }
 .hmap-mini .hmap-map { height: 300px; min-height: 240px; }
+/* Leaflet stacks its layers with z-indexes of 200 to 1000 (tiles, pins, labels, zoom buttons) but
+   leaves its box without a stacking context, so those numbers counted against the whole page: the
+   map painted over the host record (100), every dialog and What's new (100), the login screen (300)
+   and toasts (400). isolation keeps all of them inside the map, which then sits where the page puts it. */
+.hmap-map, .leaflet-container { isolation: isolate; }
 /* the tiles a little quieter, so the pins carry the colour */
 .hmap-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03); }
 .hmap-map.is-placing { cursor: crosshair; }
@@ -8462,8 +8488,9 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .hmap-k-split { width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#7b3fc4 0 180deg, #e8a24f 0); }
 .hmap-k-dash { width: 26px; border-top: 2px dashed var(--primary); }
 
-/* the board's Map button opens the map over the page */
-.hmap-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(6, 42, 68, .45); display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+/* the board's Map button opens the map over the page: above the bars and sheets (up to 99), under the dialog
+   layer (100), so a host record, a confirm or What's new opened from it comes in front, and toasts (400) show */
+.hmap-overlay { position: fixed; inset: 0; z-index: 99; background: rgba(6, 42, 68, .45); display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
 .hmap-overlay-box { width: min(1400px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); display: grid; grid-template-rows: auto 1fr; }
 .hmap-overlay-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .hmap-overlay-head h2 { font-size: 16px; margin: 0 auto 0 0; color: var(--primary-text); }
@@ -8472,12 +8499,12 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 /* Overview → Map (renderOverviewMap): the boards in scope on one map, or one per board */
 .ov-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
 .ov-map-hide { margin-left: auto; }
-/* Expand: the section fills the window; its map(s) take the height left after the heading, controls and legend */
+/* Expand: the section fills the window, on the board Map pop-up's layer (99: above the bars, under dialogs and toasts); its map(s) take the height left after the heading, controls and legend */
 .ov-map-size { margin-left: auto; display: inline-flex; gap: 6px; }
 .ov-map-hide + .ov-map-size { margin-left: 0; }
 .ov-map-size .btn { display: inline-flex; align-items: center; gap: 6px; }
 .ov-map-size .ic { width: 14px; height: 14px; }
-.ov-map-sec.is-max { position: fixed; inset: 0; z-index: 890; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; min-height: 0;
+.ov-map-sec.is-max { position: fixed; inset: 0; z-index: 99; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; min-height: 0;
   padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .ov-map-sec.is-max > h3, .ov-map-sec.is-max > .ov-section-sub, .ov-map-sec.is-max > .ov-map-bar, .ov-map-sec.is-max > .ov-map-legend { flex: none; }

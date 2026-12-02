@@ -10268,18 +10268,19 @@ function openBoardMap() {
   document.body.appendChild(ov);
   ov.addEventListener("click", (e) => { if (e.target === ov) closeBoardMap(); });
   ov.querySelector("#board-map-close").onclick = closeBoardMap;
-  document.addEventListener("keydown", boardMapKey);
+  document.addEventListener("keydown", boardMapKey, true);   // capture: look before Escape closes a dialog on top
   boardMapView = HostMap.mount(ov.querySelector(".hmap-overlay-map"), { mode: "full", layer: mapLayerSaved(), ...hostMapCallbacks(() => boardMapModel) });
   renderBoardMap();
   ov.querySelector("#board-map-close").focus();
 }
-function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)")) closeBoardMap(); }
+// Escape closes the map, unless it belongs to a pin being placed or to a dialog opened over the map (a host record)
+function boardMapKey(e) { if (e.key === "Escape" && !document.querySelector(".hmap-place:not(.hidden)") && $("#modal-backdrop").classList.contains("hidden")) closeBoardMap(); }
 function closeBoardMap() {
   const ov = document.getElementById("board-map-overlay");
   if (boardMapView) boardMapView.destroy();
   boardMapView = null;
   if (ov) ov.remove();
-  document.removeEventListener("keydown", boardMapKey);
+  document.removeEventListener("keydown", boardMapKey, true);
 }
 async function renderBoardMap() {
   if (!boardMapView) return;
@@ -11901,12 +11902,12 @@ async function renderHostRecord(name) {
   const freeN = people.filter(p => p.st.kind === "free").length;
   // the People tab: a list with a column per detail; first day and missions arrive with the host's history
   let hist = null;
-  const perPerson = new Map();   // id -> { first, missions: Set }
+  const perPerson = new Map();   // id -> { first, missions: Set, onMission: Map(number -> days) }
   const drawPeople = () => {
     const f = crewState.recFilter, v = hostPeopleView;
     const shown = people.filter(p => f === "all" || (f === "free" && p.st.kind === "free") || (f === "exp" && p.exp));
     const chip = (k, label) => `<button type="button" class="btn btn-small${f === k ? " active" : ""}" data-pf="${k}" aria-pressed="${f === k}">${label}</button>`;
-    const info = (p) => perPerson.get(p.i.id) || { first: "", missions: new Set() };
+    const info = (p) => perPerson.get(p.i.id) || { first: "", missions: new Set(), onMission: new Map() };
     const cols = [
       ["name", "Person", (p) => p.i.name],
       ["role", "Position", (p) => (p.e && p.e.contract === "oncall" ? "~" : "") + (p.e && p.e.position && POSITIONS[p.e.position] ? POSITIONS[p.e.position].label : "")],
@@ -11920,7 +11921,11 @@ async function renderHostRecord(name) {
     const key = cols.find(c => c[0] === v.sort) || cols[3];
     shown.sort((a, b) => { const x = key[2](a), y = key[2](b); return (x < y ? -1 : x > y ? 1 : 0) * v.dir || b.i.days - a.i.days || a.i.name.localeCompare(b.i.name); });
     const maxDays = Math.max(1, ...people.map(p => p.i.days));
-    const th = (c) => `<th${["days", "missions"].includes(c[0]) ? ' class="r"' : ""}><button type="button" class="md-ct-sort${v.sort === c[0] ? " on" : ""}" data-sort="${c[0]}" aria-sort="${v.sort === c[0] ? (v.dir > 0 ? "ascending" : "descending") : "none"}"><span>${escapeHtml(c[1])}</span>${v.sort === c[0] ? `<span aria-hidden="true">${v.dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`;
+    const sortBtn = (c) => `<button type="button" class="md-ct-sort${v.sort === c[0] ? " on" : ""}" data-sort="${c[0]}" aria-sort="${v.sort === c[0] ? (v.dir > 0 ? "ascending" : "descending") : "none"}"><span>${escapeHtml(c[1])}</span>${v.sort === c[0] ? `<span aria-hidden="true">${v.dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button>`;
+    // Position and Area share one column (the area under the position), so names fit on one line; each still sorts
+    const th = (c) => c[0] === "area" ? "" : c[0] === "role"
+      ? `<th>${sortBtn(c)}<span class="hr-p-th-sep" aria-hidden="true"> · </span>${sortBtn(cols.find(x => x[0] === "area"))}</th>`
+      : `<th${["days", "missions"].includes(c[0]) ? ' class="r"' : ""}>${sortBtn(c)}</th>`;
     const rows = shown.map(p => {
       const { i, e, st } = p;
       const pos = e && e.position && POSITIONS[e.position] ? POSITIONS[e.position].label : "";
@@ -11929,19 +11934,27 @@ async function renderHostRecord(name) {
       const who = seeProfile
         ? `<button type="button" class="lt-act hr-person" data-emp="${escapeHtml(i.id)}" data-no-i18n title="${escapeHtml(tip)}">${escapeHtml(i.name)}</button>`
         : `<b data-no-i18n title="${escapeHtml(tip)}">${escapeHtml(i.name)}</b>`;
-      const twoShifts = new Set(p.targets.map(m => m.number)).size < p.targets.length;
-      const acts = p.targets.map(m => `<button type="button" class="lt-act hr-assign" data-emp="${escapeHtml(i.id)}" data-board="${escapeHtml(st.boardId)}" data-mission="${escapeHtml(m.id)}">`
-        + `<span>Assign to</span> <span data-no-i18n>${escapeHtml(m.number)}</span>${twoShifts ? ` <span>${m.shift === "night" ? "Night" : "Day"}</span>` : ""}</button>`).join("");
       const inf = info(p);
+      // a free person gets one Assign to: the mission at this host that suits them best; ▾ lists the others
+      let acts = "";
+      if (p.targets.length) {
+        const [best] = hostAssignOrder(p.targets, inf.onMission);
+        const twoShifts = new Set(p.targets.map(m => m.number)).size < p.targets.length;
+        const why = hostAssignWhy(best, inf.onMission, p.targets.length);
+        acts = `<span class="hr-split"><button type="button" class="lt-act hr-assign" data-emp="${escapeHtml(i.id)}" data-board="${escapeHtml(st.boardId)}" data-mission="${escapeHtml(best.id)}">`
+          + `<span>Assign to</span> <span data-no-i18n>${escapeHtml(best.number)}</span></button>`
+          + (p.targets.length > 1 ? `<button type="button" class="hr-assign-more" data-emp="${escapeHtml(i.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Other missions at this host" title="Other missions at this host">${icon("chevron-down")}</button>` : "")
+          + `</span><small class="hr-assign-why">${[twoShifts || best.shift === "night" ? `<span>${best.shift === "night" ? "Night" : "Day"}</span>` : "", why].filter(Boolean).join(" · ")}</small>`;
+      }
       return `<tr class="hr-p-row${p.exp ? " is-exp" : ""}${p.gone ? " is-gone" : ""}" data-emp="${escapeHtml(i.id)}" data-kind="${st.kind}">`
         + `<td class="hr-p-who">${who}${e && e.trigoId ? `<small class="md-ct-sub" data-no-i18n>${escapeHtml(e.trigoId)}</small>` : ""}${p.gone ? `<small class="md-ct-sub">${escapeHtml(EMP_STATUS_LABEL[empStatus(e)])}</small>` : ""}</td>`
-        + `<td>${pos ? `<span>${escapeHtml(pos)}</span>` : ""}${e && e.contract === "oncall" ? `${pos ? "<br>" : ""}<small class="md-ct-sub">On-call</small>` : ""}${!pos && !(e && e.contract === "oncall") ? emptyCell() : ""}</td>`
-        + `<td>${area ? areaMarkHtml(area) : emptyCell()}</td>`
+        + `<td class="hr-p-pos">${pos ? `<span>${escapeHtml(pos)}</span>` : ""}${e && e.contract === "oncall" ? `<small class="md-ct-sub">On-call</small>` : ""}${!pos && !(e && e.contract === "oncall") ? emptyCell() : ""}`
+        + `<div class="hr-p-area">${area ? areaMarkHtml(area) : ""}</div></td>`
         + `<td class="r hr-p-days"><span class="md-ct-days"><i class="${p.exp ? "" : "mid"}" style="width:${Math.max(4, i.days / maxDays * 100).toFixed(0)}%"></i></span><b>${i.days}</b>${p.exp ? `<span class="hr-p-exp">experienced</span>` : ""}</td>`
         + `<td class="r"${inf.missions.size ? ` title="${escapeHtml([...inf.missions].sort().join(", "))}"` : ""}>${hist ? inf.missions.size : emptyCell()}</td>`
-        + `<td>${inf.first ? escapeHtml(fmtDate(inf.first)) : emptyCell()}</td>`
-        + `<td class="hr-p-last">${i.last ? escapeHtml(fmtDate(i.last)) : emptyCell()}</td>`
-        + `<td><span class="hr-p-st hr-st-${st.kind}"><i></i><span>${st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(st.number)}</span>` : escapeHtml(st.label)}</span></span>${acts ? `<div class="hr-p-act">${acts}</div>` : ""}</td></tr>`;
+        + `<td class="hr-p-date"${inf.first ? ` title="${escapeHtml(fmtDate(inf.first))}"` : ""}>${inf.first ? escapeHtml(shortDay(inf.first)) : emptyCell()}</td>`
+        + `<td class="hr-p-last hr-p-date"${i.last ? ` title="${escapeHtml(fmtDate(i.last))}"` : ""}>${i.last ? escapeHtml(shortDay(i.last)) : emptyCell()}</td>`
+        + `<td class="hr-p-stcell"><span class="hr-p-st hr-st-${st.kind}"${st.number ? ` title="On mission ${escapeHtml(st.number)}"` : ""}><i></i><span${st.number ? " data-no-i18n" : ""}>${escapeHtml(st.number || st.label)}</span></span>${acts ? `<div class="hr-p-act">${acts}</div>` : ""}</td></tr>`;
     }).join("");
     peopleBox.innerHTML = `<div class="ov-eng-foot-h">People who worked here <span class="ov-muted">days at this host, most days first</span></div>`
       + (people.length
@@ -11953,6 +11966,11 @@ async function renderHostRecord(name) {
     for (const b of peopleBox.querySelectorAll(".hr-person")) b.onclick = () => openProfile(b.dataset.emp);
     for (const b of peopleBox.querySelectorAll("[data-pf]")) b.onclick = () => { crewState.recFilter = b.dataset.pf; drawPeople(); };
     for (const b of peopleBox.querySelectorAll(".hr-assign")) b.onclick = () => assignFromHostRecord(b.dataset.emp, b.dataset.board, b.dataset.mission);
+    for (const b of peopleBox.querySelectorAll(".hr-assign-more")) b.onclick = (ev) => {
+      ev.stopPropagation();
+      const p = people.find(x => x.i.id === b.dataset.emp);
+      if (p) hostAssignMenu(b, p.i.id, p.st.boardId, hostAssignOrder(p.targets, info(p).onMission), info(p).onMission);
+    };
     for (const b of peopleBox.querySelectorAll("[data-sort]")) b.onclick = () => { if (v.sort === b.dataset.sort) v.dir = -v.dir; else { v.sort = b.dataset.sort; v.dir = ["days", "missions", "last"].includes(v.sort) ? -1 : 1; } drawPeople(); };
   };
   // the host's day-by-day history: the People tab's first day and missions, and the History tab
@@ -11963,9 +11981,9 @@ async function renderHostRecord(name) {
     if (!stillHere()) return;
     hist = rows;
     for (const row of rows) {
-      const x = perPerson.get(row.employee_id) || perPerson.set(row.employee_id, { first: "", missions: new Set() }).get(row.employee_id);
+      const x = perPerson.get(row.employee_id) || perPerson.set(row.employee_id, { first: "", missions: new Set(), onMission: new Map() }).get(row.employee_id);
       if (!x.first || row.plan_date < x.first) x.first = row.plan_date;
-      if (row.mission_number) x.missions.add(row.mission_number);
+      if (row.mission_number) { x.missions.add(row.mission_number); x.onMission.set(row.mission_number, (x.onMission.get(row.mission_number) || 0) + 1); }
     }
     drawPeople();
     const boardOf = (r.boards[0] && D().boards.find(b => b.name === r.boards[0].name)) || D().boards.find(b => b.id === D().activeBoardId) || D().boards[0];
@@ -12045,6 +12063,58 @@ async function renderHostRecord(name) {
 
 /* Assign from the Host record: go to that person's board for the day on screen and place them there, through the
    board's own checks (a read-only or locked day asks first, a forecast is a hold) and with its Undo. */
+/* The order a free person's Assign to offers the missions at a host: first the one they have worked on most (their
+   days on that number here), then the one with the smallest crew that day, then by number. */
+function hostAssignOrder(missions, onMission) {
+  const days = (m) => (onMission && onMission.get(m.number)) || 0;
+  return [...missions].sort((a, b) => days(b) - days(a) || a.members.length - b.members.length
+    || a.number.localeCompare(b.number) || (a.shift === "night") - (b.shift === "night"));
+}
+/* why that mission comes first, as a short line under the button (HTML) */
+function hostAssignWhy(m, onMission, n) {
+  const d = (onMission && onMission.get(m.number)) || 0;
+  if (d) return `<span>Worked on it</span> ${d} <span>${d === 1 ? "day" : "days"}</span>`;
+  if (n > 1) return `<span>Smallest crew</span> · ${m.members.length}`;
+  return "";
+}
+/* ▾ beside Assign to: every mission at the host on that board, the suggested one first */
+function hostAssignMenu(btn, empId, boardId, missions, onMission) {
+  const was = btn.getAttribute("aria-expanded") === "true";
+  hostAssignMenuClose();
+  if (was) return;
+  const twoShifts = new Set(missions.map(m => m.number)).size < missions.length;
+  const menu = document.createElement("div");
+  menu.className = "hr-assign-menu";
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `<div class="hr-assign-menu-h">Assign to</div>` + missions.map((m, k) => {
+    const d = (onMission && onMission.get(m.number)) || 0;
+    return `<button type="button" class="rp-more-item" role="menuitem" data-mission="${escapeHtml(m.id)}">`
+      + `<b data-no-i18n>${escapeHtml(m.number)}</b>${twoShifts || m.shift === "night" ? ` <span>${m.shift === "night" ? "Night" : "Day"}</span>` : ""}`
+      + `<small class="hr-assign-menu-sub">${k === 0 ? `<span class="hr-assign-tag">Suggested</span> ` : ""}<span>Crew</span> ${m.members.length}${d ? ` · <span>Worked on it</span> ${d} <span>${d === 1 ? "day" : "days"}</span>` : ""}</small></button>`;
+  }).join("");
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  menu.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+  btn.setAttribute("aria-expanded", "true");
+  for (const b of menu.querySelectorAll("[data-mission]")) b.onclick = () => { hostAssignMenuClose(); assignFromHostRecord(empId, boardId, b.dataset.mission); };
+  menu.querySelector("[data-mission]").focus({ preventScroll: true });
+}
+function hostAssignMenuClose() {
+  for (const m of document.querySelectorAll(".hr-assign-menu")) m.remove();
+  for (const b of document.querySelectorAll('.hr-assign-more[aria-expanded="true"]')) b.setAttribute("aria-expanded", "false");
+}
+document.addEventListener("click", (ev) => { if (!ev.target.closest(".hr-assign-menu, .hr-assign-more")) hostAssignMenuClose(); });
+document.addEventListener("scroll", (ev) => { if (!(ev.target.closest && ev.target.closest(".hr-assign-menu"))) hostAssignMenuClose(); }, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !document.querySelector(".hr-assign-menu")) return;
+  ev.stopPropagation();   // the menu closes, the host record stays
+  const b = document.querySelector('.hr-assign-more[aria-expanded="true"]');
+  hostAssignMenuClose();
+  if (b) b.focus({ preventScroll: true });
+}, true);
+/* a date in a narrow column: "29 Oct" in the year of the day on screen, "29 Oct 2025" in another */
+function shortDay(iso) { return iso.slice(0, 4) === String(state.date).slice(0, 4) ? fmtDayMon(iso) : fmtDate(iso); }
 function assignFromHostRecord(empId, boardId, missionId) {
   closeModal();
   clearSelection();
