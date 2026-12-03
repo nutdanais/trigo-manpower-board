@@ -16276,8 +16276,12 @@ function renderBoardRows() {
     const meta = document.createElement("div");
     meta.className = "sv-row-meta sv-row-week";
     meta.appendChild(picker);
-    // the crew mission link (migration-2026-12-02b): on or off for this board, and when an unsent day turns amber
+    // the crew mission link (migration-2026-12-02b): on or off for this board, and when an unsent day turns amber.
+    // Its own band under the board's line (not in the line's meta, which would squeeze the name and the week).
+    let crewBox = null;
     if (feat().crew) {
+      crewBox = document.createElement("div");
+      crewBox.className = "sv-row-crew";
       const crew = document.createElement("div");
       crew.className = "sv-crew";
       const on = sdVal("boards", "crew|" + b.id, !!b.crewLink);
@@ -16298,7 +16302,7 @@ function renderBoardRows() {
         sdSet("boards", "crewrem|" + b.id, time.value || "17:00", `${b.name} crew reminder`, () => { const x = boardOf(b.id); return x ? x.crewReminder : undefined; });
         sdMarkRow(row, "boards", b.id);
       };
-      meta.appendChild(crew);
+      crewBox.appendChild(crew);
       // the group message a planner copies after a send, the board's own wording (blank = the default)
       if (window.CrewPlanner) {
         const CPm = CrewPlanner;
@@ -16321,7 +16325,14 @@ function renderBoardRows() {
         };
         msgs.appendChild(field("crewmsg", b.crewMessage, CPm.DEFAULT_MESSAGE, "Group message after Send to crew", "{board} {day} {link}"));
         msgs.appendChild(field("crewmsg2", b.crewMessageAgain, CPm.DEFAULT_MESSAGE_AGAIN, "Group message after Send again", "{day} {time} {changed} {link}"));
-        meta.appendChild(msgs);
+        // folded by default so a list of boards stays short; the summary says whether the board has its own wording
+        const own = [["crewmsg", b.crewMessage, CPm.DEFAULT_MESSAGE], ["crewmsg2", b.crewMessageAgain, CPm.DEFAULT_MESSAGE_AGAIN]]
+          .some(([k, saved, def]) => { const v = sdVal("boards", k + "|" + b.id, saved || def); return v && v !== def; });
+        const fold = document.createElement("details");
+        fold.className = "sv-crew-fold";
+        fold.innerHTML = `<summary>Group messages <small>${own ? "This board's own wording" : "The default wording"}</small></summary>`;
+        fold.appendChild(msgs);
+        crewBox.appendChild(fold);
       }
     }
 
@@ -16351,6 +16362,7 @@ function renderBoardRows() {
       ed.appendChild(svEditorFoot(del));
     }
     row = svRow("boards", b.id, { lead: "", title: sdVal("boards", "name|" + b.id, b.name), sub: summary(off), meta, editor: ed });
+    if (crewBox) row.querySelector(".sv-row-head").after(crewBox);
     sdMarkRow(row, "boards", b.id);
     box.appendChild(row);
   }
