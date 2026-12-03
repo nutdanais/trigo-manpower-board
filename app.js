@@ -12015,45 +12015,138 @@ function crewCandidates(m) {
       || (a.e.contract === "oncall") - (b.e.contract === "oncall") || a.e.name.localeCompare(b.e.name));
 }
 const crewDaysText = (n) => (n ? `${n} ${n === 1 ? "day" : "days"} here` : "new here");
-/* Bring back the last crew: the people this mission had the last time it had any, and which of them are free today */
-function bringBackLastCrew(m) {
-  safely(async () => {
-    const last = await cloud.getMissionLastCrew(D().activeBoardId, cloud.numberChain(m.number), m.shift, state.date);
-    const people = last ? last.employeeIds.map(id => D().employees.find(e => e.id === id)).filter(Boolean) : [];
-    if (!people.length) { toast(`${m.number} had no crew before ${fmtDate(state.date)}.`, "info"); return; }
-    const free = new Set(unassignedEmployees().map(e => e.id));
-    const line = (e) => `${e.name}: ${m.members.includes(e.id) ? "already on it" : free.has(e.id) ? "free" : worksOn(e, D().activeBoardId) && onRoster(e) ? empDayStatus(e).label : "not on this board today"}`;
-    const add = people.filter(e => free.has(e.id));
-    const head = `${m.number} last had a crew on ${fmtDate(last.date)}.`;
-    if (!add.length) {
-      showConfirm(`Last crew of ${m.number}`, `${head}\n${people.map(line).join("\n")}\n\nNobody from it is free to add.`, () => {}, null, "OK");
-      return;
-    }
-    showConfirm(`Bring back the last crew of ${m.number}?`, `${head}\n${people.map(line).join("\n")}`,
-      () => guardEdit(() => assignEmployeesTo(add.map(e => e.id), { missionId: m.id })), null,
-      add.length === 1 ? "Add 1 person" : `Add ${add.length} people`);
-  });
-}
-/* Suggest crew: the best free people for this mission, up to the size of its last crew (2 when it never had one) */
-function suggestCrew(m) {
+/* Add crew: one dialog with two lists to pick from, switched by tabs at its top. Bring back the last crew… opens it
+   on Last crew, Suggest crew… on Suggested; both menu entries stay so a planner goes straight to the one they meant.
+   - Last crew: the people this mission had the last time it had any. The free ones are addable; the rest are greyed,
+     with where they are (already on it, another mission, leave, not on this board).
+   - Suggested: the best free people (crewCandidates), up to the size of its last crew (2 when it never had one),
+     then a few more free people.
+   The ticks are one set across both tabs: the list the dialog opens on comes ticked, a person ticked in one tab is
+   ticked in the other, and Add puts everyone ticked on the mission in one go (one Undo). */
+const SUGGEST_EXTRA = 4;
+const bringBackLastCrew = (m) => openCrewFinder(m, "last");
+const suggestCrew = (m) => openCrewFinder(m, "suggest");
+function openCrewFinder(m, tab) {
   safely(async () => {
     const [last] = await Promise.all([
       cloud.getMissionLastCrew(D().activeBoardId, cloud.numberChain(m.number), m.shift, state.date).catch(() => null),
-      ensureCrewDays([m.host], true),
+      ensureCrewDays([m.host], true).catch(() => {}),
       ensureEmplistUtilLoaded().catch(() => {}),
     ]);
-    const size = last ? last.employeeIds.length : 2;
     const have = missionCrew(m).length;
-    if (have >= size) { toast(`${m.number} already has ${have === 1 ? "1 person" : `${have} people`}, as many as its last crew.`, "info"); return; }
-    const pick = crewCandidates(m).slice(0, size - have);
-    if (!pick.length) { toast("Nobody is free to suggest.", "info"); return; }
-    const need = hostExperiencedDays();
-    const lines = pick.map(c => `${c.e.name}: ${crewDaysText(c.days)}${c.days >= need ? " · experienced" : ""}${c.area ? " · same service area" : ""}${c.km != null ? ` · about ${c.km} km from their base` : ""}`);
-    const why = last ? `Its last crew, on ${fmtDate(last.date)}, was ${size === 1 ? "1 person" : `${size} people`}.` : `It has had no crew before, so 2 people are suggested.`;
-    showConfirm(`Suggested crew for ${m.number}`, `${why}\n${lines.join("\n")}`,
-      () => guardEdit(() => assignEmployeesTo(pick.map(c => c.e.id), { missionId: m.id })), null,
-      pick.length === 1 ? "Add 1 person" : `Add ${pick.length} people`);
+    const size = last && last.employeeIds.length ? last.employeeIds.length : 2;
+    const ppl = (n) => (n === 1 ? "1 person" : `${n} people`);
+    // Last crew
+    const people = last ? last.employeeIds.map(id => D().employees.find(e => e.id === id)).filter(Boolean) : [];
+    const free = new Set(unassignedEmployees().map(e => e.id));
+    const days = crewState.days[m.host] || {}, area = hostAreaOf(m.host);
+    const row = (e) => ({ e, days: days[e.id] || 0, area: !!area && e.areaId === area.id, km: kmFromBase(e, m.host) });
+    const status = (e) => m.members.includes(e.id) ? "Already on it" : worksOn(e, D().activeBoardId) && onRoster(e) ? empDayStatus(e).label : "Not on this board today";
+    const lastFree = people.filter(e => free.has(e.id)).map(row);
+    const lastBusy = people.filter(e => !free.has(e.id)).map(e => ({ ...row(e), status: status(e) }));
+    // Suggested
+    const all = crewCandidates(m);
+    const nPick = Math.max(0, Math.min(size - have, all.length));
+    const best = all.slice(0, nPick), extra = all.slice(nPick, nPick + SUGGEST_EXTRA);
+    if (!people.length && !all.length) { toast("Nobody is free to suggest.", "info"); return; }
+    const tabs = {
+      last: {
+        label: "Last crew", n: lastFree.length,
+        why: people.length ? `${m.number} last had a crew on ${fmtDate(last.date)}, ${ppl(people.length)}.` : `${m.number} had no crew before ${fmtDate(state.date)}.`,
+        hint: !people.length ? "" : lastFree.length ? "" : "Nobody from it is free to add.",
+        sections: [["Free to add", lastFree], ["Not free today", lastBusy]],
+        ticks: lastFree.map(c => c.e.id),
+      },
+      suggest: {
+        label: "Suggested", n: best.length,
+        why: last && last.employeeIds.length ? `Its last crew, on ${fmtDate(last.date)}, was ${ppl(size)}.` : `It has had no crew before, so 2 people are suggested.`,
+        hint: !all.length ? "Nobody is free to suggest." : nPick ? "" : `${m.number} already has ${ppl(have)}, as many as its last crew.`,
+        sections: [["Best fit", best], [nPick ? "Also free" : "Free", nPick ? extra : all.slice(0, SUGGEST_EXTRA)]],
+        ticks: best.map(c => c.e.id),
+      },
+    };
+    showCrewFinder(m, tabs, tab, have);
   });
+}
+/* one person's row: a tick box, the name with ID and role, and the reasons as badges. A row with c.status is
+   somebody who cannot be added (busy, on leave, another board): its box is off and disabled, the status says why. */
+function crewPickRowHtml(c, need, checked) {
+  const e = c.e, pos = e.position ? POSITIONS[e.position] : null;
+  const [first, surname] = splitFullName(e.name);
+  const role = e.contract === "oncall" ? `<span class="sg-role sg-oc" title="On-call">OC</span>`
+    : pos ? `<span class="sg-role" title="${escapeHtml(pos.label)}">${pos.short}</span>` : "";
+  const exp = c.days >= need, off = !!c.status;
+  const badges = [
+    off ? `<span class="sg-tag sg-busy">${escapeHtml(c.status)}</span>` : "",
+    exp ? `<span class="sg-tag sg-ok" title="${need}+ days at this host"><svg class="sg-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Experienced</span></span>` : "",
+    c.days ? `<span class="sg-tag${exp ? " sg-ok" : ""}">${crewDaysText(c.days)}</span>` : `<span class="sg-tag sg-new">New here</span>`,
+    c.area ? `<span class="sg-tag">Same service area</span>` : "",
+    c.km != null ? `<span class="sg-tag sg-km" title="Straight line from their service area's base to this host">${c.km} km from base</span>` : "",
+  ].filter(Boolean).join("");
+  return `<label class="sg-row${checked && !off ? " is-on" : ""}${off ? " is-off" : ""}" data-emp-id="${escapeHtml(e.id)}">
+    <input type="checkbox" class="sg-check"${checked && !off ? " checked" : ""}${off ? " disabled" : ""}>
+    <span class="sg-main">
+      <span class="sg-name"><span data-no-i18n><b>${escapeHtml(first)}</b>${surname ? ` ${escapeHtml(surname)}` : ""}</span>${e.trigoId ? `<span class="sg-tid" data-no-i18n>${escapeHtml(e.trigoId)}</span>` : ""}${role}</span>
+      <span class="sg-tags">${badges}</span>
+    </span>
+  </label>`;
+}
+/* The Add crew dialog: the tabs, the list of the tab on screen, and a footer that counts the ticks across both */
+function showCrewFinder(m, tabs, tab, have) {
+  const need = hostExperiencedDays();
+  const picked = new Set(tabs[tab].ticks);
+  let cur = tab;
+  $("#suggest-title").textContent = `Add crew to ${m.number}`;
+  $("#suggest-host").textContent = have ? `${m.host} · ${have === 1 ? "1 person" : `${have} people`} on it already` : m.host;
+  const seg = $("#suggest-tabs");
+  seg.innerHTML = Object.entries(tabs).map(([k, t]) => `<button type="button" role="tab" data-tab="${k}">${escapeHtml(t.label)}<b class="seg-n">${t.n}</b></button>`).join("");
+  const list = $("#suggest-list"), yes = $("#btn-suggest-yes"), count = $("#suggest-count");
+  const boxes = () => [...list.querySelectorAll(".sg-check:not(:disabled)")];
+  const sync = () => {
+    for (const r of list.querySelectorAll(".sg-row")) r.classList.toggle("is-on", r.querySelector(".sg-check").checked);
+    const n = picked.size;
+    yes.disabled = !n;
+    yes.textContent = !n ? "Add" : n === 1 ? "Add 1 person" : `Add ${n} people`;
+    count.textContent = `${n} selected`;
+  };
+  const draw = () => {
+    const t = tabs[cur];
+    for (const b of seg.children) { const on = b.dataset.tab === cur; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-selected", String(on)); }
+    $("#suggest-why").innerHTML = `<span>${escapeHtml(t.why)}</span>${t.hint ? ` <span class="sg-hint">${escapeHtml(t.hint)}</span>` : ""}`;
+    const addable = t.sections.reduce((n, [, rows]) => n + rows.filter(c => !c.status).length, 0);
+    let first = true;
+    list.innerHTML = t.sections.filter(([, rows]) => rows.length).map(([label, rows]) => {
+      const tools = first && addable > 1 ? `<span class="sg-tools"><button type="button" class="sg-link" data-pick="all">Select all</button><button type="button" class="sg-link" data-pick="none">Clear</button></span>` : "";
+      first = false;
+      return `<div class="sg-sec"><span>${escapeHtml(label)}</span>${tools}</div>` + rows.map(c => crewPickRowHtml(c, need, picked.has(c.e.id))).join("");
+    }).join("");
+    list.scrollTop = 0;
+    sync();
+  };
+  seg.onclick = (ev) => { const b = ev.target.closest("[data-tab]"); if (b && b.dataset.tab !== cur) { cur = b.dataset.tab; draw(); } };
+  list.onchange = (ev) => {
+    const box = ev.target.closest(".sg-check");
+    if (!box) return;
+    const id = box.closest(".sg-row").dataset.empId;
+    if (box.checked) picked.add(id); else picked.delete(id);
+    sync();
+  };
+  list.onclick = (ev) => {
+    const t = ev.target.closest("[data-pick]");
+    if (!t) return;
+    ev.preventDefault();
+    for (const b of boxes()) { b.checked = t.dataset.pick === "all"; const id = b.closest(".sg-row").dataset.empId; if (b.checked) picked.add(id); else picked.delete(id); }
+    sync();
+  };
+  draw();
+  _confirmCancel = null;
+  openModal("#modal-suggest");
+  yes.onclick = () => {
+    const ids = [...picked];
+    if (!ids.length) return;
+    closeModal();
+    guardEdit(() => assignEmployeesTo(ids, { missionId: m.id }));
+  };
 }
 /* true when a mission has a crew and nobody on it is experienced at its host, while somebody else on the
    roster is: the card says so. Unknown (the days have not arrived) is false. */

@@ -1936,6 +1936,22 @@
     </div>
   </div>
 
+  <!-- Add crew: Last crew and Suggested, as tabs; each person with why; tick who to add, across both -->
+  <div class="modal hidden" id="modal-suggest" aria-labelledby="suggest-title">
+    <h3><span id="suggest-title">Add crew</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <div class="seg-pick sg-tabs" id="suggest-tabs" role="tablist" aria-label="Which people"></div>
+    <div class="sg-head">
+      <p class="sg-why" id="suggest-why"></p>
+      <p class="sg-host" id="suggest-host"></p>
+    </div>
+    <div class="sg-list" id="suggest-list" role="group" aria-labelledby="suggest-title"></div>
+    <div class="modal-actions">
+      <span class="sg-count" id="suggest-count"></span>
+      <button type="button" class="btn" id="btn-suggest-no" data-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-suggest-yes">Add</button>
+    </div>
+  </div>
+
 </div>
 
 <div id="datepicker-pop" class="hidden"></div>
