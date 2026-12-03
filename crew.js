@@ -356,8 +356,8 @@
     const sub = (d) => (night ? `<em>${esc(shortDate(d, L).split(" ")[0])}</em>` : "");
     return top + `<article class="cr-card${night ? " night" : ""}">
       <div class="cr-top">
-        <div class="cr-when"><span>${word === date ? `<b class="cr-dayword">${esc(date)}</b>` : `<b class="cr-dayword">${esc(word)}</b><span class="cr-daylbl">${esc(date)}</span>`}</span>
-          <span class="cr-tags">${badge("time", L.timeMark)}<span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span></span></div>
+        <div class="cr-when"><span class="cr-wl">${word === date ? "" : `<b class="cr-dayword">${esc(word)}</b>`}<span class="cr-tags">${badge("time", L.timeMark)}<span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span></span></span>
+          <span class="cr-date"><small>${esc(date.split(" ")[0])}</small><b>${esc(date.split(" ").slice(1).join(" "))}</b></span></div>
         <div class="cr-time${mark("time")}">
           <div><small>${esc(L.start)}</small><b>${esc(card.start)}</b>${sub(c.date)}</div>
           <span class="cr-arrow">${ic("arrow")}</span>

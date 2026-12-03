@@ -83,8 +83,13 @@ a { color: var(--primary); }
    and the crew folded): the day and start / end, a tear line, the host, PPE, then the details */
 .cr-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(6,42,68,.06); }
 .cr-top { padding: 16px 16px 18px; display: grid; gap: 12px; background: linear-gradient(180deg, #fff6d8 0%, #ffffff 100%); }
-.cr-when { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.cr-when > span:first-child { display: grid; }
+/* the day row: "Tomorrow" with the shift under it on the left, the date large on the right */
+.cr-when { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.cr-wl { display: grid; gap: 6px; justify-items: start; }
+.cr-wl .cr-tags { justify-content: flex-start; }
+.cr-date { display: grid; text-align: right; line-height: 1.15; flex: none; }
+.cr-date small { font-size: 16px; font-weight: 700; color: var(--text); }
+.cr-date b { font-size: 26px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; }
 .cr-dayword { font-size: 24px; line-height: 1.15; }
 .cr-daylbl { font-size: 15px; font-weight: 600; color: var(--muted); }
 .cr-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 2px 9px; border: 1px solid; white-space: nowrap; flex: none; }
@@ -150,6 +155,7 @@ a { color: var(--primary); }
 /* a night card: the board's night mission colours (styles.css .mission-card.night) on the ticket's top */
 .cr-card.night .cr-top { background-color: #1a4478; background-image: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #fff; }
 .cr-card.night .cr-daylbl, .cr-card.night .cr-time small, .cr-card.night .cr-time em, .cr-card.night .cr-arrow { color: #c9d8ec; }
+.cr-card.night .cr-date small { color: #fff; }
 .cr-card.night .cr-time b { font-size: clamp(30px, 9vw, 36px); }
 
 /* a change: old -> new, at a glance (the banner), and the changed parts marked on the ticket */
