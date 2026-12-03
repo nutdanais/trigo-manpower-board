@@ -1923,7 +1923,7 @@ function updateResetButton() {
     btn.title = "Start this day's forecast from a copy of the latest confirmed working day";
     return;
   }
-  setIconLabel(btn, "reset", empty ? "Carry over" : "Reset Board");
+  setIconLabel(btn, "reset", empty ? "Carry over" : "Reset board");
   btn.title = empty
     ? "Bring in a copy of the last working day's plan (missions + crew)"
     : "Replace this day's plan with a fresh copy of the last working day";
@@ -2904,7 +2904,7 @@ function renderMissionCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep
     }, null, "check");
     addItem("Return crew to Standby", () => guardEdit(() => showConfirm("Return crew to Standby?",
       `Take ${crew.length === 1 ? crew[0].name : crew.length + " people"} off ${m.number}? ${crew.length === 1 ? "They go" : "They all go"} back to Standby. The mission stays on the board.`,
-      () => assignEmployeesTo(crew.map(e => e.id), null))), null, "return");
+      () => assignEmployeesTo(crew.map(e => e.id), null), null, "Return to Standby")), null, "return");
   } else {
     addTitle(`${m.number} · ${m.shift === "night" ? "Night" : "Day"} · ${crew.length} crew`);
     addItem("Mission details", () => openMissionModal(m.id), null, "clipboard");
@@ -13669,7 +13669,9 @@ function trapModalTab(ev) {
 /* Signal's small dialog names the action on its button, and a destructive one
    is red. Callers pass a title; the label and the danger flag come from it here,
    so the 30-odd callers didn't each need a new argument. A caller's own
-   yesLabel still wins. "Cannot …" titles are notices: one OK, no Cancel. */
+   yesLabel still wins, and `danger` (true/false) overrides the red. "Cannot …"
+   titles are notices: one OK, no Cancel. New callers pass their label: a title
+   that matches nothing here would get a bare "OK", so that logs a warning. */
 const CONFIRM_ACTIONS = [
   [/^Withdraw /, "Withdraw", true],
   [/^Cannot /, "OK", false, true],
@@ -13700,14 +13702,17 @@ const CONFIRM_ACTIONS = [
   [/^Mark as holiday/, "Mark as holiday"],
   [/^Make it a working day/, "Make it a working day"],
 ];
-function showConfirm(title, message, onYes, onCancel, yesLabel) {
-  const act = CONFIRM_ACTIONS.find(([re]) => re.test(title)) || [null, "OK", false, false];
+function showConfirm(title, message, onYes, onCancel, yesLabel, danger) {
+  const found = CONFIRM_ACTIONS.find(([re]) => re.test(title));
+  const act = found || [null, "OK", false, false];
+  if (!found && !yesLabel) console.warn(`showConfirm("${title}"): pass a yesLabel; the button would only say OK`);
+  const red = danger == null ? !!act[2] : !!danger;
   $("#confirm-title").textContent = title;
   $("#confirm-message").textContent = message;
   const yes = $("#btn-confirm-yes");
   yes.textContent = yesLabel || act[1];
-  yes.classList.toggle("btn-danger-solid", !!act[2]);
-  yes.classList.toggle("btn-primary", !act[2]);
+  yes.classList.toggle("btn-danger-solid", red);
+  yes.classList.toggle("btn-primary", !red);
   $("#btn-confirm-no").classList.toggle("hidden", !!act[3]);
   _confirmCancel = onCancel || null;
   openModal("#modal-confirm");
@@ -14218,7 +14223,7 @@ function missionPanelHead(m) {
 function setMissionFormTitle() {
   const m = state.editingMissionId ? getPlan().missions.find(x => x.id === state.editingMissionId) : null;
   if (m) missionPanelHead(m);
-  else rpFillHead("mission-modal", { title: isForecastView() ? "New Forecast Mission" : "New Mission" });
+  else rpFillHead("mission-modal", { title: isForecastView() ? "New forecast mission" : "New mission" });
 }
 function setMissionView(view) {
   const detail = view === "detail";
@@ -14793,10 +14798,17 @@ function openHighlightNoteModal(m) {
   const form = $("#form-highlight");
   form.reset();
   form.note.value = m.highlight === "other" ? m.highlightNote : "";
-  $("#highlight-sub").textContent = m.number;
+  $("#highlight-title").textContent = `Highlight ${m.number}`;
+  $("#highlight-sub").textContent = `${m.host || "No host"} · ${m.shift === "night" ? "Night" : "Day"}`;
   $("#highlight-error").classList.add("hidden");
+  highlightCount();
   openModal("#modal-highlight");
   form.note.focus();
+}
+/* the live count under the box: the card's tag holds 40 characters */
+function highlightCount() {
+  const n = $("#form-highlight").note.value.length;
+  $("#highlight-count").textContent = `Shows on the card. ${n} of 40 characters.`;
 }
 function saveHighlightNote(ev) {
   ev.preventDefault();
@@ -18080,6 +18092,9 @@ function openMoveMissionModal(missionId, targetId) {
     box.appendChild(btn);
   }
   openModal("#modal-move-mission");
+  // the only board it can go to is picked already: one click fewer, and the preview shows at once
+  const open = [...box.querySelectorAll(".mm-board:not(:disabled)")];
+  if (!targetId && open.length === 1) targetId = open[0].dataset.board;
   pickMoveTarget(targetId);
 }
 
@@ -18375,7 +18390,7 @@ function endLoanFor(emp) {
       await cloud.endLoans([emp.id], state.date);
       clearSelection();
       await refreshAndRender();
-    }));
+    }), null, "End loan", true);
 }
 
 function bindLendModal() {
@@ -18407,7 +18422,7 @@ function resetBoard() {
   if (planIsEmpty(getPlan())) { run(); return; }
   const stale = currentStale();
   showConfirm("Reset board?",
-    `This will replace ${fmtDow(state.date)} ${fmtDate(state.date)} on ${boardName} with a fresh copy of the last working day's plan — its missions and employee assignments. Any changes already made to this day will be overwritten. Continue?` +
+    `This will replace ${fmtDow(state.date)} ${fmtDate(state.date)} on ${boardName} with a fresh copy of the last working day's plan — its missions and employee assignments. Changes already made to this day are replaced.` +
       (stale ? "\n\nTip: \"Review changes\" in the banner above updates only what changed, and keeps everything else on this day." : ""),
     run);
 }
@@ -20339,7 +20354,7 @@ function capResetSandbox(boardId) {
   if (!n) { toast(`You have no requests on ${board.name}. The grid already shows the running board.`, "info"); return; }
   showConfirm("Reset my sandbox?",
     `This removes your ${plural(n, "request", "requests")} on ${board.name} from this device, and the grid goes back to the running board. The board itself is not changed.\n\nThis cannot be undone. Use Export first if you still need this plan.`,
-    () => { state.capacity.sel = null; capSaveSandbox(boardId, []); toast(`Your sandbox for ${board.name} is reset.`, "info"); });
+    () => { state.capacity.sel = null; capSaveSandbox(boardId, []); toast(`Your sandbox for ${board.name} is reset.`, "info"); }, null, "Reset sandbox", true);
 }
 
 /* the stats row on the Capacity tab: one summary line instead of four chips */
@@ -22842,6 +22857,7 @@ function wireApp() {
   });
   $("#area-loc-clear").onclick = () => { $("#form-area-loc").mapUrl.value = ""; areaLoc.mapUrl = ""; areaLocSetPin(null); };
   $("#form-highlight").onsubmit = saveHighlightNote;
+  $("#form-highlight").note.oninput = highlightCount;
   $("#form-add-area").areaColor.oninput = (ev) => { ev.target.parentElement.querySelector("b").textContent = swHex(ev.target.value); };
 
   initTheme();

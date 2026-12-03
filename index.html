@@ -721,7 +721,7 @@
       <div id="row1-end">
         <button id="btn-forecast-copy" class="btn btn-quiet hidden" title="Copy this forecast onto the next working days that have none yet"><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"></use></svg> Copy forecast</button>
         <button id="btn-undo" class="btn btn-quiet" title="Undo last assignment change (Ctrl+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"></use></svg><span class="undo-label">Undo</span></button>
-        <button id="btn-reset-board" class="btn btn-reset" title="Replace this day's plan with a copy of the last working day"><svg class="ic" aria-hidden="true"><use href="#i-reset"></use></svg> Reset Board</button>
+        <button id="btn-reset-board" class="btn btn-reset" title="Replace this day's plan with a copy of the last working day"><svg class="ic" aria-hidden="true"><use href="#i-reset"></use></svg> Reset board</button>
       </div>
     </div>
   </div>
@@ -1042,7 +1042,7 @@
        and Edit swaps the form below in. A new or duplicated mission goes straight to the form. -->
   <div class="modal modal-side modal-record hidden" id="modal-mission">
     <div class="rp-head">
-      <h3><span class="rp-t1"><span id="mission-modal-title" class="rp-title">New Mission</span><span id="mission-modal-status" class="rp-status"></span></span><small id="mission-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+      <h3><span class="rp-t1"><span id="mission-modal-title" class="rp-title">New mission</span><span id="mission-modal-status" class="rp-status"></span></span><small id="mission-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="mission-modal-acts" class="rp-acts hidden"></div>
       <div id="mission-modal-tabs" class="rp-tabs hidden"></div>
     </div>
@@ -1102,7 +1102,7 @@
       <div class="rp-grid">
         <label class="rp-full">PPE (required equipment) <span class="opt">optional</span> <input name="ppe" placeholder="e.g. Safety shoes, helmet, glasses"></label>
         <div id="mission-ppe-chips" class="ppe-chips rp-full" role="group" aria-label="Common PPE: tap to add or remove"></div>
-        <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="Optional notes"></textarea></label>
+        <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="e.g. Gate 3, ask for Khun Somchai"></textarea></label>
       </div>
       </div>
       <!-- pinned at the bottom of the panel: the destructive action on the left as red text, Cancel and Save on the right -->
@@ -1237,7 +1237,7 @@
         <label class="toggle toggle-archived rp-full" title="A site the team no longer serves: kept here with all of its history, but not offered when creating a mission">
           <input type="checkbox" name="archived">
           <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          <span class="toggle-text">Archived — keep the history, stop offering it on new missions</span>
+          <span class="toggle-text">Archived: kept with its history, not offered on new missions</span>
         </label>
       </div>
       <!-- Merge: the fix for a duplicate or a misspelled host. It rewrites the
@@ -1406,12 +1406,12 @@
        missions themselves. -->
   <!-- Highlight › Other… on a mission card's right-click menu: the reason in the
        engineer's own words, shown on the card's tag (openHighlightNoteModal) -->
-  <div class="modal modal-side hidden" id="modal-highlight" role="dialog" aria-modal="true" aria-labelledby="highlight-title">
-    <h3><span id="highlight-title">Highlight mission</span><small id="highlight-sub" class="h3-sub" data-no-i18n></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal hidden" id="modal-highlight" role="dialog" aria-modal="true" aria-labelledby="highlight-title">
+    <h3><span id="highlight-title">Highlight mission</span><small id="highlight-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-highlight" autocomplete="off" novalidate>
-      <label>Why is this mission highlighted? <input name="note" type="text" maxlength="40" placeholder="e.g. VIP visit"></label>
+      <label>Why is it highlighted? <input name="note" type="text" maxlength="40" placeholder="e.g. VIP visit" aria-describedby="highlight-count"></label>
       <p id="highlight-error" class="import-note settings-error hidden" role="alert"></p>
-      <p class="import-note">Shows on the card, up to 40 characters.</p>
+      <p class="import-note" id="highlight-count">Shows on the card. 0 of 40 characters.</p>
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Highlight</button>
@@ -1455,12 +1455,12 @@
   </div>
 
   <div class="modal modal-side hidden" id="modal-board">
-    <h3>New Board<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3>New board<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-board">
       <label>Board name <input name="name" required placeholder="e.g. Rayong"></label>
-      <div class="field-label">Weekend (non-working) days</div>
+      <div class="field-label">Weekend days</div>
       <div id="board-weekend-days" class="weekday-picker"></div>
-      <p class="import-note">Ticked days are the board's weekend — they start empty and use "Copy from weekday". You can still override a single date later with "Mark as Holiday" / "Unmark Holiday".</p>
+      <p class="import-note">Weekend days start empty. Use Copy from weekday to fill one, or the Holiday switch to change a single date.</p>
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Create board</button>

@@ -4393,3 +4393,22 @@ I18N.add({
   "{num} sent, {num2} opened, {num3} not yet, {num4} to call": "ส่ง {num} คน เปิดดูแล้ว {num2} ยังไม่เปิด {num3} ต้องโทร {num4}",
   "{num} of {num2} · {num3} to call": "{num} จาก {num2} · ต้องโทร {num3} คน",
 });
+
+/* dialog review fixes (design/dialog-review): the held-people picker, the host record, small dialogs */
+I18N.add({
+  "Why is it highlighted?": "ทำไมจึงไฮไลต์",
+  "Weekend days": "วันหยุดสุดสัปดาห์",
+  "Weekend days start empty. Use Copy from weekday to fill one, or the Holiday switch to change a single date.": "วันหยุดสุดสัปดาห์เริ่มต้นว่างเปล่า ใช้ \"คัดลอกจากวันทำงาน\" เพื่อเติม หรือใช้สวิตช์วันหยุดเพื่อเปลี่ยนวันที่เดียว",
+  "End loan": "สิ้นสุดการให้ยืม",
+  "Return to Standby": "กลับสแตนด์บาย",
+  "Reset sandbox": "รีเซ็ตแซนด์บ็อกซ์",
+  "New forecast mission": "มิชชั่นคาดการณ์ใหม่",
+  "e.g. Gate 3, ask for Khun Somchai": "เช่น ประตู 3 ติดต่อคุณสมชาย",
+  "Archived: kept with its history, not offered on new missions": "เก็บถาวร: เก็บประวัติไว้ แต่ไม่แสดงในมิชชั่นใหม่",
+}, {
+  "Highlight {a}": "ไฮไลต์ {a}",
+  "{a} · Day": "{a} · กะกลางวัน",
+  "{a} · Night": "{a} · กะกลางคืน",
+  "Shows on the card. {num} of 40 characters.": "แสดงบนการ์ด {num} จาก 40 ตัวอักษร",
+  "This will replace {a} {b} on {c} with a fresh copy of the last working day's plan — its missions and employee assignments. Changes already made to this day are replaced.": "การดำเนินการนี้จะแทนที่ {a} {b} ใน {c} ด้วยสำเนาใหม่ของแผนวันทำงานล่าสุด ได้แก่มิชชั่นและการมอบหมายพนักงาน การเปลี่ยนแปลงที่ทำไว้แล้วในวันนี้จะถูกแทนที่",
+});

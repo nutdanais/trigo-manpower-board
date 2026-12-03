@@ -5466,12 +5466,12 @@ body.board-view #toolbar-row2 #area-bar { gap: 6px 8px; margin-top: 0; }
 .modal-side > form,
 .modal-side .employee-pane-stack {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  padding: 6px 22px 0; display: flex; flex-direction: column;
+  padding: 18px 22px 0; display: flex; flex-direction: column;
 }
 .modal-side .form-group {
   margin: 18px 0 8px; font-size: 12.5px; font-weight: 650; color: var(--muted);
 }
-.modal-side form > .form-group:first-child { margin-top: 12px; }
+.modal-side form > .form-group:first-child { margin-top: 0; }
 .modal-side label { margin-bottom: 12px; font-size: 13px; font-weight: 600; }
 .modal-side .form-row { gap: 12px; }
 .modal-side input:not([type="checkbox"]):not([type="color"]):not([type="radio"]),
@@ -6525,6 +6525,10 @@ th.ov-mcell .ov-mgrid > :first-child { text-align: right; grid-column: 1 / -1; j
 .fc-days span { padding: 3px 10px; border-radius: 999px; background: var(--bg-soft); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 #modal-rename-board { width: min(420px, 94vw); }
+#modal-highlight { width: min(440px, 94vw); }
+/* New board: the seven days share the row evenly, edge to edge */
+#board-weekend-days { display: flex; }
+#board-weekend-days .weekday-chip { flex: 1 1 0; min-width: 0; padding: 0 4px; }
 
 /* Bulk edit on a phone: the backup tick gets its own line above the buttons */
 @media (max-width: 640px) {
