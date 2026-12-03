@@ -155,6 +155,8 @@
     chev: '<path d="M6 9l6 6 6-6"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 13.5l5 5M14.5 13.5l-5 5"/>',
+    edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     nosignal: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M19 12.6a10 10 0 0 0-2.7-1.8M2 9a15 15 0 0 1 4.4-2.8M22 9a15 15 0 0 0-11.3-3.9"/><circle cx="12" cy="20" r=".8" fill="currentColor"/>',
   };
   const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
@@ -328,15 +330,20 @@
     } else if (c.change === "minor") {
       top = `<div class="cr-banner info"><b>${esc(L.updated(hm(c.sent_at)))}</b></div>`;
     }
-    if (c.withdrawn) {
-      return `<div class="cr-card"><div class="cr-plain"><span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span><span class="cr-big wait">${esc(L.revised)}</span><span class="cr-note">${esc(L.revisedSub)}</span></div></div>${foot}`;
-    }
-    if (card.kind === "leave") {
-      return top + `<div class="cr-card"><div class="cr-plain"><span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span><span class="cr-big leave">${esc(L.leave[card.zone] || card.zone)}</span><span class="cr-note">${esc(L.leaveSub)}</span></div></div>${foot}`;
-    }
-    if (card.kind !== "mission") {
-      return top + `<div class="cr-card"><div class="cr-plain"><span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span><span class="cr-big sb">${esc(L.standby)}</span><span class="cr-note">${esc(L.standbySub)}</span></div></div>${foot}`;
-    }
+    // leave, Standby and a withdrawn day: the same ticket top (the day and the date), tinted by kind,
+    // then what it means in large type
+    const plain = (kind, icon, title, note) => {
+      const word = dayWord(c, now, L), date = shortDate(c.date, L);
+      return `<div class="cr-card cr-k-${kind}">
+        <div class="cr-top"><div class="cr-when"><span class="cr-wl">${word === date ? "" : `<b class="cr-dayword">${esc(word)}</b>`}</span>
+          <span class="cr-date"><small>${esc(date.split(" ")[0])}</small><b>${esc(date.split(" ").slice(1).join(" "))}</b></span></div></div>
+        <div class="cr-perf" aria-hidden="true"><i></i></div>
+        <div class="cr-plain"><span class="cr-kic" aria-hidden="true">${ic(icon)}</span><span><span class="cr-big ${kind}">${esc(title)}</span><span class="cr-note">${esc(note)}</span></span></div>
+      </div>${foot}`;
+    };
+    if (c.withdrawn) return plain("wait", "edit", L.revised, L.revisedSub);
+    if (card.kind === "leave") return top + plain("leave", "cal", L.leave[card.zone] || card.zone, L.leaveSub);
+    if (card.kind !== "mission") return top + plain("sb", "phone", L.standby, L.standbySub);
     const night = card.shift === "night";
     const endDate = card.end && card.start && card.end <= card.start ? addDays(c.date, 1) : c.date;
     const eng = card.engineer || {};

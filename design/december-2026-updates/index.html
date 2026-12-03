@@ -353,15 +353,36 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
         <p data-th="เปิดลิงก์จากข้อความที่ปักหมุดในกลุ่ม หน้าเป็นภาษาไทย สลับเป็น EN ได้">They open the link from the group's pinned message. It opens in Thai, with an EN switch.</p>
         <ul class="ticks">
           <li data-th="เข้าสู่ระบบครั้งเดียวด้วย<b>รหัส TRIGO หรือเบอร์มือถือ</b> และ<b>PIN ของบอร์ด 4 หลัก</b> (รับจากวิศวกร) ครั้งต่อไปโทรศัพท์จะเปิดมิชชั่นทันที">They sign in once with a <b>TRIGO ID or mobile number</b> and the board's <b>4-digit PIN</b> (from their engineer). After that the phone opens straight on the mission.</li>
-          <li data-th="การ์ดบอกกะและเวลา โฮสต์พร้อมปุ่ม<b>เปิดแผนที่</b> และ<b>โทรหาวิศวกร</b> มิชชั่นของวันนี้แสดงอยู่จนกว่าจะส่งแผนของวันถัดไป">The card shows the shift and time, the host with <b>Open map</b>, and <b>Call engineer</b>. Today's mission stays until the next day's plan is sent.</li>
-          <li data-th="ถ้ามิชชั่นเปลี่ยนหลังจากที่เห็นแล้ว จะมีแถบบอกว่าเดิมคืออะไร ตอนนี้คืออะไร พร้อมปุ่ม<b>รับทราบ</b>">If their mission changed after they saw it, a banner says what it was and what it is now, with <b>Got it</b>.</li>
+          <li data-th="มิชชั่นแสดงเป็น<b>ใบงาน</b> ด้านบนใหญ่ที่สุดคือ<b>พรุ่งนี้</b>และ<b>วันที่</b> (ศุกร์ 4 ธ.ค.) พร้อมกะ ตามด้วยเวลาเริ่ม → เลิก แล้วจึงเป็นโฮสต์">The mission shows as a <b>work ticket</b>. The largest text is <b>Tomorrow</b> and the <b>date</b> (Fri 4 Dec) with the shift, then start → end, then the host.</li>
+          <li data-th="<b>อย่าลืม PPE</b> อยู่ใต้โฮสต์เป็นแถบสีเหลือง ลูกค้าและหมายเลขมิชชั่นอยู่บรรทัดเดียวกัน หมายเหตุเต็มบรรทัด และรายชื่อทีมงานพับเก็บไว้ แตะเพื่อดู"><b>Don't forget PPE</b> sits right under the host in amber. Customer and mission number share a line, the remark has its own, and the crew list is folded: tap to see it.</li>
+          <li data-th="<b>โทรหาวิศวกร</b> (ซ้าย) และ<b>เปิดแผนที่</b> (ขวา ปุ่มหลัก) อยู่ติดด้านล่างของจอเสมอ เลื่อนดูรายละเอียดแล้วก็ยังกดได้ มิชชั่นของวันนี้แสดงอยู่จนกว่าจะส่งแผนของวันถัดไป"><b>Call engineer</b> (left) and <b>Open map</b> (right, the main button) stay at the bottom of the screen, so they're there however far you scroll. Today's mission stays until the next day's plan is sent.</li>
           <li data-th="การ์ดของออนคอลไม่แสดงลูกค้าและชื่อทีมงานคนอื่น (เลือกได้ใน ตั้งค่า → ลิงก์ทีมงาน)">On-call cards leave out the customer and the other crew's names (chosen in Settings → Crew link).</li>
         </ul>
       </div>
       <div class="phone-duo">
         <button class="shot" type="button" data-cap="Signing in: a TRIGO ID or mobile number, and the board's 4-digit PIN." data-cap-th="เข้าสู่ระบบ: รหัส TRIGO หรือเบอร์มือถือ และ PIN ของบอร์ด 4 หลัก"><img src="img/cl-signin.jpg" alt="" loading="lazy" width="780" height="1040"></button>
-        <button class="shot" type="button" data-cap="Their own card: what changed with Got it, the time and place, Open map and Call engineer." data-cap-th="การ์ดของตัวเอง: สิ่งที่เปลี่ยนพร้อมปุ่มรับทราบ เวลาและสถานที่ เปิดแผนที่ และโทรหาวิศวกร"><img src="img/cl-card.jpg" alt="" loading="lazy" width="780" height="1540"></button>
+        <button class="shot" type="button" data-cap="Their own card, a work ticket: Tomorrow and the date, start → end, the host, Don't forget PPE, the details and the folded crew, with Call engineer and Open map at the bottom." data-cap-th="การ์ดของตัวเองแบบใบงาน: พรุ่งนี้และวันที่ เริ่ม → เลิก โฮสต์ อย่าลืม PPE รายละเอียดและทีมงานที่พับไว้ พร้อมปุ่มโทรหาวิศวกรและเปิดแผนที่ด้านล่าง"><img src="img/cl-card.jpg" alt="" loading="lazy" width="780" height="1564"></button>
       </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="เมื่อมิชชั่นเปลี่ยน: เห็นทันทีว่าอะไรเปลี่ยน">When a mission changes: what changed, at a glance</h3>
+        <p data-th="ถ้ามิชชั่นเปลี่ยนหลังจากที่ส่งไปแล้ว ด้านบนของการ์ดจะบอกว่าเปลี่ยนเมื่อไร และเปลี่ยนอะไร">If a mission changes after it was sent, the top of the page says when it changed and what changed.</p>
+        <ul class="ticks">
+          <li data-th="แต่ละสิ่งที่เปลี่ยน (สถานที่ เวลา หรือจากวันลา / สแตนด์บายเป็นมิชชั่น) แสดงเป็น<b>เดิม</b> ที่ขีดฆ่าไว้ ↓ แล้วตามด้วย<b>ใหม่</b> ตัวใหญ่">Each thing that changed (the place, the time, or leave / Standby to a mission) shows as <b>Was</b>, struck through, ↓ then <b>Now</b> in large type.</li>
+          <li data-th="บนใบงาน ส่วนที่เปลี่ยนมีป้าย<b>ใหม่</b> สีส้ม สถานที่มีแถบเน้นสีเหลือง เวลาที่เปลี่ยนมีป้าย<b>เวลาใหม่</b>">On the ticket, what changed is marked: the place gets an orange <b>New</b> badge and an amber highlight, a changed time gets <b>New time</b>.</li>
+          <li data-th="กด<b>รับทราบ</b> แล้วแถบเป็นสีเขียว และป้ายบนใบงานเป็นสีเทา ยังเห็นว่าอะไรเปลี่ยนโดยไม่เด่นเกินไป">After <b>Got it</b> the note turns green and the marks turn grey: still visible, no longer loud.</li>
+        </ul>
+      </div>
+      <div class="phone-duo">
+        <button class="shot" type="button" data-cap="A change, before Got it: the old place struck through, the new one large with New, and the place marked on the ticket." data-cap-th="มิชชั่นเปลี่ยน ก่อนกดรับทราบ: สถานที่เดิมขีดฆ่า สถานที่ใหม่ตัวใหญ่พร้อมป้ายใหม่ และสถานที่บนใบงานมีป้ายเน้น"><img src="img/cl-change.jpg" alt="" loading="lazy" width="780" height="1888"></button>
+        <button class="shot" type="button" data-cap="After Got it: the note turns green, and a quiet grey mark stays on the ticket." data-cap-th="หลังกดรับทราบ: แถบเป็นสีเขียว และบนใบงานยังมีป้ายสีเทา"><img src="img/cl-change-ok.jpg" alt="" loading="lazy" width="780" height="1640"></button>
+      </div>
+    </div>
+    <div class="trio">
+      <figure><button class="shot" type="button" data-cap="Leave: the day and date as on a ticket, in purple, with the kind of leave." data-cap-th="วันลา: วันและวันที่แบบเดียวกับใบงาน สีม่วง พร้อมประเภทการลา"><img src="img/cl-leave.jpg" alt="" loading="lazy" width="780" height="806"></button><figcaption data-th="<b>วันลา</b>ประเภทการลาตัวใหญ่ วันทำงานถัดไปจะแสดงเมื่อส่งแผนแล้ว"><b>Leave</b>The kind of leave in large type. Their next working day shows once it's sent.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Standby: no mission yet, keep the phone on." data-cap-th="สแตนด์บาย: ยังไม่มีมิชชั่น เปิดโทรศัพท์ไว้"><img src="img/cl-standby.jpg" alt="" loading="lazy" width="780" height="806"></button><figcaption data-th="<b>สแตนด์บาย</b>ยังไม่มีมิชชั่น เปิดโทรศัพท์ไว้ วิศวกรอาจโทรหา"><b>Standby</b>No mission yet. Keep the phone on; the engineer may call.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Plan being revised: the engineer withdrew the send; check again later." data-cap-th="กำลังแก้ไขแผน: วิศวกรถอนการส่ง ตรวจอีกครั้งภายหลัง"><img src="img/cl-revised.jpg" alt="" loading="lazy" width="780" height="806"></button><figcaption data-th="<b>กำลังแก้ไขแผน</b>เมื่อวิศวกรถอนการส่ง ทีมงานรู้ว่าต้องตรวจอีกครั้ง"><b>Plan being revised</b>When the engineer withdraws a send, the crew know to check again.</figcaption></figure>
     </div>
     <div class="feature flip">
       <div class="copy">
