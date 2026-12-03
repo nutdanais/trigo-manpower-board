@@ -221,3 +221,9 @@ app to as many columns as the mission cards.
 findings F1–F8), then four redesign options next to today's page, A Tidy, B Ticket, C Steps and
 D Glance, all on one sample mission, with switches for day / night shift, a changed mission and TH / EN.
 Sample data only; not loaded by the app.
+
+## Dialog design review (2026-12-03)
+
+`dialog-review/index.html` is a review of every modal, dialog and side panel in the Board, Host, Mission and
+Manpower modules, against the bar PRs 173 and 174 set (Add crew dialog). 14 findings ranked by impact, each
+with a demo screenshot (the `.jpg` files beside it), the fix, and where it is in the code. Not loaded by the app.
