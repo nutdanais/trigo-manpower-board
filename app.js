@@ -6742,9 +6742,14 @@ function rpTabs(prefix, tabs, sel, onPick) {
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(k === sel));
     b.innerHTML = `<span>${escapeHtml(label)}</span>${n != null ? `<span class="rp-tab-n">${n}</span>` : ""}`;
-    b.onclick = () => onPick(k);
+    // the picked tab scrolls into view, so a tab half off the edge of a phone comes out whole
+    b.onclick = () => { onPick(k); b.scrollIntoView({ block: "nearest", inline: "nearest" }); };
     return b;
   }));
+  // a row wider than the panel fades at its right edge while there is more to scroll to
+  const more = () => row.classList.toggle("more", row.scrollWidth - row.scrollLeft - row.clientWidth > 2);
+  row.onscroll = more;
+  requestAnimationFrame(more);
 }
 /* a count that is only known once something has loaded (a Missions or Crew tab) */
 function rpTabCount(prefix, key, n) {
@@ -8981,7 +8986,7 @@ function emplistXlsxRows() {
 function openEmplistXlsxModal() {
   const n = emplistFilteredSorted().length;
   if (!n) { toast("No employees match the current filters, so there is nothing to export.", "info"); return; }
-  $("#emplist-xlsx-summary").textContent = `${n} ${n === 1 ? "employee" : "employees"} — the rows the table is showing now (search and filters apply).`;
+  $("#emplist-xlsx-summary").innerHTML = `<b>${n} ${n === 1 ? "employee" : "employees"}</b>: the rows the table shows now, with its search and filters.`;
   setXlsxLangRadios("emplist-xlsx-lang", xlsxSavedLang());
   renderExportTypes($("#emplist-export-type"), "manpower", ["xlsx"]);
   openModal("#modal-emplist-xlsx");
@@ -9082,13 +9087,14 @@ function openBulkModal(kind) {
   const emp = kind === "employees", mis = kind === "missions";
   $("#bulk-title").textContent = emp ? "Bulk edit employees" : mis ? "Bulk edit missions" : "Bulk edit hosts";
   $("#bulk-intro").textContent = emp
-    ? "Change many employees at once in a spreadsheet. Download the template (it holds everyone's current details), edit it, save it and upload it back. Rename people, change contract, position, phone, dates, service area, board or status, or add new people on the empty rows."
+    // two short sentences: the template itself shows which fields can change
+    ? "Change or add many people at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
     : mis
-    ? "Change many missions at once in a spreadsheet, or add a new board's starting missions on the empty rows. Download the template, edit it and upload it back. Close a mission with Status Closed and its Finish date; enter next year's numbers in the New number column."
-    : "Change many hosts at once in a spreadsheet: Location, Google Maps link, Service area, Note and Status. Download the template, edit it and upload it back. A host's name is its key — renaming or merging hosts is still done from the Host List.";
+    ? "Change or add many missions at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
+    : "Change many hosts at once: download the list, edit it in Excel, upload it back. Renaming or merging hosts is done from the Host List.";
   const n = bulkTemplateRows(kind, false).length;
   const nouns = emp ? ["employee", "employees"] : mis ? ["mission", "missions"] : ["host", "hosts"];
-  $("#bulk-dl-note").textContent = `${n} ${n === 1 ? nouns[0] : nouns[1]} — the rows the list is showing now. Clear the search and filters first to include everyone. The Excel file has dropdowns, real dates and keeps Thai text intact.`;
+  $("#bulk-dl-note").textContent = `${n} ${n === 1 ? nouns[0] : nouns[1]}, the rows the list shows now. Clear the search and filters first to include everyone.`;
   $("#bulk-file").value = "";
   bulkDropLabel();
   $("#bulk-preview").classList.add("hidden");
@@ -11500,7 +11506,7 @@ function openMissionAddModal(r, opts = {}) {
   _addingMission = r;
   const hosts = hostsOfMission(r);
   const several = hosts.length > 1;
-  $("#mission-add-what").textContent = `${r.number} · ${boardNameOf(r.boardId)} · ${r.shift === "night" ? "Night" : "Day"} · ${several ? hosts.join(" / ") : (r.host || "—")} → ${r.customer || "—"}. It is added with no crew.`;
+  $("#mission-add-what").textContent = `${r.number} · ${boardNameOf(r.boardId)} · ${r.shift === "night" ? "Night" : "Day"} · ${several ? hosts.join(" / ") : (r.host || "—")} → ${r.customer || "—"}`;
   $("#mission-add-host-row").classList.toggle("hidden", !several);
   $("#mission-add-host").innerHTML = several ? hosts.map(h => `<option value="${escapeHtml(h)}"${h === r.host ? " selected" : ""}>${escapeHtml(h)}</option>`).join("") : "";
   const d = $("#mission-add-date");
@@ -11892,9 +11898,9 @@ async function downloadTableXlsx(sheetName, fileName, columns, rows, totalText) 
 function openHostlistExportModal() {
   const n = hostlistFilteredSorted().length;
   if (!n) { toast("No hosts match the current filters, so there is nothing to export.", "info"); return; }
-  $("#hostlist-export-summary").textContent = state.hostlist.view === "matrix"
+  $("#hostlist-export-summary").innerHTML = state.hostlist.view === "matrix"
     ? `Skills matrix: the days each person has worked at the ${n} ${n === 1 ? "host" : "hosts"} the table is showing now (search and filters apply), people down the side and hosts across.`
-    : `${n} ${n === 1 ? "host" : "hosts"} — the rows the table is showing now (search and filters apply).`;
+    : `<b>${n} ${n === 1 ? "host" : "hosts"}</b>: the rows the table shows now, with its search and filters.`;
   renderExportTypes($("#hostlist-export-type"), "hostlist", ["xlsx"]);
   openModal("#modal-hostlist-export");
 }
@@ -17052,14 +17058,13 @@ function exportTypeSaved(tab, types) {
 /* the File type radios at the top of an export dialog */
 const EXPORT_FILE_NAMES = { manpower: "Manpower list", hostlist: "Host list" };
 function renderExportTypes(el, tab, types, onChange) {
-  // One file type is nothing to choose between: say what the file is instead
-  // of drawing a one-option switch. The checked radio stays (hidden) so
-  // pickedExportType() reads the same either way.
+  // One file type is nothing to choose between: the dialog's title names it
+  // ("Export Host List to Excel"), so nothing is drawn. The checked radio stays
+  // (hidden) so pickedExportType() reads the same either way.
   if (types.length === 1) {
     const t = types[0];
     el.classList.add("export-type-single");
-    el.innerHTML = `<input type="radio" name="${tab}-export-type" value="${t}" checked hidden>` +
-      `<div class="file-chip"><span class="fc-ic">${escapeHtml(t.toUpperCase())}</span><span><b>${escapeHtml(EXPORT_FILE_NAMES[tab] || "Export")}.${escapeHtml(t)}</b><small>${escapeHtml(EXPORT_TYPES[t])} workbook</small></span></div>`;
+    el.innerHTML = `<input type="radio" name="${tab}-export-type" value="${t}" checked hidden>`;
     return;
   }
   el.classList.remove("export-type-single");
