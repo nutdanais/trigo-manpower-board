@@ -1070,7 +1070,12 @@
              it, and #mission-host-note says live whether what's typed is a known
              host. A host that isn't on the list is caught on save, which offers
              to create it (see saveMission). -->
-        <label>Host (company) <span class="req" aria-hidden="true">*</span> <input name="host" required list="host-options" autocomplete="off" placeholder="Search the Host list…"></label>
+        <!-- "+ Another host" sits on the Host label's line, outside the <label> (a button inside it
+             would become the label's control). It shows the "Also at" rows below. -->
+        <div class="mf-host">
+          <label>Host (company) <span class="req" aria-hidden="true">*</span> <input name="host" required list="host-options" autocomplete="off" placeholder="Search the Host list…"></label>
+          <button type="button" class="mh-add hidden" id="btn-mission-add-host" title="One mission has one customer, but can be done at several hosts. Whenever it is put on a day you choose which host.">+ Another host</button>
+        </div>
         <datalist id="host-options"></datalist>
         <p id="mission-host-note" class="import-note hidden"></p>
         <!-- One mission has one customer but can be done at several hosts: the other hosts, one row each
@@ -1078,7 +1083,6 @@
         <div id="mission-more-hosts-row" class="rp-full mh-block hidden">
           <div class="mh-title">Also at (other hosts of this mission)</div>
           <div id="mission-more-hosts"></div>
-          <button type="button" class="btn btn-sm" id="btn-mission-add-host">+ Add another host</button>
           <p class="import-note">One mission has one customer, but can be done at several hosts. Whenever it is put on a day you choose which host; the same mission can be at two hosts on one day.</p>
         </div>
         <label>Customer (company) <span class="req" aria-hidden="true">*</span> <input name="customer" required placeholder="e.g. Hayashi"></label>
@@ -1129,9 +1133,17 @@
       <div class="rp-fields">
       <div class="form-group">Identity</div>
       <div class="rp-grid">
-        <label class="rp-full">Thai name <span class="req" aria-hidden="true">*</span> <input name="name" required placeholder="First name and surname, e.g. สมชาย ใจดี" title="The full name only — no ID, initial or nickname. Use the TRIGO ID field to tell people with the same name apart."></label>
-        <p class="field-hint rp-full" id="hint-name-th">Required. This is the name shown in the app by default.</p>
+        <!-- both names side by side, each with its own help line under it -->
+        <div class="fld">
+          <label>Thai name <span class="req" aria-hidden="true">*</span> <input name="name" required placeholder="e.g. สมชาย ใจดี" aria-describedby="hint-name-th" title="The full name only — no ID, initial or nickname. Use the TRIGO ID field to tell people with the same name apart."></label>
+          <p class="field-hint" id="hint-name-th">The name the app shows.</p>
+        </div>
+        <div class="fld">
+          <label>English name <span class="opt">optional</span> <input name="nameEn" maxlength="200" autocomplete="off" placeholder="e.g. Somchai Jaidee" aria-describedby="hint-name-en" title="Used when you export to Excel in English. If it is empty, the Thai name is used."></label>
+          <p class="field-hint" id="hint-name-en">Used in English Excel files.</p>
+        </div>
         <label>TRIGO ID <span class="opt">optional</span> <input name="trigoId" placeholder="e.g. T329" maxlength="8" autocomplete="off" title="The letter T and digits, like T329. Must be unique; two people may share a name only when both have a TRIGO ID."></label>
+        <label>Mobile number <span class="opt">optional</span> <input name="phone" type="tel" placeholder="e.g. 081-234-5678"></label>
       </div>
       <div class="form-group">Contract</div>
       <div class="rp-grid">
@@ -1161,12 +1173,6 @@
         </label>
         <label>Start date <span class="opt">optional</span> <input name="startDate" type="date" min="1980-01-01" max="2099-12-31"></label>
         <label>On the board from <span class="opt">optional</span> <input name="addedOn" type="date" min="2000-01-01" max="2099-12-31" title="The day this person was added to the app. Dashboard headcount and Standby count them only from this date. Blank on a new employee = today; clear it on an existing one = counted on every date."></label>
-      </div>
-      <div class="form-group">Contact</div>
-      <div class="rp-grid">
-        <label>Mobile number <span class="opt">optional</span> <input name="phone" type="tel" placeholder="e.g. 081-234-5678"></label>
-        <label>English name <span class="opt">optional</span> <input name="nameEn" maxlength="200" autocomplete="off" placeholder="e.g. Somchai Jaidee" title="Used when you export to Excel in English. If it is empty, the Thai name is used."></label>
-        <p class="field-hint rp-full" id="hint-name-en">Used when you export to Excel in English. If it is empty, the Thai name is used.</p>
       </div>
       <div class="form-group">Placement</div>
       <div class="rp-grid">
@@ -1483,7 +1489,7 @@
     <div class="modal-actions">
       <span id="import-summary" aria-live="polite"></span>
       <button type="button" class="btn" id="btn-import-cancel" data-close>Cancel</button>
-      <button type="button" class="btn btn-primary" id="btn-import-confirm">Add selected</button>
+      <button type="button" class="btn btn-primary" id="btn-import-confirm">Add missions</button>
     </div>
   </div>
 

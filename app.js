@@ -14237,15 +14237,21 @@ function addMoreHostRow(value = "") {
   row.className = "mh-row";
   row.innerHTML = `<input class="mh-input" list="host-options" autocomplete="off" placeholder="Search the Host list…" value="${escapeHtml(value)}">`
     + `<button type="button" class="mh-remove" aria-label="Remove this host" title="Remove this host">&times;</button>`;
-  row.querySelector(".mh-remove").onclick = () => row.remove();
+  row.querySelector(".mh-remove").onclick = () => { row.remove(); syncMoreHosts(); };
   $("#mission-more-hosts").appendChild(row);
+  syncMoreHosts();
   return row;
+}
+/* the "Also at" rows show only once there is one; until then "+ Another host" on the Host line is all there is */
+function syncMoreHosts() {
+  $("#mission-more-hosts-row").classList.toggle("hidden", !$("#mission-more-hosts .mh-row"));
 }
 function fillMoreHosts(src, missionId) {
   const show = missionHostsOn() && !isForecastView();
-  $("#mission-more-hosts-row").classList.toggle("hidden", !show);
+  $("#btn-mission-add-host").classList.toggle("hidden", !show);
   $("#mission-more-hosts").innerHTML = "";
   if (show && src && missionId) for (const h of cloud.registerHosts(D().activeBoardId, src.number, src.shift)) if (h !== src.host) addMoreHostRow(h);
+  syncMoreHosts();
 }
 function fillMissionForm(src, missionId, opts = {}) {
   const form = $("#form-mission");
@@ -17667,7 +17673,7 @@ function importRowHtml(it) {
       <span class="hm-no" title="${escapeHtml(it.number)}">${escapeHtml(it.number)}</span>
       <span class="hm-route" title="${escapeHtml(it.host)} → ${escapeHtml(it.customer)}">${escapeHtml(it.host)} ${icon("arrow-right")} ${escapeHtml(it.customer)}</span>
     </span>
-    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(it.startTime)}-${escapeHtml(it.endTime)}</span>
+    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)}</span>
     <span class="hm-eng">${eng ? `<i style="background:${escapeHtml(eng.color)}"></i>${escapeHtml(eng.name)}` : ""}</span>
     <span class="hm-crew${it.crew === 0 ? " zero" : ""}"${it.crew == null ? "" : ` title="${it.crew} on this mission"`}>${it.crew == null ? "" : icon("users") + it.crew}</span>
     <span class="hm-state">${importStateTag(it)}</span>
@@ -17717,11 +17723,11 @@ function updateImportSummary() {
   const picked = importUi.items.filter(it => importUi.picked.has(it.key));
   const btn = $("#btn-import-confirm");
   btn.disabled = !picked.length;
-  btn.textContent = picked.length ? `Add ${picked.length} ${picked.length === 1 ? "mission" : "missions"}` : "Add selected";
+  btn.textContent = picked.length ? `Add ${picked.length} ${picked.length === 1 ? "mission" : "missions"}` : "Add missions";
   const el = $("#import-summary");
   if (!importUi.items.length) { el.textContent = ""; return; }
   if (!picked.length) { el.textContent = "Nothing selected yet."; return; }
-  let txt = `<b>${picked.length}</b> selected`;
+  let txt = `<b>${picked.length} ${picked.length === 1 ? "mission" : "missions"} selected</b>`;
   if (importMode === "forecast") {
     const people = picked.reduce((n, it) => n + (it.crew || 0), 0);
     txt += $("#import-with-crew").checked
@@ -17911,7 +17917,7 @@ function hideRowHtml(m, crew) {
       <span class="hm-no" title="${escapeHtml(m.number)}">${escapeHtml(m.number)}</span>
       <span class="hm-route" title="${escapeHtml(m.host)} → ${escapeHtml(m.customer)}">${escapeHtml(m.host)} ${icon("arrow-right")} ${escapeHtml(m.customer)}</span>
     </span>
-    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}-${escapeHtml(m.endTime)}</span>
+    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}–${escapeHtml(m.endTime)}</span>
     <span class="hm-eng">${eng ? `<i style="background:${escapeHtml(eng.color)}"></i>${escapeHtml(eng.name)}` : ""}</span>
     <span class="hm-crew${crew ? "" : " zero"}" title="${crew} assigned from this board">${icon("users")}${crew}</span>
     <span class="hm-state">${hideStateTag(m, crew)}</span>
@@ -17977,11 +17983,14 @@ function updateHideSummary() {
   const hide = changed.filter(m => !m.hidden), unhide = changed.filter(m => m.hidden);
   const people = hide.reduce((n, m) => n + m.members.length, 0);
   const el = $("#hide-missions-summary");
-  $("#btn-hide-missions-save").disabled = !changed.length;
+  const save = $("#btn-hide-missions-save");
+  save.disabled = !changed.length;
+  // the button names both sides of the change: "Hide 2 · Unhide 1"
+  save.textContent = [hide.length ? `Hide ${hide.length}` : "", unhide.length ? `Unhide ${unhide.length}` : ""].filter(Boolean).join(" · ") || "Save";
   if (!changed.length) { el.textContent = "No changes yet."; return; }
   const parts = [];
-  if (hide.length) parts.push(`<b>Hide ${hide.length}</b>`);
-  if (unhide.length) parts.push(`<b>Unhide ${unhide.length}</b>`);
+  if (hide.length) parts.push(`<b>${hide.length} to hide</b>`);
+  if (unhide.length) parts.push(`<b>${unhide.length} to unhide</b>`);
   el.innerHTML = parts.join(" · ") + (people
     ? ` · <span class="hm-warn">${people} ${people === 1 ? "person returns" : "people return"} to Standby</span>`
     : " · nobody returns to Standby");
@@ -20089,7 +20098,7 @@ function openForecastViewer() {
           <span class="hm-no">${escapeHtml(m.number)}</span>
           <span class="hm-route">${escapeHtml(m.host)} ${icon("arrow-right")} ${escapeHtml(m.customer)}</span>
         </span>
-        <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}-${escapeHtml(m.endTime)}</span>
+        <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}–${escapeHtml(m.endTime)}</span>
         <span class="fv-people">${m.members.length ? escapeHtml(m.members.map(empName).join(", ")) : '<span class="fv-none">Nobody yet</span>'}</span>`;
       g.appendChild(row);
     }

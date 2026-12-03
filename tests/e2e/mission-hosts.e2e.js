@@ -65,7 +65,10 @@ function seed(opts) {
       await goDay(p);
       await p.evaluate(() => openMissionModal(null));
       await p.locator("#modal-mission:not(.hidden)").waitFor();
-      assert.equal(await p.locator("#mission-more-hosts-row").isVisible(), true, "the other-hosts block is there");
+      assert.equal(await p.locator("#btn-mission-add-host").isVisible(), true, "+ Another host is on the Host line");
+      assert.equal(await p.locator("#mission-more-hosts-row").isVisible(), false, "the Also at rows wait until a host is added");
+      const [numBox, hostBox, custBox, engBox] = await Promise.all(["number", "host", "customer", "engineer"].map((n) => p.locator(`#form-mission [name=${n}]`).boundingBox()));
+      assert.ok(Math.abs(numBox.y - hostBox.y) < 2 && Math.abs(custBox.y - engBox.y) < 2, "the two-column grid holds: Number | Host, Customer | Engineer");
       await p.fill("#form-mission [name=number]", NEWM);
       await p.fill("#form-mission [name=host]", "Host Alpha");
       await p.fill("#form-mission [name=customer]", "Cust New");
@@ -74,6 +77,7 @@ function seed(opts) {
       await p.locator("#mission-more-hosts .mh-input").last().fill("Host Beta");
       await p.click("#btn-mission-add-host");
       await p.locator("#mission-more-hosts .mh-input").last().fill("Host Gamma");
+      assert.equal(await p.locator("#mission-more-hosts-row").isVisible(), true, "the Also at rows are there now");
       await p.locator("#mission-more-hosts .mh-remove").last().click();   // a row taken out again
       await p.click("#form-mission button[type=submit]");
       await cards(p, NEWM).first().waitFor();
@@ -211,7 +215,7 @@ function seed(opts) {
     });
 
     await step("the host rows and the chip are in Thai", async () => {
-      const th = await p.evaluate(() => { I18N.setLang("th"); const r = [I18N.t("Confirm host"), I18N.t("Also at (other hosts of this mission)"), I18N.t("+ Add another host"), I18N.t("Which host?")]; I18N.setLang("en"); return r; });
+      const th = await p.evaluate(() => { I18N.setLang("th"); const r = [I18N.t("Confirm host"), I18N.t("Also at (other hosts of this mission)"), I18N.t("+ Another host"), I18N.t("Which host?")]; I18N.setLang("en"); return r; });
       for (const s of th) assert.match(s, /[฀-๿]/, "translated: " + s);
     });
 
@@ -222,6 +226,7 @@ function seed(opts) {
       await o.page.evaluate(() => openMissionModal(null));
       await o.page.locator("#modal-mission:not(.hidden)").waitFor();
       assert.equal(await o.page.locator("#mission-more-hosts-row").isVisible(), false, "no other-hosts block");
+      assert.equal(await o.page.locator("#btn-mission-add-host").isVisible(), false, "and no + Another host");
       await o.page.fill("#form-mission [name=number]", SINGLE);
       await o.page.fill("#form-mission [name=host]", "Host Alpha");
       await o.page.fill("#form-mission [name=customer]", "Cust Other");
