@@ -133,15 +133,19 @@ a { color: var(--primary); }
 
 /* Open map and Call stay under the thumb */
 .cr-main.has-dock { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
-.cr-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px;
+/* Call on the left, Open map (the main action) on the right, under the thumb. The tracks can shrink
+   (minmax 0), so a long engineer name is cut with … on its one line instead of widening the button. */
+.cr-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px;
   padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   background: rgba(255,255,255,.97); border-top: 1px solid var(--border); box-shadow: 0 -2px 10px rgba(6,42,68,.06); }
 @media (min-width: 560px) { .cr-dock { padding-left: calc(50vw - 248px); padding-right: calc(50vw - 248px); } }
-.cr-dock.one { grid-template-columns: 1fr; }
-.cr-dock .cr-btn { min-height: 56px; padding: 6px 10px; }
-.cr-dock .call { background: var(--navy); color: #fff; flex-direction: column; gap: 0; line-height: 1.15; font-size: 16px; }
-.cr-dock .call span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.cr-dock .call small { font-size: 13px; font-weight: 500; color: #c9d8ec; font-variant-numeric: tabular-nums; }
+.cr-dock.one { grid-template-columns: minmax(0, 1fr); }
+.cr-dock .cr-btn { min-height: 56px; padding: 6px 10px; min-width: 0; }
+.cr-dock .map { font-size: 18px; box-shadow: 0 2px 6px rgba(95,127,16,.3); }
+.cr-dock .call { background: #fff; color: var(--primary); border: 1.5px solid var(--border); flex-direction: column; align-items: stretch; gap: 0; line-height: 1.2; font-size: 15px; }
+.cr-dock .call .nm { display: flex; gap: 6px; align-items: center; justify-content: center; min-width: 0; }
+.cr-dock .call .nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cr-dock .call small { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 
 /* a night card: the board's night mission colours (styles.css .mission-card.night) on the ticket's top */
 .cr-card.night .cr-top { background-color: #1a4478; background-image: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #fff; }

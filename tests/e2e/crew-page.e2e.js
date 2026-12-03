@@ -97,7 +97,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
       assert.match(await page.textContent(".cr-who"), new RegExp(id));
       assert.ok(await page.isVisible(".cr-time"));
       assert.ok((await page.textContent(".cr-host")).trim().length > 0);
-      assert.match(await page.getAttribute(".cr-dock a.cr-btn", "href"), /^https:\/\/www\.google\.com\/maps/);
+      assert.match(await page.getAttribute(".cr-dock a.map", "href"), /^https:\/\/www\.google\.com\/maps/);
       assert.match(await page.textContent(".cr-banner.chg"), /มิชชั่นของคุณเปลี่ยนเมื่อ/);
       await shot(page, "2-card-changed");
       await page.click("[data-confirm]");

@@ -28,7 +28,7 @@
     today: "วันนี้", tonight: "คืนนี้", tomorrow: "พรุ่งนี้",
     day: "กะกลางวัน", night: "กะกลางคืน",
     openMap: "เปิดแผนที่", callEng: "โทรหาวิศวกร", start: "เริ่ม", end: "เลิก", where: "สถานที่",
-    customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", remark: "หมายเหตุ", leader: "หัวหน้าทีม", crew: "ทีมงาน", engineer: "วิศวกร",
+    customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", ppeRemind: "อย่าลืม PPE", remark: "หมายเหตุ", leader: "หัวหน้าทีม", crew: "ทีมงาน", engineer: "วิศวกร",
     people: (n) => n + " คน",
     sent: (t) => "ส่งให้ทีมงาน " + t, sentAgain: (t) => "ส่งใหม่ " + t, notMe: "นี่ไม่ใช่ฉัน",
     notSent: "แผนพรุ่งนี้ยังไม่ได้ส่ง", notSentNext: "แผนวันทำงานถัดไปยังไม่ได้ส่ง", notSentSub: "ปกติภายใน 17:30", checkAgain: "ตรวจอีกครั้ง",
@@ -61,7 +61,7 @@
     today: "Today", tonight: "Tonight", tomorrow: "Tomorrow",
     day: "Day", night: "Night",
     openMap: "Open map", callEng: "Call engineer", start: "Start", end: "End", where: "Where",
-    customer: "Customer", number: "Mission no.", ppe: "PPE", remark: "Remark", leader: "Leader", crew: "Crew", engineer: "Engineer",
+    customer: "Customer", number: "Mission no.", ppe: "PPE", ppeRemind: "Don't forget PPE", remark: "Remark", leader: "Leader", crew: "Crew", engineer: "Engineer",
     people: (n) => n + (n === 1 ? " person" : " people"),
     sent: (t) => "Sent to crew " + t, sentAgain: (t) => "Sent again " + t, notMe: "This isn't me",
     notSent: "Tomorrow's plan isn't sent yet", notSentNext: "The next working day's plan isn't sent yet", notSentSub: "Usually by 17:30.", checkAgain: "Check again",
@@ -350,7 +350,7 @@
       </div>
       <div class="cr-perf" aria-hidden="true"><i></i></div>
       <div class="cr-where"><small>${esc(L.where)}</small><div class="cr-host">${esc(card.host)}</div>${card.location ? `<div class="cr-loc">${esc(card.location)}</div>` : ""}</div>
-      ${card.ppe ? `<div class="cr-ppe">${ic("shield")}<span><small>${esc(L.ppe)}</small><b>${esc(String(card.ppe).split(/\s*[,،、]\s*/).filter(Boolean).join(" · "))}</b></span></div>` : ""}
+      ${card.ppe ? `<div class="cr-ppe">${ic("shield")}<span><small>${esc(L.ppeRemind)}</small><b>${esc(String(card.ppe).split(/\s*[,،、]\s*/).filter(Boolean).join(" · "))}</b></span></div>` : ""}
       <dl class="cr-rows">
         ${pair.length ? `<div class="cr-pair${pair.length === 1 ? " one" : ""}">${pair.map(cell).join("")}</div>` : ""}
         ${card.remark ? `<div class="cr-row"><dt>${esc(L.remark)}</dt><dd>${esc(card.remark)}</dd></div>` : ""}
@@ -360,8 +360,8 @@
       </dl>
     </article>${foot}
     <div class="cr-dock${tel ? "" : " one"}">
-      <a class="cr-btn" href="${esc(mapUrl(card))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
-      ${tel ? `<a class="cr-btn call" href="${esc(tel)}" aria-label="${esc(L.callEng + " " + (eng.name || "") + " " + eng.phone)}"><span>${ic("phone")} ${esc(eng.name || L.callEng)}</span><small>${esc(eng.phone)}</small></a>` : ""}
+      ${tel ? `<a class="cr-btn call" href="${esc(tel)}" aria-label="${esc(L.callEng + " " + (eng.name || "") + " " + eng.phone)}"><span class="nm">${ic("phone")}<b>${esc(eng.name || L.callEng)}</b></span><small>${esc(eng.phone)}</small></a>` : ""}
+      <a class="cr-btn map" href="${esc(mapUrl(card))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
     </div>`;
   }
   function cardsHtml() {

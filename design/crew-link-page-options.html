@@ -217,6 +217,12 @@ table.cmp { border-collapse: collapse; width: 100%; font-size: 13px; }
 .dock .btn { min-height: 54px; font-size: 16px; font-family: var(--font); }
 .dock .btn.call { background: var(--navy); color: #fff; flex-direction: column; gap: 0; line-height: 1.15; padding: 6px 8px; }
 .dock .btn.call span { white-space: nowrap; }
+.dock.b { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
+.dock.b .btn { min-width: 0; }
+.dock.b .btn:not(.call) { font-size: 18px; }
+.dock.b .btn.call { background: #fff; color: var(--primary); border: 1.5px solid var(--border); font-size: 15px; }
+.dock.b .btn.call span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dock.b .btn.call small { color: var(--muted); }
 .dock .btn.call small { font-size: 12.5px; font-weight: 500; color: #c9d8ec; }
 .vb.night .tk-hero { background: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #fff; }
 .vb.night .tk-hero .d small, .vb.night .tt div small, .vb.night .tt div em, .vb.night .tt .ar { color: #c9d8ec; }
@@ -362,7 +368,7 @@ const W = {
     people: (n) => n + " คน", sentAgain: "ส่งใหม่ 09:25", notMe: "นี่ไม่ใช่ฉัน", start: "เริ่ม", end: "เลิก", where: "สถานที่", when: "เวลา", bring: "เตรียม", job: "งาน", team: "ทีม",
     details: "รายละเอียดงาน", changed: "มิชชั่นของคุณเปลี่ยนเมื่อ 09:25", was: "เดิม", now: "ตอนนี้", got: "รับทราบ", yourEng: "วิศวกรของคุณ" },
   en: { title: "My mission", tomorrow: "Tomorrow", date: "Fri 4 Dec", dow1: "Fri", dow2: "Sat", day: "Day", night: "Night", perm: "Permanent", board: "Board",
-    map: "Open map", call: "Call engineer", callShort: "Call", customer: "Customer", number: "Mission no.", ppe: "PPE", ppeLong: "Bring your PPE", remark: "Remark", crew: "Crew", engineer: "Engineer",
+    map: "Open map", call: "Call engineer", callShort: "Call", customer: "Customer", number: "Mission no.", ppe: "PPE", ppeLong: "Don't forget PPE", remark: "Remark", crew: "Crew", engineer: "Engineer",
     people: (n) => n + " people", sentAgain: "Sent again 09:25", notMe: "This isn't me", start: "Start", end: "End", where: "Where", when: "When", bring: "Bring", job: "Job", team: "Team",
     details: "Job details", changed: "Your mission changed at 09:25", was: "Was", now: "Now", got: "Got it", yourEng: "Your engineer" },
 };
@@ -472,7 +478,7 @@ function vb(c) {
       </div>
       <div class="perf"><i></i></div>
       <div class="where"><small>${L.where}</small><b>${DATA.host}</b><span>${DATA.location}</span></div>
-      <div class="ppe-row">${ic("shield")}<span><small>${L.ppe}</small><b>${c.ppe.join(" · ")}</b></span></div>
+      <div class="ppe-row">${ic("shield")}<span><small>${L.ppeLong}</small><b>${c.ppe.join(" · ")}</b></span></div>
       <div class="grid"><div><small>${L.customer}</small><b>${DATA.customer}</b></div><div class="no"><small>${L.number}</small><b>${DATA.number}</b></div></div>
       <div class="full"><small>${L.remark}</small><b>${c.remark}</b></div>
       <details class="team"><summary><span>${L.crew} · ${L.people(DATA.crew.length)}</span><span class="faces">${DATA.crew.slice(0, 4).map((n) => `<i>${ini(n)}</i>`).join("")}</span>${ic("chev")}</summary>
@@ -480,7 +486,7 @@ function vb(c) {
     </div>
     <div class="foot"><span>${L.sentAgain}</span><button>${L.notMe}</button></div>
   </div>
-  <div class="dock"><a class="btn">${ic("map")}${L.map}</a><a class="btn call"><span>${ic("phone")} ${DATA.engineer.name}</span><small>${DATA.engineer.phone}</small></a></div>`;
+  <div class="dock b"><a class="btn call"><span>${ic("phone")} ${DATA.engineer.name}</span><small>${DATA.engineer.phone}</small></a><a class="btn">${ic("map")}${L.map}</a></div>`;
 }
 
 /* ---------- C · Steps ---------- */
@@ -539,7 +545,7 @@ const OPTS = [
     sum: "Keeps today's card, but puts the day in a coloured band at the top, makes the time the biggest thing, pulls PPE out as an amber callout, and lists the crew in two columns with a count. The engineer is shown once.",
     pro: ["Crew already know the layout", "Fixes F1–F7", "Mostly a CSS change"], con: ["Map and Call still scroll away (F8)", "Least new"] },
   { k: "B · Ticket", t: "chosen, revised 3 Dec", f: vb, rec: "chosen · built",
-    sum: "Chosen, with your changes: PPE full width right under the host, customer and mission number on one row (the number never wraps), Remark full width, the crew folded like D, and Thai day names in full (ศุกร์ 4 ธ.ค.). Map and Call stay docked at the bottom. This is what crew.html now does.",
+    sum: "Chosen, with your changes: PPE full width right under the host as "อย่าลืม PPE", customer and mission number on one row (the number never wraps), Remark full width, the crew folded like D, and Thai day names in full (ศุกร์ 4 ธ.ค.). Call (left) and Open map (right, the main button) stay docked at the bottom. This is what crew.html now does.",
     pro: ["Start and end read in one look", "Map and Call always under the thumb", "Fixes all eight findings"], con: ["Ticket look is a style choice", "Dock takes ~80px of screen"] },
   { k: "C · Steps", t: "when, where, bring, job, team", f: vc,
     sum: "Splits the mission into five labelled steps with icons, in the order people think: when, where (with the map button), what to bring, the job, and the team, with the engineer as a contact row at the end.",
