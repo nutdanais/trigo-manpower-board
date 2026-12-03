@@ -10,13 +10,22 @@
      loads no app.js and needs no account. It talks to Supabase with the public key, and that key can
      only call crew_sign_in, crew_cards_for and crew_confirm (supabase/migration-2026-12-02b-crew-link.sql).
      ?demo runs it on invented sample data, with no database, shared with the board's /?demo (demo/crew-demo.js). -->
-<link rel="icon" type="image/svg+xml" href="icons/favicon.svg?v=3">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-180.png?v=3">
+<!-- Its own icon and manifest, so it installs on a phone as its own app ("มิชชั่น" on the home screen), apart
+     from the board: the board's tile mark with the colours swapped (design/crew-link-icon-options.html, B;
+     icons/crew-*, made by design/icons/build-icons.js). How to install it: design/crew-install/ (Thai). -->
+<link rel="icon" type="image/svg+xml" href="icons/crew-favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/crew-favicon-32.png?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/crew-apple-touch-180.png?v=1">
+<link rel="manifest" href="crew.webmanifest?v=1">
+<meta name="apple-mobile-web-app-title" content="มิชชั่น">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#062a44">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="crew.css?v=2026-12-03r">
+<link rel="stylesheet" href="crew.css?v=2026-12-03s">
 </head>
 <body>
 <header class="cr-head">
@@ -30,7 +39,7 @@
   <p class="cr-loading">กำลังโหลด…</p>
 </main>
 <noscript><p class="cr-main">ต้องเปิด JavaScript เพื่อดูมิชชั่นของคุณ · Turn on JavaScript to see your mission.</p></noscript>
-<script src="version.js?v=2026-12-03r"></script>
+<script src="version.js?v=2026-12-03s"></script>
 <script>
   // ?demo: invented sample data, no database: the same sample data as the board's /?demo in this browser
   (function () {
@@ -45,6 +54,12 @@
     }
   })();
 </script>
-<script src="crew.js?v=2026-12-03r"></script>
+<script src="crew.js?v=2026-12-03s"></script>
+<script>
+  // crew-sw.js keeps the page itself on the phone, so the home-screen icon opens with no signal (the card
+  // comes from crew.cache). Not under automated browsers: the tests mock the network per page, which a
+  // service worker would go round; tests/e2e/crew-install.e2e.js turns it on for itself.
+  if ("serviceWorker" in navigator && !navigator.webdriver) navigator.serviceWorker.register("crew-sw.js", { scope: "./crew" }).catch(function () {});
+</script>
 </body>
 </html>

@@ -26,3 +26,10 @@
 # rely on the host's extension table.
 /manifest.webmanifest
   Content-Type: application/manifest+json
+
+# The crew page's install: its manifest, and its service worker, which must never be held so a new one
+# is picked up on the next visit (crew-sw.js).
+/crew.webmanifest
+  Content-Type: application/manifest+json
+/crew-sw.js
+  Cache-Control: no-cache

@@ -13,7 +13,7 @@
 
   /* ---------- words ---------- */
   const TH = {
-    title: "มิชชั่นของฉัน", loading: "กำลังโหลด…",
+    title: "มิชชั่นของฉัน", loading: "กำลังโหลด…", install: "เพิ่มไว้บนหน้าจอโฮม",
     signTitle: "ดูมิชชั่นของคุณ", idLabel: "รหัส TRIGO หรือเบอร์มือถือ", idHint: "เช่น T1047 หรือ 086 551 2390",
     recogId: (id) => "รหัส TRIGO " + id, recogPhone: "เบอร์มือถือ", recogNo: "พิมพ์รหัส TRIGO (T และตัวเลข) หรือเบอร์มือถือ",
     pinLabel: "PIN ของบอร์ด (4 หลัก)", show: "แสดง PIN", hide: "ซ่อน PIN", signBtn: "ดูมิชชั่นของฉัน", signing: "กำลังตรวจ…",
@@ -46,7 +46,7 @@
     mon: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
   };
   const EN = {
-    title: "My mission", loading: "Loading…",
+    title: "My mission", loading: "Loading…", install: "Add to your home screen (guide in Thai)",
     signTitle: "See your mission", idLabel: "TRIGO ID or mobile number", idHint: "e.g. T1047 or 086 551 2390",
     recogId: (id) => "TRIGO ID " + id, recogPhone: "Mobile number", recogNo: "Type your TRIGO ID (T and digits) or your mobile number",
     pinLabel: "Board PIN (4 digits)", show: "Show PIN", hide: "Hide PIN", signBtn: "Show my mission", signing: "Checking…",
@@ -413,9 +413,14 @@
     }
     return out + cardHtml(pick, now);
   }
+  /* the quiet link to the Thai install guide (design/crew-install/); crew.css hides it once the page runs
+     from the home-screen icon (display-mode: standalone, or iOS's navigator.standalone) */
+  function installHtml() {
+    return `<p class="cr-install"><a href="design/crew-install/" id="cr-install"><img src="icons/crew-favicon.svg" alt="">${esc(L.install)}</a></p>`;
+  }
   function render() {
     if (state.view === "loading") { main.innerHTML = `<p class="cr-loading">${esc(L.loading)}</p>`; return; }
-    main.innerHTML = state.view === "signin" ? signinHtml() : state.view === "notme" ? notMeHtml() : cardsHtml();
+    main.innerHTML = (state.view === "signin" ? signinHtml() : state.view === "notme" ? notMeHtml() : cardsHtml()) + installHtml();
     main.classList.toggle("has-dock", !!main.querySelector(".cr-dock"));
     wire();
   }
@@ -448,6 +453,7 @@
     if (back) back.onclick = () => { state.view = store.get("token") && state.data ? "cards" : "signin"; state.err = ""; render(); };
   }
 
+  if (root.navigator && root.navigator.standalone) document.documentElement.classList.add("standalone");   // iOS home-screen app
   document.getElementById("cr-lang-th").onclick = () => setLang("th");
   document.getElementById("cr-lang-en").onclick = () => setLang("en");
   // back to the page after a while: the plan may have been sent or changed since

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>เพิ่มมิชชั่นไว้บนหน้าจอโฮม · TRIGO</title>
+<!-- The crew page's install guide, in Thai: how to put crew.html on the home screen as its own app
+     ("มิชชั่น", icons/crew-*), on iPhone (Safari) and Android (Chrome). Opened from the quiet link at the
+     bottom of crew.html. The pictures of the page are real screenshots of crew.html?demo, taken by
+     ./capture.js; Safari's and Chrome's bars and menus around them are drawn here, in HTML. -->
+<link rel="icon" type="image/svg+xml" href="../../icons/crew-favicon.svg?v=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a calm, practical how-to for crew members on their phones, Thai first, short steps.
+   IDEA   the steps are the phone itself: each step is a phone showing exactly where to tap.
+   PICTURE real screenshots of the crew page inside drawn Safari / Chrome frames, the tap marked with a ring.
+   COLOUR and TYPE  the crew page's own: navy #062a44 header, TRIGO green, white cards; Geist + Noto Sans Thai.
+   LAYOUT one column, iPhone / Android switch at the top, one step per row: phone left, words right; stacked on a phone. */
+:root{color-scheme:light;--navy:#062a44;--blue:#004983;--green:#a8c855;--green2:#97c21d;--bg:#eef1f4;--card:#fff;--ink:#1f2937;--muted:#5c6878;--line:#e3e8ee;--hl:#e8590c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Geist,"Noto Sans Thai",Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+.top{background:var(--navy);color:#fff;padding:22px max(5vw,16px) 26px}
+.wrap{max-width:860px;margin:0 auto}
+.back{color:#c9d6e2;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.hero{display:flex;gap:18px;align-items:center;margin-top:6px}
+.hero img{width:76px;height:76px;border-radius:18px;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.2;margin:0;text-wrap:balance}
+.lede{color:#d6e1ec;margin:14px 0 0;max-width:62ch}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px;max-width:440px}
+.pick button{font:inherit;font-weight:700;font-size:17px;min-height:52px;border-radius:12px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer}
+.pick button[aria-pressed=true]{background:#fff;color:var(--navy);border-color:#fff}
+.pick button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+main{padding:22px max(5vw,16px) 40px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}
+.box h2{font-size:19px;margin:0 0 6px}
+.box p{margin:0}
+.warn{background:#fdf0d9;border-color:#f0d7a6}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;margin-bottom:8px}
+.step h3{font-size:21px;line-height:1.3;margin:0 0 6px}
+.step p{margin:0 0 6px;color:#33475a}
+.en{color:var(--muted);font-size:15px}
+b.tap{color:var(--hl)}
+.k{display:inline-block;border:1px solid #c9d1da;border-radius:6px;padding:0 6px;background:#f6f8fa;font-weight:600;white-space:nowrap}
+/* the drawn phone */
+.ph{width:236px;height:500px;border-radius:36px;background:#0d1117;padding:8px;box-shadow:0 10px 24px rgba(6,42,68,.22);flex:none}
+.sc{position:relative;width:100%;height:100%;border-radius:29px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.sb{height:26px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font:600 11px Geist,Arial,sans-serif;color:#fff;background:var(--navy)}
+.sb.light{background:#f2f2f2;color:#111}
+.shot{flex:1;min-height:0;overflow:hidden}
+.shot img{width:100%;display:block}
+.saf{flex:none;background:#f7f7f8;border-top:1px solid #ddd;padding:6px 10px 10px}
+.pill{background:#e6e6ea;border-radius:10px;height:26px;display:flex;align-items:center;justify-content:center;font:500 10.5px Geist,Arial,sans-serif;color:#222}
+.bar{display:flex;justify-content:space-around;align-items:center;height:30px;margin-top:4px;color:#0a7aff}
+.bar span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%}
+.bar svg,.cbar svg{width:18px;height:18px;display:block}
+.cbar{flex:none;height:42px;background:#fff;border-bottom:1px solid #e2e2e2;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;color:#444}
+.cbar .url{flex:1;background:#eef0f3;border-radius:20px;height:28px;display:flex;align-items:center;padding:0 10px;font:500 10.5px Geist,Arial,sans-serif;color:#333;overflow:hidden;white-space:nowrap}
+.cbar span.b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
+.gest{flex:none;height:14px;display:grid;place-items:center;background:#fff}
+.gest i{width:70px;height:4px;border-radius:2px;background:#222}
+.hl{box-shadow:0 0 0 3px var(--hl);background:rgba(232,89,12,.12)!important;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(232,89,12,.35)}}
+@media (prefers-reduced-motion:reduce){.hl{animation:none}}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.38)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#f2f2f6;border-radius:16px 16px 0 0;padding:10px 10px 18px;font:13px Geist,"Noto Sans Thai",Arial,sans-serif;color:#111}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:#c7c7cc;margin:0 auto 10px}
+.sheet .hd{display:flex;gap:8px;align-items:center;background:#fff;border-radius:12px;padding:8px;margin-bottom:8px}
+.sheet .hd img{width:34px;height:34px;border-radius:8px}
+.sheet .hd small{display:block;color:#888;font-size:10.5px}
+.list{background:#fff;border-radius:12px;overflow:hidden}
+.list div{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid #eee}
+.list div:last-child{border-bottom:0}
+.list svg{width:16px;height:16px;color:#333}
+.addh{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 12px;font-size:12.5px}
+.addh b{font-size:13px}
+.addh span{color:#0a7aff}
+.addh .go{font-weight:700;border-radius:8px;padding:3px 8px}
+.addc{background:#fff;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center}
+.addc img{width:52px;height:52px;border-radius:12px}
+.addc .nm{border-bottom:1px solid #ddd;padding-bottom:4px;font-weight:600}
+.addc small{color:#888;font-size:10.5px}
+.tog{background:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center}
+.tog i{width:38px;height:22px;border-radius:11px;background:#34c759;position:relative}
+.tog i::after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+.menu{position:absolute;top:30px;right:6px;width:172px;background:#fff;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.28);font:12.5px Geist,"Noto Sans Thai",Arial,sans-serif;color:#222;padding:6px 0;overflow:hidden}
+.menu .ic{display:flex;justify-content:space-around;padding:4px 6px 8px;border-bottom:1px solid #eee;color:#444}
+.menu .ic svg{width:15px;height:15px}
+.menu div.it{padding:7px 14px}
+.dlg{position:absolute;left:14px;right:14px;top:34%;background:#fff;border-radius:22px;padding:18px 16px 12px;font:13px Geist,"Noto Sans Thai",Arial,sans-serif;color:#111;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.dlg h4{margin:0 0 12px;font-size:16px;font-weight:600}
+.dlg .row{display:flex;gap:10px;align-items:center}
+.dlg .row img{width:40px;height:40px;border-radius:50%}
+.dlg small{display:block;color:#777;font-size:10.5px}
+.dlg .btns{display:flex;justify-content:flex-end;gap:6px;margin-top:16px;color:#1a5fd0;font-weight:600}
+.dlg .btns span{padding:6px 10px;border-radius:16px}
+.home{flex:1;background:linear-gradient(165deg,#6d93b5 0%,#9db6c6 50%,#d8c7a6 100%);padding:26px 14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:18px 8px}
+.app{display:grid;justify-items:center;gap:4px;font:10.5px Geist,"Noto Sans Thai",Arial,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.app i{width:44px;height:44px;border-radius:11px;background:rgba(255,255,255,.35);display:block}
+.app img{width:44px;height:44px;border-radius:11px;display:block}
+.app.round img{border-radius:50%}
+.app.tap img{box-shadow:0 0 0 3px var(--hl);animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.app.tap img{animation:none}}
+.more{display:grid;gap:12px;margin-top:22px}
+.more h2{font-size:21px;margin:8px 0 0}
+.more ul{margin:6px 0 0;padding-left:20px}
+.more li{margin:4px 0}
+.small{font-size:14px;color:var(--muted);margin-top:22px}
+[hidden]{display:none!important}
+@media(max-width:620px){.step{grid-template-columns:1fr;justify-items:center;text-align:left}.step>div:last-child{justify-self:stretch}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="back" href="../../crew.html">‹ กลับไปที่มิชชั่นของฉัน</a>
+  <div class="hero">
+    <img src="img/crew-icon.png" alt="ไอคอน มิชชั่น">
+    <h1>เพิ่ม “มิชชั่นของฉัน” ไว้บนหน้าจอโฮม</h1>
+  </div>
+  <p class="lede">แตะไอคอนเดียวก็เห็นมิชชั่นของคุณ ไม่ต้องหาลิงก์ในกลุ่ม LINE ทุกครั้ง เปิดเต็มจอเหมือนแอป และถ้าไม่มีสัญญาณ ก็ยังเห็นมิชชั่นล่าสุดที่โหลดไว้ ใช้เวลาไม่ถึง 1 นาที ไม่ต้องโหลดจาก App Store หรือ Play Store</p>
+  <div class="pick" role="group" aria-label="เลือกโทรศัพท์ของคุณ">
+    <button type="button" id="pick-iphone" aria-pressed="true">iPhone</button>
+    <button type="button" id="pick-android" aria-pressed="false">Android</button>
+  </div>
+</div></header>
+
+<main><div class="wrap">
+  <div class="box warn">
+    <h2>ก่อนเริ่ม: เปิดลิงก์ในเบราว์เซอร์ ไม่ใช่ใน LINE</h2>
+    <p>ลิงก์ที่แตะใน LINE จะเปิดในหน้าต่างของ LINE เอง ซึ่งเพิ่มไว้บนหน้าจอโฮมไม่ได้ ให้แตะ <span class="k">⋮</span> หรือ <span class="k">⋯</span> หรือปุ่มแชร์ในหน้านั้น แล้วเลือก <b>เปิดในเบราว์เซอร์</b> <span class="en">(Open in browser)</span> <span data-os="iphone">หรือ <b>เปิดใน Safari</b></span><span data-os="android" hidden>แล้วเลือก <b>Chrome</b></span></p>
+  </div>
+
+  <ol class="steps" id="steps-iphone" data-os="iphone"></ol>
+  <ol class="steps" id="steps-android" data-os="android" hidden></ol>
+
+  <section class="more">
+    <h2>ถ้าทำไม่ได้</h2>
+    <div class="box">
+      <ul>
+        <li data-os="iphone"><b>ไม่เจอ เพิ่มไปยังหน้าจอโฮม?</b> เลื่อนรายการในหน้าแชร์ลงไปอีก หรือแตะ <b>แก้ไขการทำงาน</b> <span class="en">(Edit Actions)</span> ด้านล่างสุดเพื่อเพิ่มเข้ามา และตรวจว่าเปิดอยู่ใน Safari ไม่ใช่ใน LINE</li>
+        <li data-os="android" hidden><b>ไม่เจอ ติดตั้งแอป?</b> บางรุ่นใช้ชื่อ <b>เพิ่มลงในหน้าจอหลัก</b> <span class="en">(Add to Home screen)</span> ถ้ามีให้เลือก ให้เลือก <b>ติดตั้ง</b> ไม่ใช่ “สร้างทางลัด”</li>
+        <li data-os="android" hidden><b>ใช้ Samsung Internet?</b> แตะ <span class="k">≡</span> ด้านล่าง → <b>เพิ่มหน้าลงใน</b> → <b>หน้าจอหลัก</b></li>
+        <li><b>โทรศัพท์หนึ่งเครื่องเปิดได้หนึ่งคน</b> ถ้าเครื่องนี้ตั้งไว้ให้คนอื่น ให้วิศวกรล้างการตั้งค่า แล้วเข้าสู่ระบบด้วยรหัสของคุณ</li>
+        <li><b>ไม่มีสัญญาณ</b> ไอคอนจะเปิดมิชชั่นล่าสุดที่โหลดไว้ พร้อมเวลาที่บันทึก ซึ่งอาจเปลี่ยนไปแล้ว เมื่อมีสัญญาณให้แตะ <b>ตรวจอีกครั้ง</b></li>
+      </ul>
+    </div>
+    <h2>อยากลบไอคอน</h2>
+    <div class="box"><p><span data-os="iphone">กดไอคอน <b>มิชชั่น</b> ค้างไว้ → <b>ลบแอป</b> → <b>ลบออกจากหน้าจอโฮม</b> หรือ <b>ลบแอป</b></span><span data-os="android" hidden>กดไอคอน <b>มิชชั่น</b> ค้างไว้ → <b>ถอนการติดตั้ง</b> <span class="en">(Uninstall)</span> หรือ <b>ลบ</b></span> ข้อมูลมิชชั่นไม่หาย เพราะอยู่ที่บอร์ด เปิดลิงก์จากกลุ่มได้เหมือนเดิม</p></div>
+  </section>
+
+  <p class="small">ภาพหน้ามิชชั่นเป็นภาพจริงของหน้า “มิชชั่นของฉัน” ด้วยข้อมูลตัวอย่าง ส่วนแถบและเมนูของ Safari และ Chrome เป็นภาพวาดประกอบ อาจต่างเล็กน้อยตามรุ่นโทรศัพท์และภาษาที่ตั้งไว้</p>
+</div></main>
+
+<script>
+{
+const I = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/></svg>',
+  tabs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H5a1 1 0 0 0-1 1v11"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  reload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
+};
+const URL_TXT = "crew.html";
+const sb = (light) => `<div class="sb${light ? " light" : ""}"><span>9:41</span><span>▮▮▮ ◔</span></div>`;
+const shot = (f) => `<div class="shot"><img src="img/${f}.jpg" alt="หน้ามิชชั่นของฉัน" loading="lazy"></div>`;
+const ph = (inner) => `<div class="ph" aria-hidden="true"><div class="sc">${inner}</div></div>`;
+
+/* Safari: the page, then the address pill and the toolbar at the bottom */
+const safari = (f, hl, over) => ph(sb() + shot(f) +
+  `<div class="saf"><div class="pill">${I.lock.replace("<svg", '<svg style="width:10px;height:10px;margin-right:4px"')}${URL_TXT}</div>
+   <div class="bar"><span>${I.back}</span><span>${I.fwd}</span><span class="${hl === "share" ? "hl" : ""}">${I.share}</span><span>${I.book}</span><span>${I.tabs}</span></div></div>` + (over || ""));
+/* Chrome on Android: the address bar on top, the gesture line at the bottom */
+const chrome = (f, hl, over) => ph(sb() + `<div class="cbar"><span class="b">${I.home}</span><div class="url">${URL_TXT}</div><span class="b">${I.plus}</span><span class="b${hl === "dots" ? " hl" : ""}">${I.dots}</span></div>` +
+  shot(f) + `<div class="gest"><i></i></div>` + (over || ""));
+const homeScreen = (icon, round, android) => ph(sb(true).replace('class="sb light"', 'class="sb" style="background:transparent;position:absolute;left:0;right:0;z-index:1"') +
+  `<div class="home">${[0,1,2,3,4,5].map(() => '<div class="app"><i></i><span>&nbsp;</span></div>').join("")}
+   <div class="app tap${round ? " round" : ""}"><img src="img/${icon}" alt=""><span>มิชชั่น</span></div><div class="app"><i></i><span>&nbsp;</span></div></div>` + (android ? '<div class="gest" style="background:#d8c7a6"><i></i></div>' : ""));
+const app = (f, android) => ph(sb() + shot(f) + (android ? '<div class="gest"><i></i></div>' : ""));
+
+const shareSheet = `<div class="dim"></div><div class="sheet"><div class="grab"></div>
+  <div class="hd"><img src="img/crew-icon.png" alt=""><div>มิชชั่นของฉัน · TRIGO<small>${URL_TXT}</small></div></div>
+  <div class="list"><div>คัดลอก ${I.copy}</div><div>เพิ่มบุ๊กมาร์ก ${I.book}</div><div>เพิ่มไปยังรายการโปรด ${I.star}</div>
+  <div class="hl">เพิ่มไปยังหน้าจอโฮม ${I.plus}</div><div>ค้นหาในหน้า ${I.info}</div></div></div>`;
+const addSheet = `<div class="dim"></div><div class="sheet" style="top:18%"><div class="grab"></div>
+  <div class="addh"><span>ยกเลิก</span><b>เพิ่มไปยังหน้าจอโฮม</b><span class="go hl">เพิ่ม</span></div>
+  <div class="addc"><img src="img/crew-icon.png" alt=""><div style="flex:1"><div class="nm">มิชชั่น</div><small>${URL_TXT}</small></div></div>
+  <div class="tog">เปิดเป็นแอปเว็บ <i></i></div></div>`;
+const chromeMenu = `<div class="menu"><div class="ic">${I.fwd}${I.star}${I.down}${I.info}${I.reload}</div>
+  <div class="it">แท็บใหม่</div><div class="it">แท็บใหม่ที่ไม่ระบุตัวตน</div><div class="it">ประวัติการเข้าชม</div><div class="it">ดาวน์โหลด</div>
+  <div class="it">บุ๊กมาร์ก</div><div class="it">แชร์…</div><div class="it">ค้นหาในหน้า</div><div class="it hl">ติดตั้งแอป</div><div class="it">เวอร์ชันเดสก์ท็อป</div><div class="it">การตั้งค่า</div></div>`;
+const installDlg = `<div class="dim"></div><div class="dlg"><h4>ติดตั้งแอปไหม</h4>
+  <div class="row"><img src="img/crew-maskable.png" alt=""><div>มิชชั่นของฉัน<small>${URL_TXT}</small></div></div>
+  <div class="btns"><span>ยกเลิก</span><span class="hl">ติดตั้ง</span></div></div>`;
+
+const STEPS = {
+  iphone: [
+    { fig: safari("ios-card", "share"), h: "เปิดลิงก์ใน Safari แล้วแตะปุ่มแชร์",
+      p: `ปุ่มแชร์คือ <b class="tap">สี่เหลี่ยมที่มีลูกศรชี้ขึ้น</b> ที่แถบด้านล่าง ถ้าแถบหายไป ให้แตะด้านล่างของจอหนึ่งครั้ง`,
+      en: "iOS 26: ถ้าไม่เห็นปุ่มแชร์ ให้แตะ ⋯ ข้างช่องที่อยู่เว็บก่อน แล้วแตะ แชร์ (Share)" },
+    { fig: safari("ios-card", "", shareSheet), h: "แตะ “เพิ่มไปยังหน้าจอโฮม”",
+      p: `เลื่อนรายการลงมาแล้วแตะ <b class="tap">เพิ่มไปยังหน้าจอโฮม</b>`, en: "ภาษาอังกฤษ: Add to Home Screen" },
+    { fig: safari("ios-card", "", addSheet), h: "แตะ “เพิ่ม”",
+      p: `ชื่อจะขึ้นว่า <b>มิชชั่น</b> ถ้ามีสวิตช์ <b>เปิดเป็นแอปเว็บ</b> ให้เปิดไว้ (สีเขียว) แล้วแตะ <b class="tap">เพิ่ม</b> มุมขวาบน`, en: "ภาษาอังกฤษ: Open as Web App · Add" },
+    { fig: homeScreen("crew-icon.png"), h: "แตะไอคอน “มิชชั่น” บนหน้าจอโฮม",
+      p: `ไอคอนสีเขียวมีช่องสี่เหลี่ยม 4 ช่อง ต่างจากไอคอน Manpower Board ที่เป็นสีน้ำเงิน` },
+    { fig: app("ios-signin"), h: "เข้าสู่ระบบอีกครั้ง ครั้งเดียว",
+      p: `iPhone แยกไอคอนนี้ออกจาก Safari จึงต้องพิมพ์ <b>รหัส TRIGO หรือเบอร์มือถือ</b> และ <b>PIN ของบอร์ด</b> อีกครั้ง หลังจากนั้นแตะไอคอนก็เห็นมิชชั่นของคุณทันที` }
+  ],
+  android: [
+    { fig: chrome("android-card", "dots"), h: "เปิดลิงก์ใน Chrome แล้วแตะ ⋮",
+      p: `ปุ่ม <b class="tap">⋮</b> (จุดสามจุด) อยู่มุมขวาบน`, en: "บางครั้ง Chrome จะขึ้นแถบ “ติดตั้ง มิชชั่นของฉัน” ด้านล่างเอง แตะแถบนั้นแล้วข้ามไปขั้นที่ 3 ได้เลย" },
+    { fig: chrome("android-card", "", chromeMenu), h: "แตะ “ติดตั้งแอป”",
+      p: `แตะ <b class="tap">ติดตั้งแอป</b> บางรุ่นใช้ชื่อ <b>เพิ่มลงในหน้าจอหลัก</b>`, en: "ภาษาอังกฤษ: Install app · Add to Home screen" },
+    { fig: chrome("android-card", "", installDlg), h: "แตะ “ติดตั้ง”",
+      p: `แตะ <b class="tap">ติดตั้ง</b> เพื่อยืนยัน รอสักครู่ ไอคอนจะมาอยู่บนหน้าจอหลักหรือในลิ้นชักแอป`, en: "ภาษาอังกฤษ: Install" },
+    { fig: homeScreen("crew-maskable.png", true, true), h: "แตะไอคอน “มิชชั่น”",
+      p: `ไอคอนสีเขียวมีช่องสี่เหลี่ยม 4 ช่อง รูปทรงขอบอาจเป็นวงกลมหรือสี่เหลี่ยมตามรุ่นโทรศัพท์` },
+    { fig: app("android-app", true), h: "เปิดเต็มจอ เห็นมิชชั่นของคุณทันที",
+      p: `ถ้าเคยเข้าสู่ระบบใน Chrome แล้ว ไม่ต้องพิมพ์อะไรอีก ถ้ายังไม่เคย พิมพ์ <b>รหัส TRIGO หรือเบอร์มือถือ</b> และ <b>PIN ของบอร์ด</b> ครั้งเดียว` }
+  ]
+};
+for (const os of Object.keys(STEPS)) {
+  document.getElementById("steps-" + os).innerHTML = STEPS[os].map((s, i) => `<li class="step">${s.fig}
+    <div><span class="num">${i + 1}</span><h3>${s.h}</h3><p>${s.p}</p>${s.en ? `<p class="en">${s.en}</p>` : ""}</div></li>`).join("");
+}
+
+/* which phone: the hash (#iphone / #android) if given, else a guess from the browser, else iPhone */
+function show(os) {
+  for (const el of document.querySelectorAll("[data-os]")) el.hidden = el.dataset.os !== os;
+  document.getElementById("pick-iphone").setAttribute("aria-pressed", os === "iphone");
+  document.getElementById("pick-android").setAttribute("aria-pressed", os === "android");
+}
+const guess = () => (location.hash === "#android" || location.hash === "#iphone") ? location.hash.slice(1)
+  : /android/i.test(navigator.userAgent) ? "android" : "iphone";
+document.getElementById("pick-iphone").onclick = () => { history.replaceState(null, "", "#iphone"); show("iphone"); };
+document.getElementById("pick-android").onclick = () => { history.replaceState(null, "", "#android"); show("android"); };
+addEventListener("hashchange", () => show(guess()));
+show(guess());
+}
+</script>
+</body>
+</html>

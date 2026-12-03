@@ -20,9 +20,10 @@ a { color: var(--primary); }
 .cr-head { position: sticky; top: 0; z-index: 2; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
 .cr-head b { font-size: 17px; }
-.cr-mark { display: grid; grid-template-columns: 8px 8px; gap: 2px; flex: none; }
-.cr-mark i { width: 8px; height: 8px; background: #fff; border-radius: 2px; display: block; }
-.cr-mark i:last-child { background: var(--green); }
+/* the crew icon in small (icons/crew-favicon.svg): TRIGO green ground, navy tiles, the top-right one white */
+.cr-mark { display: grid; grid-template-columns: 8px 8px; gap: 2px; flex: none; background: #a8c855; padding: 3px; border-radius: 5px; }
+.cr-mark i { width: 8px; height: 8px; background: #004983; border-radius: 2px; display: block; }
+.cr-mark i:nth-child(2) { background: #fff; }
 .cr-lang { margin-left: auto; display: inline-flex; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; overflow: hidden; }
 .cr-lang button { background: none; border: 0; color: #d6e1ec; padding: 6px 11px; font-size: 14px; font-weight: 600; min-height: 36px; cursor: pointer; }
 .cr-lang button[aria-pressed="true"] { background: #fff; color: var(--navy); }
@@ -221,3 +222,10 @@ a { color: var(--primary); }
 .cr-demo-bar { grid-template-columns: 1fr auto; align-items: center; margin-bottom: 10px; }
 .cr-demo-bar .cr-demo-foot { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .cr-btn:active { transform: none; } .cr-team summary > .ic { transition: none; } }
+
+/* a quiet link to the install guide (design/crew-install/), last on the page; gone once it opens from the icon */
+.cr-install { text-align: center; font-size: 14px; padding: 4px 0 2px; }
+.cr-install a { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; }
+.cr-install a img { width: 18px; height: 18px; border-radius: 4px; flex: none; }
+@media (display-mode: standalone) { .cr-install { display: none; } }
+html.standalone .cr-install { display: none; }
