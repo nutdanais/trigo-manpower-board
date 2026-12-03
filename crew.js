@@ -27,14 +27,14 @@
     permanent: "ประจำ", oncall: "ออนคอล",
     today: "วันนี้", tonight: "คืนนี้", tomorrow: "พรุ่งนี้",
     day: "กะกลางวัน", night: "กะกลางคืน",
-    openMap: "เปิดแผนที่", callEng: "โทรหาวิศวกร", start: "เริ่ม", end: "เลิก", where: "สถานที่",
+    openMap: "เปิดแผนที่", callEng: "โทรหาวิศวกร", start: "เริ่ม", end: "เลิก", where: "สถานที่", when: "เวลา",
     customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", ppeRemind: "อย่าลืม PPE", remark: "หมายเหตุ", leader: "หัวหน้าทีม", crew: "ทีมงาน", engineer: "วิศวกร",
     people: (n) => n + " คน",
     sent: (t) => "ส่งให้ทีมงาน " + t, sentAgain: (t) => "ส่งใหม่ " + t, notMe: "นี่ไม่ใช่ฉัน",
     notSent: "แผนพรุ่งนี้ยังไม่ได้ส่ง", notSentNext: "แผนวันทำงานถัดไปยังไม่ได้ส่ง", notSentSub: "ปกติภายใน 17:30", checkAgain: "ตรวจอีกครั้ง",
     nothingSent: "ยังไม่มีแผนที่ส่ง", nothingSentSub: "วิศวกรจะส่งแผนเมื่อพร้อม · เปิดลิงก์นี้อีกครั้งภายหลัง",
     changed: (t) => "มิชชั่นของคุณเปลี่ยนเมื่อ " + t, was: (s) => "เดิม " + s, now: (s) => "ตอนนี้ " + s, gotIt: "รับทราบ",
-    confirmed: (t) => "คุณรับทราบการเปลี่ยนแปลงเมื่อ " + t, updated: (t) => "อัปเดต " + t,
+    confirmed: (t) => "คุณรับทราบการเปลี่ยนแปลงเมื่อ " + t, wasTag: "เดิม", nowTag: "ใหม่", newMark: "ใหม่", timeMark: "เวลาใหม่", what: "งาน", detailsChanged: "รายละเอียดเปลี่ยน · ดูการ์ดด้านล่าง", updated: (t) => "อัปเดต " + t,
     offline: "ไม่มีสัญญาณ", saved: (t) => "บันทึกไว้ " + t + " · อาจมีการเปลี่ยนแปลง", refresh: "รีเฟรช",
     leave: { annual: "ลาพักร้อน", sick: "ลาป่วย", business: "ลากิจ", unpaid: "ลาไม่รับค่าจ้าง", exchange: "สลับวันหยุด" },
     leaveSub: "วันทำงานถัดไปจะแสดงเมื่อส่งแผนแล้ว",
@@ -60,14 +60,14 @@
     permanent: "Permanent", oncall: "On-call",
     today: "Today", tonight: "Tonight", tomorrow: "Tomorrow",
     day: "Day", night: "Night",
-    openMap: "Open map", callEng: "Call engineer", start: "Start", end: "End", where: "Where",
+    openMap: "Open map", callEng: "Call engineer", start: "Start", end: "End", where: "Where", when: "Time",
     customer: "Customer", number: "Mission no.", ppe: "PPE", ppeRemind: "Don't forget PPE", remark: "Remark", leader: "Leader", crew: "Crew", engineer: "Engineer",
     people: (n) => n + (n === 1 ? " person" : " people"),
     sent: (t) => "Sent to crew " + t, sentAgain: (t) => "Sent again " + t, notMe: "This isn't me",
     notSent: "Tomorrow's plan isn't sent yet", notSentNext: "The next working day's plan isn't sent yet", notSentSub: "Usually by 17:30.", checkAgain: "Check again",
     nothingSent: "No plan has been sent yet", nothingSentSub: "Your engineer sends it when it's ready. Open this link again later.",
     changed: (t) => "Your mission changed at " + t, was: (s) => "Was " + s + ".", now: (s) => "Now " + s + ".", gotIt: "Got it",
-    confirmed: (t) => "You confirmed the change at " + t, updated: (t) => "Updated " + t,
+    confirmed: (t) => "You confirmed the change at " + t, wasTag: "Was", nowTag: "Now", newMark: "New", timeMark: "New time", what: "Plan", detailsChanged: "Details changed. See the card below.", updated: (t) => "Updated " + t,
     offline: "No signal", saved: (t) => "Saved " + t + ". It may have changed since.", refresh: "Refresh",
     leave: { annual: "Annual Leave", sick: "Sick Leave", business: "Business Leave", unpaid: "Unpaid Leave", exchange: "Exchange Working Day" },
     leaveSub: "Your next working day after that shows once it's sent.",
@@ -154,6 +154,7 @@
     shield: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     nosignal: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M19 12.6a10 10 0 0 0-2.7-1.8M2 9a15 15 0 0 1 4.4-2.8M22 9a15 15 0 0 0-11.3-3.9"/><circle cx="12" cy="20" r=".8" fill="currentColor"/>',
   };
   const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
@@ -283,17 +284,28 @@
     return `<div class="cr-who"><span class="cr-av" aria-hidden="true">${esc(ini)}</span><span class="cr-who-t"><b>${esc(name)}</b>
       <span class="cr-who-s">${p.trigo_id ? `<span>${esc(p.trigo_id)}</span>` : ""}<span class="cr-pill${oc ? " oc" : ""}">${esc(oc ? L.oncall : L.permanent)}</span>${d.board ? `<span>${esc(d.board)}</span>` : ""}</span></span></div>`;
   }
-  function wasText(w) {
-    if (!w) return "";
-    if (w.kind === "mission") return w.host + (w.number ? " (" + w.number + ")" : "");
-    if (w.kind === "leave") return L.leave[w.zone] || w.zone;
-    return L.standby;
+  /* what a major change changed, as old -> new rows: the place, the time, or leave / Standby <-> a mission
+     (was holds kind, zone, host, number, shift, start, end; a PPE or leader change has no row) */
+  function changeRows(w, card) {
+    if (!w || !card) return [];
+    const isM = (x) => x.kind === "mission";
+    const state = (x) => (isM(x) ? x.host : x.kind === "leave" ? L.leave[x.zone] || x.zone : L.standby);
+    if (!isM(w) || !isM(card)) return state(w) === state(card) ? [] : [{ key: "place", k: L.what, was: state(w), now: state(card) }];
+    const rows = [];
+    if (w.host !== card.host || (w.number || null) !== (card.number || null))
+      rows.push({ key: "place", k: L.where, was: w.host || "—", wasSub: w.number || "", now: card.host || "—", nowSub: card.number || "" });
+    if (w.start !== card.start || w.end !== card.end || (w.shift || "day") !== (card.shift || "day")) {
+      const t = (x) => (x.shift === "night" ? L.night : L.day) + " · " + (x.start || "") + "–" + (x.end || "");
+      rows.push({ key: "time", k: L.when, was: t(w), now: t(card) });
+    }
+    return rows;
   }
-  function nowText(card) {
-    if (!card) return "";
-    if (card.kind === "mission") return card.host;
-    if (card.kind === "leave") return L.leave[card.zone] || card.zone;
-    return L.standby;
+  function diffHtml(rows) {
+    if (!rows.length) return `<span>${esc(L.detailsChanged)}</span>`;
+    return `<div class="cr-diff">${rows.map((r) => `<div class="cr-diff-row"><small>${esc(r.k)}</small>
+      <div class="was"><i>${esc(L.wasTag)}</i><s>${esc(r.was)}${r.wasSub ? ` <span>${esc(r.wasSub)}</span>` : ""}</s></div>
+      <div class="arr" aria-hidden="true">${ic("down")}</div>
+      <div class="now"><i>${esc(L.nowTag)}</i><b>${esc(r.now)}${r.nowSub ? ` <span>${esc(r.nowSub)}</span>` : ""}</b></div></div>`).join("")}</div>`;
   }
   function mapUrl(card) {
     if (card.map_url && /^https?:\/\//i.test(card.map_url)) return card.map_url;
@@ -304,11 +316,15 @@
     const sentWord = c.seq > 1 ? L.sentAgain(hm(c.sent_at)) : L.sent(hm(c.sent_at));
     const foot = `<div class="cr-foot"><span>${esc(sentWord)}</span><button type="button" class="cr-link" id="cr-notme">${esc(L.notMe)}</button></div>`;
     let top = "";
+    const rows = c.change === "major" ? changeRows(c.was, card) : [];
+    // the parts of the ticket to mark: amber until Got it, a quiet mark after
+    const mark = (key) => (rows.some((r) => r.key === key) ? (c.confirmed_at ? " cr-chg seen" : " cr-chg") : "");
+    const badge = (key, word) => (mark(key) ? `<span class="cr-new${c.confirmed_at ? " seen" : ""}">${esc(word)}</span>` : "");
     if (c.change === "major" && !c.confirmed_at) {
-      top = `<div class="cr-banner chg"><b>${esc(L.changed(hm(c.changed_at || c.sent_at)))}</b><span>${esc(L.was(wasText(c.was)))} ${esc(L.now(nowText(card)))}</span>
+      top = `<div class="cr-banner chg"><b class="cr-chg-h"><span class="cr-chg-ic" aria-hidden="true">!</span>${esc(L.changed(hm(c.changed_at || c.sent_at)))}</b>${diffHtml(rows)}
         <button type="button" class="cr-btn navy" data-confirm="${esc(c.send_id)}">${ic("check")}${esc(L.gotIt)}</button></div>`;
     } else if (c.change === "major") {
-      top = `<div class="cr-banner done"><b>${ic("check")} ${esc(L.confirmed(hm(c.confirmed_at)))}</b><span>${esc(L.was(wasText(c.was)))} ${esc(L.now(nowText(card)))}</span></div>`;
+      top = `<div class="cr-banner done"><b>${ic("check")} ${esc(L.confirmed(hm(c.confirmed_at)))}</b>${diffHtml(rows)}</div>`;
     } else if (c.change === "minor") {
       top = `<div class="cr-banner info"><b>${esc(L.updated(hm(c.sent_at)))}</b></div>`;
     }
@@ -341,15 +357,15 @@
     return top + `<article class="cr-card${night ? " night" : ""}">
       <div class="cr-top">
         <div class="cr-when"><span>${word === date ? `<b class="cr-dayword">${esc(date)}</b>` : `<b class="cr-dayword">${esc(word)}</b><span class="cr-daylbl">${esc(date)}</span>`}</span>
-          <span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span></div>
-        <div class="cr-time">
+          <span class="cr-tags">${badge("time", L.timeMark)}<span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span></span></div>
+        <div class="cr-time${mark("time")}">
           <div><small>${esc(L.start)}</small><b>${esc(card.start)}</b>${sub(c.date)}</div>
           <span class="cr-arrow">${ic("arrow")}</span>
           <div class="to"><small>${esc(L.end)}</small><b>${esc(card.end)}</b>${sub(endDate)}</div>
         </div>
       </div>
       <div class="cr-perf" aria-hidden="true"><i></i></div>
-      <div class="cr-where"><small>${esc(L.where)}</small><div class="cr-host">${esc(card.host)}</div>${card.location ? `<div class="cr-loc">${esc(card.location)}</div>` : ""}</div>
+      <div class="cr-where${mark("place")}"><small>${esc(L.where)}${badge("place", L.newMark)}</small><div class="cr-host">${esc(card.host)}</div>${card.location ? `<div class="cr-loc">${esc(card.location)}</div>` : ""}</div>
       ${card.ppe ? `<div class="cr-ppe">${ic("shield")}<span><small>${esc(L.ppeRemind)}</small><b>${esc(String(card.ppe).split(/\s*[,،、]\s*/).filter(Boolean).join(" · "))}</b></span></div>` : ""}
       <dl class="cr-rows">
         ${pair.length ? `<div class="cr-pair${pair.length === 1 ? " one" : ""}">${pair.map(cell).join("")}</div>` : ""}

@@ -4,7 +4,7 @@
      - the one field recognises a TRIGO ID typed loosely (t100) and a mobile number,
      - a wrong PIN is refused without saying which part was wrong,
      - signing in shows that person's own card: time and place first, Open map and Call engineer docked at the bottom, and
-       their change since the first send with Got it; pressing it turns the note green,
+       their change since the first send as old -> new with Got it, and the changed place marked on the ticket; pressing it turns the note green,
      - the page remembers the browser: a reload opens straight on the card,
      - English is a switch, and the choice is kept,
      - an on-call person's card (signed in with a mobile number, in a second browser) has no
@@ -99,10 +99,14 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
       assert.ok((await page.textContent(".cr-host")).trim().length > 0);
       assert.match(await page.getAttribute(".cr-dock a.map", "href"), /^https:\/\/www\.google\.com\/maps/);
       assert.match(await page.textContent(".cr-banner.chg"), /มิชชั่นของคุณเปลี่ยนเมื่อ/);
+      assert.ok(await page.isVisible(".cr-banner.chg .cr-diff-row .was s"), "the old value, struck through");
+      assert.ok((await page.textContent(".cr-banner.chg .cr-diff-row .now b")).trim().length > 0, "the new value");
+      assert.ok(await page.isVisible(".cr-where.cr-chg:not(.seen) .cr-new"), "the place on the ticket is marked New");
       await shot(page, "2-card-changed");
       await page.click("[data-confirm]");
       await page.waitForSelector(".cr-banner.done");
       assert.match(await page.textContent(".cr-banner.done"), /คุณรับทราบการเปลี่ยนแปลงเมื่อ/);
+      assert.ok(await page.isVisible(".cr-where.cr-chg.seen"), "after Got it the mark stays, quieter");
     });
 
     await step("a reload opens straight on the card", async () => {
