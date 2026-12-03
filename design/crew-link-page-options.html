@@ -178,7 +178,26 @@ table.cmp { border-collapse: collapse; width: 100%; font-size: 13px; }
 .vb .where small { font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
 .vb .where b { display: block; font-size: 28px; line-height: 1.15; }
 .vb .where span { color: var(--muted); font-size: 15px; }
-.vb .grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.vb .grid { display: grid; grid-template-columns: minmax(0,1fr) auto; border-top: 1px solid var(--line); }
+.vb .grid .no b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vb .ppe-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 16px; background: #fffaf0; border-top: 1px solid #f3e2bd; }
+.vb .ppe-row .ic { font-size: 22px; color: var(--warn); margin-top: 2px; }
+.vb .ppe-row small { display: block; font-size: 12.5px; color: var(--warn); font-weight: 600; }
+.vb .ppe-row b { font-size: 17px; }
+.vb .full { padding: 10px 16px; border-top: 1px solid var(--line); }
+.vb .full small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.vb .full b { font-size: 15.5px; }
+.vb details.team { border-top: 1px solid var(--line); padding: 0; display: block; }
+.vb .team summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 16px; min-height: 52px; font-weight: 700; font-size: 15.5px; }
+.vb .team summary::-webkit-details-marker { display: none; }
+.vb .team summary > span:first-child { flex: 1; }
+.vb .team summary > .ic { color: var(--muted); }
+.vb .team[open] summary > .ic { transform: rotate(180deg); }
+.vb .faces { display: flex; padding-left: 8px; }
+.vb .faces i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--tint); color: var(--primary); font-style: normal; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; margin-left: -8px; }
+.vb .ppl { padding: 0 16px 12px; display: grid; gap: 4px; }
+.vb .ppl span { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.vb .ppl span i { width: 28px; height: 28px; border-radius: 50%; background: var(--line); color: var(--primary); font-style: normal; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
 .vb .grid > div { padding: 10px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .vb .grid > div:nth-child(odd) { border-right: 1px solid var(--line); }
 .vb .grid small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
@@ -338,7 +357,7 @@ const DATA = {
   sent: "09:25",
 };
 const W = {
-  th: { title: "มิชชั่นของฉัน", tomorrow: "พรุ่งนี้", date: "ศ. 4 ธ.ค.", dow1: "ศ.", dow2: "ส.", day: "กะกลางวัน", night: "กะกลางคืน", perm: "ประจำ", board: "บอร์ด",
+  th: { title: "มิชชั่นของฉัน", tomorrow: "พรุ่งนี้", date: "ศุกร์ 4 ธ.ค.", dow1: "ศุกร์", dow2: "เสาร์", day: "กะกลางวัน", night: "กะกลางคืน", perm: "ประจำ", board: "บอร์ด",
     map: "เปิดแผนที่", call: "โทรหาวิศวกร", callShort: "โทรวิศวกร", customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", ppeLong: "อย่าลืม PPE", remark: "หมายเหตุ", crew: "ทีมงาน", engineer: "วิศวกร",
     people: (n) => n + " คน", sentAgain: "ส่งใหม่ 09:25", notMe: "นี่ไม่ใช่ฉัน", start: "เริ่ม", end: "เลิก", where: "สถานที่", when: "เวลา", bring: "เตรียม", job: "งาน", team: "ทีม",
     details: "รายละเอียดงาน", changed: "มิชชั่นของคุณเปลี่ยนเมื่อ 09:25", was: "เดิม", now: "ตอนนี้", got: "รับทราบ", yourEng: "วิศวกรของคุณ" },
@@ -453,14 +472,11 @@ function vb(c) {
       </div>
       <div class="perf"><i></i></div>
       <div class="where"><small>${L.where}</small><b>${DATA.host}</b><span>${DATA.location}</span></div>
-      <div class="grid">
-        <div><small>${L.customer}</small><b>${DATA.customer}</b></div>
-        <div><small>${L.number}</small><b>${DATA.number}</b></div>
-        <div class="ppe"><small>${ic("shield")} ${L.ppe}</small><b>${c.ppe.join(", ")}</b></div>
-        <div><small>${L.remark}</small><b>${c.remark}</b></div>
-      </div>
-      <div class="team"><div class="h"><b>${L.crew}</b><span>${L.people(DATA.crew.length)}</span></div>
-        <div class="stack">${DATA.crew.map((n) => `<span><i>${ini(n)}</i>${n}</span>`).join("")}</div></div>
+      <div class="ppe-row">${ic("shield")}<span><small>${L.ppe}</small><b>${c.ppe.join(" · ")}</b></span></div>
+      <div class="grid"><div><small>${L.customer}</small><b>${DATA.customer}</b></div><div class="no"><small>${L.number}</small><b>${DATA.number}</b></div></div>
+      <div class="full"><small>${L.remark}</small><b>${c.remark}</b></div>
+      <details class="team"><summary><span>${L.crew} · ${L.people(DATA.crew.length)}</span><span class="faces">${DATA.crew.slice(0, 4).map((n) => `<i>${ini(n)}</i>`).join("")}</span>${ic("chev")}</summary>
+        <div class="ppl">${DATA.crew.map((n) => `<span><i>${ini(n)}</i>${n}</span>`).join("")}</div></details>
     </div>
     <div class="foot"><span>${L.sentAgain}</span><button>${L.notMe}</button></div>
   </div>
@@ -522,8 +538,8 @@ const OPTS = [
   { k: "A · Tidy", t: "same layout, clearer order", f: va, rec: "smallest change",
     sum: "Keeps today's card, but puts the day in a coloured band at the top, makes the time the biggest thing, pulls PPE out as an amber callout, and lists the crew in two columns with a count. The engineer is shown once.",
     pro: ["Crew already know the layout", "Fixes F1–F7", "Mostly a CSS change"], con: ["Map and Call still scroll away (F8)", "Least new"] },
-  { k: "B · Ticket", t: "a work ticket with a bottom dock", f: vb, rec: "recommended",
-    sum: "Reads like a boarding pass: day and shift at the top, then START → END in big figures, a tear line, the host, a 2×2 grid of facts with an amber PPE tile, and the crew. Map and Call (with the number) stay docked at the bottom.",
+  { k: "B · Ticket", t: "chosen, revised 3 Dec", f: vb, rec: "chosen · built",
+    sum: "Chosen, with your changes: PPE full width right under the host, customer and mission number on one row (the number never wraps), Remark full width, the crew folded like D, and Thai day names in full (ศุกร์ 4 ธ.ค.). Map and Call stay docked at the bottom. This is what crew.html now does.",
     pro: ["Start and end read in one look", "Map and Call always under the thumb", "Fixes all eight findings"], con: ["Ticket look is a style choice", "Dock takes ~80px of screen"] },
   { k: "C · Steps", t: "when, where, bring, job, team", f: vc,
     sum: "Splits the mission into five labelled steps with icons, in the order people think: when, where (with the map button), what to bring, the job, and the team, with the engineer as a contact row at the end.",
@@ -536,7 +552,7 @@ const OPTS = [
 function draw() {
   const c = ctx();
   document.getElementById("gallery").innerHTML = OPTS.map((o) => `<article class="opt">
-    <div class="opt-h"><h2>${o.k}</h2><span style="color:var(--muted)">${o.t}</span>${o.rec ? `<span class="tag${o.rec === "recommended" ? " rec" : ""}">${o.rec}</span>` : ""}</div>
+    <div class="opt-h"><h2>${o.k}</h2><span style="color:var(--muted)">${o.t}</span>${o.rec ? `<span class="tag${/recommended|chosen/.test(o.rec) ? " rec" : ""}">${o.rec}</span>` : ""}</div>
     <div class="phone"><div class="screen">${appbar(c.L)}<div class="sc">${o.f(c)}</div></div></div>
     <p class="sum">${o.sum}</p>
     ${o.pro.length ? `<div class="pc"><div><b>Good</b><ul>${o.pro.map((x) => `<li>${x}</li>`).join("")}</ul></div><div><b>Watch</b><ul>${o.con.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>` : ""}

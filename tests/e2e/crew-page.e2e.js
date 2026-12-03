@@ -3,7 +3,7 @@
      - it opens in Thai, with the sign-in form and the demo's sample people (ID or mobile, and PIN),
      - the one field recognises a TRIGO ID typed loosely (t100) and a mobile number,
      - a wrong PIN is refused without saying which part was wrong,
-     - signing in shows that person's own card: time and place first, Open map, Call engineer, and
+     - signing in shows that person's own card: time and place first, Open map and Call engineer docked at the bottom, and
        their change since the first send with Got it; pressing it turns the note green,
      - the page remembers the browser: a reload opens straight on the card,
      - English is a switch, and the choice is kept,
@@ -97,7 +97,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
       assert.match(await page.textContent(".cr-who"), new RegExp(id));
       assert.ok(await page.isVisible(".cr-time"));
       assert.ok((await page.textContent(".cr-host")).trim().length > 0);
-      assert.match(await page.getAttribute(".cr-top a.cr-btn", "href"), /^https:\/\/www\.google\.com\/maps/);
+      assert.match(await page.getAttribute(".cr-dock a.cr-btn", "href"), /^https:\/\/www\.google\.com\/maps/);
       assert.match(await page.textContent(".cr-banner.chg"), /มิชชั่นของคุณเปลี่ยนเมื่อ/);
       await shot(page, "2-card-changed");
       await page.click("[data-confirm]");
@@ -117,7 +117,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     await step("English is a switch, and the choice is kept", async () => {
       await page.click("#cr-lang-en");
       assert.equal(await page.getAttribute("html", "lang"), "en");
-      assert.match(await page.textContent(".cr-top"), /Open map/);
+      assert.match(await page.textContent(".cr-dock"), /Open map/);
       assert.equal(await page.evaluate(() => localStorage.getItem("crewdemo.lang")), "en");
       await shot(page, "3-card-en");
       await page.click("#cr-lang-th");

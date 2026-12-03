@@ -27,7 +27,7 @@
     permanent: "ประจำ", oncall: "ออนคอล",
     today: "วันนี้", tonight: "คืนนี้", tomorrow: "พรุ่งนี้",
     day: "กะกลางวัน", night: "กะกลางคืน",
-    openMap: "เปิดแผนที่", callEng: "โทรหาวิศวกร",
+    openMap: "เปิดแผนที่", callEng: "โทรหาวิศวกร", start: "เริ่ม", end: "เลิก", where: "สถานที่",
     customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", remark: "หมายเหตุ", leader: "หัวหน้าทีม", crew: "ทีมงาน", engineer: "วิศวกร",
     people: (n) => n + " คน",
     sent: (t) => "ส่งให้ทีมงาน " + t, sentAgain: (t) => "ส่งใหม่ " + t, notMe: "นี่ไม่ใช่ฉัน",
@@ -42,7 +42,7 @@
     revised: "กำลังแก้ไขแผน", revisedSub: "ตรวจอีกครั้งภายหลัง · วิศวกรจะแจ้งในกลุ่ม",
     notMeTitle: (n) => "โทรศัพท์นี้ตั้งไว้ให้ " + n, notMeBody: "หนึ่งเครื่องเปิดได้หนึ่งคน ถ้านี่ไม่ใช่โทรศัพท์ของคุณ ให้วิศวกรล้างการตั้งค่าโทรศัพท์นี้ แล้วเข้าสู่ระบบด้วยรหัสของคุณ",
     back: "กลับ", newPhone: (n, p) => "ติดต่อ " + n + (p ? " " + p : ""),
-    dow: ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."],
+    dow: ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"],
     mon: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
   };
   const EN = {
@@ -60,7 +60,7 @@
     permanent: "Permanent", oncall: "On-call",
     today: "Today", tonight: "Tonight", tomorrow: "Tomorrow",
     day: "Day", night: "Night",
-    openMap: "Open map", callEng: "Call engineer",
+    openMap: "Open map", callEng: "Call engineer", start: "Start", end: "End", where: "Where",
     customer: "Customer", number: "Mission no.", ppe: "PPE", remark: "Remark", leader: "Leader", crew: "Crew", engineer: "Engineer",
     people: (n) => n + (n === 1 ? " person" : " people"),
     sent: (t) => "Sent to crew " + t, sentAgain: (t) => "Sent again " + t, notMe: "This isn't me",
@@ -151,6 +151,9 @@
     eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
     eyeoff: '<path d="M3 3l18 18M10.6 5.6A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.3 4M6.4 6.9C3.6 8.7 2 12 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 4.2-1"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     nosignal: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M19 12.6a10 10 0 0 0-2.7-1.8M2 9a15 15 0 0 1 4.4-2.8M22 9a15 15 0 0 0-11.3-3.9"/><circle cx="12" cy="20" r=".8" fill="currentColor"/>',
   };
   const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
@@ -275,8 +278,10 @@
   function whoHtml(d) {
     const p = d.person || {};
     const oc = p.contract === "oncall";
-    return `<div class="cr-who"><b>${esc(LANG === "en" ? p.name_en || p.name_th : p.name_th)}</b>${p.trigo_id ? `<span>${esc(p.trigo_id)}</span>` : ""}
-      <span class="cr-pill${oc ? " oc" : ""}">${esc(oc ? L.oncall : L.permanent)}</span>${d.board ? `<span class="cr-board">${esc(d.board)}</span>` : ""}</div>`;
+    const name = LANG === "en" ? p.name_en || p.name_th : p.name_th;
+    const ini = (String(name || "").replace(/^[เแโใไ]/, "").charAt(0) || "?").toUpperCase();
+    return `<div class="cr-who"><span class="cr-av" aria-hidden="true">${esc(ini)}</span><span class="cr-who-t"><b>${esc(name)}</b>
+      <span class="cr-who-s">${p.trigo_id ? `<span>${esc(p.trigo_id)}</span>` : ""}<span class="cr-pill${oc ? " oc" : ""}">${esc(oc ? L.oncall : L.permanent)}</span>${d.board ? `<span>${esc(d.board)}</span>` : ""}</span></span></div>`;
   }
   function wasText(w) {
     if (!w) return "";
@@ -317,30 +322,47 @@
       return top + `<div class="cr-card"><div class="cr-plain"><span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span><span class="cr-big sb">${esc(L.standby)}</span><span class="cr-note">${esc(L.standbySub)}</span></div></div>${foot}`;
     }
     const night = card.shift === "night";
-    const time = night ? `${shortDate(c.date, L).split(" ")[0]} ${card.start} → ${shortDate(card.end <= card.start ? addDays(c.date, 1) : c.date, L).split(" ")[0]} ${card.end}` : `${card.start}–${card.end}`;
+    const endDate = card.end && card.start && card.end <= card.start ? addDays(c.date, 1) : c.date;
     const eng = card.engineer || {};
     const tel = eng.phone ? "tel:" + String(eng.phone).replace(/[^\d+]/g, "") : "";
+    const word = dayWord(c, now, L), date = shortDate(c.date, L);
     // the names when the card carries them (on-call cards leave them out unless Settings -> Crew link shows them), else the count
-    const crew = !Array.isArray(card.crew) ? esc(L.people(card.crew_count || 0))
-      : `<span class="cr-crew">${card.crew.map((p) => `<span>${esc(nm(p))}</span>`).join("") || "—"}</span>`;
+    const names = Array.isArray(card.crew) ? card.crew.map(nm).filter(Boolean) : null;
+    const count = names && names.length ? names.length : card.crew_count || 0;
+    const initial = (n) => (String(n).replace(/^[เแโใไ]/, "").charAt(0) || "?").toUpperCase();
+    const crew = names && names.length
+      ? `<details class="cr-team"><summary><span>${esc(L.crew)} · ${esc(L.people(count))}</span><span class="cr-faces" aria-hidden="true">${names.slice(0, 4).map((n) => `<i>${esc(initial(n))}</i>`).join("")}</span>${ic("chev")}</summary>
+          <span class="cr-crew">${names.map((n) => `<span><i aria-hidden="true">${esc(initial(n))}</i>${esc(n)}</span>`).join("")}</span></details>`
+      : `<div class="cr-row"><dt>${esc(L.crew)}</dt><dd>${count ? esc(L.people(count)) : "—"}</dd></div>`;
+    // customer and mission number share a row; either one alone takes the whole row
+    const pair = [card.customer ? ["", L.customer, card.customer] : null, card.number ? ["cr-no", L.number, card.number] : null].filter(Boolean);
+    const cell = (x) => `<div class="cr-cell ${x[0]}"><dt>${esc(x[1])}</dt><dd>${esc(x[2])}</dd></div>`;
+    const sub = (d) => (night ? `<em>${esc(shortDate(d, L).split(" ")[0])}</em>` : "");
     return top + `<article class="cr-card${night ? " night" : ""}">
       <div class="cr-top">
-        <span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span>
-        <span class="cr-shift"><span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span><span class="cr-time${night ? " night" : ""}">${esc(time)}</span></span>
-        <div><div class="cr-host">${esc(card.host)}</div>${card.location ? `<div class="cr-loc">${esc(card.location)}</div>` : ""}</div>
-        <a class="cr-btn" href="${esc(mapUrl(card))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
-        ${tel ? `<a class="cr-btn sec" href="${esc(tel)}">${ic("phone")}${esc(L.callEng)} · ${esc(eng.name || "")}</a>` : ""}
+        <div class="cr-when"><span>${word === date ? `<b class="cr-dayword">${esc(date)}</b>` : `<b class="cr-dayword">${esc(word)}</b><span class="cr-daylbl">${esc(date)}</span>`}</span>
+          <span class="cr-chip ${night ? "night" : "day"}">${ic(night ? "moon" : "sun")}${esc(night ? L.night : L.day)}</span></div>
+        <div class="cr-time">
+          <div><small>${esc(L.start)}</small><b>${esc(card.start)}</b>${sub(c.date)}</div>
+          <span class="cr-arrow">${ic("arrow")}</span>
+          <div class="to"><small>${esc(L.end)}</small><b>${esc(card.end)}</b>${sub(endDate)}</div>
+        </div>
       </div>
+      <div class="cr-perf" aria-hidden="true"><i></i></div>
+      <div class="cr-where"><small>${esc(L.where)}</small><div class="cr-host">${esc(card.host)}</div>${card.location ? `<div class="cr-loc">${esc(card.location)}</div>` : ""}</div>
+      ${card.ppe ? `<div class="cr-ppe">${ic("shield")}<span><small>${esc(L.ppe)}</small><b>${esc(String(card.ppe).split(/\s*[,،、]\s*/).filter(Boolean).join(" · "))}</b></span></div>` : ""}
       <dl class="cr-rows">
-        ${card.customer ? `<div><dt>${esc(L.customer)}</dt><dd>${esc(card.customer)}</dd></div>` : ""}
-        ${card.number ? `<div><dt>${esc(L.number)}</dt><dd>${esc(card.number)}</dd></div>` : ""}
-        ${card.ppe ? `<div><dt>${esc(L.ppe)}</dt><dd>${esc(card.ppe)}</dd></div>` : ""}
-        ${card.remark ? `<div><dt>${esc(L.remark)}</dt><dd>${esc(card.remark)}</dd></div>` : ""}
-        ${card.leader ? `<div><dt>${esc(L.leader)}</dt><dd>${ic("crown")} ${esc(nm(card.leader))}</dd></div>` : ""}
-        <div><dt>${esc(L.crew)}</dt><dd>${crew}</dd></div>
-        ${eng.name ? `<div><dt>${esc(L.engineer)}</dt><dd>${esc(eng.name)}${eng.phone ? ` · <a href="${esc(tel)}">${esc(eng.phone)}</a>` : ""}</dd></div>` : ""}
+        ${pair.length ? `<div class="cr-pair${pair.length === 1 ? " one" : ""}">${pair.map(cell).join("")}</div>` : ""}
+        ${card.remark ? `<div class="cr-row"><dt>${esc(L.remark)}</dt><dd>${esc(card.remark)}</dd></div>` : ""}
+        ${card.leader ? `<div class="cr-row"><dt>${esc(L.leader)}</dt><dd>${ic("crown")} ${esc(nm(card.leader))}</dd></div>` : ""}
+        ${eng.name && !tel ? `<div class="cr-row"><dt>${esc(L.engineer)}</dt><dd>${esc(eng.name)}</dd></div>` : ""}
+        ${crew}
       </dl>
-    </article>${foot}`;
+    </article>${foot}
+    <div class="cr-dock${tel ? "" : " one"}">
+      <a class="cr-btn" href="${esc(mapUrl(card))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
+      ${tel ? `<a class="cr-btn call" href="${esc(tel)}" aria-label="${esc(L.callEng + " " + (eng.name || "") + " " + eng.phone)}"><span>${ic("phone")} ${esc(eng.name || L.callEng)}</span><small>${esc(eng.phone)}</small></a>` : ""}
+    </div>`;
   }
   function cardsHtml() {
     const d = state.data || {};
@@ -371,6 +393,7 @@
   function render() {
     if (state.view === "loading") { main.innerHTML = `<p class="cr-loading">${esc(L.loading)}</p>`; return; }
     main.innerHTML = state.view === "signin" ? signinHtml() : state.view === "notme" ? notMeHtml() : cardsHtml();
+    main.classList.toggle("has-dock", !!main.querySelector(".cr-dock"));
     wire();
   }
   function wire() {
