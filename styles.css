@@ -6176,6 +6176,13 @@ th.ov-mcell .ov-mgrid > :first-child { text-align: right; grid-column: 1 / -1; j
   .rd-r2 .rd-left { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rd-r2 .rd-ready { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .rd-r2 .rd-all { margin-left: auto; height: 26px; }
+  /* #m-ready sits inside the sticky header, so a tall one (the crew link's Send details) can't be scrolled with
+     the page: the header stays pinned and its foot ends up under the Standby sheet. It stops above the sheet and
+     the bottom bar instead and scrolls on its own; --m-ready-top is where it starts in the header (app.js setBar). */
+  body.board-view #m-ready:not(:empty) {
+    max-height: calc(100dvh - var(--m-ready-top, 116px) - var(--bnav-h) - var(--peek-h) - 8px);
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
   #m-ready .rd-tk { height: 26px; font-size: 12px; }
   #m-ready .rd-list { position: static; width: auto; box-shadow: none; border: 1px solid var(--border); }
   /* opened: one row of status counts, one line of Total / Day / Night / utilization,

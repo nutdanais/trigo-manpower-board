@@ -360,6 +360,25 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await p.ctx.close();
     }).catch((e) => { throw e; });
 
+    await step("on a short phone the open Send details scroll on their own, down to Board PIN above the Standby sheet", async () => {
+      const p = await open("?demo", { viewport: { width: 390, height: 740 } });
+      await p.page.waitForSelector("#m-ready .cs-bar", { state: "attached" });
+      await p.page.click('#m-ready [data-cs="send"]');
+      await p.page.waitForSelector("#m-ready .cs-tiles");
+      await p.page.waitForTimeout(200);
+      const sheetTop = await p.page.evaluate(() => Math.round(document.querySelector("#fp-drawer-handle").getBoundingClientRect().top));
+      const box = await p.page.evaluate(() => { const m = document.querySelector("#m-ready"); return { h: m.clientHeight, sh: m.scrollHeight, bottom: Math.round(m.getBoundingClientRect().bottom) }; });
+      assert.ok(box.sh > box.h, "the details are taller than the room, so the panel scrolls");
+      assert.ok(box.bottom <= sheetTop, `the panel ends above the Standby sheet (${box.bottom} > ${sheetTop})`);
+      await p.page.mouse.move(195, box.bottom - 40);
+      await p.page.mouse.wheel(0, 2000);
+      await p.page.waitForFunction(() => document.querySelector("#m-ready").scrollTop > 0);
+      const pin = await p.page.evaluate(() => Math.round([...document.querySelectorAll("#m-ready .cs-tile")].pop().getBoundingClientRect().bottom));
+      assert.ok(pin <= sheetTop, `Board PIN is on screen once scrolled (${pin} > ${sheetTop})`);
+      assert.equal(await p.page.evaluate(() => scrollY), 0, "the page itself stays put");
+      await p.ctx.close();
+    });
+
     await step("a Viewer sees the steps with no buttons", async () => {
       const v = await open("?demo&role=viewer");
       assert.equal(await v.page.locator("#crew-steps .cs-st").count(), 4);
