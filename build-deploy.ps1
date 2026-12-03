@@ -46,6 +46,13 @@ foreach ($f in "demo-gate.js", "demo.js", "fake-db.js", "fake-client.js", "seed.
 $news = Join-Path $deploy "design\december-2026-updates"
 New-Item -ItemType Directory -Force $news | Out-Null
 Copy-Item (Join-Path $root "design\december-2026-updates\*") $news -Recurse -Force
+# the user guide that Help & fixes opens (with Fixing problems), and /help/, its short address
+$guide = Join-Path $deploy "design\user-guide"
+New-Item -ItemType Directory -Force (Join-Path $guide "img") | Out-Null
+Copy-Item (Join-Path $root "design\user-guide\index.html") $guide -Force
+Copy-Item (Join-Path $root "design\user-guide\img\*") (Join-Path $guide "img") -Force
+New-Item -ItemType Directory -Force (Join-Path $deploy "help") | Out-Null
+Copy-Item (Join-Path $root "help\index.html") (Join-Path $deploy "help") -Force
 if (Test-Path (Join-Path $root "logo.png")) { Copy-Item (Join-Path $root "logo.png") $deploy -Force }
 if (Test-Path (Join-Path $root "logo-on-navy.png")) { Copy-Item (Join-Path $root "logo-on-navy.png") $deploy -Force }
 Copy-Item (Join-Path $root "vendor\html2canvas.min.js") $vendor -Force

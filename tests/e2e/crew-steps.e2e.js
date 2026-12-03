@@ -10,7 +10,7 @@
      - Send again lists the change as before -> after, sends, and the crew sees the new copy,
      - the PIN is hidden until Show, and Change PIN refuses 1234 and saves another,
      - Withdraw asks first, and the crew then sees the plan as being revised,
-     - the Profile has a Crew link row with Clear phone,
+     - the Profile has a Crew link row with Clear phone and When to clear? (the guide's fix),
      - Settings -> Boards has the crew link switch and the reminder time,
      - a Viewer sees the steps with no buttons,
      - in Thai, the steps and the dialog have no English left.
@@ -192,6 +192,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.waitForSelector("#modal-profile:not(.hidden) [data-crew-prof]");
       await page.waitForFunction(() => /phone/.test(document.querySelector("[data-crew-prof]").innerText));
       assert.equal(await page.locator("[data-crew-prof] [data-crew-clear]").count(), 1);
+      assert.match(await page.locator("[data-crew-prof] .cs-how").getAttribute("href"), /design\/user-guide\/\?lang=en#fix-clear-phone$/, "When to clear? opens the guide's fix");
       await page.click("[data-crew-prof] [data-crew-clear]");
       await page.waitForFunction(() => /No phone set up/.test(document.querySelector("[data-crew-prof]").innerText));
       await page.evaluate(() => closeModal());

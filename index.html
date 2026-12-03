@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-03m">
+<link rel="stylesheet" href="styles.css?v=2026-12-03p">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-03m"></script>
+<script src="version.js?v=2026-12-03p"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -245,6 +245,7 @@
       <div id="user-menu" class="tb-pop tb-pop-right hidden" role="menu" aria-label="Account">
         <div class="tb-who"><b id="user-menu-name"></b><small id="user-menu-role"></small></div>
         <div id="user-menu-lang"></div>
+        <a id="btn-help" class="tb-item" role="menuitem" href="design/user-guide/" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-info"></use></svg> Help &amp; fixes</a>
         <button id="btn-settings" class="tb-item" type="button" role="menuitem"><svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg> Settings</button>
         <button id="btn-signout" class="tb-item" type="button" role="menuitem" title="Sign out"><svg class="ic" aria-hidden="true"><use href="#i-sign-out"></use></svg> Sign out</button>
       </div>
@@ -1965,26 +1966,26 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-03m"></script>
-<script src="i18n-th.js?v=2026-12-03m"></script>
-<script src="planning.js?v=2026-12-03m"></script>
-<script src="employee-id.js?v=2026-12-03m"></script>
-<script src="mission-number.js?v=2026-12-03m"></script>
-<script src="mission-activity.js?v=2026-12-03m"></script>
-<script src="host-pin.js?v=2026-12-03m"></script>
-<script src="area-map.js?v=2026-12-03m"></script>
-<script src="host-map.js?v=2026-12-03m"></script>
+<script src="i18n.js?v=2026-12-03p"></script>
+<script src="i18n-th.js?v=2026-12-03p"></script>
+<script src="planning.js?v=2026-12-03p"></script>
+<script src="employee-id.js?v=2026-12-03p"></script>
+<script src="mission-number.js?v=2026-12-03p"></script>
+<script src="mission-activity.js?v=2026-12-03p"></script>
+<script src="host-pin.js?v=2026-12-03p"></script>
+<script src="area-map.js?v=2026-12-03p"></script>
+<script src="host-map.js?v=2026-12-03p"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-03m"></script>
-<script src="cloud.js?v=2026-12-03m"></script>
-<script src="charts.js?v=2026-12-03m"></script>
-<script src="xlsx-export.js?v=2026-12-03m"></script>
-<script src="orgchart-pptx.js?v=2026-12-03m"></script>
-<script src="bulk-edit.js?v=2026-12-03m"></script>
-<script src="app.js?v=2026-12-03m"></script>
-<script src="report.js?v=2026-12-03m"></script>
-<script src="present.js?v=2026-12-03m"></script>
-<script src="crew-planner.js?v=2026-12-03m"></script>
+<script src="demo/demo-gate.js?v=2026-12-03p"></script>
+<script src="cloud.js?v=2026-12-03p"></script>
+<script src="charts.js?v=2026-12-03p"></script>
+<script src="xlsx-export.js?v=2026-12-03p"></script>
+<script src="orgchart-pptx.js?v=2026-12-03p"></script>
+<script src="bulk-edit.js?v=2026-12-03p"></script>
+<script src="app.js?v=2026-12-03p"></script>
+<script src="report.js?v=2026-12-03p"></script>
+<script src="present.js?v=2026-12-03p"></script>
+<script src="crew-planner.js?v=2026-12-03p"></script>
 </body>
 </html>

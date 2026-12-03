@@ -1,3 +1,7 @@
+<!DOCTYPE html>
+<html lang="th" class="ui-th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>คู่มือ Manpower Board</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="color-scheme" content="light">
@@ -131,6 +135,36 @@ figure.shot.phone figcaption { text-align: center; }
 .lightbox button { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font: 600 15px var(--font-display); background: #fff; color: var(--navy); border: 0; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
 footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 28px; }
 @media (max-width: 420px) { section { padding: 18px 14px; } body { font-size: 16px; } }
+/* Fixing problems: an index of fixes, then one card per fix with who can do it and a 🔗 Copy link to that fix */
+.fixhub { display: grid; gap: 4px 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.fixhub h3 { margin-top: 8px; }
+.fixhub ul.plain { padding-left: 18px; font-size: 16px; }
+.who { font-size: 15px; color: var(--muted); margin: 2px 0 12px; }
+.fix-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.fix-copy { flex: none; font: 600 13px var(--font-display); color: var(--navy); background: var(--note-bg); border: 1px solid var(--note-line); border-radius: 999px; padding: 4px 10px; min-height: 32px; cursor: pointer; white-space: nowrap; }
+.fix-copy:focus-visible, .pdf:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.band-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pdf { font: 600 14px var(--font-display); color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 14px; min-height: 36px; cursor: pointer; }
+section:target { box-shadow: 0 0 0 3px var(--green); }
+/* Save as PDF / print: one language, no contents rail or buttons, each card kept on one page where it fits */
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff; font-size: 12pt; }
+  .band { background: #fff; color: var(--fg); padding: 0 0 8px; border-bottom: 2px solid var(--navy); }
+  .brandline, .sub-h1 { color: var(--muted); }
+  .seg, .pdf, .copy, .fix-copy, .toc, .totop, .lightbox { display: none !important; }
+  .link-row { background: none; border: 0; padding: 0; }
+  .link-row a { color: var(--navy); }
+  .layout { display: block; padding: 8px 0 0; max-width: none; }
+  .content { max-width: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { box-shadow: none !important; border-color: #c9d0da; }
+  section.fix, #fix, figure.shot, ol.steps > li, .note, .warn, .ok { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .part { break-after: avoid; }
+  figure.shot button { box-shadow: none; }
+  a { color: var(--fg); text-decoration: none; }
+}
 </style>
 
 <header class="band" id="top">
@@ -140,9 +174,12 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#004983"/><rect x="16" y="16" width="32" height="32" rx="3" fill="#ffffff"/><rect x="52" y="16" width="32" height="32" rx="3" fill="#a8c855"/><rect x="16" y="52" width="32" height="32" rx="3" fill="#ffffff"/><rect x="52" y="52" width="32" height="32" rx="3" fill="#ffffff"/></svg>
         TRIGO Manpower Board
       </div>
+      <div class="band-tools">
+      <button type="button" class="pdf" id="pdf-btn"><span class="th">บันทึกเป็น PDF</span><span class="en">Save as PDF</span></button>
       <div class="seg" role="group" aria-label="Language / ภาษา">
         <button type="button" id="lang-th" data-set-lang="th" lang="th" aria-pressed="true">ไทย</button>
         <button type="button" id="lang-en" data-set-lang="en" lang="en" aria-pressed="false">English</button>
+      </div>
       </div>
     </div>
     <h1><span class="th">คู่มือการใช้งาน Manpower Board</span><span class="en">Manpower Board user guide</span></h1>
@@ -172,6 +209,7 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         <li><a href="#people"><span class="th">จัดคนลงงาน</span><span class="en">Placing people</span></a></li>
         <li><a href="#loans"><span class="th">ให้ยืมคนข้ามบอร์ด</span><span class="en">Lending people</span></a></li>
         <li><a href="#finish"><span class="th">ปิดแผนประจำวัน</span><span class="en">Finishing a day</span></a></li>
+        <li><a href="#crew"><span class="th">ลิงก์ทีมงาน</span><span class="en">Crew link</span></a></li>
         <li><a href="#forecast"><span class="th">วางแผนล่วงหน้า</span><span class="en">Planning ahead</span></a></li>
         <li class="grp"><span class="th">โมดูลอื่น</span><span class="en">Other modules</span></li>
         <li><a href="#overview"><span class="th">ภาพรวม</span><span class="en">Overview</span></a></li>
@@ -181,6 +219,11 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         <li><a href="#host"><span class="th">โฮสต์ (สถานที่)</span><span class="en">Host list</span></a></li>
         <li><a href="#export"><span class="th">ส่งออกและแชร์</span><span class="en">Export and share</span></a></li>
         <li><a href="#settings"><span class="th">ตั้งค่า</span><span class="en">Settings</span></a></li>
+        <li class="grp"><span class="th">แก้ปัญหา</span><span class="en">Fixing problems</span></li>
+        <li><a href="#fix"><span class="th">วิธีแก้ทั้งหมด</span><span class="en">All fixes</span></a></li>
+        <li><a href="#fix-clear-phone"><span class="th">ลิงก์ทีมงาน</span><span class="en">Crew link</span></a></li>
+        <li><a href="#fix-add-user"><span class="th">ผู้ใช้และรหัสผ่าน</span><span class="en">Users and passwords</span></a></li>
+        <li><a href="#fix-mission-missing"><span class="th">บอร์ดประจำวัน</span><span class="en">The daily board</span></a></li>
         <li class="grp"><span class="th">อ้างอิง</span><span class="en">Reference</span></li>
         <li><a href="#phone"><span class="th">ใช้งานบนโทรศัพท์</span><span class="en">On a phone</span></a></li>
         <li><a href="#roles"><span class="th">บทบาทและสิทธิ์</span><span class="en">Roles</span></a></li>
@@ -537,6 +580,61 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         </ul>
       </div>
     </section>
+    <!-- ===================== CREW LINK ===================== -->
+    <section id="crew">
+      <h2><span class="th">ลิงก์ทีมงาน: ส่งแผนให้ทีมงาน</span><span class="en">Crew link: sending the plan to the crew</span></h2>
+      <p class="lede"><span class="th">แทนการส่งรูปบอร์ดในกลุ่ม LINE ผู้วางแผนกด <span class="btn main">ส่งให้ทีมงาน</span> แล้วทุกคนเปิดลิงก์เดียวกัน (<b>crew.html</b>) เห็น<b>เฉพาะมิชชั่นของตัวเอง</b></span><span class="en">Instead of posting the board as a picture in the LINE group, a planner presses <span class="btn main">Send to crew</span> and everyone opens one link (<b>crew.html</b>) that shows <b>only their own mission</b>.</span></p>
+
+      <div class="th">
+        <h3>เปิดใช้กับบอร์ด (ผู้ดูแล)</h3>
+        <ul class="plain">
+          <li>ตั้งค่า ⚙ → บอร์ด → <b>ลิงก์ทีมงาน</b>: กด <span class="btn">เปิด</span> และตั้ง <b>เตือนเวลา</b> (เริ่มต้น 17:00) ข้อความกลุ่มของบอร์ดแก้ได้ที่นี่เช่นกัน</li>
+          <li>ตั้ง <b>PIN ของบอร์ด</b> 4 หลัก ก่อนส่งครั้งแรก (บอร์ดละหนึ่ง PIN)</li>
+          <li>กฎของทุกบอร์ด (จำนวนครั้งที่ลองผิดได้ จำนวนวันที่โทรศัพท์จำการเข้าสู่ระบบ สิ่งที่พนักงานออนคอลเห็น) อยู่ที่ ตั้งค่า → ลิงก์ทีมงาน</li>
+        </ul>
+        <h3>ส่งแผน (ผู้วางแผน)</h3>
+        <ol class="steps">
+          <li><div>วันของบอร์ดจะมี 4 ขั้นแทนแถบ “วางแผนแล้ว”: <b>วางแผน → ส่ง → ทีมงานเปิดดู → การเปลี่ยนแปลง</b> ขั้นที่เสร็จเป็นสีเขียว และมีปุ่มเฉพาะขั้นปัจจุบัน</div></li>
+          <li><div><b>วางแผน</b>: วิศวกรติ๊กว่าวางแผนส่วนของตัวเองเสร็จแล้ว</div></li>
+          <li><div>กด <span class="btn main">ส่งให้ทีมงาน</span> หน้าต่างจะแสดงจำนวนคนในวันนั้น PIN ของบอร์ด และใครที่เข้าสู่ระบบไม่ได้ แล้วกด <span class="btn main">ส่งและคัดลอกข้อความ</span> (บนโทรศัพท์ <span class="btn main">ส่งและแชร์</span>)</div></li>
+          <li><div>วางข้อความในกลุ่ม LINE และ<b>ปักหมุด</b>ไว้ ทีมงานเปิดลิงก์จากข้อความที่ปักหมุดเสมอ</div></li>
+          <li><div><b>ทีมงานเปิดดู</b> บอกว่าใครเปิดแล้ว ใครยังไม่เปิด และคนที่ต้องโทรตาม <b>การเปลี่ยนแปลง</b> บอกว่าใครกด <b>รับทราบ</b> การเปลี่ยนแปลงแล้ว</div></li>
+        </ol>
+        <div class="note"><b>ทีมงานเห็นฉบับที่ส่งไป</b> แก้บอร์ดหลังส่งแล้ว ทีมงานจะยังไม่เห็นจนกว่าจะกด <span class="btn main">ส่งใหม่</span> คนที่มิชชั่นเปลี่ยนจะถูกขอให้กด รับทราบ ถ้าต้องหยุดแผนไว้ก่อน ใช้ <span class="btn">ถอนแผน…</span> ทีมงานจะเห็น “กำลังแก้ไขแผน” จนกว่าจะส่งครั้งถัดไป</div>
+        <h3>ฝั่งทีมงาน</h3>
+        <ul class="plain">
+          <li>ครั้งแรก: พิมพ์ <b>รหัส TRIGO</b> (เช่น T1047) หรือ<b>เบอร์มือถือ</b> และ <b>PIN ของบอร์ด</b> ครั้งต่อไปโทรศัพท์จะเปิดมิชชั่นทันที นาน 30 วันนับจากครั้งล่าสุดที่เปิด</li>
+          <li>การ์ดแสดงเวลาและสถานที่ก่อน ตามด้วย <b>เปิดแผนที่</b> และ <b>โทรหาวิศวกร</b></li>
+          <li><b>หนึ่งเบราว์เซอร์เปิดได้หนึ่งคน</b> ถ้าเป็นโทรศัพท์ของคนอื่น ดู <a href="#fix-clear-phone">โทรศัพท์นี้ตั้งไว้ให้ …</a></li>
+        </ul>
+      </div>
+
+      <div class="en">
+        <h3>Turning it on for a board (admin)</h3>
+        <ul class="plain">
+          <li>Settings ⚙ → Boards → <b>Crew link</b>: press <span class="btn">On</span> and set <b>Reminder at</b> (17:00 to begin with). The board's group message is edited here too.</li>
+          <li>Set the <b>board PIN</b> (4 digits) before the first send. Each board has one PIN.</li>
+          <li>The rules for every board (wrong tries allowed, how many days a phone stays signed in, what on-call staff see) are in Settings → Crew link.</li>
+        </ul>
+        <h3>Sending the plan (planner)</h3>
+        <ol class="steps">
+          <li><div>The board's day shows four steps in place of the Planned line: <b>Plan → Send → Crew opened → Changes</b>. Done steps are green, and only the current step has a button.</div></li>
+          <li><div><b>Plan</b>: each engineer ticks that their part is planned.</div></li>
+          <li><div>Press <span class="btn main">Send to crew</span>. The dialog shows the day's people, the board PIN and anyone who can't sign in. Press <span class="btn main">Send &amp; copy message</span> (on a phone <span class="btn main">Send &amp; share</span>).</div></li>
+          <li><div>Paste the message in the LINE group and <b>pin it</b>. The crew always open the link from the pinned message.</div></li>
+          <li><div><b>Crew opened</b> shows who has opened it, who hasn't and who to call. <b>Changes</b> shows who has pressed <b>Got it</b> on a change.</div></li>
+        </ol>
+        <div class="note"><b>The crew sees the copy that was sent.</b> Edits on the board after a send reach them only when you press <span class="btn main">Send again</span>; people whose mission changed are asked to press Got it. To pause a plan, use <span class="btn">Withdraw…</span>: the crew sees "Plan being revised" until the next send.</div>
+        <h3>The crew's side</h3>
+        <ul class="plain">
+          <li>The first time: their <b>TRIGO ID</b> (e.g. T1047) or <b>mobile number</b>, and the <b>board PIN</b>. After that the phone opens their mission straight away, for 30 days from the last time it was opened.</li>
+          <li>The card shows the time and place first, then <b>Open map</b> and <b>Call engineer</b>.</li>
+          <li><b>One browser opens one person.</b> If the phone is set up for someone else, see <a href="#fix-clear-phone">This phone is set up for …</a>.</li>
+        </ul>
+      </div>
+      <a class="totop" href="#top"><span class="th">↑ กลับด้านบน</span><span class="en">↑ Back to top</span></a>
+    </section>
+
 
     <!-- ===================== FORECAST ===================== -->
     <section id="forecast">
@@ -770,6 +868,317 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
       <figure class="shot" data-shot="users"><figcaption><span class="th">ตั้งค่า → ผู้ใช้: คำขอที่รออนุมัติอยู่ด้านบน</span><span class="en">Settings → Users: access requests wait at the top</span></figcaption></figure><figure class="shot" data-shot="roles"><figcaption><span class="th">ตั้งค่า → บทบาทและสิทธิ์</span><span class="en">Settings → Roles & permissions</span></figcaption></figure>
     </section>
 
+    <p class="part" id="fixes"><span class="th">แก้ปัญหา</span><span class="en">Fixing problems</span></p>
+
+    <!-- ===================== FIXING PROBLEMS: the index ===================== -->
+    <section id="fix">
+      <h2><span class="th">แก้ปัญหา: วิธีแก้ทีละขั้นตอน</span><span class="en">Fixing problems, step by step</span></h2>
+      <p class="lede"><span class="th">แต่ละหัวข้อบอกว่า<b>ใครแก้ได้</b> และต้องกดอะไร กด <b>🔗 คัดลอกลิงก์</b> ข้างหัวข้อ เพื่อส่งหัวข้อนั้นให้คนอื่นทาง LINE กด <b>บันทึกเป็น PDF</b> ด้านบนเพื่อพิมพ์หรือเก็บไว้</span><span class="en">Each fix says <b>who can do it</b> and what to press. Press <b>🔗 Copy link</b> beside a fix to send that fix to someone on LINE. Press <b>Save as PDF</b> at the top to print the guide or keep a copy.</span></p>
+      <div class="fixhub">
+        <div>
+          <h3><span class="th">ลิงก์ทีมงาน</span><span class="en">Crew link</span></h3>
+          <ul class="plain">
+            <li><a href="#fix-clear-phone"><span class="th">“โทรศัพท์นี้ตั้งไว้ให้ …”</span><span class="en">"This phone is set up for …"</span></a></li>
+            <li><a href="#fix-crew-nomatch"><span class="th">“ข้อมูลไม่ตรงกัน” / ลืม PIN</span><span class="en">"Those details don't match" / forgot the PIN</span></a></li>
+            <li><a href="#fix-crew-locked"><span class="th">“ลองเกินจำนวน · ล็อกถึง …”</span><span class="en">"Too many tries. Locked until …"</span></a></li>
+            <li><a href="#fix-crew-cannot"><span class="th">มีชื่ออยู่ในแถบ “เข้าสู่ระบบไม่ได้”</span><span class="en">Someone is listed as "can't sign in"</span></a></li>
+            <li><a href="#fix-crew-old-plan"><span class="th">ทีมงานเห็นแผนเก่า หรือ “แผนพรุ่งนี้ยังไม่ได้ส่ง”</span><span class="en">The crew sees an old plan, or "Tomorrow's plan isn't sent yet"</span></a></li>
+            <li><a href="#fix-crew-asked-again"><span class="th">โทรศัพท์ถาม PIN อีกครั้ง</span><span class="en">The phone asks for the PIN again</span></a></li>
+            <li><a href="#fix-crew-pin-out"><span class="th">PIN หลุดไปถึงคนนอก</span><span class="en">The PIN got out</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <h3><span class="th">ผู้ใช้และรหัสผ่าน</span><span class="en">Users and passwords</span></h3>
+          <ul class="plain">
+            <li><a href="#fix-add-user"><span class="th">เพิ่มผู้ใช้ใหม่</span><span class="en">Add a new user</span></a></li>
+            <li><a href="#fix-approve"><span class="th">มีคนขอสิทธิ์เข้าใช้งาน</span><span class="en">Someone asked for access</span></a></li>
+            <li><a href="#fix-reset-password"><span class="th">รีเซ็ตรหัสผ่านให้คนอื่น</span><span class="en">Reset someone's password</span></a></li>
+            <li><a href="#forgot"><span class="th">ลืมรหัสผ่านของตัวเอง</span><span class="en">Forgot my own password</span></a></li>
+            <li><a href="#fix-disable-user"><span class="th">มีคนลาออก</span><span class="en">Someone has left</span></a></li>
+          </ul>
+        </div>
+        <div>
+          <h3><span class="th">บอร์ดประจำวัน</span><span class="en">The daily board</span></h3>
+          <ul class="plain">
+            <li><a href="#fix-mission-missing"><span class="th">มิชชั่นหายไปจากบอร์ด</span><span class="en">A mission isn't on the board</span></a></li>
+            <li><a href="#fix-locked-day"><span class="th">บอร์ดถูกล็อก แก้ไขไม่ได้</span><span class="en">The day is locked</span></a></li>
+            <li><a href="#fix-save-failed"><span class="th">ขึ้นว่า “บันทึกไม่สำเร็จ”</span><span class="en">"Save failed"</span></a></li>
+            <li><a href="#fix-lent"><span class="th">มีคนถูกให้ยืมไปบอร์ดอื่น</span><span class="en">Someone is lent to another board</span></a></li>
+            <li><a href="#faq"><span class="th">ปัญหาที่พบบ่อยอื่นๆ</span><span class="en">More common questions</span></a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CREW LINK FIXES ===================== -->
+    <section id="fix-clear-phone" class="fix">
+      <h2><span class="th">“โทรศัพท์นี้ตั้งไว้ให้ …”</span><span class="en">"This phone is set up for …"</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้วางแผนที่แก้ไขบอร์ดหรือกำลังคนได้</span><span class="en">A planner with Edit on the Board or Manpower</span></span></p>
+      <p class="th">ทีมงานเห็นข้อความนี้เมื่อโทรศัพท์ (เบราว์เซอร์) ตั้งไว้ให้คนอื่นแล้ว แต่พยายามเข้าสู่ระบบด้วยรหัสของตัวเอง หรือกด “นี่ไม่ใช่ฉัน” บนการ์ด ปุ่ม “ติดต่อ …” โทรหาวิศวกรของ<b>เจ้าของเดิม</b></p>
+      <p class="en">The crew member sees this when the phone (browser) is already set up for someone else and they try to sign in with their own ID, or when they press "This isn't me" on the card. The "Contact …" button calls the engineer of the person the phone is set up for.</p>
+      <ol class="steps th">
+        <li><div><b>ถามก่อนว่าเป็นโทรศัพท์ของใคร</b> ถ้าเป็นโทรศัพท์ของผู้โทร ทำข้อต่อไป ถ้าเขายืมโทรศัพท์ของเจ้าของชื่อบนจอมา <b>อย่าล้าง</b> ให้ใช้โทรศัพท์ของตัวเอง</div></li>
+        <li><div>เปิด<b>โปรไฟล์ของเจ้าของชื่อบนจอ</b> (ไม่ใช่ของผู้โทร): ดับเบิลคลิกการ์ดของเขาบนบอร์ด หรือคลิกขวา → <span class="btn">โปรไฟล์</span> หรือหาในกำลังคน</div></li>
+        <li><div>ในแท็บภาพรวมของโปรไฟล์ หา <b>ลิงก์ทีมงาน</b> (เช่น “1 เครื่อง ตั้งไว้เมื่อ 2 ธ.ค.”) แล้วกด <span class="btn link">ล้างโทรศัพท์</span></div></li>
+        <li><div>บอกผู้โทรให้กด <span class="btn">กลับ</span> แล้วเข้าสู่ระบบด้วยรหัส TRIGO (หรือเบอร์มือถือ) ของตัวเองและ PIN ของบอร์ด</div></li>
+        <li><div class="done">เสร็จ ✓</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div><b>First ask whose phone it is.</b> If it's the caller's own phone, go on. If they borrowed the phone of the person named on screen, <b>don't clear it</b>: ask them to use their own phone.</div></li>
+        <li><div>Open the Profile of <b>the person named on screen</b> (not the caller's): double-click their card on the board, or right-click → <span class="btn">Profile</span>, or find them in Manpower.</div></li>
+        <li><div>On the Profile's Overview, find <b>Crew link</b> (e.g. "1 phone, set up 2 Dec") and press <span class="btn link">Clear phone</span>.</div></li>
+        <li><div>Tell the caller to press <span class="btn">Back</span> and sign in with their own TRIGO ID (or mobile number) and the board PIN.</div></li>
+        <li><div class="done">Done ✓</div></li>
+      </ol>
+      <div class="warn th"><b>ล้างทุกเครื่องของคนนั้น</b> ล้างโทรศัพท์จะออกจากระบบ<b>ทุกเครื่อง</b>ที่ตั้งไว้ให้เจ้าของชื่อ ถ้าเขามีโทรศัพท์ของตัวเองด้วย ครั้งหน้าจะต้องพิมพ์รหัสและ PIN ใหม่ แจ้งให้เขาทราบ</div>
+      <div class="warn en"><b>It clears all of that person's phones.</b> Clear phone signs out <b>every</b> phone set up for the person named on screen. If they also use their own phone, they type their ID and the PIN again next time. Let them know.</div>
+    </section>
+
+    <section id="fix-crew-nomatch" class="fix">
+      <h2><span class="th">“ข้อมูลไม่ตรงกัน” / ลืม PIN</span><span class="en">"Those details don't match" / forgot the PIN</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้วางแผนที่แก้ไขบอร์ดได้</span><span class="en">A planner with Edit on the Board</span></span></p>
+      <p class="th">ระบบไม่บอกว่ารหัสหรือ PIN ที่ผิด จึงต้องตรวจทั้งสองอย่าง</p>
+      <p class="en">The page never says whether the ID or the PIN was wrong, so check both.</p>
+      <ol class="steps th">
+        <li><div><b>รหัส</b>: รหัส TRIGO คือ T ตามด้วยตัวเลข (พิมพ์ <kbd>t1047</kbd> หรือ <kbd>1047</kbd> ได้) หรือเบอร์มือถือที่บันทึกไว้ในกำลังคน หน้าจอบอกใต้ช่องว่าอ่านเป็นแบบไหน</div></li>
+        <li><div><b>PIN</b>: บนบอร์ด กดขั้น <b>ส่ง</b> → ช่อง <b>PIN ของบอร์ด</b> → <span class="btn">แสดง</span> แล้วบอก PIN ให้เขาทางโทรศัพท์หรือแชทส่วนตัว</div></li>
+        <li><div>ถ้าเพิ่งเปลี่ยน PIN ทีมงานต้องใช้ PIN ใหม่</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div><b>The ID</b>: a TRIGO ID is T and digits (<kbd>t1047</kbd> or <kbd>1047</kbd> also work), or the mobile number saved in Manpower. The page says under the field which one it read.</div></li>
+        <li><div><b>The PIN</b>: on the board, tap the <b>Send</b> step → the <b>Board PIN</b> tile → <span class="btn">Show</span>, and give them the PIN by phone or private chat.</div></li>
+        <li><div>If the PIN was changed recently, they need the new one.</div></li>
+      </ol>
+      <div class="note th">ลองผิด 5 ครั้งจะถูกล็อก ดู <a href="#fix-crew-locked">ลองเกินจำนวน</a></div>
+      <div class="note en">Five wrong tries lock the browser. See <a href="#fix-crew-locked">Too many tries</a>.</div>
+    </section>
+
+    <section id="fix-crew-locked" class="fix">
+      <h2><span class="th">“ลองเกินจำนวน · ล็อกถึง …”</span><span class="en">"Too many tries. Locked until …"</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">ทีมงานเอง (รอจนถึงเวลาที่แสดง)</span><span class="en">The crew member (wait until the time shown)</span></span></p>
+      <ol class="steps th">
+        <li><div>ไม่มีใครปลดล็อกก่อนเวลาได้ ให้<b>รอจนถึงเวลาที่แสดงบนจอ</b> (เริ่มต้น 15 นาที)</div></li>
+        <li><div>ระหว่างรอ ตรวจรหัสและบอก PIN ปัจจุบันให้เขา ดู <a href="#fix-crew-nomatch">ข้อมูลไม่ตรงกัน</a></div></li>
+        <li><div>เมื่อถึงเวลา ให้เขาพิมพ์รหัสและ PIN ที่ถูกต้อง</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Nobody can unlock it early: <b>wait until the time on the screen</b> (15 minutes to begin with).</div></li>
+        <li><div>Meanwhile, check their ID and give them the current PIN. See <a href="#fix-crew-nomatch">Those details don't match</a>.</div></li>
+        <li><div>Once the time has passed, they type the right ID and PIN.</div></li>
+      </ol>
+      <div class="note th">5 ครั้งผิดล็อกเบราว์เซอร์นั้น และ 10 ครั้งผิดของรหัสเดียวกันล็อกรหัสนั้นจากทุกเบราว์เซอร์ ผู้ดูแลเปลี่ยนตัวเลขเหล่านี้ได้ที่ ตั้งค่า → ลิงก์ทีมงาน</div>
+      <div class="note en">5 wrong tries lock that browser, and 10 for one ID lock that ID from any browser. An admin can change these numbers in Settings → Crew link.</div>
+    </section>
+
+    <section id="fix-crew-cannot" class="fix">
+      <h2><span class="th">มีชื่ออยู่ในแถบ “เข้าสู่ระบบไม่ได้”</span><span class="en">Someone is listed as "can't sign in"</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้ที่แก้ไขกำลังคนได้</span><span class="en">Someone with Edit on Manpower</span></span></p>
+      <p class="th">แถบสีเหลืองในขั้น <b>ส่ง</b> และหน้าต่างส่งให้ทีมงาน บอกเหตุผลไว้ในวงเล็บ</p>
+      <p class="en">The amber strip in the <b>Send</b> step and the Send to crew dialog gives the reason in brackets.</p>
+      <ul class="plain th">
+        <li><b>(ไม่มีรหัส TRIGO หรือเบอร์มือถือ)</b>: เปิดโปรไฟล์ → <span class="btn">แก้ไข</span> แล้วใส่รหัส TRIGO หรือเบอร์มือถือ → บันทึก จากนั้นเขาเข้าสู่ระบบได้ทันที</li>
+        <li><b>(ยืมตัวจากบอร์ดอื่น)</b>: ยืมมาจากบอร์ดที่ยังไม่ใช้ลิงก์ทีมงาน ส่งมิชชั่นให้เขาแบบเดิม (ข้อความหรือรูป)</li>
+        <li><b>เบอร์มือถือซ้ำกับคนอื่น</b>: ถ้าสองคนใช้เบอร์เดียวกัน เบอร์นั้นใช้เข้าสู่ระบบไม่ได้ ให้ใช้รหัส TRIGO แทน หรือแก้เบอร์ที่ผิดในกำลังคน (มีการแจ้งเตือน “เบอร์มือถือซ้ำกับคนอื่น”)</li>
+      </ul>
+      <ul class="plain en">
+        <li><b>(no TRIGO ID or mobile number)</b>: open their Profile → <span class="btn">Edit</span>, add the TRIGO ID or mobile number → Save. They can sign in straight away.</li>
+        <li><b>(lent from another board)</b>: lent in from a board that doesn't use the crew link. Share their mission the old way (text or picture).</li>
+        <li><b>Shared mobile number</b>: a number two active people share can't be used to sign in. Use the TRIGO ID instead, or fix the wrong number in Manpower (look for the "Shared mobile number" alert).</li>
+      </ul>
+    </section>
+
+    <section id="fix-crew-old-plan" class="fix">
+      <h2><span class="th">ทีมงานเห็นแผนเก่า หรือ “แผนพรุ่งนี้ยังไม่ได้ส่ง”</span><span class="en">The crew sees an old plan, or "Tomorrow's plan isn't sent yet"</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้วางแผนที่แก้ไขบอร์ดได้</span><span class="en">A planner with Edit on the Board</span></span></p>
+      <ul class="plain th">
+        <li><b>แผนเก่า</b>: ทีมงานเห็นฉบับที่ส่งไป ถ้าขั้นส่งเป็นสีส้มว่า “เปลี่ยนหลังส่งแล้ว” กด <span class="btn main">ส่งใหม่</span> แล้ววางข้อความในกลุ่ม</li>
+        <li><b>“แผนพรุ่งนี้ยังไม่ได้ส่ง”</b> หรือ <b>“ยังไม่มีแผนที่ส่ง”</b>: ยังไม่มีใครกด <span class="btn main">ส่งให้ทีมงาน</span> สำหรับวันนั้น</li>
+        <li><b>“กำลังแก้ไขแผน”</b>: แผนถูกถอน ส่งใหม่เมื่อแผนพร้อม</li>
+        <li>บอกให้ทีมงานกด <b>รีเฟรช</b> หรือ <b>ตรวจอีกครั้ง</b> บนหน้าของเขา ถ้าไม่มีสัญญาณ หน้าจะแสดงฉบับที่บันทึกไว้ล่าสุด</li>
+      </ul>
+      <ul class="plain en">
+        <li><b>An old plan</b>: the crew sees the copy that was sent. If the Send step is amber with "Changed since sent", press <span class="btn main">Send again</span> and paste the message in the group.</li>
+        <li><b>"Tomorrow's plan isn't sent yet"</b> or <b>"No plan has been sent yet"</b>: nobody has pressed <span class="btn main">Send to crew</span> for that day.</li>
+        <li><b>"Plan being revised"</b>: the plan was withdrawn. Send it again once it's ready.</li>
+        <li>Ask them to press <b>Refresh</b> or <b>Check again</b> on their page. With no signal, the page shows the last copy it saved.</li>
+      </ul>
+    </section>
+
+    <section id="fix-crew-asked-again" class="fix">
+      <h2><span class="th">โทรศัพท์ถาม PIN อีกครั้ง</span><span class="en">The phone asks for the PIN again</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">ทีมงานเอง</span><span class="en">The crew member</span></span></p>
+      <p class="th">ปกติ ให้พิมพ์รหัสและ PIN อีกครั้ง สาเหตุที่พบบ่อย:</p>
+      <p class="en">This is normal: they type their ID and the PIN again. The usual reasons:</p>
+      <ul class="plain th">
+        <li>เปิดลิงก์จากเบราว์เซอร์อื่น เช่น LINE กับ Chrome หรือ Safari นับเป็นคนละเครื่อง ให้เปิดจาก<b>ข้อความที่ปักหมุดในกลุ่ม</b>เสมอ</li>
+        <li>ไม่ได้เปิดนานเกิน 30 วัน (iPhone อาจลืมหลังไม่ได้ใช้ประมาณหนึ่งสัปดาห์)</li>
+        <li>PIN ถูกเปลี่ยนแบบออกจากระบบทุกเครื่อง จอจะขึ้น “PIN ของบอร์ดเปลี่ยนแล้ว” ให้ขอ PIN ใหม่จากวิศวกร</li>
+        <li>มีการกดล้างโทรศัพท์ของเขา</li>
+      </ul>
+      <ul class="plain en">
+        <li>They opened the link in a different browser: LINE and Chrome or Safari count as two. Always open it from the <b>pinned message in the group</b>.</li>
+        <li>It wasn't opened for more than 30 days (an iPhone may forget after about a week unused).</li>
+        <li>The PIN was changed with every phone signed out. The page says "The board PIN has changed": ask the engineer for the new one.</li>
+        <li>Someone pressed Clear phone for them.</li>
+      </ul>
+    </section>
+
+    <section id="fix-crew-pin-out" class="fix">
+      <h2><span class="th">PIN หลุดไปถึงคนนอก</span><span class="en">The PIN got out</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้วางแผนที่แก้ไขบอร์ดได้</span><span class="en">A planner with Edit on the Board</span></span></p>
+      <ol class="steps th">
+        <li><div>บนบอร์ด กดขั้น <b>ส่ง</b> → ช่อง <b>PIN ของบอร์ด</b> → <span class="btn">เปลี่ยน PIN…</span></div></li>
+        <li><div>ใช้ PIN ที่ระบบสุ่มให้ หรือพิมพ์เอง (0000, 1234 และ PIN ปัจจุบันใช้ไม่ได้)</div></li>
+        <li><div>เลือก <b>ออกจากระบบทุกเครื่องในบอร์ดนี้</b> แล้วกด <span class="btn main">เปลี่ยน PIN</span></div></li>
+        <li><div>แจ้ง PIN ใหม่ในกลุ่ม: ครั้งถัดไปที่กดส่งให้ทีมงาน ติ๊ก <b>ใส่ PIN ของบอร์ดในข้อความกลุ่ม</b></div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>On the board, tap the <b>Send</b> step → the <b>Board PIN</b> tile → <span class="btn">Change PIN…</span></div></li>
+        <li><div>Keep the random PIN it suggests or type your own (0000, 1234 and the current PIN are refused).</div></li>
+        <li><div>Choose <b>Sign out every phone on this board</b> and press <span class="btn main">Change PIN</span>.</div></li>
+        <li><div>Give the crew the new PIN: the next time you send to the crew, tick <b>Put the board PIN in the group message</b>.</div></li>
+      </ol>
+      <div class="note th">เปลี่ยน PIN ตามรอบปกติ (ไม่ได้หลุด) ให้เลือก <b>โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม</b> จะมีแค่การเข้าสู่ระบบใหม่ที่ต้องใช้ PIN ใหม่</div>
+      <div class="note en">For a routine change (the PIN didn't get out), choose <b>Phones already set up keep working</b>: only new sign-ins need the new PIN.</div>
+    </section>
+
+    <!-- ===================== USERS AND PASSWORDS ===================== -->
+    <section id="fix-add-user" class="fix">
+      <h2><span class="th">เพิ่มผู้ใช้ใหม่</span><span class="en">Add a new user</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้ดูแลระบบ</span><span class="en">An admin</span></span></p>
+      <ol class="steps th">
+        <li><div>ตั้งค่า ⚙ → <b>ผู้ใช้</b> → <span class="btn main">+ เพิ่มผู้ใช้</span></div></li>
+        <li><div>กรอกชื่อ อีเมล (<b>@trigo-group.com</b> เท่านั้น) และเลือก<b>บทบาท</b> (ดู <a href="#roles">บทบาทและสิทธิ์</a>)</div></li>
+        <li><div>กด <span class="btn main">สร้างบัญชี</span> บัญชีใช้ได้ทันที</div></li>
+        <li><div>กด <span class="btn">คัดลอก</span> รหัสผ่านชั่วคราว แล้วส่งให้เขาทางแชทส่วนตัว <b>รหัสแสดงครั้งเดียว</b> ส่งก่อนกด <span class="btn main">เสร็จสิ้น</span></div></li>
+        <li><div>ส่งลิงก์เข้าระบบให้เขาด้วย เขาเข้าสู่ระบบแล้วตั้งรหัสผ่านของตัวเอง (<a href="#issued">ข้อ ข.</a>)</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Settings ⚙ → <b>Users</b> → <span class="btn main">+ Add user</span></div></li>
+        <li><div>Fill in the name, the email (<b>@trigo-group.com</b> only) and the <b>role</b> (see <a href="#roles">Roles</a>).</div></li>
+        <li><div>Press <span class="btn main">Create account</span>. The account works straight away.</div></li>
+        <li><div>Press <span class="btn">Copy</span> beside the temporary password and send it to them in a private chat. <b>It is shown once</b>: send it before you press <span class="btn main">Done</span>.</div></li>
+        <li><div>Send them the app link too. They sign in and choose their own password (<a href="#issued">B in First sign-in</a>).</div></li>
+      </ol>
+      <div class="note th">ปิดหน้าต่างไปก่อนคัดลอก? เปิดผู้ใช้คนนั้นแล้ว <a href="#fix-reset-password">รีเซ็ตรหัสผ่าน</a></div>
+      <div class="note en">Closed it before copying? Open that user and <a href="#fix-reset-password">reset the password</a>.</div>
+    </section>
+
+    <section id="fix-approve" class="fix">
+      <h2><span class="th">มีคนขอสิทธิ์เข้าใช้งาน</span><span class="en">Someone asked for access</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้ดูแลระบบ</span><span class="en">An admin</span></span></p>
+      <ol class="steps th">
+        <li><div>ตั้งค่า ⚙ → <b>ผู้ใช้</b> คำขอจะอยู่ในการ์ด <b>รอสิทธิ์เข้าใช้งาน</b> ด้านบน</div></li>
+        <li><div>ตรวจชื่อและอีเมล แล้วกด <span class="btn main">อนุมัติ</span> หรือ <span class="btn">ปฏิเสธ</span> เปิดผู้ใช้เพื่อเปลี่ยนบทบาทได้</div></li>
+        <li><div><b>แจ้งเขาเอง</b> (เช่น ทาง LINE) เพราะระบบไม่ส่งอีเมล เขาเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ตอนขอ</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Settings ⚙ → <b>Users</b>. Requests wait in the <b>Waiting for access</b> card at the top.</div></li>
+        <li><div>Check the name and email, then press <span class="btn main">Approve</span> or <span class="btn">Reject</span>. Open the user to change their role.</div></li>
+        <li><div><b>Tell them yourself</b> (for example on LINE): the app sends no email. They sign in with the password they chose when they asked.</div></li>
+      </ol>
+    </section>
+
+    <section id="fix-reset-password" class="fix">
+      <h2><span class="th">รีเซ็ตรหัสผ่านให้คนอื่น</span><span class="en">Reset someone's password</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้ดูแลระบบ</span><span class="en">An admin</span></span></p>
+      <ol class="steps th">
+        <li><div>ตั้งค่า ⚙ → <b>ผู้ใช้</b> → กดที่ชื่อเขาเพื่อเปิด</div></li>
+        <li><div>กด <span class="btn">รีเซ็ตรหัสผ่าน</span> → ยืนยัน <b>ออกรหัสผ่านใหม่?</b> รหัสเดิมจะใช้ไม่ได้ทันที</div></li>
+        <li><div>กด <span class="btn">คัดลอก</span> แล้วส่งให้เขาทางแชทส่วนตัว (แสดงครั้งเดียว) จากนั้นกด <span class="btn main">เสร็จสิ้น</span></div></li>
+        <li><div>เขาเข้าสู่ระบบด้วยรหัสชั่วคราว แล้วระบบจะให้ตั้งรหัสผ่านของตัวเอง</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Settings ⚙ → <b>Users</b> → press their name to open them.</div></li>
+        <li><div>Press <span class="btn">Reset password</span> → confirm <b>Issue a new password?</b> Their old password stops working at once.</div></li>
+        <li><div>Press <span class="btn">Copy</span> and send it in a private chat (it is shown once), then press <span class="btn main">Done</span>.</div></li>
+        <li><div>They sign in with the temporary password and are asked to choose their own.</div></li>
+      </ol>
+      <div class="note th">ลืมรหัสผ่านของตัวเอง? ดู <a href="#forgot">ลืมรหัสผ่าน</a> ผู้ดูแลรีเซ็ตรหัสของตัวเองจากหน้านี้ไม่ได้ ให้ผู้ดูแลอีกคนทำให้</div>
+      <div class="note en">Forgot your own? See <a href="#forgot">Forgotten password</a>. An admin can't reset their own password here: another admin does it.</div>
+    </section>
+
+    <section id="fix-disable-user" class="fix">
+      <h2><span class="th">มีคนลาออก</span><span class="en">Someone has left</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip violet"><span class="th">ผู้ดูแลระบบ (บัญชี) · ผู้ที่แก้ไขกำลังคนได้ (รายชื่อพนักงาน)</span><span class="en">An admin (the account) · someone with Edit on Manpower (the employee)</span></span></p>
+      <ol class="steps th">
+        <li><div><b>บัญชีเข้าแอป</b> (ถ้ามี): ตั้งค่า ⚙ → ผู้ใช้ → เปิดชื่อเขา → <b>สถานะ</b>: <b>ปิดใช้งาน</b> → <span class="btn main">บันทึก</span> ใช้ปิดใช้งานแทนการลบ เพื่อเก็บประวัติว่าใครทำอะไร</div></li>
+        <li><div><b>พนักงานในกำลังคน</b>: ปิดใช้งานเขาในกำลังคน ระบบจะออกจากระบบโทรศัพท์ลิงก์ทีมงานของเขาด้วย</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div><b>Their app account</b> (if they have one): Settings ⚙ → Users → open them → <b>Status</b>: <b>Disabled</b> → <span class="btn main">Save</span>. Disable rather than delete, so the history of who did what keeps their name.</div></li>
+        <li><div><b>Their employee record</b>: deactivate them in Manpower. That also signs out their crew link phones.</div></li>
+      </ol>
+    </section>
+
+    <!-- ===================== THE DAILY BOARD ===================== -->
+    <section id="fix-mission-missing" class="fix">
+      <h2><span class="th">มิชชั่นหายไปจากบอร์ด</span><span class="en">A mission isn't on the board</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">ทุกคนที่แก้ไขบอร์ดได้</span><span class="en">Anyone who can edit the board</span></span></p>
+      <ol class="steps th">
+        <li><div>ตรวจ<b>บอร์ดและวันที่</b>ด้านบน</div></li>
+        <li><div><b>ถูกซ่อนไว้?</b> ถ้าปุ่มแถบเครื่องมือขึ้น <span class="btn">ซ่อน 3</span> กดเพื่อดูและแสดงมิชชั่นกลับมา บนโทรศัพท์ กดการ์ดตัวเลขด้านบน แล้วกดชิปจำนวนมิชชั่นที่ซ่อน</div></li>
+        <li><div><b>ตัวกรองทำงานอยู่?</b> ตัวกรองที่มีสี (เช่น <span class="btn">วิศวกร: 2</span>) ซ่อนมิชชั่นอื่น ล้างตัวกรอง บนโทรศัพท์ดูที่ปุ่มกรองที่มีตัวเลข</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Check the <b>board and date</b> at the top.</div></li>
+        <li><div><b>Hidden?</b> If the toolbar button reads <span class="btn">Hidden 3</span>, press it to see the hidden missions and bring yours back. On a phone, tap the numbers card at the top, then the "… missions hidden" chip.</div></li>
+        <li><div><b>A filter on?</b> A tinted filter (e.g. <span class="btn">Engineer: 2</span>) hides the other missions. Clear it. On a phone, look for a number on the Filter button.</div></li>
+      </ol>
+    </section>
+
+    <section id="fix-locked-day" class="fix">
+      <h2><span class="th">บอร์ดถูกล็อก แก้ไขไม่ได้</span><span class="en">The day is locked</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">ทุกคนที่แก้ไขบอร์ดได้</span><span class="en">Anyone who can edit the board</span></span></p>
+      <ol class="steps th">
+        <li><div>กด <span class="btn">🔒 ล็อกแล้ว</span> ข้างวันที่</div></li>
+        <li><div>หน้าต่าง <b>ปลดล็อกบอร์ดหรือไม่?</b> บอกว่าใครล็อกไว้และเมื่อไร ถามเขาก่อนถ้าไม่แน่ใจ แล้วยืนยัน</div></li>
+        <li><div>แก้ไขให้เสร็จ แล้วกด <span class="btn">ล็อก</span> อีกครั้ง การปลดล็อกมีผลกับทุกคน</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Press <span class="btn">🔒 Locked</span> next to the date.</div></li>
+        <li><div><b>Unlock board?</b> says who locked it and when. Ask them first if you're unsure, then confirm.</div></li>
+        <li><div>Make your change, then press <span class="btn">Lock</span> again. Unlocking applies to everyone.</div></li>
+      </ol>
+      <div class="note th">ยังแก้ไม่ได้? อาจเป็นวันที่ผ่านมาแล้ว วันคาดการณ์ หรือบทบาทของคุณเป็น Viewer ดู <a href="#faq">ปัญหาที่พบบ่อย</a></div>
+      <div class="note en">Still can't edit? It may be a past day, a forecast day, or your role is Viewer. See <a href="#faq">Common questions</a>.</div>
+    </section>
+
+    <section id="fix-save-failed" class="fix">
+      <h2><span class="th">ขึ้นว่า “บันทึกไม่สำเร็จ”</span><span class="en">"Save failed"</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">คุณเอง</span><span class="en">You</span></span></p>
+      <p class="th">แถบสถานะด้านบนขึ้น <b>บันทึกไม่สำเร็จ</b> (บนโทรศัพท์มีจุดบนแท็บ ฉัน) แปลว่าการเปลี่ยนแปลงล่าสุดอาจไม่ถูกบันทึก</p>
+      <p class="en">The status at the top reads <b>Save failed</b> (on a phone, a dot on the Me tab): your last change may not have been saved.</p>
+      <ol class="steps th">
+        <li><div>ตรวจอินเทอร์เน็ต</div></li>
+        <li><div>รีเฟรชหน้า แล้วดูว่าการเปลี่ยนแปลงยังอยู่หรือไม่</div></li>
+        <li><div>ถ้าไม่อยู่ ทำใหม่อีกครั้ง ถ้ายังไม่สำเร็จ แจ้งผู้ดูแลระบบพร้อมบอกว่ากำลังทำอะไร</div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Check your internet connection.</div></li>
+        <li><div>Refresh the page and check whether your change is there.</div></li>
+        <li><div>If not, do it again. If it still fails, tell an admin what you were doing.</div></li>
+      </ol>
+    </section>
+
+    <section id="fix-lent" class="fix">
+      <h2><span class="th">มีคนถูกให้ยืมไปบอร์ดอื่น</span><span class="en">Someone is lent to another board</span></h2>
+      <p class="who"><span class="th">ใครแก้ได้:</span><span class="en">Who can fix it:</span> <span class="chip"><span class="th">ทุกคนที่แก้ไขบอร์ดได้</span><span class="en">Anyone who can edit the board</span></span></p>
+      <p class="th">คนที่ถูกให้ยืมจะแสดง “ให้ยืมไปที่ …” พร้อมวันที่ และทำงานอยู่บนบอร์ดนั้นในช่วงวันที่ให้ยืม</p>
+      <p class="en">A lent person shows "Lent to …" with the dates, and works on that board for those dates.</p>
+      <ol class="steps th">
+        <li><div>คลิกขวาที่การ์ดของเขา (บนโทรศัพท์ กดค้าง)</div></li>
+        <li><div>กด <span class="btn">สิ้นสุดการให้ยืม (กลับไป …)</span> เพื่อให้กลับมาตั้งแต่วันที่บนจอ หรือ <span class="btn">เปลี่ยนวันที่ให้ยืม…</span></div></li>
+      </ol>
+      <ol class="steps en">
+        <li><div>Right-click their card (on a phone, hold it).</div></li>
+        <li><div>Press <span class="btn">End loan (back to …)</span> to bring them back from the date on screen, or <span class="btn">Change loan dates…</span></div></li>
+      </ol>
+      <div class="note th">ดูวิธีให้ยืมที่ <a href="#loans">ให้ยืมคนข้ามบอร์ด</a></div>
+      <div class="note en">How lending works: <a href="#loans">Lending people</a>.</div>
+    </section>
+
+
     <p class="part"><span class="th">อ้างอิง</span><span class="en">Reference</span></p>
 
     <!-- ===================== PHONE ===================== -->
@@ -833,6 +1242,8 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         <dd>ส่งเป็น PDF แบบไฟล์ ดู <a href="#export">ส่งออกและแชร์</a></dd>
         <dt>มีแถบแจ้งว่ามีเวอร์ชันใหม่</dt>
         <dd>บันทึกงานที่ทำอยู่ให้เสร็จ แล้วรีเฟรชหน้า</dd>
+        <dt>ต้องการวิธีแก้ทีละขั้นตอน</dt>
+        <dd>ดู <a href="#fix">แก้ปัญหา</a>: ลิงก์ทีมงาน ผู้ใช้และรหัสผ่าน และบอร์ดประจำวัน</dd>
       </dl>
       <dl class="faq en">
         <dt>The board is empty</dt>
@@ -847,6 +1258,8 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
         <dd>Send the PDF as a file. See <a href="#export">Export and share</a>.</dd>
         <dt>A banner says there's a new version</dt>
         <dd>Finish what you are typing, then refresh the page.</dd>
+        <dt>Looking for a step-by-step fix</dt>
+        <dd>See <a href="#fix">Fixing problems</a>: the crew link, users and passwords, and the daily board.</dd>
       </dl>
       <a class="totop" href="#top"><span class="th">↑ กลับด้านบน</span><span class="en">↑ Back to top</span></a>
     </section>
@@ -866,8 +1279,10 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
     ['th', 'en'].forEach(function (c) { document.getElementById('lang-' + c).setAttribute('aria-pressed', String(c === l)); });
     if (save) { try { localStorage.setItem(KEY, l); } catch (e) { /* not remembered */ } }
   }
-  var h = (location.hash || '').slice(1), l = 'th';
+  // the app opens the guide in its own language with ?lang=th|en (the hash stays free for a fix's anchor)
+  var h = (location.hash || '').slice(1), q = (location.search.match(/[?&]lang=(th|en)\b/) || [])[1], l = 'th';
   if (h === 'en' || h === 'th') l = h;
+  else if (q) l = q;
   else { try { var s = localStorage.getItem(KEY); if (s === 'en' || s === 'th') l = s; } catch (e) { /* default Thai */ } }
   setLang(l, false);
   document.querySelectorAll('[data-set-lang]').forEach(function (b) {
@@ -911,6 +1326,38 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
     document.body.appendChild(box); x.focus();
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBox(); });
+
+  // Save as PDF: the shown language's screenshots are lazy, so load them all first (up to 5 s), then print
+  document.getElementById('pdf-btn').addEventListener('click', function () {
+    var lang = root.classList.contains('ui-en') ? 'en' : 'th';
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('figure.shot img.' + lang));
+    imgs.forEach(function (i) { i.loading = 'eager'; });
+    var waits = imgs.map(function (i) { return i.complete ? null : new Promise(function (r) { i.addEventListener('load', r); i.addEventListener('error', r); }); }).filter(Boolean);
+    Promise.race([Promise.all(waits), new Promise(function (r) { setTimeout(r, 5000); })]).then(function () { window.print(); });
+  });
+
+  // A link to one fix (…#fix-clear-phone, e.g. sent on LINE): screenshots above it load after the first jump and
+  // push it down, so jump to it again once the page has loaded
+  function goHash() {
+    var id = (location.hash || '').slice(1), el = id && id !== 'th' && id !== 'en' && document.getElementById(id);
+    if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  window.addEventListener('load', function () { goHash(); setTimeout(goHash, 400); });
+
+  // 🔗 Copy link on every fix: the guide's address with that fix's anchor, to send on LINE
+  document.querySelectorAll('section.fix').forEach(function (sec) {
+    var h2 = sec.querySelector('h2'), wrap = document.createElement('div'), b = document.createElement('button');
+    wrap.className = 'fix-h';
+    h2.parentNode.insertBefore(wrap, h2); wrap.appendChild(h2);
+    b.type = 'button'; b.className = 'fix-copy';
+    b.innerHTML = '<span class="th">🔗 คัดลอกลิงก์</span><span class="en">🔗 Copy link</span>';
+    wrap.appendChild(b);
+    b.addEventListener('click', function () {
+      var url = location.href.split('#')[0].replace(/[?&]lang=(th|en)\b/, '').replace(/[?&]$/, '') + '#' + sec.id, was = b.innerHTML;
+      function done(ok) { var en = root.classList.contains('ui-en'); b.textContent = ok ? (en ? 'Copied ✓' : 'คัดลอกแล้ว ✓') : url; setTimeout(function () { b.innerHTML = was; }, 2500); }
+      try { navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+    });
+  });
 
   document.getElementById('copy-btn').addEventListener('click', function () {
     var btn = this, link = document.getElementById('app-link'), url = link.textContent, was = btn.innerHTML;
