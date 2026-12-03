@@ -1,0 +1,403 @@
+<title>Crew Send Panel Options</title>
+<meta name="color-scheme" content="light">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Design collateral, not app code: four ways to lay out the details that open under the crew link's
+   Send step (crew-planner.js sendPopHtml), which today read as misaligned. Tokens copied from
+   styles.css so the mockups read like the app. Light only, like the app.
+   Layout: one reading column; each option is a desktop panel at the board's width, then the phone. */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #6b7280;
+  --primary: #003a66; --hover-tint: #eef3fb; --bg-soft: #f4f6f8; --brand-green: #97c21d;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #a15c00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --font-ui: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
+h1 { font-size: 26px; letter-spacing: -.3px; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: 19px; line-height: 1.25; text-wrap: balance; }
+.lede { color: var(--muted); margin-top: 6px; max-width: 78ch; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.part { display: grid; gap: 14px; min-width: 0; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ic { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; flex: none; }
+.ic svg { width: 100%; height: 100%; display: block; }
+
+/* the problems */
+.issues { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.issue { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; }
+.issue b.n { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--warn-bg); color: var(--warn); font-size: 11px; }
+
+/* option frame */
+.opt { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.opt-head { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.opt-letter { flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 17px; font-weight: 700; }
+.opt-title { display: grid; gap: 3px; flex: 1 1 320px; min-width: 0; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.rec { background: var(--primary); color: #fff; }
+.row2 { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.row2 > * { min-width: 0; }
+.stage { background: var(--bg); border-radius: 12px; padding: 14px; flex: 1 1 640px; min-width: 0; display: grid; gap: 8px; }
+.stage-cap { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+
+/* the steps line above each panel (shared) */
+.steps { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px; overflow-x: auto; }
+.st { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 9px; white-space: nowrap; flex: none; }
+.st .c { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 2px solid var(--border); color: var(--muted); background: #fff; }
+.st.done .c { background: var(--ok); border-color: var(--ok); color: #fff; }
+.st.warn .c { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.st.open { box-shadow: inset 0 0 0 2px var(--primary); }
+.st b { font-size: 12.5px; display: block; line-height: 1.15; }
+.st span.s { font-size: 11px; color: var(--muted); }
+.st.warn span.s { color: var(--warn); font-weight: 600; }
+.lk { flex: 1 0 14px; min-width: 14px; height: 2px; background: var(--border); }
+.lk.done { background: var(--ok); }
+
+/* shared controls, one style each */
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(6,42,68,.08); min-width: 0; }
+.btn { display: inline-flex; gap: 6px; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.btn:hover { background: var(--hover-tint); }
+.btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.green { background: var(--brand-green); border-color: var(--brand-green); color: #16300a; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--primary); padding: 0 8px; }
+.btn.danger { color: var(--bad); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.btn.icon { width: 32px; padding: 0; }
+.pin { font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; gap: 5px; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.soft { background: var(--bg-soft); color: var(--muted); }
+.name { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.url { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* A: settings-style rows, one action column */
+.a-list { display: grid; }
+.a-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.a-head b { font-size: 14px; }
+.a-row { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
+.a-row:last-child { border-bottom: 0; }
+.a-row dt { color: var(--muted); font-size: 13px; }
+.a-row dd { min-width: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.a-row .act { display: flex; gap: 6px; justify-content: flex-end; }
+.a-row.alert { background: #fffaf0; }
+.a-foot { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; background: var(--bg-soft); border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+
+/* B: three tiles */
+.b-wrap { padding: 14px; display: grid; gap: 12px; }
+.b-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.b-tile { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: space-between; min-height: 118px; background: #fff; }
+.b-tile .k { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; display: flex; gap: 6px; align-items: center; }
+.b-tile .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.b-tile .v small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.b-tile .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.b-strip { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 10px; padding: 8px 12px; background: var(--warn-bg); color: #6d3f00; font-size: 13px; }
+@media (max-width: 720px) { .b-tiles { grid-template-columns: 1fr; } .b-tile { min-height: 0; } }
+
+/* C: send history on the left, share on the right */
+.c-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.c-left { padding: 14px 16px; border-right: 1px solid var(--line); display: grid; gap: 10px; align-content: start; }
+.c-right { padding: 14px 16px; display: grid; gap: 12px; align-content: start; }
+.tl { list-style: none; display: grid; border-left: 2px solid var(--border); margin-left: 6px; }
+.tl li { position: relative; padding: 0 0 12px 14px; display: grid; gap: 1px; font-size: 13px; }
+.tl li:last-child { padding-bottom: 0; }
+.tl li::before { content: ""; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
+.tl li.chg::before { background: var(--warn); }
+.tl time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tl span { color: var(--muted); font-size: 12.5px; }
+.c-field { display: grid; gap: 4px; }
+.c-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.c-input { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 0 4px 0 10px; height: 36px; background: var(--bg-soft); min-width: 0; }
+.c-input .url { flex: 1; }
+.c-foot { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+@media (max-width: 720px) { .c-grid { grid-template-columns: 1fr; } .c-left { border-right: 0; border-bottom: 1px solid var(--line); } }
+
+/* D: the next thing to do */
+.d-wrap { padding: 14px 16px; display: grid; gap: 12px; }
+.d-msg { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg-soft); }
+.d-msg pre { font: inherit; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.d-acts { display: grid; gap: 6px; }
+.d-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.d-meta b { color: var(--text); font-weight: 600; }
+.d-meta .sep { width: 1px; height: 14px; background: var(--border); }
+@media (max-width: 720px) { .d-msg { grid-template-columns: 1fr; } .d-acts { grid-auto-flow: column; justify-content: start; } }
+.phone .d-msg { grid-template-columns: 1fr; } .phone .d-acts { grid-auto-flow: column; justify-content: start; }
+
+/* phone frames */
+.phone { width: 300px; max-width: 100%; border-radius: 28px; background: #1d2733; padding: 8px; flex: none; }
+.screen { border-radius: 21px; overflow: hidden; background: var(--bg); height: 560px; display: flex; flex-direction: column; }
+.sbar { display: flex; justify-content: space-between; padding: 6px 14px 2px; font-size: 11px; font-weight: 600; color: #fff; background: var(--primary); }
+.phead { background: var(--primary); color: #fff; padding: 6px 12px 10px; font-weight: 700; font-size: 14px; }
+.pbody { padding: 10px; display: grid; gap: 8px; overflow: hidden; align-content: start; font-size: 12.5px; }
+.vsteps { background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.vsteps .st { justify-content: flex-start; border-radius: 0; }
+.vsteps .st + .st { border-top: 1px solid var(--line); }
+.phone .panel { box-shadow: none; }
+.phone .a-row { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 12px; min-height: 44px; }
+.phone .a-row dt { display: none; }
+.phone .a-row dd small { color: var(--muted); }
+.phone .a-head, .phone .a-foot { padding: 8px 12px; }
+
+/* comparison */
+.tblwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 700px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { background: #062a44; color: #fff; font-size: 11.5px; letter-spacing: .5px; text-transform: uppercase; }
+tbody th { font-weight: 600; background: #fafbfc; width: 190px; }
+.rec { box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary); }
+.y { color: var(--ok); font-weight: 700; } .m { color: var(--warn); font-weight: 700; }
+.answer { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; }
+
+/* the Plan panel (already changed in the app) */
+.plan-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.ptk { border: 1px solid var(--border); border-radius: 6px; background: #fff; padding: 6px 10px 6px 8px; display: grid; grid-template-columns: auto auto 1fr; gap: 1px 7px; align-items: center; font-size: 12px; font-weight: 600; }
+.ptk.on { border-color: #cfdcae; background: #f7faef; }
+.ptk .bx { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #c3ccd6; background: #fff; display: grid; place-items: center; color: #fff; }
+.ptk.on .bx { background: #7fa32a; border-color: #7fa32a; }
+.ptk .sw { width: 8px; height: 8px; border-radius: 2px; }
+.ptk small { grid-column: 1 / -1; padding-left: 37px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.ptk.on small { color: #4d6810; }
+@media (max-width: 720px) { .plan-tiles { grid-template-columns: 1fr; } }
+</style>
+
+<main class="wrap">
+
+<header class="part">
+  <span class="eyebrow">Crew link · the Send step's details · 2 Dec 2026</span>
+  <h1>Send panel: four cleaner layouts</h1>
+  <p class="lede"><b>Chosen and built:</b> B, the three tiles, with C's timeline of sends in the Sent tile; on a phone the Sent tile shows the latest send until it is tapped. The group message is now each board's own, edited in Settings → Boards.</p>
+  <p class="lede">The details under the <b>Send</b> step hold five things: when it was sent and by whom, the crew link, the board PIN, who can't sign in, and two actions (the group message, Withdraw). Each option below shows the same evening on a desktop board and on a phone. Sample data is invented.</p>
+</header>
+
+<section class="part">
+  <h2>What's off today</h2>
+  <div class="issues">
+    <div class="issue"><b class="n">1</b><span>The labels and values sit on different baselines, and the rows have no common height.</span></div>
+    <div class="issue"><b class="n">2</b><span>Three link styles side by side: a code box, an underlined Copy with an icon, and Show and Change PIN that differ again.</span></div>
+    <div class="issue"><b class="n">3</b><span>The full preview URL is the loudest thing in the panel, though nobody needs to read it.</span></div>
+    <div class="issue"><b class="n">4</b><span>The two buttons sit bottom left with no main action, and Withdraw is as loud as the everyday one.</span></div>
+    <div class="issue"><b class="n">5</b><span>"(send 2)" and "by nattaya.s" are small, unaligned extras; the panel is wide but uses only its left half.</span></div>
+  </div>
+</section>
+
+<!-- ============ A ============ -->
+<section class="opt" id="a">
+  <div class="opt-head">
+    <div class="opt-letter">A</div>
+    <div class="opt-title">
+      <h2>Aligned rows with one action column</h2>
+      <p class="muted">The Settings look the app already has: fixed-height rows, labels in one column, values in the next, and every action in a right-hand column as the same small button. The everyday action, <b>Copy message</b>, is the filled button at the bottom; Withdraw is quiet text on the far right.</p>
+      <div class="tags"><span class="tag rec">Recommended</span><span class="tag">Fixes the alignment directly</span><span class="tag">Same look as Settings</span></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="stage">
+      <span class="stage-cap">Desktop · under the steps</span>
+      <div class="steps" data-steps></div>
+      <div class="panel">
+        <div class="a-head"><b>Sent to crew · Thu 3 Dec</b><span class="pill ok"><span data-ic="check"></span>Sent twice</span></div>
+        <dl class="a-list">
+          <div class="a-row"><dt>Sent</dt><dd>18:37, again 20:57 <span class="muted small">by Nattaya.S</span></dd><div class="act"></div></div>
+          <div class="a-row"><dt>Crew link</dt><dd><span class="url">…/crew.html</span></dd><div class="act"><button class="btn sm"><span data-ic="copy"></span>Copy link</button></div></div>
+          <div class="a-row"><dt>Board PIN</dt><dd><span class="pin">••••</span></dd><div class="act"><button class="btn sm"><span data-ic="eye"></span>Show</button><button class="btn sm">Change</button></div></div>
+          <div class="a-row alert"><dt>Can't sign in</dt><dd><span class="name">สมศักดิ์ ใจดี</span> <span class="muted small">lent from another board</span></dd><div class="act"><button class="btn sm">Profile</button></div></div>
+        </dl>
+        <div class="a-foot"><button class="btn pri"><span data-ic="clip"></span>Copy message for the group</button><button class="btn ghost danger">Withdraw…</button></div>
+      </div>
+    </div>
+    <div class="phone"><div class="screen"><div class="sbar"><span>21:30</span><span>5G</span></div><div class="phead">Non-Rayong · Thu 3 Dec</div>
+      <div class="pbody"><div class="vsteps" data-vsteps></div>
+        <div class="panel">
+          <div class="a-head"><b>Sent to crew</b><span class="pill ok">Sent twice</span></div>
+          <dl class="a-list">
+            <div class="a-row"><dt>Sent</dt><dd>18:37, again 20:57<br><small>by Nattaya.S</small></dd><div class="act"></div></div>
+            <div class="a-row"><dt>Crew link</dt><dd>Crew link</dd><div class="act"><button class="btn sm">Copy</button></div></div>
+            <div class="a-row"><dt>Board PIN</dt><dd>PIN <span class="pin">••••</span></dd><div class="act"><button class="btn sm icon" aria-label="Show PIN"><span data-ic="eye"></span></button><button class="btn sm">Change</button></div></div>
+            <div class="a-row alert"><dt>Can't sign in</dt><dd>1 can't sign in</dd><div class="act"><button class="btn sm">Who</button></div></div>
+          </dl>
+          <div class="a-foot"><button class="btn pri sm">Share message</button><button class="btn ghost danger sm">Withdraw…</button></div>
+        </div></div></div></div>
+  </div>
+</section>
+
+<!-- ============ B ============ -->
+<section class="opt" id="b">
+  <div class="opt-head">
+    <div class="opt-letter">B</div>
+    <div class="opt-title">
+      <h2>Three tiles: Sent, Share, PIN</h2>
+      <p class="muted">The wide panel becomes three equal tiles, each with a headline and its own buttons at the bottom: <b>Sent</b> (the time large, the send count and who), <b>Share with the crew</b> (Copy message, Copy link), and <b>Board PIN</b> (Show, Change). Who can't sign in is an amber strip underneath. Withdraw sits in the Sent tile.</p>
+      <div class="tags"><span class="tag">Uses the full width</span><span class="tag">Scans at a glance</span><span class="tag warn">Taller</span></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="stage">
+      <span class="stage-cap">Desktop · under the steps</span>
+      <div class="steps" data-steps></div>
+      <div class="panel b-wrap">
+        <div class="b-tiles">
+          <div class="b-tile"><span class="k"><span data-ic="check"></span>Sent</span><span class="v">20:57 <small>2nd send · first 18:37 · by Nattaya.S</small></span><div class="acts"><button class="btn sm ghost danger">Withdraw…</button></div></div>
+          <div class="b-tile"><span class="k"><span data-ic="share"></span>Share with the crew</span><span class="url">Thai message with the link …/crew.html</span><div class="acts"><button class="btn sm pri"><span data-ic="clip"></span>Copy message</button><button class="btn sm"><span data-ic="copy"></span>Copy link</button></div></div>
+          <div class="b-tile"><span class="k"><span data-ic="lock"></span>Board PIN</span><span class="v pin">••••</span><div class="acts"><button class="btn sm"><span data-ic="eye"></span>Show</button><button class="btn sm">Change PIN</button></div></div>
+        </div>
+        <div class="b-strip"><span><span data-ic="alert"></span> 1 person can't sign in: <span class="name">สมศักดิ์ ใจดี</span> (lent from another board)</span><button class="btn sm">Open profile</button></div>
+      </div>
+    </div>
+    <div class="phone"><div class="screen"><div class="sbar"><span>21:30</span><span>5G</span></div><div class="phead">Non-Rayong · Thu 3 Dec</div>
+      <div class="pbody"><div class="vsteps" data-vsteps></div>
+        <div class="panel b-wrap" style="padding:10px">
+          <div class="b-tiles" style="grid-template-columns:1fr">
+            <div class="b-tile" style="min-height:0"><span class="k">Sent</span><span class="v" style="font-size:17px">20:57 <small>2nd send · by Nattaya.S</small></span></div>
+            <div class="b-tile" style="min-height:0"><span class="k">Share with the crew</span><div class="acts"><button class="btn sm pri">Share message</button><button class="btn sm">Copy link</button></div></div>
+            <div class="b-tile" style="min-height:0"><span class="k">Board PIN</span><div class="acts"><span class="pin" style="margin-right:auto">••••</span><button class="btn sm icon" aria-label="Show PIN"><span data-ic="eye"></span></button><button class="btn sm">Change</button></div></div>
+          </div>
+          <div class="b-strip"><span>1 can't sign in</span><button class="btn sm">Who</button></div>
+        </div></div></div></div>
+  </div>
+</section>
+
+<!-- ============ C ============ -->
+<section class="opt" id="c">
+  <div class="opt-head">
+    <div class="opt-letter">C</div>
+    <div class="opt-title">
+      <h2>Two halves: what happened, and what to share</h2>
+      <p class="muted">Left, a small timeline of the sends (each with its time, who, and how many changed). Right, the sharing tools as form fields: the link in a read-only box with Copy, the PIN in the same kind of box with Show and Change. The footer has the main action, Copy message, and Withdraw.</p>
+      <div class="tags"><span class="tag">Shows each send</span><span class="tag">Looks like a form</span><span class="tag warn">Two columns need width</span></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="stage">
+      <span class="stage-cap">Desktop · under the steps</span>
+      <div class="steps" data-steps></div>
+      <div class="panel">
+        <div class="c-grid">
+          <div class="c-left">
+            <b>Sends for Thu 3 Dec</b>
+            <ol class="tl">
+              <li><time>18:37</time><span>Sent by Nattaya.S · 121 people</span></li>
+              <li class="chg"><time>20:57</time><span>Sent again by Nattaya.S · 2 changed</span></li>
+            </ol>
+            <div class="b-strip" style="margin-top:4px"><span><span data-ic="alert"></span> <span class="name">สมศักดิ์ ใจดี</span> can't sign in (lent from another board)</span></div>
+          </div>
+          <div class="c-right">
+            <div class="c-field"><label>Crew link</label><div class="c-input"><span class="url">https://…/crew.html</span><button class="btn sm"><span data-ic="copy"></span>Copy</button></div></div>
+            <div class="c-field"><label>Board PIN</label><div class="c-input"><span class="pin" style="flex:1">••••</span><button class="btn sm ghost"><span data-ic="eye"></span>Show</button><button class="btn sm">Change</button></div></div>
+          </div>
+        </div>
+        <div class="c-foot"><button class="btn ghost danger">Withdraw…</button><button class="btn pri"><span data-ic="clip"></span>Copy message for the group</button></div>
+      </div>
+    </div>
+    <div class="phone"><div class="screen"><div class="sbar"><span>21:30</span><span>5G</span></div><div class="phead">Non-Rayong · Thu 3 Dec</div>
+      <div class="pbody"><div class="vsteps" data-vsteps></div>
+        <div class="panel"><div class="c-left" style="border-right:0;border-bottom:1px solid var(--line);padding:10px 12px">
+            <ol class="tl"><li><time>18:37</time><span>Sent · Nattaya.S</span></li><li class="chg"><time>20:57</time><span>Again · 2 changed</span></li></ol></div>
+          <div class="c-right" style="padding:10px 12px">
+            <div class="c-field"><label>Crew link</label><div class="c-input"><span class="url">…/crew.html</span><button class="btn sm">Copy</button></div></div>
+            <div class="c-field"><label>Board PIN</label><div class="c-input"><span class="pin" style="flex:1">••••</span><button class="btn sm icon" aria-label="Show PIN"><span data-ic="eye"></span></button><button class="btn sm">Change</button></div></div>
+          </div>
+          <div class="c-foot" style="padding:8px 12px"><button class="btn ghost danger sm">Withdraw…</button><button class="btn pri sm">Share message</button></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ============ D ============ -->
+<section class="opt" id="d">
+  <div class="opt-head">
+    <div class="opt-letter">D</div>
+    <div class="opt-title">
+      <h2>The message first</h2>
+      <p class="muted">The panel opens on what a planner comes here for: the group message itself, in Thai, ready to copy or share, with Copy link beside it. Everything else is one quiet line of facts underneath (sent times, PIN with Show and Change, who can't sign in, Withdraw), separated by thin dividers.</p>
+      <div class="tags"><span class="tag">Least to read</span><span class="tag">The message is visible before copying</span><span class="tag warn">The PIN is less prominent</span></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="stage">
+      <span class="stage-cap">Desktop · under the steps</span>
+      <div class="steps" data-steps></div>
+      <div class="panel d-wrap">
+        <div class="d-msg">
+          <pre>แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.
+ดูมิชชั่นของคุณที่ลิงก์เดิม: https://…/crew.html</pre>
+          <div class="d-acts"><button class="btn pri"><span data-ic="clip"></span>Copy message</button><button class="btn"><span data-ic="copy"></span>Copy link</button></div>
+        </div>
+        <div class="d-meta">
+          <span><b>Sent</b> 18:37, again 20:57 · Nattaya.S</span><i class="sep"></i>
+          <span><b>PIN</b> <span class="pin">••••</span> <button class="btn sm ghost">Show</button><button class="btn sm ghost">Change</button></span><i class="sep"></i>
+          <span class="pill warn"><span data-ic="alert"></span>1 can't sign in</span>
+          <button class="btn sm ghost danger" style="margin-left:auto">Withdraw…</button>
+        </div>
+      </div>
+    </div>
+    <div class="phone"><div class="screen"><div class="sbar"><span>21:30</span><span>5G</span></div><div class="phead">Non-Rayong · Thu 3 Dec</div>
+      <div class="pbody"><div class="vsteps" data-vsteps></div>
+        <div class="panel d-wrap" style="padding:10px">
+          <div class="d-msg"><pre>แผนงาน Non-Rayong วันพฤหัสที่ 3 ธ.ค.
+ดูมิชชั่นของคุณที่ลิงก์เดิม: …/crew.html</pre>
+            <div class="d-acts"><button class="btn pri sm">Share message</button><button class="btn sm">Copy link</button></div></div>
+          <div class="d-meta"><span><b>Sent</b> 18:37 · 20:57</span><span><b>PIN</b> <span class="pin">••••</span></span><span class="pill warn">1 can't sign in</span></div>
+        </div></div></div></div>
+  </div>
+</section>
+
+
+<section class="part" id="plan">
+  <span class="eyebrow">Already changed in the app</span>
+  <h2>The Plan step's ticks: as many columns as the mission cards</h2>
+  <p class="lede">The engineers' ticks used two stretched columns whatever the screen. They now follow the board's own rule for mission cards: one column for every 390px of the missions area (a laptop with the people panel open: 2; a wide monitor: 3 or 4; a phone: 1), and they follow the window as it is resized. Each tile also says that engineer's missions, crew and when they ticked, so the wider tile carries something useful.</p>
+  <div class="stage" style="flex:none">
+    <span class="stage-cap">A wide monitor: three card columns, three tick columns</span>
+    <div class="panel" style="padding:12px 14px;display:grid;gap:10px">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Plan · 2 of 7 planned</b><span class="muted small">You can tick for any engineer. Nothing is locked by it.</span></div>
+      <div class="plan-tiles" id="plan-tiles"></div>
+    </div>
+  </div>
+</section>
+
+<section class="part">
+  <h2>Compare</h2>
+  <div class="tblwrap"><table>
+    <thead><tr><th></th><th class="rec">A · Aligned rows</th><th>B · Three tiles</th><th>C · Two halves</th><th>D · Message first</th></tr></thead>
+    <tbody>
+      <tr><th>Fixes the alignment</th><td class="rec"><span class="y">Yes, one grid</span></td><td><span class="y">Yes, equal tiles</span></td><td><span class="y">Yes, form fields</span></td><td><span class="y">Yes, one line</span></td></tr>
+      <tr><th>Main action clear</th><td class="rec"><span class="y">Filled button, bottom left</span></td><td><span class="y">In the Share tile</span></td><td><span class="y">Footer, right</span></td><td><span class="y">Beside the message</span></td></tr>
+      <tr><th>Withdraw kept quiet</th><td class="rec"><span class="y">Text, far right</span></td><td><span class="y">Text in Sent</span></td><td><span class="y">Text, footer left</span></td><td><span class="y">Text, end of line</span></td></tr>
+      <tr><th>Height on the board</th><td class="rec">Medium</td><td><span class="m">Taller</span></td><td>Medium</td><td><span class="y">Shortest</span></td></tr>
+      <tr><th>On a phone</th><td class="rec"><span class="y">Same rows</span></td><td><span class="y">Tiles stack</span></td><td><span class="y">Halves stack</span></td><td><span class="y">Message, then facts</span></td></tr>
+      <tr><th>Matches the rest of the app</th><td class="rec"><span class="y">Settings rows</span></td><td>KPI tiles</td><td>Forms</td><td>New pattern</td></tr>
+    </tbody>
+  </table></div>
+  <div class="answer"><b>My suggestion: A.</b><span>It fixes exactly what looks wrong (labels, values and actions each in their own column, one button style), stays compact under the steps, and reads like Settings, which planners already know. D is the pick if you'd rather the group message be the first thing they see.</span></div>
+</section>
+
+</main>
+
+<script>
+(() => {
+  const P = {
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>',
+    eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    clip: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5h6v2H9z"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+  };
+  const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
+  for (const el of document.querySelectorAll("[data-ic]")) el.outerHTML = ic(el.dataset.ic);
+  const st = (cls, n, t, s) => `<div class="st ${cls}"><span class="c">${cls.includes("done") ? ic("check") : n}</span><span><b>${t}</b><span class="s">${s}</span></span></div>`;
+  const lk = (d) => `<i class="lk${d ? " done" : ""}"></i>`;
+  const line = st("", 1, "Plan", "2 of 7 planned") + lk() + st("done open", 2, "Sent", "18:37 · again 20:57") + lk(true) + st("warn", 3, "Crew opened", "80 of 120 · 3 to call") + lk() + st("warn", 4, "Changes", "1 of 2 confirmed");
+  for (const el of document.querySelectorAll("[data-steps]")) el.innerHTML = line;
+  const v = st("", 1, "Plan", "2 of 7 planned") + st("done open", 2, "Sent", "18:37 · again 20:57") + st("warn", 3, "Crew opened", "80 of 120 · 3 to call") + st("warn", 4, "Changes", "1 of 2 confirmed");
+  for (const el of document.querySelectorAll("[data-vsteps]")) el.innerHTML = v;
+  const engs = [["Jarunee.J", "#d4334f", 14, 38], ["Jirayu.S", "#e8a33d", 1, 4, 0], ["Narin.K", "#2a78d6", 5, 19, "16:41"], ["Pathum.C", "#4d9a3a", 3, 23], ["Somsak.P", "#e07b39", 1, 2, "17:02"], ["Sudarat.C", "#d4577b", 6, 16], ["Wipawan.C", "#7b4fd6", 6, 10]];
+  document.getElementById("plan-tiles").innerHTML = engs.map(([n, c, m, cr, at]) => `<div class="ptk${at ? " on" : ""}"><span class="bx">${at ? ic("check") : ""}</span><i class="sw" style="background:${c}"></i><span>${n}</span><small>${m} ${m === 1 ? "mission" : "missions"} · ${cr} crew${at ? " · ticked " + at : ""}</small></div>`).join("");
+})();
+</script>

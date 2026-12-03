@@ -448,7 +448,46 @@ function seed(db) {
   // "my part is planned": on Non-Rayong's next working day Narin has ticked his part, the others not yet
   db.seed("plan_day_ready", [{ board_id: "b1", plan_date: NEXT, engineer_id: "eng-1", ticked_by: PROFILES[1].email,
     ticked_at: new Date(Date.now() - 40 * 60e3).toISOString() }]);
-  return { emps };
+  const crew = db.crew && db.rpcs.crew_send ? seedCrew(db, emps) : null;
+  return { emps, crew };
+}
+
+/* The crew mission link (migration-2026-12-02b): on for Non-Rayong with the PIN 4821, its next working
+   day sent to the crew twice, the way an evening goes. Between the two sends two people moved: one
+   permanent person with a TRIGO ID (the one the crew demo suggests, who has not pressed Got it yet)
+   and one on-call person (who has). About two in three opened the plan; a few early starters did not.
+   The board itself is not changed: the first copy is edited to say where the two were before. */
+function seedCrew(db, emps) {
+  const b1 = db.t("boards").find((b) => b.id === "b1");
+  b1.crew_link = true;
+  db.seed("crew_board_pins", [{ board_id: "b1", pin: "4821", epoch: 1, changed_at: new Date(Date.now() - 3 * 86400e3).toISOString(), changed_by: ME.email }]);
+  const me = { id: ME.id, email: ME.email };
+  const first = db.rpcs.crew_send({ p_board: "b1", p_date: NEXT }, me);
+  const send1 = db.t("crew_sends").find((s) => s.id === first.send_id);
+  send1.sent_at = new Date(Date.now() - 4 * 3600e3).toISOString();
+  const cards1 = db.t("crew_cards").filter((c) => c.send_id === send1.id);
+  const empOf = (id) => emps.find((e) => e.id === id);
+  const onMission = cards1.filter((c) => c.card.kind === "mission");
+  const perm = onMission.find((c) => c.card.shift === "day" && (empOf(c.employee_id) || {}).trigo_id && (empOf(c.employee_id) || {}).board_id === "b1");
+  const oc = onMission.find((c) => c.card.shift === "night" && (empOf(c.employee_id) || {}).contract === "oncall")
+    || onMission.find((c) => (empOf(c.employee_id) || {}).contract === "oncall" && (empOf(c.employee_id) || {}).board_id === "b1");
+  const elsewhere = (card) => onMission.map((c) => c.card).find((x) => x.host !== card.host && x.shift === card.shift) || onMission[0].card;
+  for (const c of [perm, oc].filter(Boolean)) {
+    const other = elsewhere(c.card);
+    c.card = Object.assign({}, c.card, { host: other.host, number: other.number, location: other.location });
+  }
+  // two in three opened the first copy, the earliest starters among the rest did not
+  const ids = cards1.map((c) => c.employee_id);
+  ids.forEach((id, i) => { if (i % 3 !== 2 || id === perm.employee_id) db.seed("crew_views", [{ employee_id: id, send_id: send1.id, kind: "open", at: new Date(Date.now() - (3 * 3600e3 - i * 60e3)).toISOString() }]); });
+  const second = db.rpcs.crew_send({ p_board: "b1", p_date: NEXT }, me);
+  const send2 = db.t("crew_sends").find((s) => s.id === second.send_id);
+  send2.sent_at = new Date(Date.now() - 100 * 60e3).toISOString();
+  if (oc) {
+    db.seed("crew_views", [{ employee_id: oc.employee_id, send_id: send2.id, kind: "open", at: new Date(Date.now() - 80 * 60e3).toISOString() },
+      { employee_id: oc.employee_id, send_id: send2.id, kind: "confirm", at: new Date(Date.now() - 79 * 60e3).toISOString() }]);
+  }
+  const p = empOf(perm.employee_id), o = oc && empOf(oc.employee_id);
+  return { id: p.trigo_id, pin: "4821", oc: o ? o.phone : null, permId: p.id, ocId: o ? o.id : null };
 }
 
 const api = { seed, ME, PROFILES, TODAY, NEXT, FORECAST, BOARDS };

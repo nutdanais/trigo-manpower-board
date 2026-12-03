@@ -477,7 +477,7 @@ const state = {
   settingsReturn: null,       // {scrollY} of the page underneath, put back on "Back to board"
   settingsStale: false,       // a live update arrived while a field had focus: redraw once it leaves
   settingsSave: { phase: "clean" },   // clean | dirty | saving | saved | error, per the open section
-  settingsDraft: { account: {}, engineers: {}, areas: {}, boards: {}, hostexp: {}, missionnum: {}, roles: {} },   // staged edits, by section
+  settingsDraft: { account: {}, engineers: {}, areas: {}, boards: {}, hostexp: {}, missionnum: {}, crew: {}, roles: {} },   // staged edits, by section
   rolesDiffOnly: false,       // Roles & permissions: only the areas where the roles differ
   svOpen: { engineers: null, areas: null, boards: null },   // the row open for editing in each Settings list
   cardNames: cardNamesSaved(),   // names on the board's employee cards: "th" | "en" | "both"
@@ -1085,6 +1085,8 @@ async function refreshData() {
       can("ov.hostRisk") ? ensureHostCoverageLoaded() : Promise.resolve(),
       can("ov.history") ? ensureHistoryLoaded() : Promise.resolve(),
       can("ov.history") ? ensureHistoryLastYearLoaded() : Promise.resolve(),
+      // the crew link: has each board's next working day been sent? (the attention card's reminder line)
+      ...D().boards.map(b => cloud.ensureCrewLoaded(b.id, nextWorkingDates(b.id, todayStr(), 1)[0])),
     ]);
   } else if (isOrgChart()) {
     // the org chart is today's snapshot across every board, same read the
@@ -1111,7 +1113,9 @@ async function refreshData() {
       await cloud.ensureForecastLoaded(boardId, date);
     } else {
       await cloud.ensurePlanLoaded(boardId, date);
-      await Promise.all([refreshPlanSignals(boardId, date), cloud.ensureReadyLoaded(boardId, date)]);
+      await Promise.all([refreshPlanSignals(boardId, date), cloud.ensureReadyLoaded(boardId, date),
+        // the crew link's four steps (crew-planner.js); the preview only for someone who can send
+        cloud.ensureCrewLoaded(boardId, date, { preview: can("board", "edit") })]);
     }
   }
 }
@@ -3656,6 +3660,8 @@ function renderStats() {
     statusGroup(bar, [
       issueChip("trigo", "amber", act.filter(needsTrigoId).length, "missing TRIGO ID"),
       issueChip("area", "amber", act.filter(e => !knownAreas.has(e.areaId)).length, "no service area"),
+      // a number two active people share: the crew link cannot sign either in with it
+      issueChip("phone", "amber", act.filter(e => sharedPhoneWith(e).length).length, "shared mobile number"),
       issueChip("en", "", act.filter(e => !(e.nameEn || "").trim()).length, "no English name"),
       // grey: for information. The Board column says where and until when.
       issueChip("loan", "", feat().loans ? act.filter(e => loanOf(e)).length : 0, "on loan"),
@@ -3910,6 +3916,8 @@ async function toggleReady(engineerId) {
 /* draws the line on the desktop "By area" row and under the phone's summary card */
 function renderReadyBar(areaBar) {
   const boardId = D().activeBoardId;
+  // a board with the crew link on shows the four steps instead (crew-planner.js), the ticks inside Plan
+  if (window.CrewPlanner && CrewPlanner.renderSteps(areaBar)) return;
   const show = feat().ready && !isForecastView() && boardId;
   const desk = show ? readyHtml(boardId, false) : "";
   if (desk) {
@@ -6873,6 +6881,8 @@ function employeeAlerts(e, share, cur = null) {
   if (e.active === false) return [];
   const out = [];
   if (needsTrigoId(e)) out.push({ level: 1, text: "No TRIGO ID", title: "Two people with the same name can only be told apart by their TRIGO ID.", focus: "trigoId", fixLabel: "+ Add TRIGO ID" });
+  const samePhone = sharedPhoneWith(e);
+  if (samePhone.length) out.push({ level: 1, text: "Shared mobile number", title: sharedPhoneText(samePhone), focus: "phone", fixLabel: "Change mobile number" });
   if (!D().areas.some(a => a.id === e.areaId)) out.push({ level: 1, text: "No service area", title: "This person is not in a service area, so no area chip or filter counts them.", focus: "areaId", fixLabel: "+ Add service area" });
   if (share != null && share > OV_LEAVE_AMBER) {
     out.push({ level: share > OV_LEAVE_RED ? 2 : 1, text: `Leave ${Math.round(share)}%`, title: `Leave is ${fmt1(share)}% of the working days in this period.` });
@@ -7355,6 +7365,8 @@ function profileTopFacts(e, { pos, today, fig }) {
     { icon: "clipboard", label: "Contract", html: `<span>${e.contract === "oncall" ? "On-call" : "Permanent"}</span>${terms}${pos ? ` · <span>${escapeHtml(pos.label)}</span>` : ""}` },
     { icon: "calendar", label: "With TRIGO", html: e.startDate ? `${escapeHtml(ManpowerXlsx.serviceLength(e.startDate, today))} <small>since ${escapeHtml(fmtDate(e.startDate))}</small>` : emptyCell() },
     { icon: "person", label: "Mobile", html: e.phone ? telLink(e.phone) : emptyCell() },
+    // the crew mission link (crew-planner.js): phones set up, last opened, Clear phone
+    ...(window.CrewPlanner ? [CrewPlanner.profileFact(e)].filter(Boolean) : []),
     { icon: "clock", label: "Longest run", html: fig ? `${run ? run.len : 0} <span>${(run ? run.len : 0) === 1 ? "day" : "days"}</span>${run && run.ongoing ? ` <small>still going</small>` : ""}${rpDeltaHtml(run ? run.len : 0, prevRun, 0)}` : emptyCell() },
   ]);
 }
@@ -8071,6 +8083,14 @@ function renderOverview() {
       ny.innerHTML = `<span>${icon("alert")}${plural(lateNumbers, "mission is", "missions are")} still on last year's number after ${MissionNumber.daysWaiting(todayStr())} days.</span><button type="button" class="ov-linkbtn">Enter new-year numbers</button>`;
       ny.querySelector("button").onclick = () => { D().activeBoardId = MISSIONS_ID; refreshAndRender().then(openNewYearModal); };
       attn.appendChild(ny);
+    }
+    // the crew link: a board's next working day not sent to the crew by its reminder time (crew-planner.js)
+    for (const late of window.CrewPlanner ? CrewPlanner.lateBoards(boards) : []) {
+      const cl = document.createElement("div");
+      cl.className = "ov-attn-calm ov-attn-newyear";
+      cl.innerHTML = `<span>${icon("alert")}<span data-no-i18n>${escapeHtml(late.board.name)}</span>: ${escapeHtml(fmtDow(late.date))} ${escapeHtml(fmtDayMon(late.date))} not sent to the crew yet.</span><button type="button" class="ov-link">Open board</button>`;
+      cl.querySelector("button").onclick = () => { D().activeBoardId = late.board.id; state.date = late.date; refreshAndRender(); };
+      attn.appendChild(cl);
     }
     if (showNames && totalStandby) {
       const groups = document.createElement("div");
@@ -8839,7 +8859,7 @@ function emplistFilteredSorted() {
     if (f.status.length && !f.status.includes(empStatus(e))) return false;
     // a status chip narrowing the list: active people missing one thing, or (loan) on loan on the date on screen
     const issue = state.emplist.issue;
-    if (issue === "loan" ? !loanOf(e) : issue === "leave" ? !empAlerts(e).some(x => x.kind === "leave") : issue && (e.active === false || (issue === "trigo" ? !needsTrigoId(e) : issue === "en" ? (e.nameEn || "").trim() : D().areas.some(a => a.id === e.areaId)))) return false;
+    if (issue === "loan" ? !loanOf(e) : issue === "leave" ? !empAlerts(e).some(x => x.kind === "leave") : issue === "phone" ? (e.active === false || !sharedPhoneWith(e).length) : issue && (e.active === false || (issue === "trigo" ? !needsTrigoId(e) : issue === "en" ? (e.nameEn || "").trim() : D().areas.some(a => a.id === e.areaId)))) return false;
     if (q && !e.name.toLowerCase().includes(q) && !(e.nameEn || "").toLowerCase().includes(q) && !(e.phone || "").toLowerCase().includes(q) && !(e.trigoId || "").toLowerCase().includes(q)) return false;
     return true;
   });
@@ -9259,10 +9279,27 @@ function updateEmplistBulkBar() {
    area, a leave share above 20% (red above 30%) in the period on screen. {kind, level (2 red, 1 amber), text, title} */
 /* A permanent person needs a TRIGO ID; an on-call person is fine without one, so no alert, chip or filter flags them. */
 function needsTrigoId(e) { return !e.trigoId && e.contract !== "oncall"; }
+/* A mobile number as the crew link reads it: digits only, +66 / 66 turned into 0 ("+66 86 551 2390" = "0865512390").
+   Two active people with the same number cannot sign in to the crew page with it (crew_sign_in needs it to be
+   one person's), so Manpower flags a number that is shared. */
+function phoneKey(phone) {
+  const d = String(phone || "").replace(/[^\d+]/g, "");
+  if (!d) return "";
+  return d.replace(/^\+?66(?=\d{8,9}$)/, "0").replace(/\D/g, "");
+}
+/* the other active people with this person's mobile number (or with `phone`, typed in the form) */
+function sharedPhoneWith(e, phone = e && e.phone, exceptId = e && e.id) {
+  const k = phoneKey(phone);
+  if (!k || k.length < 9) return [];
+  return D().employees.filter(x => x.id !== exceptId && x.active !== false && phoneKey(x.phone) === k);
+}
+const sharedPhoneText = (others) => `The same mobile number as ${others.map(x => x.name).join(", ")}. The crew link cannot sign either of them in with it: give each person their own number.`;
 function empAlerts(e) {
   if (e.active === false) return [];
   const out = [];
   if (needsTrigoId(e)) out.push({ kind: "trigo", level: 1, text: "No TRIGO ID", title: "This person has no TRIGO ID yet" });
+  const samePhone = sharedPhoneWith(e);
+  if (samePhone.length) out.push({ kind: "phone", level: 1, text: "Shared mobile number", title: sharedPhoneText(samePhone) });
   if (!D().areas.some(a => a.id === e.areaId)) out.push({ kind: "area", level: 1, text: "No service area", title: "This person has no service area yet" });
   const w = emplistShowsWl() && state.emplist.wl ? state.emplist.wl[e.id] : null;
   if (w && w.share != null && w.share > OV_LEAVE_AMBER) {
@@ -13466,6 +13503,7 @@ function trapModalTab(ev) {
    so the 30-odd callers didn't each need a new argument. A caller's own
    yesLabel still wins. "Cannot …" titles are notices: one OK, no Cancel. */
 const CONFIRM_ACTIONS = [
+  [/^Withdraw /, "Withdraw", true],
   [/^Cannot /, "OK", false, true],
   [/^Unlock board/, "Unlock"],
   [/^Edit (today's board|a past date)/, "Edit anyway"],
@@ -14635,6 +14673,18 @@ function employeeFormMount(slot, emp) {
   }
   // On-call terms belong to on-call people only: the row shows while Contract type is On-call (a term
   // picked and then hidden is kept in the form, and saved as cleared while the person is permanent)
+  // a number someone else already has: said under the field as it is typed (saving is not stopped)
+  const phoneNote = document.createElement("p");
+  phoneNote.className = "field-hint rp-full phone-dup-note hidden";
+  form.phone.closest("label").after(phoneNote);
+  const checkPhone = () => {
+    const others = sharedPhoneWith(null, form.phone.value, emp ? emp.id : null);
+    phoneNote.textContent = others.length ? sharedPhoneText(others) : "";
+    phoneNote.classList.toggle("hidden", !others.length);
+    form.phone.setAttribute("aria-invalid", others.length ? "true" : "false");
+  };
+  form.phone.addEventListener("input", checkPhone);
+  checkPhone();
   const termsRow = () => form.querySelector(".emp-terms-field").classList.toggle("hidden", form.contract.value !== "oncall");
   form.contract.addEventListener("change", termsRow);
   termsRow();
@@ -14677,6 +14727,9 @@ function saveEmployee(ev) {
   }
   const idOwner = EmployeeId.idClash(D().employees, tid, editingId);
   if (idOwner) { toast(`The TRIGO ID ${tid} already belongs to ${idOwner.name}.`, "warn"); return; }
+  // a shared mobile number is saved, but said once more: the crew link cannot sign either person in with it
+  const samePhone = sharedPhoneWith(null, form.phone.value, editingId);
+  if (samePhone.length) toast(sharedPhoneText(samePhone), "warn", { duration: 9000 });
   const doSave = () => safely(async () => {
     if (editingId) {
       const emp = D().employees.find(x => x.id === editingId);
@@ -14748,6 +14801,7 @@ const SETTINGS_SECTIONS = {
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "How many characters the site code at the start of a mission number has." },
+  crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
   roles:     { label: "Roles & permissions", group: "Administration", hint: "Review what each role can see and change." },
 };
@@ -14760,6 +14814,8 @@ const SETTINGS_TAB_KEY = "mpm-settings-section";
 function settingsTabAllowed(btn) {
   const area = btn.dataset.area;
   if (area === "account") return true;
+  // Crew link exists once its migration has run (migration-2026-12-02b)
+  if (btn.dataset.tab === "crew" && !feat().crew) return false;
   if (area === "users-edit") return can("users", "edit");
   return can(area, "edit") || (area === "users" && can("users"));
 }
@@ -14923,6 +14979,7 @@ function applySettingsTab() {
   if (state.settingsTab === "roles") renderRolesPane();
   if (state.settingsTab === "hostexp") renderHostExpPane();
   if (state.settingsTab === "missionnum") renderMissionNumPane();
+  if (state.settingsTab === "crew") renderCrewSettingsPane();
   renderRailMeta();
   renderSettingsFooter();
 }
@@ -15045,6 +15102,7 @@ function svHomeMeta(tab) {
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} characters (${MissionNumber.EXAMPLE})` };
+  if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
   if (tab === "hostexp") return { sub: `${hostExperiencedDays()}+ ${hostExperiencedDays() === 1 ? "day" : "days"} at a host · at risk at ${hostAtRiskMax()} or fewer` };
   if (tab === "users") {
     const all = D().users || [];
@@ -15239,6 +15297,23 @@ function settingsSaveOps(section) {
         const days = d["weekend|" + b.id].after.slice();
         ops.push({ keys: ["weekend|" + b.id], label: `${b.name}: non-working days`, run: () => cloud.saveBoardWeekendDays(b.id, days) });
       }
+      if (d["crew|" + b.id]) {
+        const on = !!d["crew|" + b.id].after;
+        ops.push({ keys: ["crew|" + b.id], label: `${b.name}: crew link`, run: () => cloud.saveBoardCrew(b.id, { crewLink: on }) });
+      }
+      for (const [key, field, def] of [["crewmsg", "crewMessage", window.CrewPlanner && CrewPlanner.DEFAULT_MESSAGE], ["crewmsg2", "crewMessageAgain", window.CrewPlanner && CrewPlanner.DEFAULT_MESSAGE_AGAIN]]) {
+        if (!d[key + "|" + b.id]) continue;
+        const text = String(d[key + "|" + b.id].after || "").replace(/\r/g, "").trim();
+        if (text && !text.includes("{link}")) { errors.push(`The ${b.name} group message must keep {link}, so the crew can open the page.`); continue; }
+        // the default text (or a blank) is stored as "use the default", so a later change to the default reaches it
+        const value = !text || text === def ? "" : text;
+        ops.push({ keys: [key + "|" + b.id], label: `${b.name}: group message`, run: () => cloud.saveBoardCrew(b.id, { [field]: value }) });
+      }
+      if (d["crewrem|" + b.id]) {
+        const at = String(d["crewrem|" + b.id].after || "17:00").slice(0, 5);
+        if (!/^\d{2}:\d{2}$/.test(at)) errors.push(`The crew reminder for ${b.name} must be a time.`);
+        else ops.push({ keys: ["crewrem|" + b.id], label: `${b.name}: crew reminder`, run: () => cloud.saveBoardCrew(b.id, { crewReminder: at }) });
+      }
     }
   }
 
@@ -15249,6 +15324,16 @@ function settingsSaveOps(section) {
       if (n === null) errors.push(`${f.errorName} must be a whole number from ${f.min()} to ${f.max()}.`);
       else if (!cloud.data.features.appSettings) errors.push("The database needs a one-time update before this can be saved: run supabase/migration-2026-11-09b-app-settings.sql in the Supabase SQL Editor.");
       else ops.push({ keys: [f.draft], label: f.label, run: () => f.save(n) });
+    }
+  }
+  if (section === "crew") {
+    const ready = !!cloud.data.features.appSettings && !!cloud.data.features.crew;
+    for (const f of [...CREW_SETTING_NUMS, ...CREW_SETTING_OC]) {
+      if (!d[f.key]) continue;
+      const n = f.unit ? parseWholeNumber(d[f.key].after, f.min, f.max) : (d[f.key].after ? 1 : 0);
+      if (n === null) errors.push(`${f.short} must be a whole number from ${f.min} to ${f.max}.`);
+      else if (!ready) errors.push("The database needs a one-time update before this can be saved: run supabase/migration-2026-11-09b-app-settings.sql and supabase/migration-2026-12-02b-crew-link.sql in the Supabase SQL Editor.");
+      else ops.push({ keys: [f.key], label: f.short, run: () => cloud.saveCrewSetting(f.key, n) });
     }
   }
   if (section === "hostexp") {
@@ -16191,6 +16276,54 @@ function renderBoardRows() {
     const meta = document.createElement("div");
     meta.className = "sv-row-meta sv-row-week";
     meta.appendChild(picker);
+    // the crew mission link (migration-2026-12-02b): on or off for this board, and when an unsent day turns amber
+    if (feat().crew) {
+      const crew = document.createElement("div");
+      crew.className = "sv-crew";
+      const on = sdVal("boards", "crew|" + b.id, !!b.crewLink);
+      // an Off / On switch: the crew page answers for this board only when it is On
+      crew.innerHTML = `<span class="sv-crew-sel"><b>Crew link</b><span class="sv-seg" role="group" aria-label="Crew link for ${escapeHtml(b.name)}">` +
+          `<button type="button" data-crew-v="0" aria-pressed="${!on}">Off</button><button type="button" data-crew-v="1" aria-pressed="${on}">On</button></span></span>` +
+        `<small class="sv-crew-what">${on ? "Each person on this board sees their own mission at crew.html." : "The crew page says it is not in use for this board."}</small>` +
+        `<label class="sv-crew-rem">Reminder at <input type="time" step="300" value="${escapeHtml(sdVal("boards", "crewrem|" + b.id, b.crewReminder || "17:00"))}"></label>`;
+      const time = crew.querySelector("input[type=time]");
+      for (const btn of crew.querySelectorAll("[data-crew-v]")) btn.onclick = () => {
+        const v = btn.dataset.crewV === "1";
+        sdSet("boards", "crew|" + b.id, v, `${b.name} crew link`, () => { const x = boardOf(b.id); return x ? !!x.crewLink : undefined; });
+        for (const x of crew.querySelectorAll("[data-crew-v]")) x.setAttribute("aria-pressed", String(x.dataset.crewV === (v ? "1" : "0")));
+        crew.querySelector(".sv-crew-what").textContent = v ? "Each person on this board sees their own mission at crew.html." : "The crew page says it is not in use for this board.";
+        sdMarkRow(row, "boards", b.id);
+      };
+      time.onchange = () => {
+        sdSet("boards", "crewrem|" + b.id, time.value || "17:00", `${b.name} crew reminder`, () => { const x = boardOf(b.id); return x ? x.crewReminder : undefined; });
+        sdMarkRow(row, "boards", b.id);
+      };
+      meta.appendChild(crew);
+      // the group message a planner copies after a send, the board's own wording (blank = the default)
+      if (window.CrewPlanner) {
+        const CPm = CrewPlanner;
+        const msgs = document.createElement("div");
+        msgs.className = "sv-crew-msgs";
+        const field = (key, saved, def, label, keys) => {
+          const wrap = document.createElement("label");
+          wrap.className = "sv-crew-msg";
+          wrap.innerHTML = `<span class="sv-crew-msg-h"><b>${label}</b><button type="button" class="sv-crew-def">Use the default</button></span>` +
+            `<textarea rows="3" spellcheck="false" data-no-i18n></textarea><small>Fills in: ${keys}</small>`;
+          const ta = wrap.querySelector("textarea");
+          ta.value = sdVal("boards", key + "|" + b.id, saved || def);
+          const set = () => {
+            sdSet("boards", key + "|" + b.id, ta.value, `${b.name} ${label.toLowerCase()}`, () => { const x = boardOf(b.id); return x ? (x[key === "crewmsg" ? "crewMessage" : "crewMessageAgain"] || def) : undefined; });
+            sdMarkRow(row, "boards", b.id);
+          };
+          ta.oninput = set;
+          wrap.querySelector(".sv-crew-def").onclick = (ev) => { ev.preventDefault(); ta.value = def; set(); };
+          return wrap;
+        };
+        msgs.appendChild(field("crewmsg", b.crewMessage, CPm.DEFAULT_MESSAGE, "Group message after Send to crew", "{board} {day} {link}"));
+        msgs.appendChild(field("crewmsg2", b.crewMessageAgain, CPm.DEFAULT_MESSAGE_AGAIN, "Group message after Send again", "{day} {time} {changed} {link}"));
+        meta.appendChild(msgs);
+      }
+    }
 
     // Rename and delete share the "Rename & delete boards" permission (Admin only
     // by default; a trigger enforces it). A blank or duplicate name is refused
@@ -21480,6 +21613,72 @@ function wireHostExpPane() {
     };
     // Enter saves, like the profile fields
     input.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveSettingsSection(); } };
+  }
+}
+
+/* ----- Settings -> Crew link: the try limit, how long a phone stays signed in, and what an on-call person's card
+   shows (app_settings, read by the crew_* database functions with the same defaults). Each box is a draft written by
+   Save changes as its own op, like Host experience. ----- */
+const CREW_SETTING_NUMS = [
+  { key: "crew_tries_browser", prop: "crewTriesBrowser", def: 5, min: 1, max: 20, unit: "tries", short: "Wrong tries from one browser",
+    label: "Wrong tries from one browser before it is locked" },
+  { key: "crew_tries_id", prop: "crewTriesId", def: 10, min: 1, max: 50, unit: "tries", short: "Wrong tries for one ID",
+    label: "Wrong tries for one TRIGO ID or mobile number, from any browser, before it is locked" },
+  { key: "crew_lock_minutes", prop: "crewLockMinutes", def: 15, min: 1, max: 240, unit: "minutes", short: "Minutes locked",
+    label: "How long a lock lasts" },
+  { key: "crew_session_days", prop: "crewSessionDays", def: 30, min: 1, max: 365, unit: "days", short: "Days a phone stays signed in",
+    label: "How long a phone stays signed in after it was last used" },
+];
+const CREW_SETTING_OC = [
+  { key: "crew_oc_customer", prop: "crewOcCustomer", def: 0, short: "Customer on on-call cards", label: "Customer" },
+  { key: "crew_oc_crew", prop: "crewOcCrew", def: 0, short: "Crew names on on-call cards", label: "Other crew members' names" },
+  { key: "crew_oc_number", prop: "crewOcNumber", def: 1, short: "Mission number on on-call cards", label: "Mission number" },
+  { key: "crew_oc_remark", prop: "crewOcRemark", def: 1, short: "Remark on on-call cards", label: "Remark" },
+];
+function crewSettingVal(f) { const v = (D().settings || {})[f.prop]; return Number.isInteger(v) && v >= (f.min || 0) && v <= (f.max || 1) ? v : f.def; }
+function renderCrewSettingsPane() {
+  const box = $("#crew-settings");
+  if (!box) return;
+  const ready = !!feat().appSettings && !!feat().crew;
+  if (box.dataset.built !== "1") {
+    const num = (f) => `<div class="sv-field"><label class="sv-field-label" for="crewset-${f.key}">${f.label}</label>` +
+      `<div><input id="crewset-${f.key}" type="number" inputmode="numeric" min="${f.min}" max="${f.max}" step="1" autocomplete="off" aria-describedby="crewset-${f.key}-note"><span class="sv-unit">${f.unit}</span></div>` +
+      `<p class="import-note" id="crewset-${f.key}-note"></p></div>`;
+    box.innerHTML =
+      `<section class="sv-card"><h2>Signing in</h2><div class="sv-fields sv-fields-1">${CREW_SETTING_NUMS.slice(0, 3).map(num).join("")}</div>` +
+        `<p class="import-note">The message never says whether the ID or the PIN was wrong. A right sign-in starts the browser's count again.</p></section>` +
+      `<section class="sv-card"><h2>Staying signed in</h2><div class="sv-fields sv-fields-1">${num(CREW_SETTING_NUMS[3])}</div>` +
+        `<p class="import-note">Each time the person opens their mission the days start again. Clear phone on a Profile, deactivating someone, or a PIN change that signs every phone out ends it sooner.</p></section>` +
+      `<section class="sv-card"><h2>What on-call staff see on their card</h2><div class="sv-crew-oc">` +
+        CREW_SETTING_OC.map((f) => `<label><input type="checkbox" id="crewset-${f.key}"> ${f.label}</label>`).join("") + `</div>` +
+        `<p class="import-note">Always shown: the day, shift and hours, the host with its map, PPE, the Leader, the crew count and the engineer to call. Permanent staff always see everything.</p></section>` +
+      `<p class="import-note">One value for every board that uses the crew link. The try limit and the days apply straight away; what on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.</p>` +
+      `<p class="import-note settings-error hidden" id="crewset-migrate">The database needs a one-time update before these can be changed: run supabase/migration-2026-12-02b-crew-link.sql in the Supabase SQL Editor. Until then the defaults are used.</p>`;
+    for (const f of CREW_SETTING_NUMS) {
+      const input = $(`#crewset-${f.key}`);
+      input.oninput = () => { sdSet("crew", f.key, input.value, f.short, () => String(crewSettingVal(f))); renderCrewSettingsPane(); };
+      input.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveSettingsSection(); } };
+    }
+    for (const f of CREW_SETTING_OC) {
+      const input = $(`#crewset-${f.key}`);
+      input.onchange = () => { sdSet("crew", f.key, input.checked, f.short, () => crewSettingVal(f) === 1); renderCrewSettingsPane(); };
+    }
+    box.dataset.built = "1";
+  }
+  $("#crewset-migrate").classList.toggle("hidden", ready);
+  for (const f of CREW_SETTING_NUMS) {
+    const input = $(`#crewset-${f.key}`);
+    const shown = sdVal("crew", f.key, String(crewSettingVal(f)));
+    if (input.value !== String(shown)) input.value = shown;
+    input.disabled = !ready || !can("settings", "edit");
+    const n = parseWholeNumber(shown, f.min, f.max);
+    input.setAttribute("aria-invalid", n === null ? "true" : "false");
+    $(`#crewset-${f.key}-note`).textContent = n === null ? `Enter a whole number from ${f.min} to ${f.max}.` : `${f.def === n ? "The default. " : ""}From ${f.min} to ${f.max}.`;
+  }
+  for (const f of CREW_SETTING_OC) {
+    const input = $(`#crewset-${f.key}`);
+    input.checked = !!sdVal("crew", f.key, crewSettingVal(f) === 1);
+    input.disabled = !ready || !can("settings", "edit");
   }
 }
 
