@@ -1078,7 +1078,8 @@ async function ensureHostCoverageLoaded() {
    the last working day into it (the Carry over / Reset Board button). */
 async function refreshData() {
   if (isOverview()) {
-    await Promise.all(D().boards.map(b => cloud.ensurePlanLoaded(b.id, state.date)));
+    // every board's day in two reads (cloud.ensurePlansLoaded), not two per board
+    await cloud.ensurePlansLoaded(D().boards.map(b => b.id), state.date);
     // A section the role cannot see is not fetched either — hiding History from
     // an Engineer should not still cost them the range query on every redraw.
     await Promise.all([
@@ -1092,7 +1093,7 @@ async function refreshData() {
   } else if (isOrgChart()) {
     // the org chart is today's snapshot across every board, same read the
     // Overview does — warm each board's plan for the shown date, then draw
-    await Promise.all(D().boards.map(b => cloud.ensurePlanLoaded(b.id, state.date)));
+    await cloud.ensurePlansLoaded(D().boards.map(b => b.id), state.date);
   } else if (isEmployeeList()) {
     // employee master data is already warm in the cache; the 30D column is the
     // one thing here that needs a fetch, and it's cached across redraws so
@@ -10220,7 +10221,9 @@ function mapLayerSaved() {
 function saveMapLayer(layer) { try { localStorage.setItem(MAP_LAYER_KEY, layer); } catch (e) { /* not remembered */ } }
 /* the plan a map reads for a board and date: the forecast on a forecast day, else the confirmed plan */
 async function ensureMapPlans(boardIds, date) {
-  await Promise.all(boardIds.map(id => isForecastDateFor(id, date) ? cloud.ensureForecastLoaded(id, date) : cloud.ensurePlanLoaded(id, date)));
+  const forecastIds = boardIds.filter(id => isForecastDateFor(id, date));
+  await Promise.all([...forecastIds.map(id => cloud.ensureForecastLoaded(id, date)),
+    cloud.ensurePlansLoaded(boardIds.filter(id => !forecastIds.includes(id)), date)]);
 }
 function mapPlanOf(boardId, date) {
   if (isForecastDateFor(boardId, date)) return forecastPlanOf(boardId, date);
@@ -16809,6 +16812,7 @@ async function exportBoard() {
     // instead of erroring — that's the "export sometimes comes out all black" bug.
     // Render once at scale 1 to measure the real size, then pick the largest scale
     // (up to 3x) that stays safely under that limit.
+    await loadHtml2Canvas();
     const probe = await html2canvas(el, { scale: 1, backgroundColor: "#ffffff", windowWidth });
     const maxDim = 4000;
     const scale = Math.max(1, Math.min(3, maxDim / probe.width, maxDim / probe.height));
@@ -16845,6 +16849,23 @@ const XLSX_LANG_KEY = "manpower.xlsxLang";   // "en" | "th" — the file languag
 const XLSX_SHEETS_OFF_KEY = "manpower.xlsxSheetsOff";   // sheets the user switched off; default is all on
 const XLSX_SHEET_LABELS = { leave: "Leave & Exchange Working Day", standby: "Standby (permanent, unassigned)", oncall: "Available On-call (unassigned)" };
 let xlsxLibPromise = null;
+
+/* html2canvas (~200 KB) draws the board's JPG and the Capacity picture; like ExcelJS it is fetched on the
+   first export, not at page load. The caller then calls the global html2canvas. */
+let html2canvasLibPromise = null;
+function loadHtml2Canvas() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  if (!html2canvasLibPromise) {
+    html2canvasLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "vendor/html2canvas.min.js";
+      s.onload = () => resolve(window.html2canvas);
+      s.onerror = () => { html2canvasLibPromise = null; reject(new Error("Could not load the picture library. Check the connection and try again.")); };
+      document.head.appendChild(s);
+    });
+  }
+  return html2canvasLibPromise;
+}
 
 /* JSZip (~100 KB) adds the native chart to the Capacity workbook (ExcelJS
    cannot write charts); like ExcelJS it is fetched on first use only. */
@@ -21476,6 +21497,7 @@ async function runCapExport() {
     try {
       await document.fonts.ready;
       const windowWidth = Math.ceil(sheet.scrollWidth);
+      await loadHtml2Canvas();
       const probe = await html2canvas(sheet, { scale: 1, backgroundColor: "#ffffff", windowWidth });
       // same blank-canvas guard as the board's JPG (see exportBoard)
       const scale = Math.max(1, Math.min(3, 4000 / probe.width, 4000 / probe.height));

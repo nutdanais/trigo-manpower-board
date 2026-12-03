@@ -303,15 +303,43 @@
     };
   });
 
+  /* ----- the Thai dictionary (i18n-th.js, about half a megabyte) -----
+     Loaded only when Thai is wanted: during page load when the saved language is Thai (so a
+     Thai page is Thai from its first paint, as before), else the first time someone picks
+     Thai or something asks for Thai text (a report in Thai, I18N.ensure). English users
+     never download it. */
+  var dictLoaded = false, dictPromise = null;
+  function dictSrc() { return "i18n-th.js?v=" + encodeURIComponent(window.APP_VERSION || ""); }
+  function ensure() {
+    if (dictLoaded) return Promise.resolve();
+    if (!dictPromise) {
+      dictPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = dictSrc();
+        s.onload = function () { resolve(); };
+        s.onerror = function () { dictPromise = null; reject(new Error("Could not load the Thai text. Check the connection and try again.")); };
+        document.head.appendChild(s);
+      });
+    }
+    return dictPromise;
+  }
+
   /* ----- public ----- */
+  /* Returns a promise that settles once the page is in the new language (at once for English, or
+     for Thai with its dictionary already loaded). */
   function setLang(next) {
     next = next === "th" ? "th" : "en";
-    if (next === lang) return;
+    if (next === lang) return Promise.resolve();
+    // Thai waits for its dictionary; English is the app's own text and needs nothing
+    if (next === "th" && !dictLoaded) {
+      return ensure().then(function () { return setLang("th"); }, function (e) { console.error(e); });
+    }
     try { localStorage.setItem(KEY, next); } catch (e) { /* not remembered */ }
     if (next === "en") { stop(); lang = "en"; }
     else { lang = "th"; cache.clear(); start(); }
     document.documentElement.lang = lang;
     document.dispatchEvent(new CustomEvent("langchange", { detail: { lang: lang } }));
+    return Promise.resolve();
   }
 
   window.I18N = {
@@ -321,7 +349,10 @@
     lang: function () { return lang; },
     setLang: setLang,
     /* English -> Thai, and patterns "…{name}…" -> "…{name}…" (longest first) */
+    ensure: ensure,
+    loaded: function () { return dictLoaded; },
     add: function (words, pats) {
+      dictLoaded = true;
       Object.keys(words || {}).forEach(function (k) { dict[k.replace(/\s+/g, " ").trim()] = words[k]; });
       Object.keys(pats || {}).forEach(function (k) { patterns.push(compile(k, pats[k])); });
       patterns.sort(function (a, b) { return b.len - a.len; });
@@ -332,6 +363,10 @@
 
   /* English never touches the page; Thai starts once the page is there */
   document.documentElement.lang = lang;
+  // the saved language is Thai: the dictionary is the next script to run, before anything is drawn
+  if (lang === "th" && document.readyState === "loading") {
+    document.write('<script src="' + dictSrc() + '"><\/script>');
+  }
   if (lang === "th") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();

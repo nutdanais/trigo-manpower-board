@@ -312,6 +312,8 @@ const OvReport = (() => {
     btn.disabled = true;
     try {
       const m = await buildModel(p);
+      // a Thai report from an app shown in English: the Thai dictionary is fetched on first use (i18n.js)
+      if (m.lang === "th" && window.I18N && I18N.ensure) await I18N.ensure();
       closeModal();
       if (p.format === "xlsx") await excel(m);
       else pdf(m);

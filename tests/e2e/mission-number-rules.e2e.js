@@ -421,7 +421,7 @@ function extraLetterDb() {
       await o.page.click("#btn-fix-number-go");
       await o.page.locator(".toast", { hasText: "migration-2026-11-18b-merge-mission-number.sql" }).waitFor();
       assert.equal(old.t("missions").filter((m) => m.number === TYPO).length, 2, "nothing changed");
-      const th = await o.page.evaluate((n) => { I18N.setLang("th"); const r = [I18N.t("Merge into " + n), I18N.t(n + " is merged into " + n + ": its days and crew are now under " + n + ".")]; I18N.setLang("en"); return r; }, RIGHT);
+      const th = await o.page.evaluate(async (n) => { await I18N.setLang("th"); const r = [I18N.t("Merge into " + n), I18N.t(n + " is merged into " + n + ": its days and crew are now under " + n + ".")]; I18N.setLang("en"); return r; }, RIGHT);
       assert.match(th[0], /รวมเข้ากับ/);
       assert.match(th[1], /รวม .* เข้ากับ/);
       await o.close();
@@ -440,7 +440,7 @@ function extraLetterDb() {
       assert.equal((await e.page.locator("#fix-number-same-label").innerText()).trim(), `Same job: merge ${TYPO2} into ${RIGHT2}`);
       assert.equal(await e.page.locator("#btn-fix-number-go").isDisabled(), true, "nothing is merged until the person says it is the same job");
       // the question is translated, with the values in it
-      const th = await e.page.evaluate((s) => { I18N.setLang("th"); const r = I18N.t(s); I18N.setLang("en"); return r; }, ask);
+      const th = await e.page.evaluate(async (s) => { await I18N.setLang("th"); const r = I18N.t(s); I18N.setLang("en"); return r; }, ask);
       assert.match(th, /หากเป็นงานเดียวกับ/);
       await e.page.check("#fix-number-same");
       assert.equal(await e.page.locator("#btn-fix-number-go").isDisabled(), false);

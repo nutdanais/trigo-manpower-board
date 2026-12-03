@@ -63,6 +63,37 @@ async function fetchAllPages(buildQuery) {
   }
 }
 
+/* What each optional feature needs in the database: tables, and "table.column" for a column a
+   later migration added. A feature is on when all of its names are there (cloud._loadFeatures). */
+const FEATURE_NEEDS = {
+  // the day stamps behind "carried from" and the stale banner
+  stamps: ["plan_day_stamps"],
+  // forward planning (migration-2026-09-24)
+  forecast: ["forecast_missions", "forecast_assignments", "forecast_hold_events"],
+  capacity: ["capacity_demand"],
+  // the merge review's decision log and alerts (migration-2026-09-29): without it, Review & merge still works, it just can't tell anyone
+  mergeLog: ["forecast_missions", "forecast_assignments", "forecast_hold_events", "plan_day_stamps", "forecast_merge_decisions"],
+  // lending people to another board (migration-2026-10-20)
+  loans: ["employee_loans"],
+  // highlighting a mission (migration-2026-10-28)
+  highlight: ["missions.highlight"],
+  // the head of a mission's crew (migration-2026-11-16)
+  lead: ["missions.lead_employee_id"],
+  // why someone left the roster (migration-2026-11-04): the Resigned choice needs the column
+  exitReason: ["employees.exit_reason"],
+  // the Missions tab: the register, its number history and the Site Admin role (migration-2026-11-09)
+  missions: ["mission_register", "mission_number_history"],
+  // a mission at several hosts (migration-2026-11-19): the hosts list on the register, the "Confirm host" flag on a day's
+  // card, and the day's key with the host in it (one mission at two hosts on one day = two cards)
+  missionHosts: ["mission_register", "mission_number_history", "mission_register.hosts", "missions.host_unconfirmed"],
+  // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
+  appSettings: ["app_settings"],
+  // the "my part is planned" ticks on a board's day (migration-2026-11-12)
+  ready: ["plan_day_ready"],
+  // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
+  crew: ["crew_sends", "boards.crew_link"],
+};
+
 /* the settings app_settings holds (migration-2026-11-09b): the key, where it lands in data.settings, and the
    whole numbers it may take (the database's check constraint says the same) */
 const APP_SETTINGS = {
@@ -330,60 +361,51 @@ const cloud = {
   },
 
   /* ---------- initial load ---------- */
+  /* Two waves of reads that run side by side, not one read after another: each read is a
+     round trip to Supabase, and on a slow line it is those round trips, not the amount of
+     data, that keep the loading screen up. Row level security works from the session's
+     token, so nothing here has to wait for _loadIdentity; app.js reads the role only once
+     init() has finished. The second wave is what depends on which migrations the database
+     has (_loadFeatures). */
   async init(getCurrentDate) {
     this._currentDate = getCurrentDate;
-    // identity first: everything below is read under RLS, and app.js needs to
-    // know the caller's role before it decides what to render
-    await this._loadIdentity();
-    await Promise.all([this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(), this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    if (this.data.features.forecast) await this.loadHoldEvents();
-    await this._loadLoans();
-    await this.loadMissionRegister();
-    await this._loadSettings();
+    await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
+      this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
 
-  /* Which forward-planning tables this database has. One cheap read each; a
-     missing table just switches that part of the feature off. Any OTHER error
-     (network, RLS) also leaves it off for this session, with a warning — a
-     half-working forecast layer would be worse than none. */
+  /* Which optional tables and columns this database has, so a feature whose migration has
+     not been run switches itself off instead of breaking. One call to app_schema_has
+     (migration-2026-12-03) answers every name at once; a database without that function
+     reads each table or column instead, all at the same time. A read that fails for any
+     other reason (network, RLS) also leaves its feature off for this session, with a
+     warning: a half-working forecast layer would be worse than none.
+     A new optional migration only adds its names to FEATURE_NEEDS: app_schema_has takes any
+     table or "table.column" and needs no change. */
   async _loadFeatures() {
-    const probe = async (table, col) => {
-      const { error } = await sb.from(table).select(col).limit(1);
-      if (!error) return true;
-      if (!this._tableMissing(error)) console.warn(`${table} unavailable:`, error.message || error);
-      return false;
-    };
-    const [stamps, forecast, capacity] = await Promise.all([
-      probe("plan_day_stamps", "board_id"),
-      (async () => (await probe("forecast_missions", "id")) && (await probe("forecast_assignments", "id")) && (await probe("forecast_hold_events", "id")))(),
-      probe("capacity_demand", "id"),
-    ]);
-    // the merge review's decision log and alerts (migration-2026-09-29):
-    // without it, Review & merge still works, it just can't tell anyone
-    const mergeLog = forecast && stamps && (await probe("forecast_merge_decisions", "id"));
-    // lending people to another board (migration-2026-10-20)
-    const loans = await probe("employee_loans", "id");
-    // highlighting a mission (migration-2026-10-28): a column, not a table, but
-    // a missing column fails the same way, so the same probe tells
-    const highlight = await probe("missions", "highlight");
-    // the head of a mission's crew (migration-2026-11-16): a column too
-    const lead = await probe("missions", "lead_employee_id");
-    // why someone left the roster (migration-2026-11-04): the Resigned choice needs the column
-    const exitReason = await probe("employees", "exit_reason");
-    // the Missions tab: the register, its number history and the Site Admin role (migration-2026-11-09)
-    const missions = (await probe("mission_register", "id")) && (await probe("mission_number_history", "id"));
-    // a mission at several hosts (migration-2026-11-19): the hosts list on the register, the "Confirm host" flag on a day's
-    // card, and the day's key with the host in it (one mission at two hosts on one day = two cards)
-    const missionHosts = missions && (await probe("mission_register", "hosts")) && (await probe("missions", "host_unconfirmed"));
-    // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
-    const appSettings = await probe("app_settings", "key");
-    // the "my part is planned" ticks on a board's day (migration-2026-11-12)
-    const ready = await probe("plan_day_ready", "board_id");
-    // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
-    const crew = (await probe("crew_sends", "id")) && (await probe("boards", "crew_link"));
-    this.data.features = { stamps, forecast, capacity, mergeLog, loans, highlight, lead, exitReason, missions, missionHosts, appSettings, ready, crew };
+    const names = [...new Set(Object.values(FEATURE_NEEDS).flat())];
+    let present = null;
+    try {
+      const { data, error } = await sb.rpc("app_schema_has", { p_names: names });
+      if (!error && Array.isArray(data)) present = new Set(data);
+      else if (error && !this._tableMissing(error) && !/function|PGRST202/i.test(`${error.code} ${error.message}`)) console.warn("app_schema_has failed:", error.message || error);
+    } catch (e) { /* the function is not there, or the call failed: read each one instead */ }
+    if (!present) {
+      const probe = async (name) => {
+        const [table, col] = name.split(".");
+        const { error } = await sb.from(table).select(col || "*").limit(1);
+        if (!error) return true;
+        if (!this._tableMissing(error)) console.warn(`${table} unavailable:`, error.message || error);
+        return false;
+      };
+      const found = await Promise.all(names.map(probe));
+      present = new Set(names.filter((_n, i) => found[i]));
+    }
+    const features = {};
+    for (const [key, needs] of Object.entries(FEATURE_NEEDS)) features[key] = needs.every((n) => present.has(n));
+    this.data.features = features;
   },
 
   async _loadAreas() {
@@ -684,14 +706,44 @@ const cloud = {
     // (_invalidatePlans); the rows read here may predate it, so they are then
     // returned but not cached, and the next load reads the written state
     const bucket = this.data.plans[boardId];
+    // the two reads go out together: neither needs the other's answer
+    const [missionRows, assignRows] = await Promise.all([
+      this._readRows(sb.from("missions").select("*").eq("board_id", boardId).eq("plan_date", date)),
+      this._readRows(sb.from("assignments").select("*").eq("plan_date", date)),
+    ]);
+    const plan = this._buildPlan(boardId, date, missionRows, assignRows);
+    if (this.data.plans[boardId] === bucket) bucket[date] = plan;
+    return plan;
+  },
 
-    const { data: missionRows, error } = await sb.from("missions").select("*").eq("board_id", boardId).eq("plan_date", date);
+  /* ensurePlanLoaded for several boards on one date (the Overview, the org chart, the maps):
+     the day's missions of all of them in one read and the day's assignments once, instead of
+     both reads for every board. A board already in the cache is not read again. */
+  async ensurePlansLoaded(boardIds, date) {
+    const wanted = [...new Set(boardIds.filter(Boolean))];
+    for (const id of wanted) if (!this.data.plans[id]) this.data.plans[id] = {};
+    const todo = wanted.filter((id) => !this.data.plans[id][date]);
+    if (todo.length === 1) { await this.ensurePlanLoaded(todo[0], date); return; }
+    if (!todo.length) return;
+    const buckets = new Map(todo.map((id) => [id, this.data.plans[id]]));
+    const [missionRows, assignRows] = await Promise.all([
+      this._readRows(sb.from("missions").select("*").in("board_id", todo).eq("plan_date", date)),
+      this._readRows(sb.from("assignments").select("*").eq("plan_date", date)),
+    ]);
+    for (const id of todo) {
+      const plan = this._buildPlan(id, date, missionRows.filter((m) => m.board_id === id), assignRows);
+      if (this.data.plans[id] === buckets.get(id)) buckets.get(id)[date] = plan;
+    }
+  },
+
+  async _readRows(query) {
+    const { data, error } = await query;
     if (error) throw error;
+    return data || [];
+  },
 
-    const { data: aRows, error: aErr } = await sb.from("assignments").select("*").eq("plan_date", date);
-    if (aErr) throw aErr;
-    const assignRows = aRows || [];
-
+  /* One board's plan for one date from the day's mission rows (that board's) and assignment rows (every board's) */
+  _buildPlan(boardId, date, missionRows, assignRows) {
     // who works on this board that day: its own people, less anyone lent
     // elsewhere, plus anyone lent to it (boardOn)
     const boardEmpIds = new Set(this.data.employees.filter((e) => this.boardOn(e, date) === boardId).map((e) => e.id));
@@ -719,8 +771,6 @@ const cloud = {
     }
     for (const m of missionRows || []) if (!latest || m.updated_at > latest) latest = m.updated_at;
     plan.updatedAt = latest;
-
-    if (this.data.plans[boardId] === bucket) bucket[date] = plan;
     return plan;
   },
 

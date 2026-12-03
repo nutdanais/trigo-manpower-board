@@ -55,6 +55,7 @@ New-Item -ItemType Directory -Force (Join-Path $deploy "help") | Out-Null
 Copy-Item (Join-Path $root "help\index.html") (Join-Path $deploy "help") -Force
 if (Test-Path (Join-Path $root "logo.png")) { Copy-Item (Join-Path $root "logo.png") $deploy -Force }
 if (Test-Path (Join-Path $root "logo-on-navy.png")) { Copy-Item (Join-Path $root "logo-on-navy.png") $deploy -Force }
+Copy-Item (Join-Path $root "vendor\supabase-2.120.0.min.js") $vendor -Force
 Copy-Item (Join-Path $root "vendor\html2canvas.min.js") $vendor -Force
 Copy-Item (Join-Path $root "vendor\exceljs.min.js") $vendor -Force
 Copy-Item (Join-Path $root "vendor\jszip.min.js") $vendor -Force

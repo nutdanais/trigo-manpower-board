@@ -24,7 +24,12 @@
 <meta name="theme-color" content="#003a66">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- The fonts' stylesheet comes from Google, so it is loaded without holding up the first paint:
+     the loading screen shows at once in the system font, and the text switches to Geist / Noto
+     Sans Thai when they arrive (display=swap did that for the font files already; this does it for
+     the stylesheet too). app.js re-packs the board once document.fonts is ready. -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <!-- ?v= on every local script and stylesheet is the release version from
      version.js. Netlify already sends "must-revalidate", so a stale ?v= degrades
      to the browser revalidating and getting the new file — but a caching proxy
@@ -34,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-03q">
+<link rel="stylesheet" href="styles.css?v=2026-12-03r">
 </head>
 <body>
 
@@ -54,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-03q"></script>
+<script src="version.js?v=2026-12-03r"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -1979,29 +1984,34 @@
 
 </div> <!-- /#app-root -->
 
-<script src="vendor/html2canvas.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- supabase-js is kept here, at a fixed version, rather than read from a CDN: one connection less
+     before the app can start, and no new version arriving unannounced. To update it, replace the file
+     with dist/umd/supabase.js from the new @supabase/supabase-js package and change the name below
+     (and in crew.html, build-deploy.ps1 and tests/e2e/harness.js); the version in the name is what
+     makes browsers fetch the new one.
+     Not loaded here, but on first use: html2canvas (JPG export), ExcelJS, JSZip, PptxGenJS, Leaflet,
+     and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
+<script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-03q"></script>
-<script src="i18n-th.js?v=2026-12-03q"></script>
-<script src="planning.js?v=2026-12-03q"></script>
-<script src="employee-id.js?v=2026-12-03q"></script>
-<script src="mission-number.js?v=2026-12-03q"></script>
-<script src="mission-activity.js?v=2026-12-03q"></script>
-<script src="host-pin.js?v=2026-12-03q"></script>
-<script src="area-map.js?v=2026-12-03q"></script>
-<script src="host-map.js?v=2026-12-03q"></script>
+<script src="i18n.js?v=2026-12-03r"></script>
+<script src="planning.js?v=2026-12-03r"></script>
+<script src="employee-id.js?v=2026-12-03r"></script>
+<script src="mission-number.js?v=2026-12-03r"></script>
+<script src="mission-activity.js?v=2026-12-03r"></script>
+<script src="host-pin.js?v=2026-12-03r"></script>
+<script src="area-map.js?v=2026-12-03r"></script>
+<script src="host-map.js?v=2026-12-03r"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-03q"></script>
-<script src="cloud.js?v=2026-12-03q"></script>
-<script src="charts.js?v=2026-12-03q"></script>
-<script src="xlsx-export.js?v=2026-12-03q"></script>
-<script src="orgchart-pptx.js?v=2026-12-03q"></script>
-<script src="bulk-edit.js?v=2026-12-03q"></script>
-<script src="app.js?v=2026-12-03q"></script>
-<script src="report.js?v=2026-12-03q"></script>
-<script src="present.js?v=2026-12-03q"></script>
-<script src="crew-planner.js?v=2026-12-03q"></script>
+<script src="demo/demo-gate.js?v=2026-12-03r"></script>
+<script src="cloud.js?v=2026-12-03r"></script>
+<script src="charts.js?v=2026-12-03r"></script>
+<script src="xlsx-export.js?v=2026-12-03r"></script>
+<script src="orgchart-pptx.js?v=2026-12-03r"></script>
+<script src="bulk-edit.js?v=2026-12-03r"></script>
+<script src="app.js?v=2026-12-03r"></script>
+<script src="report.js?v=2026-12-03r"></script>
+<script src="present.js?v=2026-12-03r"></script>
+<script src="crew-planner.js?v=2026-12-03r"></script>
 </body>
 </html>
