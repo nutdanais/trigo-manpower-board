@@ -109,12 +109,21 @@ async function step(name, fn) {
       assert.ok(expect.length, "some of it is free");
       await card().locator(".m-empty-find").click();
       await clickMenu(p, "Bring back the last crew…");
-      await p.waitForSelector("#modal-confirm:not(.hidden)");
-      assert.match(await p.locator("#confirm-title").innerText(), new RegExp(`Bring back the last crew of ${M.number}\\?`));
-      const msg = await p.locator("#confirm-message").innerText();
-      assert.equal(msg.split("\n").filter((l) => /: /.test(l)).length, last.employeeIds.length, "one line per person: " + msg);
-      assert.match(await p.locator("#btn-confirm-yes").innerText(), new RegExp(`Add ${expect.length === 1 ? "1 person" : expect.length + " people"}`));
-      await p.locator("#btn-confirm-yes").click();
+      await p.waitForSelector("#modal-suggest:not(.hidden)");
+      assert.match(await p.locator("#suggest-title").innerText(), new RegExp(`Add crew to ${M.number}`));
+      assert.equal(await p.locator('#suggest-tabs [data-tab="last"]').getAttribute("aria-pressed"), "true", "opens on Last crew");
+      // one row per person; the free ones ticked, the others greyed and disabled with where they are
+      const rows = await p.$$eval("#suggest-list .sg-row", (rs) => rs.map((r) => ({ id: r.dataset.empId, on: r.querySelector(".sg-check").checked, off: r.querySelector(".sg-check").disabled, busy: !!r.querySelector(".sg-busy") })));
+      assert.equal(rows.length, last.employeeIds.length, "one row per person");
+      assert.deepEqual(rows.filter((r) => r.on).map((r) => r.id).sort(), expect);
+      assert.ok(rows.filter((r) => !expect.includes(r.id)).every((r) => r.off && r.busy), "the people who are not free are disabled, with a status");
+      assert.match(await p.locator("#btn-suggest-yes").innerText(), new RegExp(`Add ${expect.length === 1 ? "1 person" : expect.length + " people"}`));
+      if (expect.length > 1) {
+        await p.locator('#suggest-list [data-pick="none"]').click();
+        assert.equal(await p.locator("#btn-suggest-yes").isDisabled(), true, "Clear unticks everyone");
+        await p.locator('#suggest-list [data-pick="all"]').click();
+      }
+      await p.locator("#btn-suggest-yes").click();
       await settle(p);
       assert.deepEqual(await members(), expect);
       // Undo takes them off again (one entry for the batch)
@@ -133,17 +142,39 @@ async function step(name, fn) {
       assert.deepEqual(want.map((c) => c.days), want.map((c) => c.days).slice().sort((x, y) => y - x));
       await card().locator(".m-empty-find").click();
       await clickMenu(p, "Suggest crew…");
-      await p.waitForSelector("#modal-confirm:not(.hidden)");
-      assert.match(await p.locator("#confirm-title").innerText(), new RegExp(`Suggested crew for ${M.number}`));
-      const lines = (await p.locator("#confirm-message").innerText()).split("\n").slice(1);
-      assert.equal(lines.length, want.length);
-      if (want[0].days > 1) assert.match(lines[0], new RegExp(`: ${want[0].days} days here`));
-      await p.locator("#btn-confirm-yes").click();
+      await p.waitForSelector("#modal-suggest:not(.hidden)");
+      assert.match(await p.locator("#suggest-title").innerText(), new RegExp(`Add crew to ${M.number}`));
+      assert.equal(await p.locator('#suggest-tabs [data-tab="suggest"]').getAttribute("aria-pressed"), "true", "opens on Suggested");
+      // the suggested people come ticked, best first, each with their days at the host; more free people follow, unticked
+      const rows = await p.$$eval("#suggest-list .sg-row", (rs) => rs.map((r) => ({ id: r.dataset.empId, on: r.querySelector(".sg-check").checked, text: r.innerText })));
+      const on = rows.filter((r) => r.on);
+      assert.deepEqual(on.map((r) => r.id), want.map((c) => c.id));
+      assert.ok(rows.slice(0, on.length).every((r) => r.on), "the ticked people are first");
+      if (want[0].days > 1) assert.match(on[0].text, new RegExp(`${want[0].days} days here`));
+      assert.match(await p.locator("#btn-suggest-yes").innerText(), new RegExp(`Add ${want.length === 1 ? "1 person" : want.length + " people"}`));
+      assert.match(await p.locator("#suggest-count").innerText(), new RegExp(`^${want.length} selected`));
+      // unticking everyone disables Add; ticking them again brings it back
+      for (const box of await p.$$("#suggest-list .sg-row .sg-check:checked")) await box.click();
+      assert.equal(await p.locator("#btn-suggest-yes").isDisabled(), true);
+      assert.match(await p.locator("#suggest-count").innerText(), /^0 selected/);
+      for (const r of on) await p.locator(`#suggest-list .sg-row[data-emp-id="${r.id}"] .sg-check`).click();
+      assert.equal(await p.locator("#btn-suggest-yes").isDisabled(), false);
+      // the ticks are kept across the tabs: Last crew and back again
+      await p.locator('#suggest-tabs [data-tab="last"]').click();
+      assert.equal(await p.locator('#suggest-tabs [data-tab="last"]').getAttribute("aria-pressed"), "true");
+      const lastTicked = await p.$$eval("#suggest-list .sg-check:checked", (bs) => bs.map((b) => b.closest(".sg-row").dataset.empId));
+      assert.ok(lastTicked.every((id) => want.some((c) => c.id === id)), "a person ticked in Suggested is ticked in Last crew, and nobody else");
+      await p.locator('#suggest-tabs [data-tab="suggest"]').click();
+      assert.match(await p.locator("#suggest-count").innerText(), new RegExp(`^${want.length} selected`));
+      await p.locator("#btn-suggest-yes").click();
       await settle(p);
       assert.deepEqual(await members(), want.map((c) => c.id).sort());
       // a mission that has its crew says so instead
       await p.evaluate((id) => suggestCrew(getPlan().missions.find((m) => m.id === id)), mid);
-      await p.waitForFunction(() => [...document.querySelectorAll("#toast-stack .toast-msg")].some((t) => /as many as its last crew/.test(t.textContent)));
+      await p.waitForSelector("#modal-suggest:not(.hidden)");
+      assert.match(await p.locator("#suggest-why").innerText(), /as many as its last crew/);
+      assert.equal(await p.locator("#suggest-list .sg-check:checked").count(), 0, "nothing ticked");
+      await p.locator("#btn-suggest-no").click();
     });
 
     await step("a crew that is all new to the host says so on the card, until someone experienced joins it", async () => {
@@ -310,13 +341,13 @@ async function step(name, fn) {
       await p.evaluate((id) => { hideContextMenu(); setCrewLens(getPlan().missions.find((m) => m.id === id)); }, mid);
       await p.waitForSelector("#crew-lens:not(.hidden)");
       await p.evaluate((id) => bringBackLastCrew(getPlan().missions.find((m) => m.id === id)), mid);
-      await p.waitForSelector("#modal-confirm:not(.hidden)");
+      await p.waitForSelector("#modal-suggest:not(.hidden)");
       await p.waitForTimeout(250);
-      await p.locator("#btn-confirm-no").click();
+      await p.locator("#btn-suggest-no").click();
       await p.evaluate((id) => suggestCrew(getPlan().missions.find((m) => m.id === id)), mid);
-      await p.waitForSelector("#modal-confirm:not(.hidden)");
+      await p.waitForSelector("#modal-suggest:not(.hidden)");
       await p.waitForTimeout(250);
-      await p.locator("#btn-confirm-no").click();
+      await p.locator("#btn-suggest-no").click();
       await p.evaluate((h) => openHostRecord(h), M.host);
       await p.locator("#host-modal-tab-people").click();
       await p.waitForSelector("#hr-people .hr-p-row:not(.hr-p-head)");
