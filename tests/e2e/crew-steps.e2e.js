@@ -8,6 +8,7 @@
      - Changes shows 1 of 2 confirmed, with a number to call for the one who has not,
      - an edit on the board makes Send say "Changed since sent" with Send again,
      - Send again lists the change as before -> after, sends, and the crew sees the new copy,
+     - Preview message shows the group message as Copy message copies it, with Copy only once the day is sent,
      - the PIN is hidden until Show, and Change PIN refuses 1234 and saves another,
      - Withdraw asks first, and the crew then sees the plan as being revised,
      - the Profile has a Crew link row with Clear phone,
@@ -329,6 +330,9 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.click('#modal-crew [data-cs-do="pin"]');
       await page.waitForSelector("#modal-crew #crew-newpin");
       await collect("#modal-crew");
+      await page.evaluate(() => CrewPlanner.openPreview("b1"));
+      await page.waitForSelector("#modal-crew .cs-msg");
+      await collect("#modal-crew");
       await page.evaluate(() => closeModal());
       await page.evaluate(() => openProfile(window.__demo.db.t("employees").find((e) => e.trigo_id === "T100").id));
       await page.waitForSelector("#modal-profile:not(.hidden) [data-crew-prof]");
@@ -376,6 +380,30 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       const pin = await p.page.evaluate(() => Math.round([...document.querySelectorAll("#m-ready .cs-tile")].pop().getBoundingClientRect().bottom));
       assert.ok(pin <= sheetTop, `Board PIN is on screen once scrolled (${pin} > ${sheetTop})`);
       assert.equal(await p.page.evaluate(() => scrollY), 0, "the page itself stays put");
+      await p.ctx.close();
+    });
+
+    await step("Preview message shows the group message as it will be pasted, with Copy once the day is sent", async () => {
+      const p = await open("?demo");
+      await p.page.waitForSelector("#crew-steps");
+      await p.page.click('#crew-steps [data-cs="send"]');
+      await p.page.click('#crew-steps [data-cs-do="preview"]');
+      await p.page.waitForSelector("#modal-crew:not(.hidden) .cs-msg");
+      const want = await p.page.evaluate(() => CrewPlanner.groupMessage("b1", state.date, "first", {}));
+      assert.equal(await p.page.locator("#modal-crew .cs-msg").innerText(), want, "the same text Copy message copies");
+      assert.match(want, /Non-Rayong/);
+      assert.match(want, /crew\.html\?demo/);
+      assert.equal(await p.page.locator("#modal-crew #crew-preview-copy").count(), 1, "sent: Copy is offered");
+      await shot(p.page, "9-preview-message", "#modal-crew");
+      await p.page.evaluate(() => closeModal());
+      // a day that has not been sent: the preview, but nothing to copy yet
+      await p.page.evaluate(() => { const d = new Date(DemoSeed.NEXT + "T00:00:00"); d.setDate(d.getDate() + 7); state.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+      assert.ok(!(await p.page.evaluate(() => (cloud.crewStatusOn("b1", state.date) || {}).sent)), "that day is not sent");
+      await p.page.evaluate(() => CrewPlanner.openPreview("b1"));
+      await p.page.waitForSelector("#modal-crew:not(.hidden) .cs-msg");
+      assert.equal(await p.page.locator("#modal-crew #crew-preview-copy").count(), 0, "not sent: nothing to copy");
+      assert.match(await p.page.locator("#modal-crew .cs-body").innerText(), /once this day is sent/);
+      assert.deepEqual(p.errors, [], "page errors");
       await p.ctx.close();
     });
 
