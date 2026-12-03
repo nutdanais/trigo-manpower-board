@@ -1,4 +1,4 @@
-/* End-to-end harness: serves the real app from the repo, replaces supabase-js
+/* End-to-end harness: serves the real app from the repo, replaces supabase-js (vendor/supabase-*.min.js)
    with demo/fake-client.js, and backs every page with ONE shared FakeDb
    in this process — so two pages are two signed-in users on the same data, and
    a write by one reaches the other as a Realtime event.
@@ -107,7 +107,7 @@ async function launch() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", (r) =>
+    await page.route(/\/vendor\/supabase-[\d.]+\.min\.js/, (r) =>
       r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, "demo", "fake-client.js"), "utf8") }));
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ contentType: "text/css", body: "" }));
     // the Map's OpenStreetMap tiles (host-map.js): a blank tile, so a test needs no internet and logs no failed load

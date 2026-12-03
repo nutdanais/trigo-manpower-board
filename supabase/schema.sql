@@ -3089,6 +3089,23 @@ begin
   end loop;
 end $$;
 
+-- ===== Which optional tables and columns there are (migration-2026-12-03) =====
+-- One call answers what the app used to find out with a read per table or column at start-up
+-- (FEATURE_NEEDS in cloud.js). Generic: a later migration needs no change here.
+create or replace function public.app_schema_has(p_names text[])
+returns text[] language sql stable set search_path = public, pg_catalog as $fn$
+  select coalesce(array_agg(n order by n), '{}')
+    from unnest(p_names) as n
+   where case when position('.' in n) > 0
+     then exists (select 1 from pg_attribute a
+                   where a.attrelid = to_regclass('public.' || quote_ident(split_part(n, '.', 1)))
+                     and a.attname = split_part(n, '.', 2) and a.attnum > 0 and not a.attisdropped)
+     else to_regclass('public.' || quote_ident(n)) is not null
+   end
+$fn$;
+revoke all on function public.app_schema_has(text[]) from public, anon;
+grant execute on function public.app_schema_has(text[]) to authenticated;
+
 -- ===== Bootstrap: make yourself the first admin =====
 -- A fresh project has no accounts yet, so this cannot be seeded. After running
 -- this file:

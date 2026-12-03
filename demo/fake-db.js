@@ -94,6 +94,9 @@ class FakeDb {
     this.numberCaps = this.missions && opts.numberCaps !== false;
     // migration-2026-12-02b (the crew mission link: crew_* tables and functions, boards.crew_link); { crew: false } is a database without it
     this.crew = opts.crew !== false;
+    // migration-2026-12-03 (app_schema_has: which optional tables and columns there are, in one call); { schemaHas: false } is a
+    // database without it, where the app reads each one instead
+    this.schemaHas = opts.schemaHas !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -532,7 +535,7 @@ class FakeDb {
   /* ---------- RPCs ---------- */
   _rpc(q, user) {
     const fn = (q.fn === "replace_mission_number" && !this.numberFix) || (q.fn === "merge_mission_number" && !this.numberMerge) ? null : this.rpcs[q.fn];
-    if (!fn) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
+    if (!fn || (q.fn === "app_schema_has" && !this.schemaHas)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     if (this._missing({ stamp_carry: "plan_day_stamps", stamp_forecast_merge: "plan_day_stamps", set_forecast_assignment: "forecast_assignments", acknowledge_hold_events: "forecast_hold_events", record_forecast_merge: "forecast_merge_decisions",
       close_mission: "mission_register", reopen_mission: "mission_register", renumber_missions: "mission_register" }[q.fn] || "")) {
       return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
@@ -549,6 +552,13 @@ class FakeDb {
 
   _installRpcs() {
     const email = (u) => ((u && u.email) || "unknown").toLowerCase();
+    /* app_schema_has(p_names): the names given ("table" or "table.column") that this database has, by the same rules that
+       make a read of them fail here (_missing, _missingColumn) */
+    this.rpcs.app_schema_has = ({ p_names }) => (p_names || []).filter((n) => {
+      const [table, col] = String(n).split(".");
+      if (this._missing(table)) return false;
+      return !col || !this._missingColumn({ table, op: "select", select: col });
+    });
     /* engineer_directory(): the active accounts at Engineer rank or above, each with the engineers
        row that points at it (supabase/schema.sql). It used to answer [], so every engineer linked
        to an account read as "Account is no longer an engineer" in Settings. */

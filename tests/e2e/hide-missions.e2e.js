@@ -79,6 +79,7 @@ async function step(name, fn) {
       const shown = (el) => getComputedStyle(el).display !== "none";
       // JPG: look at exactly what html2canvas is handed, at the moment it is handed it
       const shots = await p.evaluate(async () => {
+        await loadHtml2Canvas();   // fetched on the first export, so load it before wrapping it
         const real = window.html2canvas, out = [];
         window.html2canvas = (el, opts) => {
           const rows = [...el.querySelectorAll(".m-empty")];

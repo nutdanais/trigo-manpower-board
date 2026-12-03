@@ -215,7 +215,7 @@ function seed(opts) {
     });
 
     await step("the host rows and the chip are in Thai", async () => {
-      const th = await p.evaluate(() => { I18N.setLang("th"); const r = [I18N.t("Confirm host"), I18N.t("Also at (other hosts of this mission)"), I18N.t("+ Another host"), I18N.t("Which host?")]; I18N.setLang("en"); return r; });
+      const th = await p.evaluate(async () => { await I18N.setLang("th"); const r = [I18N.t("Confirm host"), I18N.t("Also at (other hosts of this mission)"), I18N.t("+ Another host"), I18N.t("Which host?")]; I18N.setLang("en"); return r; });
       for (const s of th) assert.match(s, /[฀-๿]/, "translated: " + s);
     });
 

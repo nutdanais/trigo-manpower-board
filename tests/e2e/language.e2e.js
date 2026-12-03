@@ -28,6 +28,11 @@ const text = (p, sel) => p.$eval(sel, (e) => e.textContent.trim());
 
     await step("English is the default and the avatar menu offers ไทย / English", async () => {
       assert.equal(await p.evaluate(() => document.documentElement.lang), "en");
+      // start-up speed: in English the Thai text and the JPG library are not downloaded at all
+      const loaded = await p.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
+      assert.ok(!loaded.some((u) => /i18n-th\.js/.test(u)), "no i18n-th.js in English");
+      assert.ok(!loaded.some((u) => /html2canvas/.test(u)), "no html2canvas before an export");
+      assert.ok(!loaded.some((u) => /jsdelivr/.test(u)), "supabase-js is not read from a CDN");
       await p.click("#btn-avatar");
       assert.deepEqual(await p.$$eval("#user-menu .tb-seg-btn", (els) => els.map((e) => e.textContent)), ["ไทย", "English"]);
       assert.equal(await text(p, "#user-menu .tb-seg-btn.active"), "English");
@@ -36,7 +41,9 @@ const text = (p, sel) => p.$eval(sel, (e) => e.textContent.trim());
 
     await step("choosing ไทย translates the menu, the board chrome, tooltips and dates", async () => {
       await p.click("#user-menu .tb-seg-btn[data-lang=th]");
-      assert.equal(await p.evaluate(() => document.documentElement.lang), "th");
+      // the Thai text (i18n-th.js) is fetched the first time Thai is picked, so the switch follows its download
+      await p.waitForFunction(() => document.documentElement.lang === "th");
+      assert.equal(await p.evaluate(() => I18N.loaded()), true, "the Thai dictionary arrived");
       assert.equal(await text(p, "#btn-signout"), "ออกจากระบบ");
       assert.equal(await text(p, "#btn-settings"), "ตั้งค่า");
       assert.equal(await text(p, "#user-menu .tb-seg-btn.active"), "ไทย");

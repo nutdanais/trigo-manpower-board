@@ -260,6 +260,7 @@ I18N.add({
   "Copy this week → next week": "คัดลอกสัปดาห์นี้ → สัปดาห์หน้า",
   "Could not load the Excel chart library. Check the connection and try again.": "โหลดไลบรารีแผนภูมิ Excel ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "Could not load the Excel library. Check the connection and try again.": "โหลดไลบรารี Excel ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "Could not load the picture library. Check the connection and try again.": "โหลดไลบรารีสำหรับทำรูปภาพไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "Could not load the PowerPoint library. Check the connection and try again.": "โหลดไลบรารี PowerPoint ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "Could not read that file:": "อ่านไฟล์นั้นไม่ได้:",
   "Could not send the request.": "ส่งคำขอไม่ได้",

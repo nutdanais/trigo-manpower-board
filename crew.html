@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="crew.css?v=2026-12-03q">
+<link rel="stylesheet" href="crew.css?v=2026-12-03r">
 </head>
 <body>
 <header class="cr-head">
@@ -30,7 +30,7 @@
   <p class="cr-loading">กำลังโหลด…</p>
 </main>
 <noscript><p class="cr-main">ต้องเปิด JavaScript เพื่อดูมิชชั่นของคุณ · Turn on JavaScript to see your mission.</p></noscript>
-<script src="version.js?v=2026-12-03q"></script>
+<script src="version.js?v=2026-12-03r"></script>
 <script>
   // ?demo: invented sample data, no database: the same sample data as the board's /?demo in this browser
   (function () {
@@ -40,11 +40,11 @@
         document.write('<script src="demo/' + f + "?v=" + v + '"><\/script>');
       });
     } else {
-      document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+      document.write('<script src="vendor/supabase-2.120.0.min.js"><\/script>');
       document.write('<script src="config.js"><\/script>');
     }
   })();
 </script>
-<script src="crew.js?v=2026-12-03q"></script>
+<script src="crew.js?v=2026-12-03r"></script>
 </body>
 </html>
