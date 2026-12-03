@@ -214,3 +214,10 @@ four steps, the Send dialog and the PIN on the board) and `supabase/migration-20
 `crew-send-panel-options.html`: four cleaner layouts for the details under the Send step (A aligned rows with one
 action column, B three tiles, C two halves, D the message first), and the Plan step's ticks, already changed in the
 app to as many columns as the mission cards.
+
+## Crew link page redesign options (2026-12-03)
+
+`crew-link-page-options.html` is a standalone page: a review of the crew mission page (`crew.html`,
+findings F1–F8), then four redesign options next to today's page, A Tidy, B Ticket, C Steps and
+D Glance, all on one sample mission, with switches for day / night shift, a changed mission and TH / EN.
+Sample data only; not loaded by the app.

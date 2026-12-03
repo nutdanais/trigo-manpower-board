@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Crew Link Page Redesign Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Design collateral, not app code: four redesign options for the crew mission link page (crew.html),
+   next to today's page. Colours and type come from crew.css, so the phones look like the real page.
+   Every phone is drawn from one sample (DATA) and the toolbar's state (day / night, changed, TH / EN).
+   Light only, like the app. */
+:root {
+  --navy: #062a44; --primary: #003a66; --green: #97c21d; --green-ink: #16300a; --green-d: #5f7f10;
+  --bg: #eef1f4; --card: #ffffff; --line: #e3e8ee; --border: #d8dde4; --text: #1f2937; --muted: #5c6878;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #8a4f00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --tint: #eef3fb; --day-bg: #fff3cc; --day-fg: #7a5b00; --day-bd: #f0d77e;
+  --font: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- the review page ---------- */
+.wrap { max-width: 1280px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 22px; }
+h1 { font-size: 26px; letter-spacing: -.4px; text-wrap: balance; }
+h2 { font-size: 19px; letter-spacing: -.2px; text-wrap: balance; }
+.lede { color: var(--muted); margin-top: 6px; max-width: 80ch; }
+.panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.find { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 10px; }
+.find div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.find b { display: block; margin-bottom: 2px; font-size: 13.5px; }
+.find i { font-style: normal; font-weight: 700; color: var(--primary); margin-right: 4px; }
+.tools { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 2px 8px rgba(6,42,68,.06); }
+.tools .grp { display: inline-flex; gap: 4px; align-items: center; }
+.tools .lab { font-size: 12px; color: var(--muted); margin-right: 4px; }
+.tg { font-size: 13px; font-weight: 600; height: 34px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; }
+.tg:hover { background: var(--tint); }
+.tg[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(372px, 1fr)); gap: 22px; align-items: start; }
+.opt { display: grid; gap: 10px; align-content: start; }
+.opt-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.opt-h .tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--line); color: var(--muted); }
+.opt-h .tag.rec { background: var(--ok-bg); color: var(--ok); }
+.opt p.sum { font-size: 13.5px; color: var(--muted); }
+.opt ul { padding-left: 18px; font-size: 13px; display: grid; gap: 3px; }
+.opt .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt .pc b { font-size: 12.5px; display: block; margin-bottom: 2px; }
+table.cmp { border-collapse: collapse; width: 100%; font-size: 13px; }
+.cmp th, .cmp td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.cmp th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.cmp td:first-child { font-weight: 600; white-space: nowrap; }
+.scroll-x { overflow-x: auto; }
+.rec-box { border: 1px solid #b9dfc8; background: var(--ok-bg); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; }
+
+/* ---------- a phone ---------- */
+.phone { width: 372px; max-width: 100%; height: 780px; justify-self: center; border-radius: 34px; background: #111; padding: 10px; box-shadow: 0 10px 30px rgba(6,42,68,.18); }
+.screen { position: relative; height: 100%; border-radius: 26px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.sc { flex: 1; overflow-y: auto; overscroll-behavior: contain; font-size: 16px; line-height: 1.5; color: var(--text); }
+.screen .ic { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex: none; }
+.screen .ic svg { width: 100%; height: 100%; display: block; }
+.ab { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 12px 16px; flex: none; }
+.ab b { font-size: 17px; }
+.ab .mark { display: grid; grid-template-columns: 8px 8px; gap: 2px; }
+.ab .mark i { width: 8px; height: 8px; background: #fff; border-radius: 2px; display: block; }
+.ab .mark i:last-child { background: var(--green); }
+.ab .lg { margin-left: auto; display: inline-flex; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; overflow: hidden; font-size: 14px; font-weight: 600; }
+.ab .lg span { padding: 6px 11px; color: #d6e1ec; }
+.ab .lg span.on { background: #fff; color: var(--navy); }
+.btn { display: flex; gap: 8px; align-items: center; justify-content: center; border: 0; border-radius: 12px; min-height: 52px; padding: 12px; background: var(--green); color: var(--green-ink); font-size: 17px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.btn.sec { background: #fff; color: var(--primary); border: 1.5px solid var(--border); font-size: 16px; font-weight: 600; min-height: 48px; }
+.btn.navy { background: var(--navy); color: #fff; font-size: 16px; }
+.pill { font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--line); color: var(--muted); }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 2px 9px; border: 1px solid; white-space: nowrap; }
+.chip.day { background: var(--day-bg); color: var(--day-fg); border-color: var(--day-bd); }
+.chip.night { background: #1c2430; color: #fff; border-color: #1c2430; }
+.chip.night .ic { color: #f3c98a; }
+.chg { background: var(--warn-bg); color: #6d3f00; border: 1px solid #f1cf94; border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; font-size: 15px; }
+.chg b { font-size: 16px; }
+.chg s { opacity: .8; }
+
+/* ===== today (copied from crew.css) ===== */
+.v0 { padding: 16px; display: grid; gap: 14px; }
+.v0 .who { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.v0 .who b { color: var(--text); font-size: 15px; }
+.v0 .who .bd { margin-left: auto; }
+.v0 .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.v0 .top { padding: 14px; display: grid; gap: 10px; }
+.v0 .dl { font-size: 14px; font-weight: 700; color: var(--muted); }
+.v0 .shift { display: grid; gap: 5px; justify-items: start; }
+.v0 .time { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.v0 .time.n { font-size: 20px; }
+.v0 .host { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.v0 .loc { font-size: 15px; color: var(--muted); }
+.v0 .rows > div { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
+.v0 dt { color: var(--muted); font-size: 15px; }
+.v0 dd { font-weight: 600; overflow-wrap: anywhere; }
+.v0 .crew { display: flex; flex-wrap: wrap; gap: 4px; }
+.v0 .crew span { background: var(--line); border-radius: 999px; padding: 1px 9px; font-weight: 500; font-size: 14px; }
+.v0 dd a { color: var(--primary); }
+.v0 .foot { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); }
+.v0 .foot u { font-weight: 600; }
+.v0 .card.night .top { background: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #eaf2fb; }
+.v0 .card.night .dl, .v0 .card.night .loc { color: #c9d8ec; }
+.v0 .card.night .btn.sec { background: transparent; color: #eaf2fb; border-color: #6a8ebf; }
+
+/* ===== A · Tidy: same layout, clearer order ===== */
+.va { padding: 14px 16px 20px; display: grid; gap: 12px; }
+.va .who { display: grid; gap: 1px; }
+.va .who .r1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.va .who b { font-size: 16px; }
+.va .who .id { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.va .who small { font-size: 13.5px; color: var(--muted); }
+.va .card { background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(6,42,68,.05); }
+.va .when { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: var(--tint); border-bottom: 1px solid #d6e2f2; }
+.va .when b { font-size: 18px; color: var(--primary); }
+.va .when b span { font-weight: 600; color: var(--text); margin-left: 6px; font-size: 16px; }
+.va .top { padding: 14px; display: grid; gap: 4px; }
+.va .time { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.va .time.n { font-size: 26px; }
+.va .host { font-size: 24px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
+.va .loc { font-size: 15px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.va .acts { display: grid; gap: 8px; padding: 0 14px 14px; }
+.va .ppe { margin: 0 14px 12px; display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); border: 1px solid #f1cf94; color: #6d3f00; border-radius: 10px; padding: 9px 12px; }
+.va .ppe .ic { font-size: 20px; margin-top: 2px; }
+.va .ppe small { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .3px; }
+.va .ppe b { font-size: 16px; }
+.va .rows > div { display: grid; grid-template-columns: 116px minmax(0,1fr); gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.va dt { color: var(--muted); font-size: 15px; }
+.va dd { font-weight: 600; overflow-wrap: anywhere; }
+.va dd.mono { font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+.va .crew-h { display: flex; justify-content: space-between; padding: 12px 14px 6px; border-top: 1px solid var(--line); }
+.va .crew-h b { font-size: 15px; }
+.va .crew-h span { color: var(--muted); font-size: 14px; }
+.va .crew { padding: 0 14px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.va .crew span { font-size: 14.5px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.va .crew span i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--line); color: var(--primary); font-style: normal; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.va .crew span em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.va .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.va .foot span { display: inline-flex; gap: 5px; align-items: center; }
+.va .foot button { background: none; border: 0; color: var(--primary); font-weight: 600; font-size: 14px; min-height: 44px; padding: 0 4px; text-decoration: underline; }
+.va .card.night .when { background: #0f2c52; border-color: #0f2c52; }
+.va .card.night .when b { color: #fff; } .va .card.night .when b span { color: #c9d8ec; }
+.va .card.night .top, .va .card.night .acts { background: #1d4373; color: #fff; }
+.va .card.night .top { background: linear-gradient(180deg, #16386a, #1d4373); }
+.va .card.night .loc { color: #c9d8ec; }
+.va .card.night .acts .btn.sec { background: transparent; color: #eaf2fb; border-color: #6a8ebf; }
+.va .card.night .ppe { margin-top: 12px; }
+
+/* ===== B · Ticket ===== */
+.vb { padding: 14px 16px 92px; display: grid; gap: 12px; }
+.vb .who { display: flex; align-items: center; gap: 10px; }
+.vb .who .av { width: 40px; height: 40px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 15px; flex: none; }
+.vb .who b { font-size: 16px; display: block; line-height: 1.25; }
+.vb .who small { color: var(--muted); font-size: 13.5px; }
+.vb .tk { background: #fff; border-radius: 18px; box-shadow: 0 2px 10px rgba(6,42,68,.08); border: 1px solid var(--border); overflow: hidden; }
+.vb .tk-hero { padding: 12px 16px 12px; background: linear-gradient(180deg, #fff6d8 0%, #ffffff 100%); display: grid; gap: 8px; }
+.vb .tk-hero .d { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.vb .tk-hero .d .l { display: grid; gap: 4px; justify-items: start; }
+.vb .tk-hero .d .l b { font-size: 26px; line-height: 1.15; letter-spacing: -.2px; }
+.vb .tk-hero .d .r { display: grid; text-align: right; line-height: 1.15; }
+.vb .tk-hero .d .r small { font-size: 15px; font-weight: 700; }
+.vb .tk-hero .d .r b { font-size: 24px; letter-spacing: -.3px; white-space: nowrap; }
+.vb .tt { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; }
+.vb .tt div small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.vb .tt div b { font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+.vb .tt div em { display: block; font-style: normal; font-size: 13px; color: var(--muted); font-weight: 600; }
+.vb .tt .to { text-align: right; }
+.vb .tt .ar { color: var(--muted); padding-bottom: 8px; font-size: 18px; }
+.vb .perf { position: relative; height: 22px; }
+.vb .perf::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 2px dashed var(--border); }
+.vb .perf::after, .vb .perf i { content: ""; position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.vb .perf::after { right: -11px; border-left: 1px solid var(--border); }
+.vb .perf i { left: -11px; border-right: 1px solid var(--border); }
+.vb .where { padding: 2px 16px 14px; }
+.vb .where small { font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.vb .where b { display: block; font-size: 28px; line-height: 1.15; }
+.vb .where span { color: var(--muted); font-size: 15px; }
+.vb .grid { display: grid; grid-template-columns: minmax(0,1fr) auto; border-top: 1px solid var(--line); }
+.vb .grid .no b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vb .ppe-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 16px; background: #fffaf0; border-top: 1px solid #f3e2bd; }
+.vb .ppe-row .ic { font-size: 22px; color: var(--warn); margin-top: 2px; }
+.vb .ppe-row small { display: block; font-size: 12.5px; color: var(--warn); font-weight: 600; }
+.vb .ppe-row b { font-size: 17px; }
+.vb .full { padding: 10px 16px; border-top: 1px solid var(--line); }
+.vb .full small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.vb .full b { font-size: 15.5px; }
+.vb details.team { border-top: 1px solid var(--line); padding: 0; display: block; }
+.vb .team summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 16px; min-height: 52px; font-weight: 700; font-size: 15.5px; }
+.vb .team summary::-webkit-details-marker { display: none; }
+.vb .team summary > span:first-child { flex: 1; }
+.vb .team summary > .ic { color: var(--muted); }
+.vb .team[open] summary > .ic { transform: rotate(180deg); }
+.vb .faces { display: flex; padding-left: 8px; }
+.vb .faces i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--tint); color: var(--primary); font-style: normal; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; margin-left: -8px; }
+.vb .ppl { padding: 0 16px 12px; display: grid; gap: 4px; }
+.vb .ppl span { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.vb .ppl span i { width: 28px; height: 28px; border-radius: 50%; background: var(--line); color: var(--primary); font-style: normal; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.vb .grid > div { padding: 10px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.vb .grid > div:nth-child(odd) { border-right: 1px solid var(--line); }
+.vb .grid small { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.vb .grid b { font-size: 15.5px; overflow-wrap: anywhere; }
+.vb .grid .ppe { background: #fffaf0; }
+.vb .grid .ppe small { color: var(--warn); }
+.vb .team { padding: 12px 16px 14px; display: grid; gap: 8px; }
+.vb .team .h { display: flex; justify-content: space-between; font-size: 14px; }
+.vb .team .h b { font-size: 15px; }
+.vb .team .h span { color: var(--muted); }
+.vb .stack { display: flex; flex-wrap: wrap; gap: 6px; }
+.vb .stack span { font-size: 14px; background: var(--line); border-radius: 999px; padding: 2px 10px 2px 3px; display: inline-flex; gap: 6px; align-items: center; }
+.vb .stack span i { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--primary); font-style: normal; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
+.vb .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); padding: 0 2px; }
+.vb .foot button { background: none; border: 0; color: var(--primary); font-weight: 600; font-size: 14px; min-height: 44px; text-decoration: underline; }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px 14px; background: rgba(255,255,255,.96); border-top: 1px solid var(--border); display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; backdrop-filter: blur(6px); }
+.dock .btn { min-height: 54px; font-size: 16px; font-family: var(--font); }
+.dock .btn.call { background: var(--navy); color: #fff; flex-direction: column; gap: 0; line-height: 1.15; padding: 6px 8px; }
+.dock .btn.call span { white-space: nowrap; }
+.dock.b { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
+.dock.b .btn { min-width: 0; }
+.dock.b .btn:not(.call) { font-size: 18px; }
+.dock.b .btn.call { background: #fff; color: var(--primary); border: 1.5px solid var(--border); font-size: 15px; }
+.dock.b .btn.call span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dock.b .btn.call small { color: var(--muted); }
+.dock .btn.call small { font-size: 12.5px; font-weight: 500; color: #c9d8ec; }
+.vb.night .tk-hero { background: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #fff; }
+.vb.night .tk-hero .d small, .vb.night .tt div small, .vb.night .tt div em, .vb.night .tt .ar { color: #c9d8ec; }
+
+
+/* ===== C · Steps (When / Where / Bring / Team) ===== */
+.vc { padding: 14px 16px 20px; display: grid; gap: 12px; }
+.vc .who { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.vc .who b { font-size: 15.5px; display: block; line-height: 1.25; }
+.vc .who small { color: var(--muted); font-size: 13.5px; }
+.vc .who .pill { flex: none; }
+.vc .steps { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 6px 14px 4px; }
+.vc .st { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 12px; position: relative; padding: 12px 0; }
+.vc .st + .st { border-top: 1px solid var(--line); }
+.vc .st .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--tint); color: var(--primary); font-size: 18px; }
+.vc .st.when .dot { background: var(--day-bg); color: var(--day-fg); }
+.vc.night .st.when .dot { background: #1c2430; color: #f3c98a; }
+.vc .st.bring .dot { background: var(--warn-bg); color: var(--warn); }
+.vc .st .k { font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; line-height: 1.3; }
+.vc .st .big { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.vc .st .big.t { font-size: 30px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.vc .st .big.t.n { font-size: 24px; }
+.vc .st .sub { color: var(--muted); font-size: 15px; }
+.vc .st .btn { margin-top: 10px; }
+.vc .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.vc .tags span { background: var(--warn-bg); border: 1px solid #f1cf94; color: #6d3f00; font-weight: 600; border-radius: 8px; padding: 3px 10px; font-size: 15px; }
+.vc .kv { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 12px; margin-top: 4px; font-size: 15px; }
+.vc .kv dt { color: var(--muted); }
+.vc .kv dd { font-weight: 600; overflow-wrap: anywhere; }
+.vc .ppl { display: grid; gap: 2px; margin-top: 4px; }
+.vc .ppl span { display: flex; gap: 10px; align-items: center; font-size: 15px; padding: 3px 0; }
+.vc .ppl span i { width: 28px; height: 28px; border-radius: 50%; background: var(--line); color: var(--primary); font-style: normal; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; flex: none; }
+.vc .eng { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--tint); }
+.vc .eng b { display: block; font-size: 15.5px; line-height: 1.25; }
+.vc .eng small { color: var(--muted); font-size: 13.5px; }
+.vc .eng a { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 20px; }
+.vc .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.vc .foot button { background: none; border: 0; color: var(--primary); font-weight: 600; font-size: 14px; min-height: 44px; text-decoration: underline; }
+
+/* ===== D · Glance: coloured hero, dock, folded details ===== */
+.vd { padding-bottom: 92px; }
+.vd .hero { padding: 16px 18px 20px; background: var(--day-bg); border-bottom: 1px solid var(--day-bd); display: grid; gap: 2px; }
+.vd .hero .who { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #6b5200; margin-bottom: 10px; }
+.vd .hero .who b { color: var(--text); font-size: 15px; }
+.vd .hero .d { font-size: 17px; font-weight: 700; color: #6b5200; display: flex; gap: 8px; align-items: center; }
+.vd .hero .t { font-size: 46px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -1.5px; margin: 4px 0 10px; }
+.vd .hero .t.n { font-size: 28px; letter-spacing: -.5px; white-space: nowrap; }
+.vd .hero .h { font-size: 28px; font-weight: 700; line-height: 1.15; }
+.vd .hero .l { font-size: 15px; color: #6b5200; }
+.vd.night .hero { background: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); border-color: #0f2c52; color: #fff; }
+.vd.night .hero .who, .vd.night .hero .d, .vd.night .hero .l { color: #c9d8ec; }
+.vd.night .hero .who b { color: #fff; }
+.vd .body { padding: 14px 16px; display: grid; gap: 10px; }
+.vd .alert { display: flex; gap: 10px; align-items: center; background: #fff; border: 1.5px solid #f1cf94; border-left-width: 6px; border-radius: 12px; padding: 10px 12px; }
+.vd .alert .ic { font-size: 22px; color: var(--warn); }
+.vd .alert small { display: block; font-size: 12.5px; font-weight: 700; color: var(--warn); }
+.vd .alert b { font-size: 16px; }
+.vd details { background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.vd summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; min-height: 52px; font-weight: 700; font-size: 15.5px; }
+.vd summary::-webkit-details-marker { display: none; }
+.vd summary .r { display: flex; gap: 8px; align-items: center; color: var(--muted); font-weight: 500; font-size: 14px; }
+.vd summary .chev { transition: transform .2s; }
+.vd details[open] summary .chev { transform: rotate(180deg); }
+.vd .faces { display: flex; }
+.vd .faces i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--tint); color: var(--primary); font-style: normal; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; margin-left: -8px; }
+.vd .kv > div { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 15.5px; }
+.vd .kv dt { color: var(--muted); }
+.vd .kv dd { font-weight: 600; overflow-wrap: anywhere; }
+.vd .ppl { border-top: 1px solid var(--line); padding: 8px 14px 12px; display: grid; gap: 4px; }
+.vd .ppl span { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.vd .ppl span i { width: 28px; height: 28px; border-radius: 50%; background: var(--line); color: var(--primary); font-style: normal; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.vd .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.vd .foot button { background: none; border: 0; color: var(--primary); font-weight: 600; font-size: 14px; min-height: 44px; text-decoration: underline; }
+.vd .chg { margin: 0 0 4px; }
+@media (prefers-reduced-motion: reduce) { .vd summary .chev { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Crew link page: review and four redesign options</h1>
+    <p class="lede">The page a crew member opens from the pinned link (<code>crew.html</code>) to see their next mission. Below: what today's page does well and where it falls short, then today's page and four options, all on the same sample mission from your screenshot. Use the toolbar to see each one on a night shift, after a change, or in English. Sample data only; nothing here is loaded by the app.</p>
+  </header>
+
+  <section class="panel">
+    <h2>Review of today's page</h2>
+    <p style="font-size:13.5px;color:var(--muted)">What works and should stay: one mission per screen, a big green map button, 16px body text, tel: links, the day / night shift colours, and offline caching. What to fix:</p>
+    <div class="find">
+      <div><b><i>F1</i>The day is the faintest line on the card</b>"พรุ่งนี้ · ศ. 4 ธ.ค." is 14px grey. It is the first thing to check (is this tomorrow's plan, or yesterday's?) and should be the strongest.</div>
+      <div><b><i>F2</i>Time and host fight for first look</b>24px and 26px bold, one under the other, with the shift chip in between. Nothing is clearly first.</div>
+      <div><b><i>F3</i>PPE looks like every other row</b>Safety shoes are what people forget at home. Right now PPE has the same grey label and weight as the mission number.</div>
+      <div><b><i>F4</i>The engineer appears twice</b>The call button says "Narin.K", and the last row repeats "Narin.K · 081-555-0111". One place is enough.</div>
+      <div><b><i>F5</i>The crew list is a wall of pills</b>Seven grey pills over four lines, with no count and no order. It's hard to see quickly who you're working with.</div>
+      <div><b><i>F6</i>The header line is loose</b>Name, ID, "ประจำ" and "Non-Rayong" sit on one 14px line; the board floats to the far right, away from the name it belongs to.</div>
+      <div><b><i>F7</i>Small tap targets in the footer</b>"นี่ไม่ใช่ฉัน" and "ส่งใหม่ 09:25" are 13.5px grey. The link's tap area is under the 44px minimum.</div>
+      <div><b><i>F8</i>Actions scroll away</b>Map and Call sit in the middle of the card. On a long card (big crew, long remark) they go off screen once you scroll to read the details.</div>
+    </div>
+  </section>
+
+  <div class="tools" role="toolbar" aria-label="Sample state">
+    <span class="grp"><span class="lab">Shift</span><button class="tg" data-k="shift" data-v="day">Day</button><button class="tg" data-k="shift" data-v="night">Night</button></span>
+    <span class="grp"><span class="lab">State</span><button class="tg" data-k="chg" data-v="0">As sent</button><button class="tg" data-k="chg" data-v="1">Mission changed</button></span>
+    <span class="grp"><span class="lab">Language</span><button class="tg" data-k="lang" data-v="th">ไทย</button><button class="tg" data-k="lang" data-v="en">EN</button></span>
+  </div>
+
+  <section class="gallery" id="gallery"></section>
+
+  <section class="panel">
+    <h2>Side by side</h2>
+    <div class="scroll-x"><table class="cmp">
+      <thead><tr><th></th><th>A · Tidy</th><th>B · Ticket</th><th>C · Steps</th><th>D · Glance</th></tr></thead>
+      <tbody>
+        <tr><td>First read</td><td>Day, then time</td><td>Day and start / end time</td><td>Each step in order</td><td>Time and host, very large</td></tr>
+        <tr><td>Map / Call always visible</td><td>No (in card)</td><td>Yes (bottom dock)</td><td>No (inside steps)</td><td>Yes (bottom dock)</td></tr>
+        <tr><td>PPE stands out</td><td>Amber callout</td><td>Amber tile</td><td>"Bring" step, tags</td><td>Amber callout</td></tr>
+        <tr><td>Crew</td><td>2-column list, count</td><td>Chips with initials, count</td><td>List with initials</td><td>Folded, faces and count</td></tr>
+        <tr><td>Fits on one screen</td><td>Mostly</td><td>Mostly</td><td>Needs scrolling</td><td>Yes, details folded</td></tr>
+        <tr><td>Change from today</td><td>Small: CSS + a little markup</td><td>Medium: new layout + dock</td><td>Medium: new layout</td><td>Medium: new layout, dock, folding</td></tr>
+        <tr><td>Risk</td><td>Lowest; familiar to crew</td><td>Ticket look may feel playful</td><td>Longest page</td><td>Folded crew/details can be missed</td></tr>
+      </tbody>
+    </table></div>
+    <div class="rec-box">
+      <b>My recommendation: B · Ticket, or A · Tidy if you want the smallest change</b>
+      <span style="font-size:13.5px">B fixes all eight findings. The start / end times read at a glance, the dock keeps Map and Call under your thumb, and PPE and crew get proper places. A fixes F1–F7 with almost no change to how the page works, so crew who already use it won't notice anything except that it's easier to read. Parts can be mixed: for example, A's layout with D's bottom dock.</span>
+    </div>
+  </section>
+</div>
+
+<script>
+/* one sample, from the screenshot; the toolbar picks the state */
+const DATA = {
+  person: { th: "Kiattisak Kongcharoen", en: "Kiattisak Kongcharoen", id: "T137", contract: "permanent" },
+  board: "Non-Rayong",
+  host: "TTKM", location: "Amata City, Chonburi", was: "TPAC (AMATA.26.0002)",
+  customer: "Wolfen Electric", number: "AMATA.26.0004", ppe: ["รองเท้าเซฟตี้"], remark: "ชาย 4",
+  crew: ["Chutima Thongkham", "Somporn Klahan", "Wanna Jaiyen", "Warunee Thongma", "Yutthana Phromsri", "กนกวรรณ พึ่งบุญ", "สุพจน์ เพชรรัตน์"],
+  engineer: { name: "Narin.K", phone: "081-555-0111" },
+  sent: "09:25",
+};
+const W = {
+  th: { title: "มิชชั่นของฉัน", tomorrow: "พรุ่งนี้", date: "ศุกร์ 4 ธ.ค.", dow1: "ศุกร์", dow2: "เสาร์", day: "กะกลางวัน", night: "กะกลางคืน", perm: "ประจำ", board: "บอร์ด",
+    map: "เปิดแผนที่", call: "โทรหาวิศวกร", callShort: "โทรวิศวกร", customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", ppeLong: "อย่าลืม PPE", remark: "หมายเหตุ", crew: "ทีมงาน", engineer: "วิศวกร",
+    people: (n) => n + " คน", sentAgain: "ส่งใหม่ 09:25", notMe: "นี่ไม่ใช่ฉัน", start: "เริ่ม", end: "เลิก", where: "สถานที่", when: "เวลา", bring: "เตรียม", job: "งาน", team: "ทีม",
+    details: "รายละเอียดงาน", changed: "มิชชั่นของคุณเปลี่ยนเมื่อ 09:25", was: "เดิม", now: "ตอนนี้", got: "รับทราบ", yourEng: "วิศวกรของคุณ" },
+  en: { title: "My mission", tomorrow: "Tomorrow", date: "Fri 4 Dec", dow1: "Fri", dow2: "Sat", day: "Day", night: "Night", perm: "Permanent", board: "Board",
+    map: "Open map", call: "Call engineer", callShort: "Call", customer: "Customer", number: "Mission no.", ppe: "PPE", ppeLong: "Don't forget PPE", remark: "Remark", crew: "Crew", engineer: "Engineer",
+    people: (n) => n + " people", sentAgain: "Sent again 09:25", notMe: "This isn't me", start: "Start", end: "End", where: "Where", when: "When", bring: "Bring", job: "Job", team: "Team",
+    details: "Job details", changed: "Your mission changed at 09:25", was: "Was", now: "Now", got: "Got it", yourEng: "Your engineer" },
+};
+const P = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  map: '<path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/>',
+  phone: '<path d="M5 3.5h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 6.5 6.5l1.4-2.3 4.6 1.8V19a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 5.5a2 2 0 0 1 2-2z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  boot: '<path d="M6 3h6v8l6 3a3 3 0 0 1 2 2.8V19H4V3"/><path d="M4 15h16"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pin: '<path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/>',
+  brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+const ic = (n) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
+/* an initial: the first letter, skipping Thai leading vowels (เ แ โ ใ ไ) */
+const ini = (n) => { const s = n.replace(/^[เแโใไ]/, ""); return s.charAt(0).toUpperCase(); };
+const S = { shift: "day", chg: "0", lang: "th" };
+
+function ctx() {
+  const L = W[S.lang], night = S.shift === "night";
+  return {
+    L, night,
+    start: night ? "20:00" : "08:00", end: night ? "05:00" : "17:00",
+    time: night ? `${L.dow1} 20:00 → ${L.dow2} 05:00` : "08:00–17:00",
+    ppe: DATA.ppe, remark: DATA.remark, // free text as the planner typed it: never translated
+    chg: S.chg === "1",
+  };
+}
+const appbar = (L) => `<div class="ab"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${L.title}</b><span class="lg"><span class="${S.lang === "th" ? "on" : ""}">ไทย</span><span class="${S.lang === "en" ? "on" : ""}">EN</span></span></div>`;
+const chgBanner = (c, btnCls = "navy") => c.chg ? `<div class="chg"><b>${c.L.changed}</b><span>${c.L.was} <s>${DATA.was}</s> · ${c.L.now} <b style="font-size:15px">${DATA.host}</b></span><a class="btn ${btnCls}">${ic("check")}${c.L.got}</a></div>` : "";
+const shiftChip = (c) => `<span class="chip ${c.night ? "night" : "day"}">${ic(c.night ? "moon" : "sun")}${c.night ? c.L.night : c.L.day}</span>`;
+
+/* ---------- today ---------- */
+function v0(c) {
+  const L = c.L;
+  return `<div class="v0">
+    <div class="who"><b>${DATA.person.th}</b><span>${DATA.person.id}</span><span class="pill">${L.perm}</span><span class="bd">${DATA.board}</span></div>
+    ${chgBanner(c)}
+    <div class="card${c.night ? " night" : ""}"><div class="top">
+      <span class="dl">${L.tomorrow} · ${L.date}</span>
+      <span class="shift">${shiftChip(c)}<span class="time${c.night ? " n" : ""}">${c.time}</span></span>
+      <div><div class="host">${DATA.host}</div><div class="loc">${DATA.location}</div></div>
+      <a class="btn">${ic("map")}${L.map}</a>
+      <a class="btn sec">${ic("phone")}${L.call} · ${DATA.engineer.name}</a></div>
+      <dl class="rows">
+        <div><dt>${L.customer}</dt><dd>${DATA.customer}</dd></div>
+        <div><dt>${L.number}</dt><dd>${DATA.number}</dd></div>
+        <div><dt>${L.ppe}</dt><dd>${c.ppe.join(", ")}</dd></div>
+        <div><dt>${L.remark}</dt><dd>${c.remark}</dd></div>
+        <div><dt>${L.crew}</dt><dd><span class="crew">${DATA.crew.map((n) => `<span>${n}</span>`).join("")}</span></dd></div>
+        <div><dt>${L.engineer}</dt><dd>${DATA.engineer.name} · <a>${DATA.engineer.phone}</a></dd></div>
+      </dl></div>
+    <div class="foot"><span>${L.sentAgain}</span><u>${L.notMe}</u></div>
+  </div>`;
+}
+
+/* ---------- A · Tidy ---------- */
+function va(c) {
+  const L = c.L;
+  return `<div class="va">
+    <div class="who"><div class="r1"><b>${DATA.person.th}</b><span class="id">${DATA.person.id}</span><span class="pill">${L.perm}</span></div><small>${L.board} ${DATA.board}</small></div>
+    ${chgBanner(c)}
+    <div class="card${c.night ? " night" : ""}">
+      <div class="when"><b>${L.tomorrow}<span>${L.date}</span></b>${shiftChip(c)}</div>
+      <div class="top">
+        <span class="time${c.night ? " n" : ""}">${c.time}</span>
+        <span class="host">${DATA.host}</span>
+        <span class="loc">${ic("pin")}${DATA.location}</span>
+      </div>
+      <div class="acts">
+        <a class="btn">${ic("map")}${L.map}</a>
+        <a class="btn sec">${ic("phone")}${L.call} · ${DATA.engineer.name}</a>
+      </div>
+      <div class="ppe">${ic("shield")}<span><small>${L.ppeLong.toUpperCase()}</small><b>${c.ppe.join(" · ")}</b></span></div>
+      <dl class="rows">
+        <div><dt>${L.customer}</dt><dd>${DATA.customer}</dd></div>
+        <div><dt>${L.number}</dt><dd class="mono">${DATA.number}</dd></div>
+        <div><dt>${L.remark}</dt><dd>${c.remark}</dd></div>
+      </dl>
+      <div class="crew-h"><b>${L.crew}</b><span>${L.people(DATA.crew.length)}</span></div>
+      <div class="crew">${DATA.crew.map((n) => `<span><i>${ini(n)}</i><em>${n}</em></span>`).join("")}</div>
+    </div>
+    <div class="foot"><span>${ic("refresh")}${L.sentAgain}</span><button>${L.notMe}</button></div>
+  </div>`;
+}
+
+/* ---------- B · Ticket ---------- */
+function vb(c) {
+  const L = c.L;
+  return `<div class="vb${c.night ? " night" : ""}">
+    <div class="who"><span class="av">${ini(DATA.person.th)}</span><span><b>${DATA.person.th}</b><small>${DATA.person.id} · ${L.perm} · ${DATA.board}</small></span></div>
+    ${chgBanner(c)}
+    <div class="tk">
+      <div class="tk-hero">
+        <div class="d"><span class="l"><b>${L.tomorrow}</b>${shiftChip(c)}</span><span class="r"><small>${L.date.split(" ")[0]}</small><b>${L.date.split(" ").slice(1).join(" ")}</b></span></div>
+        <div class="tt">
+          <div><small>${L.start}</small><b>${c.start}</b>${c.night ? `<em>${L.dow1}</em>` : ""}</div>
+          <span class="ar">${ic("arrow")}</span>
+          <div class="to"><small>${L.end}</small><b>${c.end}</b>${c.night ? `<em>${L.dow2}</em>` : ""}</div>
+        </div>
+      </div>
+      <div class="perf"><i></i></div>
+      <div class="where"><small>${L.where}</small><b>${DATA.host}</b><span>${DATA.location}</span></div>
+      <div class="ppe-row">${ic("shield")}<span><small>${L.ppeLong}</small><b>${c.ppe.join(" · ")}</b></span></div>
+      <div class="grid"><div><small>${L.customer}</small><b>${DATA.customer}</b></div><div class="no"><small>${L.number}</small><b>${DATA.number}</b></div></div>
+      <div class="full"><small>${L.remark}</small><b>${c.remark}</b></div>
+      <details class="team"><summary><span>${L.crew} · ${L.people(DATA.crew.length)}</span><span class="faces">${DATA.crew.slice(0, 4).map((n) => `<i>${ini(n)}</i>`).join("")}</span>${ic("chev")}</summary>
+        <div class="ppl">${DATA.crew.map((n) => `<span><i>${ini(n)}</i>${n}</span>`).join("")}</div></details>
+    </div>
+    <div class="foot"><span>${L.sentAgain}</span><button>${L.notMe}</button></div>
+  </div>
+  <div class="dock b"><a class="btn call"><span>${ic("phone")} ${DATA.engineer.name}</span><small>${DATA.engineer.phone}</small></a><a class="btn">${ic("map")}${L.map}</a></div>`;
+}
+
+/* ---------- C · Steps ---------- */
+function vc(c) {
+  const L = c.L;
+  return `<div class="vc${c.night ? " night" : ""}">
+    <div class="who"><span><b>${DATA.person.th}</b><small>${DATA.person.id} · ${L.board} ${DATA.board}</small></span><span class="pill">${L.perm}</span></div>
+    ${chgBanner(c)}
+    <div class="steps">
+      <div class="st when"><span class="dot">${ic(c.night ? "moon" : "sun")}</span><div>
+        <div class="k">${L.when}</div><div class="big" style="font-size:19px">${L.tomorrow} · ${L.date}</div>
+        <div class="big t${c.night ? " n" : ""}">${c.time}</div><div class="sub">${c.night ? L.night : L.day}</div></div></div>
+      <div class="st"><span class="dot">${ic("pin")}</span><div>
+        <div class="k">${L.where}</div><div class="big">${DATA.host}</div><div class="sub">${DATA.location}</div>
+        <a class="btn">${ic("map")}${L.map}</a></div></div>
+      <div class="st bring"><span class="dot">${ic("shield")}</span><div>
+        <div class="k">${L.bring}</div><div class="tags">${c.ppe.map((p) => `<span>${p}</span>`).join("")}</div></div></div>
+      <div class="st"><span class="dot">${ic("brief")}</span><div>
+        <div class="k">${L.job}</div><dl class="kv"><dt>${L.customer}</dt><dd>${DATA.customer}</dd><dt>${L.number}</dt><dd>${DATA.number}</dd><dt>${L.remark}</dt><dd>${c.remark}</dd></dl></div></div>
+      <div class="st"><span class="dot">${ic("users")}</span><div>
+        <div class="k">${L.team} · ${L.people(DATA.crew.length)}</div>
+        <div class="ppl">${DATA.crew.map((n) => `<span><i>${ini(n)}</i>${n}</span>`).join("")}</div>
+        <div class="eng"><span><small>${L.yourEng}</small><b>${DATA.engineer.name}</b><small>${DATA.engineer.phone}</small></span><a aria-label="${L.call}">${ic("phone")}</a></div></div></div>
+    </div>
+    <div class="foot"><span>${L.sentAgain}</span><button>${L.notMe}</button></div>
+  </div>`;
+}
+
+/* ---------- D · Glance ---------- */
+function vd(c) {
+  const L = c.L;
+  return `<div class="vd${c.night ? " night" : ""}">
+    <div class="hero">
+      <div class="who"><span><b>${DATA.person.th}</b> · ${DATA.person.id}</span><span>${DATA.board}</span></div>
+      <div class="d">${ic(c.night ? "moon" : "sun")}${L.tomorrow} · ${L.date}</div>
+      <div class="t${c.night ? " n" : ""}">${c.time}</div>
+      <div class="h">${DATA.host}</div>
+      <div class="l">${DATA.location}</div>
+    </div>
+    <div class="body">
+      ${chgBanner(c)}
+      <div class="alert">${ic("shield")}<span><small>${L.ppeLong}</small><b>${c.ppe.join(" · ")}</b></span></div>
+      <details open><summary>${L.details}<span class="r">${DATA.customer}<span class="chev">${ic("chev")}</span></span></summary>
+        <dl class="kv"><div><dt>${L.customer}</dt><dd>${DATA.customer}</dd></div><div><dt>${L.number}</dt><dd>${DATA.number}</dd></div><div><dt>${L.remark}</dt><dd>${c.remark}</dd></div></dl></details>
+      <details><summary>${L.crew} · ${L.people(DATA.crew.length)}<span class="r"><span class="faces">${DATA.crew.slice(0, 4).map((n) => `<i>${ini(n)}</i>`).join("")}</span><span class="chev">${ic("chev")}</span></span></summary>
+        <div class="ppl">${DATA.crew.map((n) => `<span><i>${ini(n)}</i>${n}</span>`).join("")}</div></details>
+      <div class="foot"><span>${L.sentAgain}</span><button>${L.notMe}</button></div>
+    </div>
+  </div>
+  <div class="dock"><a class="btn">${ic("map")}${L.map}</a><a class="btn call"><span>${ic("phone")} ${L.callShort}</span><small>${DATA.engineer.name}</small></a></div>`;
+}
+
+const OPTS = [
+  { k: "Today", t: "the page as it is now", f: v0, sum: "For reference: crew.css as it ships today.", pro: [], con: [] },
+  { k: "A · Tidy", t: "same layout, clearer order", f: va, rec: "smallest change",
+    sum: "Keeps today's card, but puts the day in a coloured band at the top, makes the time the biggest thing, pulls PPE out as an amber callout, and lists the crew in two columns with a count. The engineer is shown once.",
+    pro: ["Crew already know the layout", "Fixes F1–F7", "Mostly a CSS change"], con: ["Map and Call still scroll away (F8)", "Least new"] },
+  { k: "B · Ticket", t: "chosen, revised 3 Dec", f: vb, rec: "chosen · built",
+    sum: "Chosen, with your changes: PPE full width right under the host as “อย่าลืม PPE”, customer and mission number on one row (the number never wraps), Remark full width, the crew folded like D, Thai day names in full, and the day and date as the largest text (พรุ่งนี้ with the shift under it on the left, ศุกร์ 4 ธ.ค. on the right), with smaller start / end times. Call (left) and Open map (right, the main button) stay docked at the bottom. This is what crew.html now does.",
+    pro: ["Start and end read in one look", "Map and Call always under the thumb", "Fixes all eight findings"], con: ["Ticket look is a style choice", "Dock takes ~80px of screen"] },
+  { k: "C · Steps", t: "when, where, bring, job, team", f: vc,
+    sum: "Splits the mission into five labelled steps with icons, in the order people think: when, where (with the map button), what to bring, the job, and the team, with the engineer as a contact row at the end.",
+    pro: ["Very easy to scan", "Each fact has an obvious place", "Good for new crew"], con: ["Longest page: needs scrolling", "Call is at the bottom"] },
+  { k: "D · Glance", t: "big coloured hero, details folded", f: vd,
+    sum: "The top third is the answer in large type on the shift colour (yellow by day, the board's night blue by night): day, time, host. PPE follows as an alert; job details and crew fold away. Map and Call are docked.",
+    pro: ["Readable at arm's length, outdoors", "Whole answer without scrolling", "Day / night unmistakable"], con: ["Folded crew can be missed", "Biggest visual change"] },
+];
+
+function draw() {
+  const c = ctx();
+  document.getElementById("gallery").innerHTML = OPTS.map((o) => `<article class="opt">
+    <div class="opt-h"><h2>${o.k}</h2><span style="color:var(--muted)">${o.t}</span>${o.rec ? `<span class="tag${/recommended|chosen/.test(o.rec) ? " rec" : ""}">${o.rec}</span>` : ""}</div>
+    <div class="phone"><div class="screen">${appbar(c.L)}<div class="sc">${o.f(c)}</div></div></div>
+    <p class="sum">${o.sum}</p>
+    ${o.pro.length ? `<div class="pc"><div><b>Good</b><ul>${o.pro.map((x) => `<li>${x}</li>`).join("")}</ul></div><div><b>Watch</b><ul>${o.con.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>` : ""}
+  </article>`).join("");
+  // the dock sits inside the phone's screen, not the scroller
+  for (const sc of document.querySelectorAll(".sc")) { const d = sc.querySelector(".dock"); if (d) sc.parentElement.appendChild(d); }
+  for (const b of document.querySelectorAll(".tg")) b.setAttribute("aria-pressed", String(S[b.dataset.k] === b.dataset.v));
+}
+for (const b of document.querySelectorAll(".tg")) b.onclick = () => { S[b.dataset.k] = b.dataset.v; draw(); };
+draw();
+</script>
+</body>
+</html>
