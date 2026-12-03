@@ -219,6 +219,60 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       assert.match(msg, /crew\.html/);
     });
 
+    await step("Settings -> Boards has an Off / On switch for the crew link on each board", async () => {
+      await page.evaluate(async () => { openSettingsView("boards"); await new Promise((r) => setTimeout(r, 300)); });
+      assert.equal(await page.locator("#settings-boards .sv-seg").count(), 2, "one switch per board");
+      const ray = page.locator("#settings-boards .sv-row", { hasText: "Rayong" }).filter({ hasNotText: "Non-Rayong" }).first();
+      assert.equal(await ray.locator('[data-crew-v="0"]').getAttribute("aria-pressed"), "true", "Rayong is off");
+      await page.evaluate(() => closeSettingsView());
+    });
+
+    await step("Settings -> Crew link: the try limit, the days a phone stays signed in and what on-call cards show", async () => {
+      await page.evaluate(async () => { openSettingsView("crew"); await new Promise((r) => setTimeout(r, 300)); });
+      assert.equal(await page.inputValue("#crewset-crew_tries_browser"), "5");
+      assert.equal(await page.inputValue("#crewset-crew_session_days"), "30", "30 days to begin with");
+      assert.equal(await page.isChecked("#crewset-crew_oc_customer"), false, "on-call cards leave out the customer to begin with");
+      await page.fill("#crewset-crew_tries_browser", "3");
+      await page.check("#crewset-crew_oc_customer");
+      await page.click("#btn-sv-save");
+      await page.waitForFunction(() => D().settings.crewTriesBrowser === 3 && D().settings.crewOcCustomer === 1);
+      await page.evaluate(() => closeSettingsView());
+      const r = await page.evaluate((d) => {
+        const db = window.__demo.db, u = window.__demo.user;
+        for (let i = 0; i < 3; i++) db.rpcs.crew_sign_in({ p_ident: "T100", p_pin: "0000", p_device: "e2e-lock" });
+        const locked = db.rpcs.crew_sign_in({ p_ident: "T100", p_pin: "0000", p_device: "e2e-lock" }).error;
+        db.rpcs.crew_send({ p_board: "b1", p_date: d }, u);
+        const s = db.t("crew_sends").filter((x) => x.board_id === "b1" && x.plan_date === d).sort((a, b) => b.seq - a.seq)[0];
+        const oc = db.t("crew_cards").find((c) => c.send_id === s.id && c.card.contract === "oncall" && c.card.kind === "mission");
+        return { locked, customer: oc ? oc.card.customer : null };
+      }, next);
+      assert.equal(r.locked, "locked", "3 wrong tries lock the browser");
+      assert.ok(r.customer, "the next send's on-call cards show the customer");
+    });
+
+    await step("Manpower flags a mobile number two people share, and the form says so as it is typed", async () => {
+      const pair = await page.evaluate(async () => {
+        const db = window.__demo.db, u = window.__demo.user;
+        const [a, b] = db.t("employees").filter((e) => e.active !== false && e.phone).slice(0, 2);
+        db.exec({ table: "employees", op: "update", values: { phone: "+66 " + a.phone.replace(/^0/, "").replace(/-/g, " ") }, filters: [["eq", "id", b.id]] }, u);
+        await new Promise((r) => setTimeout(r, 400));
+        D().activeBoardId = EMPLIST_ID;
+        await refreshAndRender();
+        return { a: a.id, b: b.id, phone: a.phone };
+      });
+      await page.waitForFunction(() => /2\s*shared mobile number/.test(document.querySelector("#board-status").innerText));
+      await page.evaluate((id) => openProfile(id), pair.a);
+      await page.waitForFunction(() => /Shared mobile number/.test(document.querySelector("#modal-profile").innerText));
+      await page.evaluate(() => closeModal());
+      await page.evaluate(() => openEmployeeModal(null));
+      await page.fill("#form-employee [name=phone]", pair.phone);
+      await page.waitForSelector("#form-employee .phone-dup-note:not(.hidden)");
+      assert.match(await page.locator("#form-employee .phone-dup-note").innerText(), /same mobile number/);
+      await page.evaluate(() => closeModal());
+      await page.evaluate(async () => { D().activeBoardId = "b1"; await refreshAndRender(); });
+      await page.waitForSelector("#crew-steps", { state: "attached" });
+    });
+
     await step("Overview's attention card names a board whose next working day is not sent by its reminder time", async () => {
       await page.evaluate(async () => {
         const db = window.__demo.db, u = window.__demo.user;
@@ -274,6 +328,12 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.waitForTimeout(400);
       await collect("#modal-profile .rp-facts, [data-crew-prof]");
       await page.evaluate(() => closeModal());
+      await page.evaluate(async () => { openSettingsView("crew"); await new Promise((r) => setTimeout(r, 400)); });
+      await collect("#settings-view .settings-pane[data-pane=crew]");
+      await shot(page, "8-thai-settings-crew", "#settings-view");
+      await page.evaluate(async () => { goSettingsTab("boards"); await new Promise((r) => setTimeout(r, 400)); });
+      await collect("#settings-boards .sv-crew");
+      await page.evaluate(() => closeSettingsView());
       await page.evaluate(() => { localStorage.setItem("manpower.lang", "en"); });
       assert.deepEqual([...left], [], "English left in Thai mode");
     });

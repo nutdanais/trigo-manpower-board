@@ -171,6 +171,27 @@ out="$(qn "select public.crew_sign_in('0865512390', '6142', 'dev-e')")"
 echo "$out" | grep -q '"error": "nomatch"' || fail "someone deactivated cannot sign in (got: $out)"
 ok "someone deactivated cannot sign in"
 
+# ---------- Settings -> Crew link (app_settings) ----------
+q "insert into app_settings (key, value) values ('crew_tries_browser', '2') on conflict (key) do update set value = excluded.value" >/dev/null
+for i in 1 2; do qn "select public.crew_sign_in('T2001', '1111', 'dev-s')" >/dev/null; done
+out="$(qn "select public.crew_sign_in('T2001', '6142', 'dev-s')")"
+echo "$out" | grep -q '"error": "locked"' || fail "the try limit follows Settings (got: $out)"
+ok "the try limit follows Settings: 2 wrong tries lock the browser"
+q "delete from app_settings where key = 'crew_tries_browser'" >/dev/null
+TS="$(qn "select public.crew_sign_in('T2001', '6142', 'dev-t')->>'token'")"
+q "update crew_phones set last_used_at = now() - interval '31 days' where token_hash = public.crew_hash('$TS')" >/dev/null
+eq "select public.crew_cards_for('$TS')->>'error'" signedout "a phone unused for 31 days is signed out (30 days by default)"
+q "insert into app_settings (key, value) values ('crew_session_days', '60') on conflict (key) do update set value = excluded.value" >/dev/null
+eq "select public.crew_cards_for('$TS')->>'error' is null" t "with 60 days in Settings the same phone is still signed in"
+q "insert into employees (id, name_th, contract, phone, board_id) values ('30000000-0000-0000-0000-000000000006', 'ออนคอล สอง', 'oncall', '089-123-4567', '$BRD');
+   insert into assignments (employee_id, plan_date, mission_id) values ('30000000-0000-0000-0000-000000000006', '$D', '40000000-0000-0000-0000-000000000001');
+   insert into app_settings (key, value) values ('crew_oc_customer', '1'), ('crew_oc_number', '0') on conflict (key) do update set value = excluded.value" >/dev/null
+qa mgr.c@example.com "select public.crew_send('$BRD', '$D')" >/dev/null
+TO2="$(qn "select public.crew_sign_in('0891234567', '6142', 'dev-u')->>'token'")"
+eq "select public.crew_cards_for('$TO2')->'cards'->0->'card'->>'customer'" "Wolfen Electric" "Settings can show the customer on on-call cards"
+eq "select public.crew_cards_for('$TO2')->'cards'->0->'card'->>'number' is null" t "and leave out the mission number"
+eq "select public.crew_cards_for('$TO2')->'cards'->0->'card'->'crew' = 'null'::jsonb" t "the crew names stay left out while that box is off"
+
 # ---------- the switch ----------
 q "update boards set crew_link = false where id = '$BRD'" >/dev/null
 TOK2="$(qn "select public.crew_sign_in('T2001', '6142', 'dev-f')")"

@@ -310,9 +310,9 @@
     const time = night ? `${shortDate(c.date, L).split(" ")[0]} ${card.start} → ${shortDate(card.end <= card.start ? addDays(c.date, 1) : c.date, L).split(" ")[0]} ${card.end}` : `${card.start}–${card.end}`;
     const eng = card.engineer || {};
     const tel = eng.phone ? "tel:" + String(eng.phone).replace(/[^\d+]/g, "") : "";
-    const oc = card.contract === "oncall";
-    const crew = oc ? esc(L.people(card.crew_count || 0))
-      : `<span class="cr-crew">${(card.crew || []).map((p) => `<span>${esc(nm(p))}</span>`).join("") || "—"}</span>`;
+    // the names when the card carries them (on-call cards leave them out unless Settings -> Crew link shows them), else the count
+    const crew = !Array.isArray(card.crew) ? esc(L.people(card.crew_count || 0))
+      : `<span class="cr-crew">${card.crew.map((p) => `<span>${esc(nm(p))}</span>`).join("") || "—"}</span>`;
     return top + `<article class="cr-card${night ? " night" : ""}">
       <div class="cr-top">
         <span class="cr-daylbl">${esc(dayWord(c, now, L))} · ${esc(shortDate(c.date, L))}</span>
@@ -323,7 +323,7 @@
       </div>
       <dl class="cr-rows">
         ${card.customer ? `<div><dt>${esc(L.customer)}</dt><dd>${esc(card.customer)}</dd></div>` : ""}
-        <div><dt>${esc(L.number)}</dt><dd>${esc(card.number)}</dd></div>
+        ${card.number ? `<div><dt>${esc(L.number)}</dt><dd>${esc(card.number)}</dd></div>` : ""}
         ${card.ppe ? `<div><dt>${esc(L.ppe)}</dt><dd>${esc(card.ppe)}</dd></div>` : ""}
         ${card.remark ? `<div><dt>${esc(L.remark)}</dt><dd>${esc(card.remark)}</dd></div>` : ""}
         ${card.leader ? `<div><dt>${esc(L.leader)}</dt><dd>${ic("crown")} ${esc(nm(card.leader))}</dd></div>` : ""}

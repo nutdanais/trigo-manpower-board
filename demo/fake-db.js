@@ -838,6 +838,12 @@ class FakeDb {
     const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
     const hash = (s) => { let h = 2166136261; for (const ch of String(s || "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return "h" + h.toString(16) + "-" + String(s || "").length; };
     const minutesAgo = (iso, m) => Date.now() - new Date(iso).getTime() < m * 60e3;
+    /* public.crew_setting: one of Settings -> Crew link's values from app_settings, else its default */
+    const setting = (key, def, min, max) => {
+      const r = this.appSettings && this.t("app_settings").find((x) => x.key === key);
+      return r && Number.isInteger(r.value) && r.value >= min && r.value <= max ? r.value : def;
+    };
+    const sessionMin = () => setting("crew_session_days", 30, 1, 365) * 24 * 60;
     const onRoster = (e, date) => e.active !== false || (!!e.deactivated_on && date < e.deactivated_on);
     const effBoard = (e, date) => {
       const loan = this.t("employee_loans").filter((l) => l.employee_id === e.id && l.start_date <= date && date <= l.end_date).sort((a, b) => ((a.created_at || "") < (b.created_at || "") ? 1 : -1))[0];
@@ -857,7 +863,7 @@ class FakeDb {
     const boardOf = (id) => this.t("boards").find((b) => b.id === id) || {};
     const owner = (token) => {
       const p = this.t("crew_phones").find((x) => x.token_hash === hash(token) && !x.cleared_at);
-      if (!p || !minutesAgo(p.last_used_at, 180 * 24 * 60)) return null;
+      if (!p || !minutesAgo(p.last_used_at, sessionMin())) return null;
       const pin = pinOf(p.board_id);
       const e = this.t("employees").find((x) => x.id === p.employee_id);
       if (!pin || pin.epoch !== p.epoch || !e || !onRoster(e, today())) return null;
@@ -876,12 +882,14 @@ class FakeDb {
           const le = m.lead_employee_id ? this.t("employees").find((x) => x.id === m.lead_employee_id) : null;
           const crewRows = this.t("assignments").filter((x) => x.mission_id === m.id && x.plan_date === date);
           const oc = r.contract === "oncall";
-          card = { kind: "mission", date, contract: r.contract, number: m.number, host: m.host, location: h.location || null, map_url: h.map_url || null,
-            customer: oc ? null : m.customer, shift: m.shift, start: hm(m.start_time), end: hm(m.end_time),
-            ppe: [h.note, m.ppe].map((s) => (s || "").trim()).filter(Boolean).join(" + ") || null, remark: (m.remark || "").trim() || null,
+          // what an on-call card shows: Settings -> Crew link (customer and crew names off, number and remark on, to begin with)
+          const ocHide = (key, def) => oc && setting(key, def, 0, 1) === 0;
+          card = { kind: "mission", date, contract: r.contract, number: ocHide("crew_oc_number", 1) ? null : m.number, host: m.host, location: h.location || null, map_url: h.map_url || null,
+            customer: ocHide("crew_oc_customer", 0) ? null : m.customer, shift: m.shift, start: hm(m.start_time), end: hm(m.end_time),
+            ppe: [h.note, m.ppe].map((s) => (s || "").trim()).filter(Boolean).join(" + ") || null, remark: ocHide("crew_oc_remark", 1) ? null : (m.remark || "").trim() || null,
             engineer: en ? { name: (pr && (pr.display_name || "").trim()) || en.name, phone: (pr && (pr.phone || "").trim()) || (en.phone || "").trim() || null } : null,
             leader: le ? { th: le.name_th, en: nameEn(le) } : null,
-            crew: oc ? null : crewRows.filter((x) => x.employee_id !== r.id).map((x) => this.t("employees").find((e) => e.id === x.employee_id)).filter(Boolean)
+            crew: ocHide("crew_oc_crew", 0) ? null : crewRows.filter((x) => x.employee_id !== r.id).map((x) => this.t("employees").find((e) => e.id === x.employee_id)).filter(Boolean)
               .sort((x, y) => x.name_th.localeCompare(y.name_th)).map((o) => ({ th: o.name_th, en: nameEn(o) })),
             crew_count: crewRows.length };
         } else if (a && a.zone) card = { kind: "leave", date, contract: r.contract, zone: a.zone };
@@ -902,7 +910,7 @@ class FakeDb {
     const view = (emp, sendId, kind) => this.t("crew_views").find((v) => v.employee_id === emp && v.send_id === sendId && v.kind === kind) || null;
     const phones = (emp) => this.t("crew_phones").filter((p) => {
       const pin = pinOf(p.board_id);
-      return p.employee_id === emp && !p.cleared_at && pin && pin.epoch === p.epoch && minutesAgo(p.last_used_at, 180 * 24 * 60);
+      return p.employee_id === emp && !p.cleared_at && pin && pin.epoch === p.epoch && minutesAgo(p.last_used_at, sessionMin());
     }).length;
     const needEdit = (u, what) => { if (!this._can(u, "board", "edit")) throw err("42501", what + " needs Edit on the Board."); };
     const active = (u) => { const p = u && this.t("profiles").find((x) => x.id === u.id); return !!p && p.status === "active"; };
@@ -910,11 +918,12 @@ class FakeDb {
     this.rpcs.crew_sign_in = (a) => {
       const id = normId(a.p_ident);
       const dkey = "d:" + (a.p_device || "none"), ikey = "i:" + (id || a.p_ident);
-      const recent = (k) => this.t("crew_attempts").filter((x) => x.key === k && minutesAgo(x.at, 15));
+      const triesD = setting("crew_tries_browser", 5, 1, 20), triesI = setting("crew_tries_id", 10, 1, 50), lockMin = setting("crew_lock_minutes", 15, 1, 240);
+      const recent = (k) => this.t("crew_attempts").filter((x) => x.key === k && minutesAgo(x.at, lockMin));
       const d = recent(dkey), i = recent(ikey);
-      if (d.length >= 5 || i.length >= 10) {
-        const last = [...(d.length >= 5 ? d : []), ...(i.length >= 10 ? i : [])].map((x) => x.at).sort().pop();
-        return { error: "locked", until: new Date(new Date(last).getTime() + 15 * 60e3).toISOString() };
+      if (d.length >= triesD || i.length >= triesI) {
+        const last = [...(d.length >= triesD ? d : []), ...(i.length >= triesI ? i : [])].map((x) => x.at).sort().pop();
+        return { error: "locked", until: new Date(new Date(last).getTime() + lockMin * 60e3).toISOString() };
       }
       let emp = null;
       if (id && id[0] === "T") emp = this.t("employees").find((e) => (e.trigo_id || "").toUpperCase() === id) || null;
@@ -924,7 +933,7 @@ class FakeDb {
       if (!emp || !pin || pin.pin !== String(a.p_pin || "").trim()) {
         this._insertRow("crew_attempts", { key: dkey, at: this.now() }, null);
         this._insertRow("crew_attempts", { key: ikey, at: this.now() }, null);
-        return { error: "nomatch", left: Math.max(0, 5 - recent(dkey).length) };
+        return { error: "nomatch", left: Math.max(0, triesD - recent(dkey).length) };
       }
       if (!boardOf(emp.board_id).crew_link) return { error: "off" };
       const was = owner(a.p_token);

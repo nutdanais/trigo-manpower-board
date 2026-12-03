@@ -70,6 +70,16 @@ const APP_SETTINGS = {
   host_at_risk_max:      { prop: "hostAtRiskMax",       min: 0, max: 99,  label: "The number of people" },
   // the mission number's site code length (Settings -> Mission numbers, migration-2026-11-11)
   mission_prefix_length: { prop: "missionPrefixLength", min: 2, max: 10,  label: "Site code length" },
+  // the crew link (Settings -> Crew link, migration-2026-12-02b): the try limit, how long a phone stays signed in,
+  // and what an on-call person's card shows (1 shown, 0 left out). The crew_* functions read the same keys.
+  crew_tries_browser: { prop: "crewTriesBrowser", min: 1, max: 20,  label: "Wrong tries from one browser" },
+  crew_tries_id:      { prop: "crewTriesId",      min: 1, max: 50,  label: "Wrong tries for one ID" },
+  crew_lock_minutes:  { prop: "crewLockMinutes",  min: 1, max: 240, label: "Minutes locked" },
+  crew_session_days:  { prop: "crewSessionDays",  min: 1, max: 365, label: "Days a phone stays signed in" },
+  crew_oc_customer:   { prop: "crewOcCustomer",   min: 0, max: 1,   label: "Customer on on-call cards" },
+  crew_oc_crew:       { prop: "crewOcCrew",       min: 0, max: 1,   label: "Crew names on on-call cards" },
+  crew_oc_number:     { prop: "crewOcNumber",     min: 0, max: 1,   label: "Mission number on on-call cards" },
+  crew_oc_remark:     { prop: "crewOcRemark",     min: 0, max: 1,   label: "Remark on on-call cards" },
 };
 
 const cloud = {
@@ -2840,6 +2850,8 @@ const cloud = {
     if (error) throw error;
     await this._loadSettings();
   },
+  /* one of the crew link's settings (crew_tries_browser, crew_session_days, crew_oc_customer...) */
+  saveCrewSetting(key, n) { return this._saveSetting(key, n); },
   /* days at a host that make someone experienced there */
   saveHostExperiencedDays(days) { return this._saveSetting("host_experienced_days", days); },
   /* a host is at risk when this many or fewer ACTIVE people are experienced there */

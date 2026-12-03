@@ -8918,3 +8918,14 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .sv-crew-msg textarea { font: inherit; font-size: 13px; line-height: 1.45; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); resize: vertical; min-height: 64px; width: 100%; }
 .sv-crew-msg small { color: var(--muted); font-size: 11.5px; }
 .sv-crew-def { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--primary); text-decoration: underline; cursor: pointer; }
+/* Settings -> Boards: the crew link's Off / On switch; Settings -> Crew link: the on-call card choices */
+.sv-crew-sel { display: inline-flex; gap: 8px; align-items: center; }
+.sv-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.sv-seg button { font: inherit; font-size: 12.5px; font-weight: 600; border: 0; background: none; color: var(--muted); padding: 4px 14px; min-height: 30px; cursor: pointer; }
+.sv-seg button + button { border-left: 1px solid var(--border); }
+.sv-seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.sv-crew-what { color: var(--muted); font-size: 12px; }
+.sv-crew-oc { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 6px; font-size: 13px; }
+.sv-crew-oc label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.sv-crew-oc input { width: auto; margin: 0; }
+.phone-dup-note { color: var(--warn-text, #8a4f00) !important; font-weight: 500; }

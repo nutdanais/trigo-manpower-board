@@ -2496,11 +2496,11 @@ end $$;
 --   * crew_board_pins — the board's PIN. Kept as it is, not hashed: four digits are no secret from a
 --     hash, and planners must be able to show it. Nobody reads the table directly (no policy); the
 --     planner functions below hand it to someone with Edit on the Board.
---   * crew_phones — set-up browsers. Only a sha256 of the key is stored. A key is good for 180 days
---     from its last use, until the PIN change that signs every phone out (epoch), until a planner
+--   * crew_phones — set-up browsers. Only a sha256 of the key is stored. A key is good for 30 days
+--     (Settings -> Crew link) from its last use, until the PIN change that signs every phone out (epoch), until a planner
 --     clears it, or until the person is deactivated.
 --   * crew_attempts — wrong sign-ins, for the try limit: 5 from one browser, or 10 for one ID, in
---     15 minutes lock that for 15 minutes. Rows older than a day are deleted as new ones come in.
+--     15 minutes lock that for 15 minutes (all three set in Settings -> Crew link, app_settings). Rows older than a day are deleted as new ones come in.
 --   * crew_sends / crew_cards — each send is numbered 1, 2, 3... per board and day, and holds one
 --     card per person (jsonb). A card that differs from the person's card in the send before is
 --     marked 'major' (host, mission, shift, hours, Leader, leave or PPE: the person is asked to press
@@ -2511,7 +2511,8 @@ end $$;
 --     crew_confirm. They are the only way in; every crew table is closed to the public key.
 --   * Planners call crew_status (anyone active: the four steps), and, with Edit on the Board,
 --     crew_preview, crew_send, crew_withdraw, crew_pin, crew_set_pin and crew_clear_phone.
---   * On-call staff's cards leave out the customer and the other crew members' names.
+--   * On-call staff's cards leave out the customer and the other crew members' names, and show the mission number
+--     and the remark; each of the four is a choice in Settings -> Crew link.
 
 -- employees.active comes from migration-2026-08-23-employee-active.sql; added here too (the same
 -- definition) so this file also runs where that one has not
@@ -2635,6 +2636,22 @@ returns text language sql immutable set search_path = public, pg_temp as $fn$
   from (select upper(regexp_replace(coalesce(p_text, ''), '[\s\-\.()]', '', 'g')) as s) x
 $fn$;
 
+/* One of the crew link's settings (Settings -> Crew link, app_settings), or its default when it is not set, is out of
+   range, or the database has no app_settings table. The try limit, how long a phone stays signed in, and what an
+   on-call card shows. */
+create or replace function public.crew_setting(p_key text, p_default integer, p_min integer, p_max integer)
+returns integer language plpgsql stable security definer set search_path = public, pg_temp as $fn$
+declare v integer;
+begin
+  begin
+    select case when jsonb_typeof(value) = 'number' and (value #>> '{}') ~ '^[0-9]{1,4}$' then (value #>> '{}')::int end
+      into v from app_settings where key = p_key;
+  exception when undefined_table then v := null;
+  end;
+  return case when v between p_min and p_max then v else p_default end;
+end $fn$;
+revoke all on function public.crew_setting(text, integer, integer, integer) from public, anon;
+
 /* the person a phone key belongs to, if the key is still good */
 create or replace function public.crew_phone_owner(p_token text)
 returns uuid language sql stable security definer set search_path = public, pg_temp as $fn$
@@ -2643,7 +2660,7 @@ returns uuid language sql stable security definer set search_path = public, pg_t
   join employees e on e.id = p.employee_id
   left join crew_board_pins b on b.board_id = p.board_id
   where p.token_hash = public.crew_hash(p_token) and p.cleared_at is null
-    and p.last_used_at > now() - interval '180 days'
+    and p.last_used_at > now() - make_interval(days => public.crew_setting('crew_session_days', 30, 1, 365))
     and b.epoch = p.epoch
     and (e.active or (e.deactivated_on is not null and public.crew_today() < e.deactivated_on))
 $fn$;
@@ -2663,16 +2680,17 @@ language sql stable security definer set search_path = public, pg_temp as $fn$
     case
       when m.id is not null then jsonb_build_object(
         'kind', 'mission', 'date', p_date, 'contract', r.contract,
-        'number', m.number, 'host', m.host, 'location', h.location, 'map_url', h.map_url,
-        'customer', case when r.contract = 'oncall' then null else m.customer end,
+        'number', case when r.contract = 'oncall' and public.crew_setting('crew_oc_number', 1, 0, 1) = 0 then null else m.number end,
+        'host', m.host, 'location', h.location, 'map_url', h.map_url,
+        'customer', case when r.contract = 'oncall' and public.crew_setting('crew_oc_customer', 0, 0, 1) = 0 then null else m.customer end,
         'shift', m.shift, 'start', to_char(m.start_time, 'HH24:MI'), 'end', to_char(m.end_time, 'HH24:MI'),
         'ppe', nullif(concat_ws(' + ', nullif(btrim(h.note), ''), nullif(btrim(m.ppe), '')), ''),
-        'remark', nullif(btrim(m.remark), ''),
+        'remark', case when r.contract = 'oncall' and public.crew_setting('crew_oc_remark', 1, 0, 1) = 0 then null else nullif(btrim(m.remark), '') end,
         'engineer', case when en.id is null then null else jsonb_build_object(
           'name', coalesce(nullif(btrim(pr.display_name), ''), en.name),
           'phone', coalesce(nullif(btrim(pr.phone), ''), nullif(btrim(en.phone), ''))) end,
         'leader', case when le.id is null then null else jsonb_build_object('th', le.name_th, 'en', coalesce(nullif(btrim(le.name_en), ''), le.name_th)) end,
-        'crew', case when r.contract = 'oncall' then null else (
+        'crew', case when r.contract = 'oncall' and public.crew_setting('crew_oc_crew', 0, 0, 1) = 0 then null else (
           select coalesce(jsonb_agg(jsonb_build_object('th', o.name_th, 'en', coalesce(nullif(btrim(o.name_en), ''), o.name_th)) order by o.name_th), '[]'::jsonb)
           from assignments oa join employees o on o.id = oa.employee_id
           where oa.mission_id = m.id and oa.plan_date = p_date and o.id <> r.id) end,
@@ -2709,7 +2727,8 @@ $fn$;
 create or replace function public.crew_phone_count(p_employee uuid)
 returns integer language sql stable security definer set search_path = public, pg_temp as $fn$
   select count(*)::int from crew_phones p join crew_board_pins b on b.board_id = p.board_id and b.epoch = p.epoch
-  where p.employee_id = p_employee and p.cleared_at is null and p.last_used_at > now() - interval '180 days'
+  where p.employee_id = p_employee and p.cleared_at is null
+    and p.last_used_at > now() - make_interval(days => public.crew_setting('crew_session_days', 30, 1, 365))
 $fn$;
 revoke all on function public.crew_phone_count(uuid) from public, anon;
 
@@ -2742,12 +2761,15 @@ declare
   v_owner uuid;
   v_token text;
   v_until timestamptz;
+  v_tries_d int := public.crew_setting('crew_tries_browser', 5, 1, 20);
+  v_tries_i int := public.crew_setting('crew_tries_id', 10, 1, 50);
+  v_lock interval := make_interval(mins => public.crew_setting('crew_lock_minutes', 15, 1, 240));
 begin
-  delete from crew_attempts where at < now() - interval '1 day';
+  delete from crew_attempts where at < now() - greatest(interval '1 day', v_lock);
   select greatest(
-      (select case when count(*) >= 5 then max(at) end from crew_attempts where key = v_dkey and at > now() - interval '15 minutes'),
-      (select case when count(*) >= 10 then max(at) end from crew_attempts where key = v_ikey and at > now() - interval '15 minutes'))
-    + interval '15 minutes' into v_until;
+      (select case when count(*) >= v_tries_d then max(at) end from crew_attempts where key = v_dkey and at > now() - v_lock),
+      (select case when count(*) >= v_tries_i then max(at) end from crew_attempts where key = v_ikey and at > now() - v_lock))
+    + v_lock into v_until;
   if v_until is not null then
     return jsonb_build_object('error', 'locked', 'until', v_until);
   end if;
@@ -2772,7 +2794,7 @@ begin
   end if;
   if v_emp.id is null or v_pin.board_id is null or v_pin.pin is distinct from btrim(coalesce(p_pin, '')) then
     insert into crew_attempts (key) values (v_dkey), (v_ikey);
-    select 5 - count(*) into v_n from crew_attempts where key = v_dkey and at > now() - interval '15 minutes';
+    select v_tries_d - count(*) into v_n from crew_attempts where key = v_dkey and at > now() - v_lock;
     return jsonb_build_object('error', 'nomatch', 'left', greatest(v_n, 0));
   end if;
   if not coalesce((select crew_link from boards where id = v_emp.board_id), false) then
