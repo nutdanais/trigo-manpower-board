@@ -8877,8 +8877,16 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
   #crew-steps { display: none !important; }
   #m-ready .cs-wrap { width: 100%; }
 }
-/* Settings -> Boards: the crew link switch and its reminder time */
-.sv-crew { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; margin-top: 6px; }
+/* Settings -> Boards: the crew link band under a board's line (switch, reminder time, folded group messages) */
+.sv-row-crew { padding: 0 16px 14px; display: grid; gap: 8px; min-width: 0; }
+.sv-crew { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12.5px; padding-top: 10px; border-top: 1px dashed var(--sv-line); }
+.sv-crew-fold > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text); width: max-content; max-width: 100%; padding: 2px 0; }
+.sv-crew-fold > summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.sv-crew-fold[open] > summary { margin-bottom: 2px; }
+@media (max-width: 640px) {
+  .sv-row-crew { padding: 0 12px 12px; }
+  .sv-crew .sv-crew-what { flex-basis: 100%; order: 3; }
+}
 .sv-crew-on { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
 .sv-crew-on small { color: var(--muted); font-weight: 400; }
 .sv-crew-rem { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }

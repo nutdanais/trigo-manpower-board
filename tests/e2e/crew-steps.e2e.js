@@ -204,7 +204,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       const has = await page.evaluate(async () => { openSettingsView("boards"); await new Promise((r) => setTimeout(r, 300)); return document.querySelectorAll("#settings-boards .sv-crew").length; });
       assert.equal(has, 2, "one per board");
       const row = page.locator("#settings-boards .sv-row", { hasText: "Non-Rayong" }).first();
-      if (!(await row.locator(".sv-crew-msg textarea").first().isVisible())) await row.click();
+      if (!(await row.locator(".sv-crew-msg textarea").first().isVisible())) await row.locator(".sv-crew-fold > summary").click();
       const ta = row.locator(".sv-crew-msg textarea").first();
       await ta.waitFor();
       await ta.fill("ไม่มีลิงก์");
