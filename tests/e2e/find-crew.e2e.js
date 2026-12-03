@@ -1,6 +1,6 @@
 /* Acceptance run for crew by host history (design/host-crew-finder-proposal.html: H1, H2, A1 to A4):
      - Find crew on a mission sorts the available-people panel by days at its host, the days on each card;
-     - Bring back the last crew and Suggest crew fill a mission from the people who are free, with Undo;
+     - Suggest crew fills a mission from the people who are free (its Last crew and Suggested tabs), with Undo;
      - a crew that is all new to its host says so on the card;
      - moving someone from a mission to leave offers Find replacement;
      - the Host record lists the people with their days, last day and where they are on the day on screen,
@@ -80,7 +80,8 @@ async function step(name, fn) {
       assert.equal(await card().locator(".m-empty-find").count(), 1, "the empty card has Find crew");
       await card().locator(".m-empty-find").click();
       const items = (await menuItems(p)).map((t) => t.trim());
-      for (const t of ["Sort people by days at this host", "Bring back the last crew…", "Suggest crew…"]) assert.ok(items.includes(t), `${t} in ${JSON.stringify(items)}`);
+      for (const t of ["Sort people by days at this host", "Suggest crew…"]) assert.ok(items.includes(t), `${t} in ${JSON.stringify(items)}`);
+      assert.ok(!items.includes("Bring back the last crew…"), "the last crew is a tab of Suggest crew, not a menu entry");
       await clickMenu(p, "Sort people by days at this host");
       await p.waitForSelector("#crew-lens:not(.hidden)");
       assert.equal((await p.locator("#crew-lens-host").innerText()).trim(), M.host);
@@ -101,17 +102,22 @@ async function step(name, fn) {
       assert.equal(await p.locator(".emp-hostdays").count(), 0);
     });
 
-    await step("Bring back the last crew: lists who was on it last time and adds the ones who are free", async () => {
+    await step("Suggest crew → Last crew: lists who was on it last time and adds the ones who are free", async () => {
       const last = await p.evaluate((id) => { const m = getPlan().missions.find((x) => x.id === id); return cloud.getMissionLastCrew(D().activeBoardId, cloud.numberChain(m.number), m.shift, state.date); }, mid);
       assert.ok(last && last.employeeIds.length, "the mission had a crew before");
       const free = await p.evaluate(() => unassignedEmployees().map((e) => e.id));
       const expect = last.employeeIds.filter((id) => free.includes(id)).sort();
       assert.ok(expect.length, "some of it is free");
       await card().locator(".m-empty-find").click();
-      await clickMenu(p, "Bring back the last crew…");
+      await clickMenu(p, "Suggest crew…");
       await p.waitForSelector("#modal-suggest:not(.hidden)");
       assert.match(await p.locator("#suggest-title").innerText(), new RegExp(`Add crew to ${M.number}`));
-      assert.equal(await p.locator('#suggest-tabs [data-tab="last"]').getAttribute("aria-pressed"), "true", "opens on Last crew");
+      // untick the suggested people, then the Last crew tab
+      await p.locator('#suggest-list [data-pick="none"]').click();
+      await p.locator('#suggest-tabs [data-tab="last"]').click();
+      assert.equal(await p.locator('#suggest-tabs [data-tab="last"]').getAttribute("aria-pressed"), "true", "on Last crew");
+      if (expect.length > 1) await p.locator('#suggest-list [data-pick="all"]').click();
+      else await p.locator(`#suggest-list .sg-row[data-emp-id="${expect[0]}"] .sg-check`).check();
       // one row per person; the free ones ticked, the others greyed and disabled with where they are
       const rows = await p.$$eval("#suggest-list .sg-row", (rs) => rs.map((r) => ({ id: r.dataset.empId, on: r.querySelector(".sg-check").checked, off: r.querySelector(".sg-check").disabled, busy: !!r.querySelector(".sg-busy") })));
       assert.equal(rows.length, last.employeeIds.length, "one row per person");
@@ -221,7 +227,7 @@ async function step(name, fn) {
       await card().locator(".mission-header").click({ button: "right" });
       await clickMenu(p, "Find crew");
       const items = (await menuItems(p)).map((t) => t.trim());
-      assert.ok(items.includes("Suggest crew…") && items.includes("Bring back the last crew…"), JSON.stringify(items));
+      assert.ok(items.includes("Suggest crew…") && !items.includes("Bring back the last crew…"), JSON.stringify(items));
       await p.keyboard.press("Escape");
       await p.evaluate(() => hideContextMenu());
     });
@@ -340,7 +346,7 @@ async function step(name, fn) {
       await p.waitForTimeout(200);
       await p.evaluate((id) => { hideContextMenu(); setCrewLens(getPlan().missions.find((m) => m.id === id)); }, mid);
       await p.waitForSelector("#crew-lens:not(.hidden)");
-      await p.evaluate((id) => bringBackLastCrew(getPlan().missions.find((m) => m.id === id)), mid);
+      await p.evaluate((id) => openCrewFinder(getPlan().missions.find((m) => m.id === id), "last"), mid);
       await p.waitForSelector("#modal-suggest:not(.hidden)");
       await p.waitForTimeout(250);
       await p.locator("#btn-suggest-no").click();

@@ -2879,7 +2879,6 @@ function renderMissionCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep
     addBack("Find crew");
     const on = !!crewState.lens && crewState.lens.boardId === D().activeBoardId && crewState.lens.host === m.host;
     addItem("Sort people by days at this host", () => (on ? clearCrewLens() : setCrewLens(m)), on ? "ctx-on" : null, on ? "check" : "users");
-    addItem("Bring back the last crew…", () => bringBackLastCrew(m), null, "return");
     addItem("Suggest crew…", () => suggestCrew(m), null, "plus");
   } else if (view === "crew") {
     addBack("Crew");
@@ -11927,7 +11926,7 @@ async function exportHostlistXlsx() {
    and "experienced" is hostExperiencedDays() of them.
      - the Host record lists the people with where each one is on the day on screen, and assigns a free one;
      - Find crew on a mission sorts the available-people panel by days at its host (the lens);
-     - Bring back the last crew and Suggest crew fill a mission from the people who are free;
+     - Suggest crew fills a mission from the people who are free: its last crew, or the best fit for its host;
      - a mission whose whole crew is new to its host says so on its card;
      - moving someone from a mission to leave offers Find replacement.
    The board reads the days once per host and session (crewState.days), in the background, so a board never
@@ -12015,8 +12014,8 @@ function crewCandidates(m) {
       || (a.e.contract === "oncall") - (b.e.contract === "oncall") || a.e.name.localeCompare(b.e.name));
 }
 const crewDaysText = (n) => (n ? `${n} ${n === 1 ? "day" : "days"} here` : "new here");
-/* Add crew: one dialog with two lists to pick from, switched by tabs at its top. Bring back the last crew… opens it
-   on Last crew, Suggest crew… on Suggested; both menu entries stay so a planner goes straight to the one they meant.
+/* Add crew: one dialog with two lists to pick from, switched by tabs at its top. Find crew → Suggest crew… opens it
+   on Suggested; the Last crew tab is the old "Bring back the last crew".
    - Last crew: the people this mission had the last time it had any. The free ones are addable; the rest are greyed,
      with where they are (already on it, another mission, leave, not on this board).
    - Suggested: the best free people (crewCandidates), up to the size of its last crew (2 when it never had one),
@@ -12024,7 +12023,6 @@ const crewDaysText = (n) => (n ? `${n} ${n === 1 ? "day" : "days"} here` : "new 
    The ticks are one set across both tabs: the list the dialog opens on comes ticked, a person ticked in one tab is
    ticked in the other, and Add puts everyone ticked on the mission in one go (one Undo). */
 const SUGGEST_EXTRA = 4;
-const bringBackLastCrew = (m) => openCrewFinder(m, "last");
 const suggestCrew = (m) => openCrewFinder(m, "suggest");
 function openCrewFinder(m, tab) {
   safely(async () => {
