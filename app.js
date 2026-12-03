@@ -23198,8 +23198,8 @@ function wireUpdateCheck() {
    they have scrolled to the end of the page. The choice is kept in this browser, per signed-in person and per page:
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
 // a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map;
-// 2026-12c: the area card, the period day by day, areas at one base, Engineers over a period)
-const WHATS_NEW = { id: "2026-12c", url: "design/december-2026-updates/index.html" };
+// 2026-12c: the area card, the period day by day, areas at one base, Engineers over a period; 2026-12d: the crew link)
+const WHATS_NEW = { id: "2026-12d", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;

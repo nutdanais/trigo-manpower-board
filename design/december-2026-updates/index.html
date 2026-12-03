@@ -178,6 +178,7 @@ code { font-family: var(--font-mono); background: var(--paper); border: 1px soli
 .ticks li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 12px; height: 7px; border-left: 2.5px solid var(--green-ink); border-bottom: 2.5px solid var(--green-ink); transform: rotate(-45deg); }
 .stack-shots { display: grid; gap: 14px; }
 .stack-shots button.shot.oc-pool { width: min(100%, 340px); justify-self: center; }
+.phone-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; max-width: 560px; width: 100%; justify-self: center; }
 .phone-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
 .formats { display: grid; gap: 10px; }
 .fmt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 15px; }
@@ -276,6 +277,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 .trio button.shot img { height: 100%; object-fit: cover; object-position: top left; }
 .trio figcaption { font-size: 14px; color: var(--muted); }
 .trio figcaption b { color: var(--navy-deep); display: block; font-size: 15px; }
+.trio.duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .trio.duo { grid-template-columns: minmax(0, 1fr); } }
 .panel-block { padding-block: 28px; }
 .panel-block + .panel-block { border-top: 1px solid var(--line); }
 .panel-block > h3 { font-size: 24px; font-weight: 700; color: var(--navy-deep); }
@@ -293,9 +296,10 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
     <div class="hero-grid">
       <div>
         <h1 data-th="มีอะไรใหม่เดือนนี้">What's new this month</h1>
-        <p class="sub" data-th="ใหม่ล่าสุด: <b>แผนที่กำลังคน</b> บอกชัดว่าพื้นที่ไหนขาดคน วันไหน และขาดเท่าไร รวมถึงงานของวิศวกรแต่ละคนตลอดช่วงเวลา เดือนนี้ยังมี: คนของแต่ละพื้นที่บริการบน<b>แผนที่กำลังคน</b> บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">Newest: the <b>Manpower map</b> shows which areas are short, on which days and by how much, and where each engineer's work is over a period. Also this month: each service area's people on the <b>Manpower map</b>, boards, hosts and missions on a <b>Map</b>, and the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
+        <p class="sub" data-th="ใหม่ล่าสุด: <b>ลิงก์ทีมงาน</b> ลิงก์เดียวในกลุ่ม ที่แต่ละคนเปิดแล้วเห็นเฉพาะมิชชั่นของตัวเองในวันทำงานถัดไป ทั้งพนักงานประจำและออนคอล และ<b>แผนที่กำลังคน</b> บอกชัดว่าพื้นที่ไหนขาดคน วันไหน และขาดเท่าไร รวมถึงงานของวิศวกรแต่ละคนตลอดช่วงเวลา เดือนนี้ยังมี: คนของแต่ละพื้นที่บริการบน<b>แผนที่กำลังคน</b> บอร์ด โฮสต์ และมิชชั่นบน<b>แผนที่</b> และหน้าต่างรายละเอียดของ <b>กำลังคน</b> <b>มิชชั่น</b> และ <b>โฮสต์</b> แบ่งเป็นแท็บ เปิดมาเห็นภาพรวมก่อน แล้วค่อยดูรายการและประวัติย้อนหลังได้ไกลเท่าที่ต้องการ">Newest: the <b>crew link</b>, one link in the group where each person, permanent or on-call, sees only their own mission for their next working day. And the <b>Manpower map</b> shows which areas are short, on which days and by how much, and where each engineer's work is over a period. Also this month: each service area's people on the <b>Manpower map</b>, boards, hosts and missions on a <b>Map</b>, and the detail panels for <b>Manpower</b>, <b>Missions</b> and <b>Host</b> now have tabs: they open on an Overview, and the lists and history go as far back as you need.</p>
         <div class="ctas">
-          <a class="btn btn-green" href="#manpower-map-2" data-th="ดูสิ่งที่ใหม่ในแผนที่กำลังคน">See what's new on the Manpower map</a>
+          <a class="btn btn-green" href="#crew-link" data-th="ดูลิงก์ทีมงาน">See the crew link</a>
+          <a class="btn btn-ghost" href="#manpower-map-2" data-th="ดูสิ่งที่ใหม่ในแผนที่กำลังคน">See what's new on the Manpower map</a>
           <a class="btn btn-ghost" href="#manpower-map" data-th="ดูแผนที่กำลังคน">See the Manpower map</a>
           <a class="btn btn-ghost" href="#map" data-th="ดูแผนที่">See the Map</a>
           <a class="btn btn-ghost" href="#dec1" data-th="ดูสิ่งที่เปลี่ยน">See what changed</a>
@@ -311,7 +315,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>4</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>5</b><span data-th="อัปเดต">updates</span></div>
     <div role="listitem"><b>4</b><span data-th="ชั้นแผนที่">map layers</span></div>
     <div role="listitem"><b>3</b><span data-th="หน้าต่างรายละเอียดใหม่">panels redesigned</span></div>
     <div role="listitem"><b>3</b><span data-th="รายการเรียงลำดับได้">sortable lists</span></div>
@@ -322,7 +326,8 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <nav class="jump" aria-label="Sections">
   <div class="wrap">
     <div class="links">
-      <a href="#manpower-map-2" class="teal" data-th="ใหม่: ขาดคนวันไหน">New: who is short, and when</a>
+      <a href="#crew-link" class="teal" data-th="ใหม่: ลิงก์ทีมงาน">New: crew link</a>
+      <a href="#manpower-map-2" data-th="ขาดคนวันไหน">Who is short, and when</a>
       <a href="#manpower-map" data-th="แผนที่กำลังคน">Manpower map</a>
       <a href="#map" data-th="แผนที่">Map</a>
       <a href="#dec1" data-th="ล่าสุด 1 ธ.ค.">Latest: 1 Dec</a>
@@ -336,6 +341,69 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 </nav>
 
 <main>
+<section id="crew-link">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="ใหม่: ลิงก์ทีมงาน ทุกคนเห็นเฉพาะมิชชั่นของตัวเอง">New: the crew link. Each person sees only their own mission</h2>
+      <p data-th="ไม่ต้องส่งรูปบอร์ดทั้งหมดในกลุ่มอีกต่อไป กลุ่มได้ลิงก์เดียวที่ใช้ได้ทุกวัน แต่ละคนเปิดแล้วเห็นเฉพาะมิชชั่นของตัวเองในวันทำงานถัดไป พนักงานประจำใช้รหัส TRIGO พนักงานออนคอลใช้เบอร์มือถือ ออนคอลจะไม่เห็นรายชื่อโฮสต์หรือแผนของคนอื่น เริ่มที่บอร์ด <b>Non-Rayong</b>">No more posting the whole board as a picture in the group. The group gets one link that stays the same every day. Each person opens it and sees only their own mission for their next working day: permanent staff with their TRIGO ID, on-call staff with their mobile number. On-call staff never see the list of hosts or anyone else's plan. It starts on the <b>Non-Rayong</b> board.</p>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="สำหรับทีมงาน: <span style=&quot;white-space: nowrap&quot;>ลิงก์เดียว</span> เห็นมิชชั่นของตัวเอง">For the crew: one link, their own mission</h3>
+        <p data-th="เปิดลิงก์จากข้อความที่ปักหมุดในกลุ่ม หน้าเป็นภาษาไทย สลับเป็น EN ได้">They open the link from the group's pinned message. It opens in Thai, with an EN switch.</p>
+        <ul class="ticks">
+          <li data-th="เข้าสู่ระบบครั้งเดียวด้วย<b>รหัส TRIGO หรือเบอร์มือถือ</b> และ<b>PIN ของบอร์ด 4 หลัก</b> (รับจากวิศวกร) ครั้งต่อไปโทรศัพท์จะเปิดมิชชั่นทันที">They sign in once with a <b>TRIGO ID or mobile number</b> and the board's <b>4-digit PIN</b> (from their engineer). After that the phone opens straight on the mission.</li>
+          <li data-th="การ์ดบอกกะและเวลา โฮสต์พร้อมปุ่ม<b>เปิดแผนที่</b> และ<b>โทรหาวิศวกร</b> มิชชั่นของวันนี้แสดงอยู่จนกว่าจะส่งแผนของวันถัดไป">The card shows the shift and time, the host with <b>Open map</b>, and <b>Call engineer</b>. Today's mission stays until the next day's plan is sent.</li>
+          <li data-th="ถ้ามิชชั่นเปลี่ยนหลังจากที่เห็นแล้ว จะมีแถบบอกว่าเดิมคืออะไร ตอนนี้คืออะไร พร้อมปุ่ม<b>รับทราบ</b>">If their mission changed after they saw it, a banner says what it was and what it is now, with <b>Got it</b>.</li>
+          <li data-th="การ์ดของออนคอลไม่แสดงลูกค้าและชื่อทีมงานคนอื่น (เลือกได้ใน ตั้งค่า → ลิงก์ทีมงาน)">On-call cards leave out the customer and the other crew's names (chosen in Settings → Crew link).</li>
+        </ul>
+      </div>
+      <div class="phone-duo">
+        <button class="shot" type="button" data-cap="Signing in: a TRIGO ID or mobile number, and the board's 4-digit PIN." data-cap-th="เข้าสู่ระบบ: รหัส TRIGO หรือเบอร์มือถือ และ PIN ของบอร์ด 4 หลัก"><img src="img/cl-signin.jpg" alt="" loading="lazy" width="780" height="1040"></button>
+        <button class="shot" type="button" data-cap="Their own card: what changed with Got it, the time and place, Open map and Call engineer." data-cap-th="การ์ดของตัวเอง: สิ่งที่เปลี่ยนพร้อมปุ่มรับทราบ เวลาและสถานที่ เปิดแผนที่ และโทรหาวิศวกร"><img src="img/cl-card.jpg" alt="" loading="lazy" width="780" height="1540"></button>
+      </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="สำหรับผู้วางแผน: สี่ขั้นบนบอร์ด">For planners: four steps on the board</h3>
+        <p data-th="บนบอร์ดที่เปิดลิงก์ทีมงาน บรรทัดวางแผนแล้วจะกลายเป็น <b>วางแผน → ส่งแล้ว → ทีมงานเปิดดู → การเปลี่ยนแปลง</b> คลิกแต่ละขั้นเพื่อดูรายละเอียด">On a board with the crew link on, the Planned line becomes <b>Plan → Sent → Crew opened → Changes</b>. Click a step for its details.</p>
+        <ul class="ticks">
+          <li data-th="<b>ส่งให้ทีมงาน</b> เผยแพร่สำเนาของวันนั้นแบบคงที่ สิ่งที่แก้หลังจากนั้นจะถึงทีมงานเมื่อกด<b>ส่งใหม่</b> และคนที่มิชชั่นเปลี่ยนจะได้รับแจ้ง"><b>Send to crew</b> publishes a fixed copy of the day. Edits after that reach the crew only when you <b>Send again</b>, and the people whose mission changed are told.</li>
+          <li data-th="<b>คัดลอกข้อความ</b> ได้ข้อความกลุ่มภาษาไทยพร้อมลิงก์ พร้อมโพสต์ <b>PIN ของบอร์ด</b> ซ่อนไว้จนกว่าจะกดแสดง และเปลี่ยนได้"><b>Copy message</b> gives the Thai group message with the link, ready to post. The <b>Board PIN</b> stays hidden until you click Show, and can be changed.</li>
+          <li data-th="ช่อง<b>ส่งแล้ว</b> แสดงการส่งของวันนั้นทั้งหมด ใครส่ง และเปลี่ยนกี่คน">The <b>Sent</b> tile lists the day's sends: who sent and how many people changed.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Sent: the day's two sends on a timeline, the group message to copy, and the board PIN." data-cap-th="ส่งแล้ว: การส่งสองครั้งของวันบนไทม์ไลน์ ข้อความกลุ่มให้คัดลอก และ PIN ของบอร์ด"><img src="img/cl-send.jpg" alt="" loading="lazy" width="988" height="309"></button>
+      </div>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="ทีมงานเปิดดู: ควรโทรหาใคร">Crew opened: who to call</h3>
+        <p data-th="แต่ละจุดคือหนึ่งคน เห็นทันทีว่าใครเปิดดูแผนแล้ว">A dot per person shows at a glance who has opened the plan.</p>
+        <ul class="ticks">
+          <li data-th="<b>เริ่มก่อน 08:00 แต่ยังไม่เปิด</b> พร้อมเบอร์โทร">People who <b>start before 08:00 and haven't opened it</b>, with their numbers.</li>
+          <li data-th="<b>มิชชั่นเปลี่ยนแต่ยังไม่รับทราบ</b> พร้อมเบอร์โทร">People whose <b>mission changed and who haven't confirmed</b>, with their numbers.</li>
+          <li data-th="คนที่เริ่มทีหลังและยังไม่เปิด พับเก็บไว้ ยังไม่ต้องโทร">Later starters who haven't opened yet are folded away: no need to call yet.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Crew opened: 80 of 120 opened, and 3 to call, two who start before 08:00 and one whose mission changed." data-cap-th="ทีมงานเปิดดู: เปิดแล้ว 80 จาก 120 และต้องโทร 3 คน สองคนเริ่มก่อน 08:00 และอีกหนึ่งคนที่มิชชั่นเปลี่ยน"><img src="img/cl-opened.jpg" alt="" loading="lazy" width="988" height="608"></button>
+      </div>
+    </div>
+    <div class="trio duo">
+      <figure><button class="shot" type="button" data-cap="Changes: 1 of 2 confirmed, with the number to call for the one who has not." data-cap-th="การเปลี่ยนแปลง: รับทราบแล้ว 1 จาก 2 พร้อมเบอร์โทรของคนที่ยังไม่รับทราบ"><img src="img/cl-changes.jpg" alt="" loading="lazy" width="988" height="234"></button><figcaption data-th="<b>การเปลี่ยนแปลง</b>เฉพาะคนที่แผนเปลี่ยนเท่านั้นที่ต้องรับทราบ คนที่รับทราบแล้วไม่ต้องโทรหา"><b>Changes</b>Only the people whose plan changed are asked to confirm. Whoever has confirmed needs no call.</figcaption></figure>
+      <figure><button class="shot" type="button" data-cap="Settings → Boards: the crew link On for Non-Rayong, the reminder time and the board's group messages." data-cap-th="ตั้งค่า → บอร์ด: ลิงก์ทีมงานเปิดสำหรับ Non-Rayong เวลาเตือน และข้อความกลุ่มของบอร์ด"><img src="img/cl-boards.jpg" alt="" loading="lazy" width="972" height="272"></button><figcaption data-th="<b>ตั้งค่า</b>เปิดลิงก์ทีมงานรายบอร์ดใน ตั้งค่า → บอร์ด พร้อมเวลาเตือนและข้อความกลุ่ม ส่วนจำนวนครั้งที่ใส่ผิด ระยะเวลาที่โทรศัพท์ยังเข้าสู่ระบบอยู่ และสิ่งที่ออนคอลเห็น อยู่ใน ตั้งค่า → ลิงก์ทีมงาน"><b>Settings</b>Turn the crew link on per board in Settings → Boards, with the reminder time and group messages. Wrong tries, how long a phone stays signed in and what on-call cards show are in Settings → Crew link.</figcaption></figure>
+    </div>
+    <div class="callouts" style="margin-top: 22px">
+      <div><b data-th="หนึ่งเครื่องต่อหนึ่งคน">One person per phone</b><p data-th="โทรศัพท์ที่ตั้งไว้สำหรับคนหนึ่ง เข้าสู่ระบบเป็นคนอื่นไม่ได้">A phone set up for one person can't sign in as someone else.</p></div>
+      <div><b data-th="ใส่ผิดหลายครั้ง ถูกล็อก">Locked after wrong tries</b><p data-th="ใส่ผิด 5 ครั้งจากเครื่องเดียว หรือ 10 ครั้งสำหรับรหัสเดียว จะถูกล็อก 15 นาที">5 wrong tries from one phone, or 10 for one ID, lock it for 15 minutes.</p></div>
+      <div><b data-th="อยู่ในระบบ 30 วัน">Signed in for 30 days</b><p data-th="ทุกครั้งที่เปิดดูมิชชั่น จำนวนวันจะเริ่มนับใหม่">Each time they open their mission, the 30 days start again.</p></div>
+      <div><b data-th="แจ้งเบอร์มือถือซ้ำ">Shared numbers flagged</b><p data-th="กำลังคนแจ้งเตือนเมื่อสองคนใช้เบอร์มือถือเดียวกัน เพราะเบอร์นั้นใช้เข้าสู่ระบบไม่ได้">Manpower warns when two people share a mobile number, because that number can't sign either of them in.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="manpower-map-2">
   <div class="wrap">
     <div class="sec-head">
