@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dialog fixes, proposed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a fix sheet for the team that builds the board: each problem, then the dialog as it would be.
+   IDEA: a before / after pair per finding, the "after" drawn as live HTML in the app's own tokens.
+   PICTURE: the proposed dialogs themselves, at real size, ticks and buttons working where behaviour is the point.
+   COLOUR and TYPE: the app's light palette (navy #003a66, ground #eef1f4, border #d8dde4) and its Geist UI font.
+   LAYOUT: 1180px column; Today (screenshot) left, Proposed (mockup) right, what changes below; stacks under 880px. */
+:root{color-scheme:light;--bg:#eef1f4;--soft:#f5f7f9;--panel:#fff;--line:#d8dde4;--text:#1f2937;--muted:#6b7280;--navy:#003a66;--navy-d:#002a4a;--green:#a8c855;
+--ok-s:#f7faef;--ok-l:#cfdcae;--ok-t:#4d6810;--warn-s:#fdf8ef;--warn-l:#e0c9a4;--warn-t:#8a4f10;--bad:#b42318;--bad-s:#fef2f2;--bad-l:#e6c2be;--grey-s:#e5e7eb;--grey-t:#374151;--tint:#f1f5f9;
+--font:"Geist","Noto Sans Thai",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--font);overflow-x:clip}
+.top{background:var(--navy);color:#fff;border-bottom:4px solid var(--green)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.top .wrap{padding-block:clamp(28px,4vw,44px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 12px;text-wrap:balance;font-weight:700;letter-spacing:-.5px}
+.top p{margin:0;max-width:70ch;color:#d6e1ec}.top p+p{margin-top:8px}.top a{color:#fff}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 0;padding:0;list-style:none}
+.jump a{display:inline-block;color:#fff;text-decoration:none;font-size:14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:3px 11px}
+.jump a:hover,.jump a:focus-visible{background:rgba(255,255,255,.14)}
+section.fx{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:24px 0;padding:22px 24px;scroll-margin-top:12px}
+.fx-h{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.fx-h .n{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fx h2{font-size:21px;line-height:1.25;margin:0;text-wrap:balance;flex:1 1 420px}
+.imp{font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.imp.high{color:var(--bad);background:var(--bad-s)}.imp.med{color:var(--warn-t);background:#fdf3e2}.imp.low{color:#3f5c7a;background:#eaf0f6}
+.lede{margin:6px 0 16px;color:var(--muted);max-width:80ch}
+.pair{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.col{overflow:hidden}
+.col>h3{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.col.after>h3{color:var(--navy)}
+.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.shot.clip img{aspect-ratio:1000/700;object-fit:cover;object-position:top}
+.shot.ph img{max-width:300px}
+.stage{background:var(--bg);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.stage.left{align-items:stretch}
+.changes{margin:16px 0 0;padding:14px 16px;background:var(--soft);border-radius:8px}
+.changes h3{font-size:14px;margin:0 0 4px;color:var(--navy)}
+.changes ul{margin:0;padding-left:20px}.changes li{margin:2px 0}
+.changes code,.fx code{font-size:13.5px;background:#eef1f4;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.cap{font-size:13px;color:var(--muted);margin:0;text-align:center}
+
+/* ---------- mock app components (the app's own sizes) ---------- */
+.m{font:14px/1.45 var(--font);color:var(--text);background:var(--panel);border-radius:8px;box-shadow:0 12px 32px rgba(16,32,52,.16);width:100%;overflow:hidden;text-align:left}
+.m.w440{max-width:440px}.m.w520{max-width:520px}.m.w500{max-width:500px}
+.m-h{display:flex;align-items:flex-start;gap:12px;padding:15px 16px 13px 20px;border-bottom:1px solid var(--line)}
+.m-h .t{flex:1;font-size:16px;font-weight:600;line-height:1.3}
+.m-h small{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
+.x{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;width:28px;height:28px;border-radius:6px;cursor:pointer}
+.m-b{padding:16px 20px}
+.m-b p{margin:0 0 10px;font-size:13.5px}
+.m-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:13px 20px;border-top:1px solid var(--line);background:var(--soft)}
+.m-f .btn{flex:none}.m-f .cnt{flex:1 1 180px;margin-right:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.btn{height:32px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font:500 13.5px/1 var(--font);color:var(--text);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--tint)}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600;min-width:90px}
+.btn.pri:hover{background:var(--navy-d)}
+.btn.dan{background:#dc2626;border-color:#dc2626;color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.x:focus-visible,.lnk:focus-visible,.seg button:focus-visible,.mm-board:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.lnk{border:0;background:none;padding:2px 4px;font:600 13px var(--font);color:var(--navy);cursor:pointer;border-radius:4px}
+.lnk:hover{background:var(--tint)}
+.row{display:flex;align-items:flex-start;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer;margin:0 0 5px}
+.row.on{border-color:var(--navy);background:#f4f8fc;box-shadow:inset 3px 0 0 var(--navy)}
+.row input{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:var(--navy);cursor:pointer}
+.row .main{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;flex:1}
+.nm{font-size:14px}.nm b{font-weight:600}
+.tid{font:700 10.5px/1.6 var(--font);padding:0 5px;border-radius:4px;background:#e7eef6;color:var(--navy)}
+.tag{display:inline-flex;align-items:center;padding:0 6px;border-radius:4px;border:1px solid var(--line);background:var(--soft);color:#4b5563;font-size:11.5px;line-height:1.55;white-space:nowrap}
+.tag.busy{background:var(--grey-s);border-color:transparent;color:var(--grey-t);font-weight:600}
+.tag.flag{background:var(--bad-s);border-color:var(--bad-l);color:var(--bad)}
+.sec{display:flex;align-items:baseline;gap:8px;margin:2px 0 6px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.sec .tools{margin-left:auto}
+.fld{display:block;font-size:13px;font-weight:600;margin:0 0 12px}
+.fld .opt{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+.fld .req{color:#c0262d}
+.inp{display:block;width:100%;height:36px;margin-top:5px;padding:0 11px;border:1px solid var(--line);border-radius:7px;font:400 14px var(--font);color:var(--text);background:#fff}
+.inp::placeholder{color:#9aa3af}
+.inp.ok-note{border-color:var(--line)}
+.help{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.4}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+.grp{border:1px solid var(--line);border-radius:8px;padding:12px 14px 2px;margin:0 0 12px}
+.grp-t{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 8px}
+.seg{display:flex;background:#eef1f4;border-radius:7px;padding:3px;gap:2px;margin-top:5px}
+.seg button{flex:1;border:0;background:none;height:30px;border-radius:5px;font:500 13px var(--font);color:#4b5563;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg.days button[aria-pressed=true]{background:var(--navy);color:#fff}
+.note-ok{font-size:12.5px;color:var(--navy);font-weight:600;margin:-6px 0 10px}
+.mm-board{display:inline-flex;flex-direction:column;align-items:flex-start;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:#fff;font:600 13.5px var(--font);cursor:pointer;min-width:140px}
+.mm-board[aria-pressed=true]{border-color:var(--navy);background:#f4f8fc;box-shadow:inset 3px 0 0 var(--navy)}
+.mm-board small{font-weight:400;color:var(--muted);font-size:12px}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:7px;margin:0 0 6px;background:#fff}
+.radio.on{border-color:var(--navy);background:#f4f8fc}
+.radio b{display:block;font-size:13.5px;font-weight:600}.radio small{color:var(--muted);font-size:12.5px}
+.radio input{accent-color:var(--navy);margin-top:3px}
+.lbl{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.meta{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+
+/* host record bits */
+.hr-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:0 0 14px;font-size:13px}
+.hr-kv span{display:block;color:var(--muted);font-size:12.5px}
+.ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:18px;line-height:1;text-align:center}
+.ring small{display:block;font-size:10.5px;font-weight:400;color:var(--muted)}
+.ring.neutral{border:6px solid #e5e9ef}
+.ring.part{background:conic-gradient(var(--navy) 0 25%,#e5e9ef 25% 100%);position:relative}
+.ring.part::before{content:"";position:absolute;inset:6px;background:#fff;border-radius:50%}
+.ring.part>*{position:relative}
+.sum{display:flex;gap:14px;align-items:center;margin:0 0 14px}
+.sum b{font-size:15px}.sum p{margin:0;font-size:12.5px;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--bad-l);background:var(--bad-s);color:var(--bad);border-radius:7px;font-size:13px;margin:0 0 14px}
+.banner b{font-weight:600}.banner .lnk{margin-left:auto;color:var(--bad);white-space:nowrap}
+.calm{padding:9px 12px;border:1px solid var(--line);background:var(--soft);border-radius:7px;font-size:13px;margin:0 0 14px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 34px;gap:10px;align-items:center;font-size:13px}
+.bar .who b{display:block;font-weight:600;color:var(--navy)}.bar .who small{color:var(--muted);font-size:11.5px}
+.track{position:relative;height:10px;background:#eef1f4;border-radius:3px}
+.track i{position:absolute;left:0;top:0;bottom:0;background:#2f73c9;border-radius:3px}
+.track i.exp{background:#6f9a1c}
+.track .need{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed #6b7280}
+.bar .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.legend{font-size:12px;color:var(--muted);margin:8px 0 0;display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;vertical-align:middle;margin-right:5px}
+.lg-dash{width:0;height:12px;border-left:2px dashed #6b7280}
+.lg-green{width:12px;height:8px;background:#6f9a1c;border-radius:2px}
+
+/* list rows (Copy from weekday) */
+.lr{display:grid;grid-template-columns:20px minmax(0,1fr) auto 84px;gap:12px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);cursor:pointer}
+.lr:first-of-type{border-top:0}
+.lr input{width:17px;height:17px;accent-color:var(--navy);margin:0}
+.lr b{display:block;font-weight:600;font-size:14px}
+.lr .hc{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.lr .tm{font-size:12.5px;color:#4b5563;white-space:nowrap}
+.sh{font:700 10px/1 var(--font);border:1px solid #9fb3c8;color:var(--navy);border-radius:3px;padding:2px 4px;margin-right:6px}
+.eng{font-size:12.5px;white-space:nowrap}.eng i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#2f73c9}
+.lr.on{background:#f4f8fc}
+.lgrp{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.lgrp-h{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600}
+.lgrp-h small{display:block;font-weight:400;color:var(--muted)}
+
+/* phone frame */
+.phone{width:360px;max-width:100%;height:640px;border-radius:26px;border:8px solid #1f2937;background:#cfd6de;position:relative;overflow:hidden;font:14px/1.45 var(--font)}
+.phone .bg{position:absolute;inset:0;padding:12px;opacity:.55}
+.phone .bg div{background:#fff;border-radius:8px;height:110px;margin-bottom:10px}
+.phone .scrim{position:absolute;inset:0;background:rgba(15,30,50,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:#cbd2da;margin:8px auto 0}
+.sheet .m-f{background:#fff;padding:12px 16px 18px}
+.sheet .m-f .btn{flex:1;height:44px;font-size:15px}
+.sheet .m-h{padding:12px 16px 10px}.sheet .m-b{padding:12px 16px}
+.ph-panel{position:absolute;inset:0;background:#fff;display:flex;flex-direction:column}
+.tabs{display:flex;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;position:relative;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+.tabs span{flex:none;padding:10px 0;font-size:13.5px;color:#4b5563;white-space:nowrap}
+.tabs span.on{color:var(--navy);font-weight:600;border-bottom:2px solid var(--navy)}
+.tabs .c{font-size:11px;background:#eef1f4;border-radius:999px;padding:0 6px;margin-left:4px}
+
+/* tables for #13 and #14 */
+table.t{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+table.t th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);background:var(--soft);padding:8px 12px;border-bottom:1px solid var(--line)}
+table.t td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t tr:last-child td{border-bottom:0}
+table.t td.was{color:#7a2e26}table.t td.now{color:#1d4f1d}
+.scroll{overflow-x:auto}
+.end{padding:4px 0 48px;font-size:14px;color:var(--muted)}.end p{max-width:76ch}
+@media(max-width:880px){.pair{grid-template-columns:minmax(0,1fr)}.shot{max-width:520px}}
+@media(max-width:600px){section.fx{padding:16px}.stage{padding:10px}.grid2{grid-template-columns:minmax(0,1fr)}.lr{grid-template-columns:20px minmax(0,1fr) 70px}.lr .tm{display:none}
+.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px 3px 6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);font-size:12.5px}}
+@media(prefers-reduced-motion:no-preference){.btn,.row,.mm-board{transition:background-color .15s,border-color .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>The 14 dialog fixes, drawn as they would look in the app</h1>
+<p>One proposal per finding in the <a href="https://claude.ai/artifact/DtriCMFiCgJku2Zq1tfnkt">dialog review</a>, in the same order. On the left is today's dialog from the demo; on the right is the proposed one, drawn in the app's own colours, font and control sizes. Where the behaviour is the fix, the mockup works: tick boxes update the button, the board is already selected.</p>
+<p>These are mockups only. Nothing in the app changes until you pick which ones to build. Names and numbers are the demo's sample data.</p>
+<ul class="jump" id="jump"></ul>
+</div></header>
+
+<main class="wrap">
+
+<!-- 1 -->
+<section class="fx" id="fix1" data-t="Take held people">
+<div class="fx-h"><span class="n">1</span><h2>Taking held people: pick who, like Add crew</h2><span class="imp high">High</span></div>
+<p class="lede">Today it's a text list and one button that takes everyone. Proposed: one row per person, everyone ticked, untick who stays. The button counts and names the action.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot"><img src="confirm-take-held.jpg" alt="Take 3 held people? as a plain text list"></div></div>
+<div class="col after"><h3>Proposed (try the tick boxes)</h3><div class="stage">
+<div class="m w520" role="dialog" aria-label="Take held people mockup">
+<div class="m-h"><div class="t">Take held people<small>Moving to AMATA.26.0011 · Fri 4 Dec</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b">
+<p>These people are held in other engineers' forecasts. Each one you take puts a red flag on that engineer's mission until they acknowledge it.</p>
+<div class="sec">3 held<span class="tools"><button class="lnk" data-all="held">Select all</button><button class="lnk" data-none="held">Clear</button></span></div>
+<div id="held">
+<label class="row on"><input type="checkbox" checked><span class="main"><span class="nm"><b>Chutima</b> Thongkham</span><span class="tid">T285</span><span class="tag busy">Held by Narin.K · AMATA.26.0004</span></span></label>
+<label class="row on"><input type="checkbox" checked><span class="main"><span class="nm"><b>Somporn</b> Klahan</span><span class="tid">T248</span><span class="tag busy">Held by Narin.K · Standby</span></span></label>
+<label class="row on"><input type="checkbox" checked><span class="main"><span class="nm"><b>Apichat</b> Wongsawat</span><span class="tid">T236</span><span class="tag busy">Held by Pathum.C · BANGN.26.0007</span></span></label>
+</div></div>
+<div class="m-f"><span class="cnt" id="held-n">3 selected</span><button class="btn">Cancel</button><button class="btn pri" id="held-go">Take 3 people</button></div>
+</div></div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The dialog reuses the Add crew rows (<code>.sg-row</code>, <code>.sg-tag.sg-busy</code>) and footer count, so the two crew dialogs look and work the same way.</li>
+<li>The holder and where they are show as a badge, not as running text.</li>
+<li>The button reads <b>Take N people</b>, is turned off at 0, and the move covers only the ticked people. The others stay where they were dropped from.</li>
+<li>The red-flag consequence is one plain sentence above the list, not a question after it.</li></ul></div>
+</section>
+
+<!-- 2 -->
+<section class="fx" id="fix2" data-t="Host risk alarm">
+<div class="fx-h"><span class="n">2</span><h2>Host record: an alarm only when experienced people are leaving</h2><span class="imp high">High</span></div>
+<p class="lede">Today a host where nobody has 5 days yet gets a red banner, "0 of the 0 experienced people", and a legend for bars and a line that aren't drawn. Proposed: a calm note for "no veterans yet", and red kept for a site that is losing them.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot"><img src="host-record.jpg" alt="Host record with a red 0 experienced banner"></div></div>
+<div class="col after"><h3>Proposed, two states</h3><div class="stage left">
+<div class="m">
+<div class="m-h"><div class="t">Office AMATA(9)<small>Host · Non-Rayong · AMATA</small></div></div>
+<div class="m-b">
+<div class="calm">No one has 5 days here yet. <b>Chutima Thongkham</b> and <b>Panuwat Janpen</b> have the most, 3 days each.</div>
+<div class="sum"><div class="ring neutral"><div>0<small>of 14</small></div></div><div><b>0 experienced</b><p>5+ days here, of the 14 people who worked here</p></div></div>
+<div class="sec">Who knows this site <span class="tools"><button class="lnk">All 14 people</button></span></div>
+<div class="bars" id="bars"></div>
+<div class="legend"><span><i class="lg-dash"></i>5 days: counts as experienced</span></div>
+</div></div>
+<p class="cap">A newer site: no alarm, the closest people named, and the 5-day line drawn so the gap shows.</p>
+<div class="m">
+<div class="m-b">
+<div class="banner"><span>⚠</span><span><b>Only 1 of 4 experienced people</b> is still on the roster. A site is at risk at 2 or fewer.</span><button class="lnk">See who</button></div>
+<div class="sum"><div class="ring part"><div>1<small>of 4</small></div></div><div><b>1 experienced still here</b><p>3 have left or moved board</p></div></div>
+<div class="legend"><span><i class="lg-green"></i>Experienced, 5+ days</span><span><i class="lg-dash"></i>5 days</span></div>
+</div></div>
+<p class="cap">A site that is really at risk: red, with the count that matters.</p>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The at-risk alert only fires when the host has had experienced people and two or fewer are still on the roster (today it also fires at 0 of 0). The Host List row tag follows the same rule.</li>
+<li>With 0 experienced, the record shows a neutral note naming who has the most days.</li>
+<li>The bar scale always reaches past 5 days, so the dashed line is drawn. The legend lists only what is on screen: no "green bars" when there are none.</li>
+<li>The red sentence names the numbers once ("Only 1 of 4"), not three times.</li></ul></div>
+</section>
+
+<!-- 3 -->
+<section class="fx" id="fix3" data-t="Move or copy board">
+<div class="fx-h"><span class="n">3</span><h2>Move or copy: the only open board comes selected</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today the only other board sits unselected, the footer says "Pick a board." and Move is off. Proposed: when one board is open to it, it's selected, as Lend does.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="move-mission.jpg" alt="Move or copy with Rayong not selected"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m w500">
+<div class="m-h"><div class="t">Move or copy AMATA.26.0003<small>Non-Rayong · Fri 4 Dec 2026</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b">
+<p class="lbl">To board</p>
+<button class="mm-board" aria-pressed="true">Rayong<small>Open on Fri 4 Dec</small></button>
+<p class="lbl" style="margin-top:16px">Move or copy</p>
+<label class="radio on"><input type="radio" name="mv" checked><span><b>Move</b><small>It leaves Non-Rayong.</small></span></label>
+<label class="radio"><input type="radio" name="mv"><span><b>Keep a copy on Non-Rayong</b><small>Both boards have it on this date.</small></span></label>
+</div>
+<div class="m-f"><span class="cnt">Move AMATA.26.0003 to Rayong · Fri 4 Dec</span><button class="btn">Cancel</button><button class="btn pri">Move</button></div>
+</div></div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li><code>openMoveMissionModal</code> sets <code>targetId</code> to the board when exactly one is open, as <code>openLendModal</code> does.</li>
+<li>The footer states the outcome straight away, and Move is on.</li>
+<li>With two or more open boards, nothing is preselected, as today.</li></ul></div>
+</section>
+
+<!-- 4 -->
+<section class="fx" id="fix4" data-t="One-field panels">
+<div class="fx-h"><span class="n">4</span><h2>One-field asks become small dialogs, and side-panel forms get their top inset</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today Highlight mission is a full-height panel for one box, with its label 6px under the header. New Board has the same gap, and its day picker stops short of the edge.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="highlight.jpg" alt="Highlight mission panel"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m w440">
+<div class="m-h"><div class="t">Highlight AMATA.26.0003<small>Office AMATA(9) · Day</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b"><label class="fld">Why is it highlighted? <input class="inp" id="hl" maxlength="40" placeholder="e.g. VIP visit"><span class="help" id="hl-n">Shows on the card. 0 of 40 characters.</span></label></div>
+<div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Highlight</button></div>
+</div>
+<div class="m w500">
+<div class="m-h"><div class="t">New board</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b" style="padding-top:18px">
+<label class="fld">Board name <span class="req">*</span><input class="inp" placeholder="e.g. Rayong"></label>
+<div class="fld" style="margin-bottom:4px">Weekend days</div>
+<div class="seg days" id="days"><button aria-pressed="true">Sun</button><button>Mon</button><button>Tue</button><button>Wed</button><button>Thu</button><button>Fri</button><button aria-pressed="true">Sat</button></div>
+<span class="help" style="margin-top:6px">Weekend days start empty. Use Copy from weekday to fill one, or the Holiday switch to change a single date.</span>
+</div>
+<div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Create board</button></div>
+</div>
+<p class="cap">New board stays a side panel; this is its top half with the new inset.</p>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Highlight moves to the small centered dialog (like Rename board), with the mission's host and shift under the title and a live character count.</li>
+<li><code>.modal-side &gt; form</code> gets an 18px top padding, so every plain side panel (New Board, Add a service area, Add someone, Add an engineer) has room under its header.</li>
+<li>The weekend picker splits the row into 7 equal days. Its hint names the Holiday switch the toolbar actually has.</li></ul></div>
+</section>
+
+<!-- 5 -->
+<section class="fx" id="fix5" data-t="No bare OK">
+<div class="fx-h"><span class="n">5</span><h2>Every confirm names its action</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today End loan, Return crew to Standby and Reset my sandbox answer with "OK", because their titles match none of the patterns that pick the label.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot"><img src="confirm-endloan.jpg" alt="End loan? with an OK button"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m w440"><div class="m-h"><div class="t">End loan?</div></div><div class="m-b"><p>Somchai goes back to Rayong from Thu 3 Dec. Their places on Non-Rayong from that day are cleared.</p></div><div class="m-f"><button class="btn">Cancel</button><button class="btn dan">End loan</button></div></div>
+<div class="m w440"><div class="m-h"><div class="t">Return crew to Standby?</div></div><div class="m-b"><p>Take 3 people off AMATA.26.0004? They go back to Standby. The mission stays on the board.</p></div><div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Return to Standby</button></div></div>
+<div class="m w440"><div class="m-h"><div class="t">Reset my sandbox?</div></div><div class="m-b"><p>Your demo changes are cleared and the sample data comes back.</p></div><div class="m-f"><button class="btn">Cancel</button><button class="btn dan">Reset sandbox</button></div></div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The three callers pass their label (<code>showConfirm(title, msg, onYes, onCancel, "End loan")</code>). End loan and Reset sandbox clear something, so they use the red button.</li>
+<li>Then <code>showConfirm</code> makes the label required, logging a console warning while any caller still relies on the title list. Once all 33 callers pass a label, <code>CONFIRM_ACTIONS</code> can go.</li></ul></div>
+</section>
+
+<!-- 6 -->
+<section class="fx" id="fix6" data-t="Count in lists">
+<div class="fx-h"><span class="n">6</span><h2>Copy from weekday and Hide/Unhide count what they will do</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today the button reads "Add selected", and the host is cut off while space sits empty at the right. Proposed: the host column takes the spare width, and the footer and button count.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="import.jpg" alt="Copy from weekday with truncated hosts"></div></div>
+<div class="col after"><h3>Proposed (try the tick boxes)</h3><div class="stage">
+<div class="m">
+<div class="m-h"><div class="t">Copy from weekday<small>Missions from Thu 3 Dec 2026 · tick the ones that also run on Fri 4 Dec 2026</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b" style="padding:12px">
+<div class="lgrp">
+<div class="lgrp-h"><span>AMATA<small>6 missions</small></span><button class="lnk" data-all="imp">Select all</button></div>
+<div id="imp"></div>
+</div></div>
+<div class="m-f"><span class="cnt" id="imp-n">Nothing selected yet.</span><button class="btn">Cancel</button><button class="btn pri" id="imp-go" disabled>Add missions</button></div>
+</div>
+<div class="m w520"><div class="m-f" style="border-top:0"><span class="cnt">2 to hide · 1 to unhide. Anyone on a mission you hide returns to Standby.</span><button class="btn">Cancel</button><button class="btn pri">Hide 2 · Unhide 1</button></div></div>
+<p class="cap">The Hide/Unhide footer, after ticking two and unticking one hidden mission.</p>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The row grid gives host → customer <code>minmax(0,1fr)</code> and lets it wrap to a second line, instead of a fixed column with an ellipsis.</li>
+<li>Times use the en dash the cards use (08:00–17:00).</li>
+<li>The footer says <b>2 missions selected</b>, and the button says <b>Add 2 missions</b>, as the earlier modal review set out. Hide/Unhide names both sides of its change.</li></ul></div>
+</section>
+
+<!-- 7 -->
+<section class="fx" id="fix7" data-t="Mission form">
+<div class="fx-h"><span class="n">7</span><h2>Mission form: "Another host" becomes a link under Host</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today a full-width button and two lines of explanation sit between Host and Customer on every mission, which breaks the two-column grid.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="mission-new.jpg" alt="New Mission form"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m">
+<div class="m-h"><div class="t">New mission</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b"><div class="grp"><p class="grp-t">Job</p><div class="grid2">
+<label class="fld">Mission number <span class="req">*</span><input class="inp" placeholder="e.g. BANGN.26.0007"></label>
+<div class="fld">Host (company) <span class="req">*</span><input class="inp" placeholder="Search the Host list…" aria-label="Host"><button class="lnk" style="margin-top:4px;padding-left:0" title="One mission, one customer, several sites. You choose the host each time it goes on a day.">+ Another host</button></div>
+<label class="fld">Customer (company) <span class="req">*</span><input class="inp" placeholder="e.g. Hayashi"></label>
+<label class="fld">Engineer <span class="req">*</span><input class="inp" placeholder="Search by name…"></label>
+</div>
+<div class="grid2" style="grid-template-columns:1.2fr 1fr 1fr"><div class="fld">Shift<div class="seg"><button aria-pressed="true">Day</button><button>Night</button></div></div><label class="fld">Start<input class="inp" value="08:00"></label><label class="fld">End<input class="inp" value="17:00"></label></div>
+</div></div></div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Host, Customer and Engineer keep the two-column grid. The Job box is about 90px shorter.</li>
+<li>"+ Another host" opens the existing extra host rows under Host. The explanation moves to the link's tooltip, and shows as a help line only once a second host is added.</li></ul></div>
+</section>
+
+<!-- 8 -->
+<section class="fx" id="fix8" data-t="Employee form">
+<div class="fx-h"><span class="n">8</span><h2>New employee: both names together under Identity</h2><span class="imp med">Medium</span></div>
+<p class="lede">Today English name sits in Contact beside Mobile number, and its note runs under both. TRIGO ID sits alone at half width.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="employee-new.jpg" alt="New employee form"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m">
+<div class="m-h"><div class="t">New employee</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b">
+<div class="grp"><p class="grp-t">Identity</p><div class="grid2">
+<label class="fld">Thai name <span class="req">*</span><input class="inp" placeholder="e.g. สมชาย ใจดี"><span class="help">The name the app shows.</span></label>
+<label class="fld">English name <span class="opt">optional</span><input class="inp" placeholder="e.g. Somchai Jaidee"><span class="help">Used in English Excel files.</span></label>
+<label class="fld">TRIGO ID <span class="opt">optional</span><input class="inp" placeholder="e.g. T329"></label>
+<label class="fld">Mobile number <span class="opt">optional</span><input class="inp" placeholder="e.g. 081-234-5678"></label>
+</div></div>
+<div class="grp"><p class="grp-t">Contract</p><div class="grid2">
+<div class="fld">Contract type<div class="seg"><button aria-pressed="true">Permanent</button><button>On-call</button></div></div>
+<label class="fld">Position <span class="opt">optional</span><input class="inp" value="— none —"></label>
+</div></div>
+</div></div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Identity holds Thai name and English name side by side, then TRIGO ID and Mobile number. The Contact group goes away, saving a box.</li>
+<li>Each help line sits under its own field and says one thing. "Required." is dropped, since the asterisk says it.</li>
+<li>The template (<code>#tpl-employee-form</code>) is shared, so the Profile's Details tab gets the same order.</li></ul></div>
+</section>
+
+<!-- 9 -->
+<section class="fx" id="fix9" data-t="Phone dialogs">
+<div class="fx-h"><span class="n">9</span><h2>One small-dialog shell: context under the title, a bottom sheet on a phone</h2><span class="imp low">Low</span></div>
+<p class="lede">Today Close mission is a floating card on a phone, with small buttons and its context line in the body. Confirm, next to it, is a bottom sheet.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot ph"><img src="phone-close-mission.jpg" alt="Close mission as a floating card on a phone"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="phone"><div class="bg"><div></div><div></div><div></div><div></div></div><div class="scrim"></div>
+<div class="sheet"><div class="grab"></div>
+<div class="m-h"><div class="t">Close AMATA.26.0003<small>Non-Rayong · Day · Office AMATA(9) → Hoshino High-Tech</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b">
+<label class="fld">Last working day<input class="inp" value="3 Dec 2026"></label>
+<p style="font-size:13px;background:var(--warn-s);border:1px solid var(--warn-l);color:var(--warn-t);border-radius:7px;padding:8px 10px">From Fri 4 Dec it comes off the board, and anyone placed on it from then goes back to Standby.</p>
+<label class="fld" style="margin:0">Reason <span class="opt">optional</span><input class="inp" placeholder="e.g. Contract ended"></label>
+</div>
+<div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Close mission</button></div>
+</div></div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Close mission, Add to the board, Fix mission number and Deactivate use the Confirm's phone rule: a bottom sheet with 44px buttons.</li>
+<li>Their context line moves under the title (<code>h3 small</code>), as the side panels have it.</li>
+<li>On desktop they all use one footer: the grey band.</li></ul></div>
+</section>
+
+<!-- 10 -->
+<section class="fx" id="fix10" data-t="Host tabs on phone">
+<div class="fx-h"><span class="n">10</span><h2>Host record on a phone: tabs that show they scroll, numbers that aren't cut</h2><span class="imp low">Low</span></div>
+<p class="lede">Today the tab row ends in "Deta" with no sign that it scrolls, and mission numbers in "Who knows this site" lose their last digits.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot ph"><img src="phone-host-record.jpg" alt="Host record on a phone"></div></div>
+<div class="col after"><h3>Proposed (swipe the tabs)</h3><div class="stage">
+<div class="phone" style="border-color:#1f2937"><div class="ph-panel">
+<div class="m-h"><div class="t">Office AMATA(9)<small>Host · Non-Rayong · AMATA</small></div><button class="x" aria-label="Close">×</button></div>
+<div class="tabs" tabindex="0" aria-label="Sections"><span class="on">Overview</span><span>People<span class="c">14</span></span><span>History</span><span>Missions<span class="c">2</span></span><span>Details</span></div>
+<div class="m-b">
+<div class="sec">Who knows this site</div>
+<div class="bars" style="gap:10px">
+<div class="bar" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 30px"><span class="who"><b>Chutima Thongkham</b><small>AMATA.26.0004</small></span><span class="track"><i style="width:50%"></i><span class="need" style="left:83%"></span></span><span class="v">3d</span></div>
+<div class="bar" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 30px"><span class="who"><b>Panuwat Janpen</b><small>AMATA.26.0011</small></span><span class="track"><i style="width:50%"></i><span class="need" style="left:83%"></span></span><span class="v">3d</span></div>
+<div class="bar" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 30px"><span class="who"><b>Arunee Wongyai</b><small>AMATA.26.0003</small></span><span class="track"><i style="width:33%"></i><span class="need" style="left:83%"></span></span><span class="v">2d</span></div>
+</div></div>
+</div></div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The tab row fades out at its right edge, so a cut-off tab reads as "more this way". The row scrolls the selected tab into view.</li>
+<li>Under each name, the line shows the mission number in full and drops the "On mission" prefix, which the number already says. The bar gives up width rather than the text.</li></ul></div>
+</section>
+
+<!-- 11 -->
+<section class="fx" id="fix11" data-t="Export lists">
+<div class="fx-h"><span class="n">11</span><h2>List exports: no one-option picker</h2><span class="imp low">Low</span></div>
+<p class="lede">Today a bordered "Host list.xlsx" card looks like a choice, though it's the only one and does nothing.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot"><img src="hostlist-export.jpg" alt="Export Host List with a single file card"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m w520">
+<div class="m-h"><div class="t">Export Host List to Excel</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b"><p><b>24 hosts</b>: the rows the table shows now, with its search and filters.</p><p style="color:var(--muted);margin:0">One sheet with every column: location, Maps link, service area, note, inspectors, deployment days, boards, missions, and first and last seen.</p></div>
+<div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Export</button></div>
+</div>
+<div class="m w520">
+<div class="m-h"><div class="t">Export Manpower List to Excel</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b"><p><b>146 employees</b>: the rows the table shows now, with its search and filters.</p><div class="fld" style="margin:0">File language<div class="seg"><button>ไทย</button><button aria-pressed="true">English</button></div><span class="help">Remembered on this device. The sheet adds Years of service.</span></div></div>
+<div class="m-f"><button class="btn">Cancel</button><button class="btn pri">Export</button></div>
+</div>
+</div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>The file card is removed. The title names the format, and the count leads the body in bold.</li>
+<li>The copy is plain: no "Only the table header — no banner".</li></ul></div>
+</section>
+
+<!-- 12 -->
+<section class="fx" id="fix12" data-t="Bulk edit">
+<div class="fx-h"><span class="n">12</span><h2>Bulk edit: even spacing, and the backup box on the grid</h2><span class="imp low">Low</span></div>
+<p class="lede">Today the download button sits on its note, the step boxes have dead space at the bottom, and the footer's backup box is bold and indented.</p>
+<div class="pair">
+<div class="col"><h3>Today</h3><div class="shot clip"><img src="bulk.jpg" alt="Bulk edit employees panel"></div></div>
+<div class="col after"><h3>Proposed</h3><div class="stage">
+<div class="m">
+<div class="m-h"><div class="t">Bulk edit employees</div><button class="x" aria-label="Close">×</button></div>
+<div class="m-b">
+<p style="color:var(--muted)">Change many people at once: download the list, edit it in Excel, upload it back. You review every change before it's saved.</p>
+<div class="grp" style="padding-bottom:12px"><p class="grp-t" style="color:var(--text)">1 · Get the file</p><button class="btn">Download Excel template</button><span class="help" style="margin-top:8px">146 employees, the rows the list shows now. Clear the search and filters first to include everyone.</span></div>
+<div class="grp" style="padding-bottom:12px"><p class="grp-t" style="color:var(--text)">2 · Upload it back</p><div style="border:1px dashed #b8c2ce;border-radius:7px;background:var(--soft);padding:16px;text-align:center;font-size:13px"><b>Drop the .xlsx here</b><br><span style="color:var(--muted)">or choose a file</span></div></div>
+</div>
+<div class="m-f"><label style="margin-right:auto;font-size:13px;display:flex;gap:7px;align-items:center"><input type="checkbox" checked style="accent-color:var(--navy)">Download a backup first</label><button class="btn">Cancel</button><button class="btn pri" disabled>Apply changes</button></div>
+</div></div></div>
+</div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>8px between the button and its note. The step boxes get equal top and bottom padding.</li>
+<li>The backup tick box starts at the footer's left edge, in regular weight, with a shorter label.</li>
+<li>The intro drops the list of fields to two short sentences. The template itself shows which fields can change.</li></ul></div>
+</section>
+
+<!-- 13 -->
+<section class="fx" id="fix13" data-t="Dialog roles">
+<div class="fx-h"><span class="n">13</span><h2>Every dialog is announced as one</h2><span class="imp low">Low</span></div>
+<p class="lede">This fix changes what a screen reader hears, not what the screen shows, so the before and after are the markup and the announcement.</p>
+<div class="scroll"><table class="t stack">
+<thead><tr><th>Dialog</th><th>Today it says</th><th>Proposed it says</th></tr></thead>
+<tbody>
+<tr><td>Mission panel</td><td class="was">"AMATA.26.0003" (just a heading)</td><td class="now">"AMATA.26.0003, dialog"</td></tr>
+<tr><td>Employee and Host panels</td><td class="was">The heading only</td><td class="now">"New employee, dialog" · "Office AMATA(9), dialog"</td></tr>
+<tr><td>Confirm</td><td class="was">"End loan?" (just a heading)</td><td class="now">"End loan?, dialog", then the message</td></tr>
+<tr><td>Add crew, New Board</td><td class="was">The heading only</td><td class="now">"Add crew to AMATA.26.0004, dialog"</td></tr>
+<tr><td>Copy from weekday, Hide/Unhide</td><td class="was">"dialog", but the board behind can still be browsed</td><td class="now">"Copy from weekday, dialog", and the board behind is out of reach</td></tr>
+</tbody></table></div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Each <code>.modal</code> root gets <code>role="dialog" aria-modal="true" aria-labelledby="…title"</code>, and Confirm gets <code>aria-describedby="confirm-message"</code>.</li>
+<li>One e2e check opens each dialog and asserts the three attributes, so a new dialog can't ship without them.</li></ul></div>
+</section>
+
+<!-- 14 -->
+<section class="fx" id="fix14" data-t="Copy">
+<div class="fx-h"><span class="n">14</span><h2>Copy that matches the app around it</h2><span class="imp low">Low</span></div>
+<p class="lede">Small wording changes, one table.</p>
+<div class="scroll"><table class="t stack">
+<thead><tr><th>Where</th><th>Today</th><th>Proposed</th></tr></thead>
+<tbody>
+<tr><td>Dialog titles</td><td class="was">New Mission · New employee · New Board</td><td class="now">New mission · New employee · New board (sentence case, as the dialogs use elsewhere)</td></tr>
+<tr><td>Board toolbar</td><td class="was">Reset Board</td><td class="now">Reset board</td></tr>
+<tr><td>New board hint</td><td class="was">…override a single date later with "Mark as Holiday" / "Unmark Holiday".</td><td class="now">…or the Holiday switch to change a single date.</td></tr>
+<tr><td>Reset board confirm</td><td class="was">…Any changes already made to this day will be overwritten. Continue?</td><td class="now">…Changes already made to this day are replaced.</td></tr>
+<tr><td>Mission form, Remark</td><td class="was">Remark (optional), placeholder "Optional notes"</td><td class="now">Remark (optional), placeholder "e.g. Gate 3, ask for Khun Somchai"</td></tr>
+<tr><td>Host form, archive switch</td><td class="was">Archived — keep the history, stop offering it on new missions</td><td class="now">Archived: kept with its history, not offered on new missions</td></tr>
+<tr><td>Employee Thai name help</td><td class="was">Required. This is the name shown in the app by default.</td><td class="now">The name the app shows.</td></tr>
+</tbody></table></div>
+<div class="changes"><h3>What changes</h3><ul>
+<li>Thai translations in <code>i18n-th.js</code> follow each new English string.</li>
+<li>The e2e tests that look for the old wording are updated with it.</li></ul></div>
+</section>
+
+<div class="end">
+<p><b>How to read these:</b> the mockups copy the app's sizes (32px controls, 7px corners, the grey footer band, Geist), but they are hand-drawn HTML, not the app. Spacing can be a few pixels off from what the real build gives. Each fix lists the code it touches, so you can pick any subset to build.</p>
+</div>
+</main>
+
+<script>
+{
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // jump links
+  $("#jump").innerHTML = $$("section.fx").map(s => `<li><a href="#${s.id}">${s.querySelector(".n").textContent}. ${s.dataset.t}</a></li>`).join("");
+
+  // #1 held people
+  const held = $("#held");
+  const syncHeld = () => {
+    const rows = $$(".row", held), n = rows.filter(r => r.querySelector("input").checked).length;
+    rows.forEach(r => r.classList.toggle("on", r.querySelector("input").checked));
+    $("#held-n").textContent = `${n} selected`;
+    const go = $("#held-go"); go.textContent = n === 1 ? "Take 1 person" : `Take ${n} people`; go.disabled = n === 0;
+  };
+  held.addEventListener("change", syncHeld);
+
+  // #2 bars: the scale always reaches past the 5-day line
+  const need = 5, people = [["Chutima Thongkham", "AMATA.26.0004", 3], ["Panuwat Janpen", "AMATA.26.0011", 3], ["Arunee Wongyai", "AMATA.26.0003", 2], ["Kiattisak Kongcharoen", "AMATA.26.0004", 2]];
+  const scale = Math.max(need, ...people.map(p => p[2])) * 1.2;
+  $("#bars").innerHTML = people.map(([n, m, d]) => `<div class="bar"><span class="who"><b>${n}</b><small>${m}</small></span><span class="track"><i class="${d >= need ? "exp" : ""}" style="width:${d / scale * 100}%"></i><span class="need" style="left:${need / scale * 100}%"></span></span><span class="v">${d}d</span></div>`).join("");
+
+  // #4 highlight counter, weekend days
+  $("#hl").addEventListener("input", e => { $("#hl-n").textContent = `Shows on the card. ${e.target.value.length} of 40 characters.`; });
+  $("#days").addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); });
+
+  // #6 copy from weekday
+  const ms = [["AMATA.26.0003", "Office AMATA(9)", "Hoshino High-Tech", "08:00–17:00", "Narin.K"], ["AMATA.26.0004", "TTKM", "Wolfen Electric", "08:00–17:00", "Narin.K"], ["AMATA.26.0006", "TBKS(9)", "MKC", "08:00–17:00", "Narin.K"], ["AMATA.26.0011", "MCT(9)", "Guanghe Welling", "08:00–17:00", "Narin.K"], ["AMATA.26.0018", "Eastern Toyoda(9)", "Aizen Seiki", "07:30–16:30", "Narin.K"], ["AMATA.26.0056", "Alpha Industry", "Schaefer Bearings", "08:00–17:00", "Somsak.P"]];
+  const imp = $("#imp");
+  imp.innerHTML = ms.map(([n, h, c, t, e]) => `<label class="lr"><input type="checkbox"><span><b>${n}</b><span class="hc">${h} → ${c}</span></span><span class="tm"><span class="sh">DAY</span>${t}</span><span class="eng"><i${e === "Somsak.P" ? ' style="background:#e07b39"' : ""}></i>${e}</span></label>`).join("");
+  const syncImp = () => {
+    const rows = $$(".lr", imp), n = rows.filter(r => r.querySelector("input").checked).length;
+    rows.forEach(r => r.classList.toggle("on", r.querySelector("input").checked));
+    $("#imp-n").textContent = n ? `${n} mission${n === 1 ? "" : "s"} selected` : "Nothing selected yet.";
+    const go = $("#imp-go"); go.disabled = !n; go.textContent = n ? `Add ${n} mission${n === 1 ? "" : "s"}` : "Add missions";
+  };
+  imp.addEventListener("change", syncImp);
+
+  // select all / clear links
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-all],[data-none]"); if (!a) return;
+    const box = $("#" + (a.dataset.all || a.dataset.none)); const on = !!a.dataset.all;
+    $$("input[type=checkbox]", box).forEach(i => { i.checked = on; });
+    box.dispatchEvent(new Event("change"));
+  });
+  // two ticked to start, so the count shows at load
+  $$("#imp input").slice(0, 2).forEach(i => { i.checked = true; }); syncImp();
+}
+</script>
+</body>
+</html>

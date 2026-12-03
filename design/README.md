@@ -227,3 +227,5 @@ Sample data only; not loaded by the app.
 `dialog-review/index.html` is a review of every modal, dialog and side panel in the Board, Host, Mission and
 Manpower modules, against the bar PRs 173 and 174 set (Add crew dialog). 14 findings ranked by impact, each
 with a demo screenshot (the `.jpg` files beside it), the fix, and where it is in the code. Not loaded by the app.
+`dialog-review/fixes.html` draws the proposed fix for each of the 14 findings beside today's dialog: live HTML
+mockups in the app's own colours, font and control sizes, with tick boxes and counts that work where the behaviour is the fix.
