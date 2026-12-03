@@ -2098,6 +2098,14 @@ function renderTabs() {
    reuses the header tabs' own click handlers, so switching views goes through
    exactly the same path as on desktop. Board / Overview / Manpower / Host sit in
    the bar; Org Chart, Capacity, Lock, Settings and Sign out go under More. */
+/* Help & fixes (Me on a phone, the account menu on a desktop): the user guide, with its Fixing problems
+   section, in the app's language. A fix's anchor can follow, e.g. helpUrl("fix-clear-phone"). */
+function helpUrl(anchor) {
+  const u = new URL("design/user-guide/", window.location.href);
+  u.search = "?lang=" + (window.I18N && I18N.lang() === "th" ? "th" : "en");
+  if (anchor) u.hash = anchor;
+  return u.toString();
+}
 function renderBottomNav() {
   const nav = $("#bottom-nav");
   if (!nav) return;
@@ -2124,6 +2132,7 @@ function renderBottomNav() {
     const locked = lockBtn.classList.contains("locked");
     more.push({ label: locked ? "Unlock this board" : "Lock this board", ic: locked ? "lock" : "unlock", run: () => { closeMoreMenu(); lockBtn.click(); } });
   }
+  more.push({ label: "Help & fixes", ic: "info", run: () => { closeMoreMenu(); window.open(helpUrl(), "_blank", "noopener"); } });
   more.push({ label: "Settings", ic: "settings", run: () => { closeMoreMenu(); $("#btn-settings").click(); } });
   more.push({ label: "Sign out", ic: "sign-out", danger: true, run: () => { closeMoreMenu(); $("#btn-signout").click(); } });
   const moreOn = more.some(m => m.on);
@@ -2223,6 +2232,7 @@ function renderUserMenu() {
   $("#user-menu-name").textContent = name;
   $("#user-menu-role").textContent = me.legacy ? (me.email || "") : [roleLabel(me.roleKey), me.email].filter(Boolean).join(" · ");
   $("#user-menu-lang").replaceChildren(buildLangRow());
+  $("#btn-help").href = helpUrl();
 }
 
 /* Language switch (English / Thai), in both account menus: the avatar's on a
@@ -22726,6 +22736,7 @@ function wireApp() {
   bindRenameBoardModal();
 
   $("#btn-settings").onclick = () => openSettingsView();
+  $("#btn-help").onclick = (ev) => { ev.currentTarget.href = helpUrl(); };   // the language may have changed since the menu was drawn
   for (const btn of $$("#settings-tabs .settings-tab")) {
     btn.onclick = () => goSettingsTab(btn.dataset.tab);
   }

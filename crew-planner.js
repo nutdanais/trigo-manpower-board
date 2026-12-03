@@ -571,7 +571,8 @@
     if (r.last_open) parts.push(`last opened ${escapeHtml(fmtDayMon(String(r.last_open.at).slice(0, 10)))} ${hm(r.last_open.at)}`);
     if (r.last_confirm) parts.push(`confirmed a change ${hm(r.last_confirm)}`);
     const mayClear = r.phones && (can("board", "edit") || can("emplist", "edit"));
-    el.innerHTML = parts.join(" · ") + (mayClear ? ` · <button type="button" class="cs-lnk" data-crew-clear>Clear phone</button>` : "");
+    el.innerHTML = parts.join(" · ") + (mayClear ? ` · <button type="button" class="cs-lnk" data-crew-clear>Clear phone</button>` +
+      ` <a class="cs-lnk cs-how" href="${escapeHtml(typeof helpUrl === "function" ? helpUrl("fix-clear-phone") : "design/user-guide/#fix-clear-phone")}" target="_blank" rel="noopener">When to clear?</a>` : "");
     const btn = el.querySelector("[data-crew-clear]");
     if (btn) btn.onclick = () => safely(async () => {
       const n = await cloud.crewClearPhone(id);

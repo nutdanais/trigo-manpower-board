@@ -8796,6 +8796,7 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .cs-act { margin-right: 4px; }
 .cs-btn-sm { padding: 4px 10px; font-size: 12.5px; min-height: 30px; }
 .cs-lnk { background: none; border: 0; padding: 0 2px; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; gap: 4px; align-items: center; }
+.cs-lnk.cs-how { color: var(--muted); font-weight: 500; }
 .cs-lnk .ic { width: 14px; height: 14px; }
 .cs-pop { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; color: var(--text); font-size: 13px; min-width: 0; box-shadow: 0 8px 24px rgba(6, 42, 68, .10); }
 .cs-h { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
