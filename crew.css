@@ -88,9 +88,9 @@ a { color: var(--primary); }
 .cr-wl { display: grid; gap: 6px; justify-items: start; }
 .cr-wl .cr-tags { justify-content: flex-start; }
 .cr-date { display: grid; text-align: right; line-height: 1.15; flex: none; }
-.cr-date small { font-size: 16px; font-weight: 700; color: var(--text); }
-.cr-date b { font-size: 26px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; }
-.cr-dayword { font-size: 24px; line-height: 1.15; }
+.cr-date small { font-size: 20px; font-weight: 700; color: var(--text); }
+.cr-date b { font-size: clamp(28px, 9vw, 34px); font-weight: 700; letter-spacing: -.5px; white-space: nowrap; }
+.cr-dayword { font-size: clamp(28px, 9vw, 34px); line-height: 1.1; letter-spacing: -.3px; }
 .cr-daylbl { font-size: 15px; font-weight: 600; color: var(--muted); }
 .cr-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 2px 9px; border: 1px solid; white-space: nowrap; flex: none; }
 .cr-chip.day { background: var(--day-bg); color: var(--day-fg); border-color: var(--day-bd); }
@@ -98,10 +98,10 @@ a { color: var(--primary); }
 .cr-chip.night .ic { color: #f3c98a; }
 .cr-time { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; font-variant-numeric: tabular-nums; }
 .cr-time small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
-.cr-time b { display: block; font-size: clamp(32px, 10vw, 40px); line-height: 1; letter-spacing: -1px; white-space: nowrap; }
+.cr-time b { display: block; font-size: 26px; line-height: 1.1; letter-spacing: -.3px; white-space: nowrap; }
 .cr-time em { display: block; font-style: normal; font-size: 14px; font-weight: 600; color: var(--muted); }
 .cr-time .to { text-align: right; }
-.cr-arrow { color: var(--muted); font-size: 20px; padding-bottom: 6px; }
+.cr-arrow { color: var(--muted); font-size: 18px; padding-bottom: 4px; }
 .cr-perf { position: relative; height: 22px; }
 .cr-perf::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 2px dashed var(--border); }
 .cr-perf::after, .cr-perf i { content: ""; position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
@@ -156,7 +156,7 @@ a { color: var(--primary); }
 .cr-card.night .cr-top { background-color: #1a4478; background-image: linear-gradient(180deg, #0f2c52 0%, #2f5f9e 100%); color: #fff; }
 .cr-card.night .cr-daylbl, .cr-card.night .cr-time small, .cr-card.night .cr-time em, .cr-card.night .cr-arrow { color: #c9d8ec; }
 .cr-card.night .cr-date small { color: #fff; }
-.cr-card.night .cr-time b { font-size: clamp(30px, 9vw, 36px); }
+
 
 /* a change: old -> new, at a glance (the banner), and the changed parts marked on the ticket */
 .cr-banner.chg { border-width: 1.5px; gap: 10px; }
