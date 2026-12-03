@@ -1,19 +1,21 @@
 /* Demo mode: the app against an in-memory database, in this browser tab only.
 
    Loaded by demo-gate.js when the address has ?demo, after fake-db.js,
-   fake-client.js (which replaces window.supabase) and seed.js, and before
-   cloud.js. Everything is invented sample data, worked out from today's date.
-   Nothing is saved: a reload (or the Reset button) starts again from the seed,
-   and every visitor has a database of their own.
+   fake-client.js (which replaces window.supabase), seed.js and shared-db.js,
+   and before cloud.js. Everything is invented sample data, worked out from
+   today's date. Nothing goes to a server: the sample database lives in this
+   browser (demo/shared-db.js), shared with the crew page's demo
+   (crew.html?demo) in other tabs, so what is sent here shows there. A reload
+   keeps today's changes; Reset (or Sign out) starts every demo tab again from
+   the seed. Every visitor (every browser) has a database of their own.
 
    ?demo                  signs in as an Admin (sees everything)
    ?demo&role=manager     or engineer, siteadmin, viewer: the same data, that role's permissions */
 (function (root) {
   "use strict";
 
-  const S = root.DemoSeed;
-  const db = new root.FakeDb();
-  S.seed(db);
+  const shared = root.DemoShared.open();
+  const db = shared.db;
 
   /* who is "signed in": the sample account for the chosen role */
   const ROLES = ["admin", "manager", "engineer", "siteadmin", "viewer"];
@@ -23,9 +25,11 @@
   const profile = db.t("profiles").find((p) => p.role_key === role && p.status === "active") || db.t("profiles")[0];
   const user = { id: profile.id, email: profile.email };
 
-  root.__demo = { db, user, role };
+  root.__demo = { db, user, role, shared };
   root.__fakeSession = { user: { id: user.id, email: user.email }, access_token: "demo" };
-  root.__fakeSupabaseExec = (q) => db.exec(q, user);
+  root.__fakeSupabaseExec = (q) => shared.exec(q, user);
+  // the crew page (or another board tab) started over: so does this one
+  shared.onChange((c) => { if (c.reset) location.reload(); });
   root.SUPABASE_CONFIG = { url: "demo", anonKey: "demo" };
 
   /* A real Realtime event arrives after the write has been answered; the fake
@@ -63,7 +67,7 @@
     client.functions = {
       invoke: async () => ({ data: null, error: { message: "Creating, resetting and deleting accounts is switched off in the demo. Approving, role changes and disabling still work." } }),
     };
-    client.auth.signOut = async () => { location.reload(); return { error: null }; };
+    client.auth.signOut = async () => { shared.reset(); return { error: null }; };
     return client;
   };
 
@@ -74,15 +78,15 @@
       font:600 12px/1.2 Geist,"Noto Sans Thai",system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,30,60,.35)}
     #demo-strip b{letter-spacing:.06em;color:#a8d98a}
     #demo-strip span{opacity:.85;font-weight:500}
-    #demo-strip select,#demo-strip button{font:inherit;font-weight:600;color:#003a66;background:#fff;border:0;border-radius:999px;padding:5px 10px;cursor:pointer}
+    #demo-strip select,#demo-strip button,#demo-strip a.crew{text-decoration:none;font:inherit;font-weight:600;color:#003a66;background:#fff;border:0;border-radius:999px;padding:5px 10px;cursor:pointer}
     #demo-strip button.x{background:transparent;color:#fff;padding:5px 8px;opacity:.7}
     #demo-strip b{cursor:pointer}
     /* z-index 99: above the board, just below dialogs (100) and toasts (400), so it never covers a Save button */
     /* a phone has no room for the controls: only the DEMO tag shows until it is tapped */
     @media (max-width:700px){
       #demo-strip{bottom:76px;right:8px;padding:3px 3px 3px 10px;gap:6px}
-      #demo-strip span,#demo-strip select,#demo-strip .reset{display:none}
-      #demo-strip.open select,#demo-strip.open .reset{display:inline-block}
+      #demo-strip span,#demo-strip select,#demo-strip .reset,#demo-strip a.crew{display:none}
+      #demo-strip.open select,#demo-strip.open .reset,#demo-strip.open a.crew{display:inline-block}
     }`;
 
   function strip() {
@@ -91,11 +95,13 @@
     document.head.appendChild(st);
     const el = document.createElement("div");
     el.id = "demo-strip";
-    el.innerHTML = '<b>DEMO</b><span>Sample data · not saved</span>' +
+    // no line of words: the strip must stay clear of the Save buttons it sits beside, so it says it in the DEMO tag's tooltip
+    el.innerHTML = '<b title="' + (shared.shared ? "Sample data, in this browser only, shared with the crew page's demo" : "Sample data, in this tab only") + '">DEMO</b>' +
       '<select aria-label="Sign in as">' + ROLES.map((r) => '<option value="' + r + '"' + (r === role ? " selected" : "") + ">" + ROLE_LABEL[r] + "</option>").join("") + "</select>" +
-      '<button type="button" class="reset">Reset</button><button type="button" class="x" aria-label="Hide this note">×</button>';
+      '<a class="crew" href="crew.html?demo" target="trigo-crew-demo" title="The crew\'s page on this same sample data">Crew page ↗</a>' +
+      '<button type="button" class="reset" title="Start again from the sample data, here and on the crew page">Reset</button><button type="button" class="x" aria-label="Hide this note">×</button>';
     el.querySelector("select").addEventListener("change", (e) => { location.search = "?demo&role=" + e.target.value; });
-    el.querySelector(".reset").addEventListener("click", () => location.reload());
+    el.querySelector(".reset").addEventListener("click", () => shared.reset());
     el.querySelector("b").addEventListener("click", () => el.classList.toggle("open"));
     el.querySelector(".x").addEventListener("click", () => el.remove());
     document.body.appendChild(el);

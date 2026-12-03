@@ -42,7 +42,6 @@
     revised: "กำลังแก้ไขแผน", revisedSub: "ตรวจอีกครั้งภายหลัง · วิศวกรจะแจ้งในกลุ่ม",
     notMeTitle: (n) => "โทรศัพท์นี้ตั้งไว้ให้ " + n, notMeBody: "หนึ่งเครื่องเปิดได้หนึ่งคน ถ้านี่ไม่ใช่โทรศัพท์ของคุณ ให้วิศวกรล้างการตั้งค่าโทรศัพท์นี้ แล้วเข้าสู่ระบบด้วยรหัสของคุณ",
     back: "กลับ", newPhone: (n, p) => "ติดต่อ " + n + (p ? " " + p : ""),
-    demo: "เดโม: ข้อมูลตัวอย่าง ไม่ใช่ข้อมูลจริง · ลอง", demoPin: "PIN",
     dow: ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."],
     mon: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
   };
@@ -76,7 +75,6 @@
     revised: "Plan being revised", revisedSub: "Check again later. Your engineer will tell the group.",
     notMeTitle: (n) => "This phone is set up for " + n, notMeBody: "Each phone opens one person. If this isn't your phone, ask your engineer to clear it, then sign in with your own ID.",
     back: "Back", newPhone: (n, p) => "Contact " + n + (p ? " " + p : ""),
-    demo: "Demo: invented sample data, not real · try", demoPin: "PIN",
     dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   };
@@ -129,11 +127,14 @@
   root.CrewPage = api;
 
   /* ---------- the page ---------- */
-  /* the demo keeps its own keys, so opening crew.html?demo never signs the real page out on that phone */
-  const PFX = /(^|[?&])demo(=|&|$)/.test(location.search) ? "crewdemo." : "crew.";
+  /* the demo keeps its own keys, so opening crew.html?demo never signs the real page out on that phone;
+     and its sign-in is per tab, so two tabs can be two people (the language is kept for every tab) */
+  const DEMO = /(^|[?&])demo(=|&|$)/.test(location.search);
+  const PFX = DEMO ? "crewdemo." : "crew.";
+  const box = (k) => { try { return DEMO && k !== "lang" ? sessionStorage : localStorage; } catch (e) { return null; } };
   const store = {
-    get(k) { try { return localStorage.getItem(PFX + k); } catch (e) { return null; } },
-    set(k, v) { try { if (v == null) localStorage.removeItem(PFX + k); else localStorage.setItem(PFX + k, v); } catch (e) { /* private window: works without */ } },
+    get(k) { try { return box(k).getItem(PFX + k); } catch (e) { return null; } },
+    set(k, v) { try { if (v == null) box(k).removeItem(PFX + k); else box(k).setItem(PFX + k, v); } catch (e) { /* private window: works without */ } },
   };
   let LANG = store.get("lang") === "en" ? "en" : "th";
   let L = LANG === "en" ? EN : TH;
@@ -250,9 +251,18 @@
       <p class="cr-note">${esc(L.signNote)}</p>
     </form>`;
   }
-  function demoHint() {
-    const d = root.__crewDemo;
-    return d ? `<p class="cr-demo">${esc(L.demo)} <b>${esc(d.id)}</b> · ${esc(L.demoPin)} <b>${esc(d.pin)}</b>${d.oc ? ` · ${esc(L.oncall)} <b>${esc(d.oc)}</b>` : ""}</p>` : "";
+  /* the demo's list of sample people to sign in as, and on the card a way back to it (demo/crew-demo.js) */
+  function demoHint() { const d = root.__crewDemo; return d ? d.panel(LANG, L) : ""; }
+  function demoBar() { const d = root.__crewDemo; return d ? d.bar(LANG, state.data && state.data.person) : ""; }
+  function signOut() {
+    store.set("token", null); store.set("cache", null);
+    state.data = null; state.view = "signin"; state.err = ""; state.taken = null; state.pick = null;
+    render();
+  }
+  function signInAs(ident, pin) {
+    signOut();
+    state.ident = ident; state.pin = pin;
+    return signIn({ preventDefault() {} });
   }
   function notMeHtml() {
     const t = state.taken || {};
@@ -337,7 +347,7 @@
     const now = new Date();
     const show = cardsToShow(d.cards, now);
     const today = isoOf(now);
-    let out = whoHtml(d);
+    let out = demoBar() + whoHtml(d);
     if (state.offline) {
       out += `<div class="cr-banner off"><div class="row"><b>${ic("nosignal")} ${esc(L.offline)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.refresh)}</button></div><span>${esc(L.saved(hm(state.savedAt)))}</span></div>`;
     }
@@ -387,6 +397,7 @@
       state.taken = { name_th: p.name_th, name_en: p.name_en, engineer: lastEng };
       state.view = "notme"; render();
     };
+    if (root.__crewDemo) root.__crewDemo.wire(main, { signInAs, signOut });
     const back = document.getElementById("cr-back");
     if (back) back.onclick = () => { state.view = store.get("token") && state.data ? "cards" : "signin"; state.err = ""; render(); };
   }
@@ -395,6 +406,8 @@
   document.getElementById("cr-lang-en").onclick = () => setLang("en");
   // back to the page after a while: the plan may have been sent or changed since
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.view === "cards") load(); });
+  // the demo: the board demo in another tab sent or changed something
+  root.__crewRefresh = () => { if (state.view === "cards") load(); else if (state.view === "signin" && !state.busy) render(); };
   setLang(LANG);
   load();
 })(typeof window !== "undefined" ? window : globalThis);

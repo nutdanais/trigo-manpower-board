@@ -456,7 +456,8 @@ function seed(db) {
    day sent to the crew twice, the way an evening goes. Between the two sends two people moved: one
    permanent person with a TRIGO ID (the one the crew demo suggests, who has not pressed Got it yet)
    and one on-call person (who has). About two in three opened the plan; a few early starters did not.
-   The board itself is not changed: the first copy is edited to say where the two were before. */
+   The board itself is not changed: the first copy is edited to say where the two were before.
+   Rayong has it on as well, with PIN 3690, and its next working day not sent yet. */
 function seedCrew(db, emps) {
   const b1 = db.t("boards").find((b) => b.id === "b1");
   b1.crew_link = true;
@@ -485,6 +486,13 @@ function seedCrew(db, emps) {
   if (oc) {
     db.seed("crew_views", [{ employee_id: oc.employee_id, send_id: send2.id, kind: "open", at: new Date(Date.now() - 80 * 60e3).toISOString() },
       { employee_id: oc.employee_id, send_id: send2.id, kind: "confirm", at: new Date(Date.now() - 79 * 60e3).toISOString() }]);
+  }
+  // Rayong has the link on too, with a PIN of its own (a Rayong person cannot get in with Non-Rayong's), and its
+  // next working day not sent yet: its crew see "nothing sent", and sending it from the board shows on their page
+  const b2 = db.t("boards").find((b) => b.id === "b2");
+  if (b2) {
+    b2.crew_link = true;
+    db.seed("crew_board_pins", [{ board_id: "b2", pin: "3690", epoch: 1, changed_at: new Date(Date.now() - 5 * 86400e3).toISOString(), changed_by: ME.email }]);
   }
   const p = empOf(perm.employee_id), o = oc && empOf(oc.employee_id);
   return { id: p.trigo_id, pin: "4821", oc: o ? o.phone : null, permId: p.id, ocId: o ? o.id : null };

@@ -1,8 +1,8 @@
 /* The crew link's four steps on the board (crew-planner.js), on the demo data (/?demo), where
-   Non-Rayong has the crew link on and its next working day was already sent twice (demo/seed.js
-   seedCrew). Checks that
+   Non-Rayong has the crew link on and its next working day was already sent twice, and Rayong has it on
+   and not sent yet (demo/seed.js seedCrew). Checks that
      - the board's day shows Plan -> Sent -> Crew opened -> Changes in place of the Planned line,
-       and Rayong (link off) keeps the Planned line,
+       Rayong's says not sent, and a board with the link off keeps the Planned line,
      - Plan opens the engineers' ticks, and a tick still works from there,
      - Crew opened opens the crew flow with a dot per person and the early starters to call,
      - Changes shows 1 of 2 confirmed, with a number to call for the one who has not,
@@ -69,14 +69,21 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
     const { ctx, page, errors } = await open("?demo");
     const next = await page.evaluate(() => window.DemoSeed.NEXT);
 
-    await step("Non-Rayong's day shows the four steps in place of the Planned line; Rayong keeps the Planned line", async () => {
+    await step("Non-Rayong's day shows the four steps in place of the Planned line; with the link off, Rayong keeps the Planned line", async () => {
       assert.equal(await page.evaluate(() => state.date), next);
       assert.equal(await page.locator("#crew-steps .cs-st").count(), 4);
       assert.equal(await page.locator("#ready-bar").count(), 0, "no Planned line beside the steps");
       assert.match(await stepText(page, "send"), /Sent|\d{2}:\d{2}/);
       await shot(page, "1-steps", "#toolbar-row2");
       await page.evaluate(() => { D().activeBoardId = "b2"; return refreshAndRender(); });
-      assert.equal(await page.locator("#crew-steps").count(), 0, "Rayong has the link off");
+      await page.waitForSelector("#crew-steps");
+      assert.doesNotMatch(await stepText(page, "send"), /\d{2}:\d{2}/, "Rayong is on and not sent yet");
+      const off = (v) => page.evaluate(async (v) => { const db = window.__demo.db, u = window.__demo.user;
+        db.exec({ table: "boards", op: "update", values: { crew_link: v }, filters: [["eq", "id", "b2"]] }, u);
+        await new Promise((r) => setTimeout(r, 300)); await refreshAndRender(); }, v);
+      await off(false);
+      assert.equal(await page.locator("#crew-steps").count(), 0, "with the link off, no steps");
+      await off(true);
       await page.evaluate(() => { D().activeBoardId = "b1"; return refreshAndRender(); });
       await page.waitForSelector("#crew-steps");
     });
@@ -223,7 +230,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.evaluate(async () => { openSettingsView("boards"); await new Promise((r) => setTimeout(r, 300)); });
       assert.equal(await page.locator("#settings-boards .sv-seg").count(), 2, "one switch per board");
       const ray = page.locator("#settings-boards .sv-row", { hasText: "Rayong" }).filter({ hasNotText: "Non-Rayong" }).first();
-      assert.equal(await ray.locator('[data-crew-v="0"]').getAttribute("aria-pressed"), "true", "Rayong is off");
+      assert.equal(await ray.locator('[data-crew-v="1"]').getAttribute("aria-pressed"), "true", "Rayong is on");
       await page.evaluate(() => closeSettingsView());
     });
 
