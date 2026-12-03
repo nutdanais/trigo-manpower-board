@@ -4455,4 +4455,10 @@ I18N.add({
   "Only {num} of {num2} experienced people are still on the roster. A host is at risk at {num3} or fewer.": "ผู้ชำนาญยังอยู่ในรายชื่อเพียง {num} จาก {num2} คน โฮสต์จะเสี่ยงเมื่อเหลือ {num3} คนหรือน้อยกว่า",
   "Experienced, {num}+ days": "ชำนาญ {num}+ วัน",
   "{num} days: counts as experienced": "{num} วัน: นับว่าชำนาญ",
+  "{num} employees, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} คน คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
+  "{num} employee, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} คน คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
+  "{num} missions, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} มิชชั่น คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
+  "{num} mission, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} มิชชั่น คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
+  "{num} hosts, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} โฮสต์ คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
+  "{num} host, the rows the list shows now. Clear the search and filters first to include everyone.": "{num} โฮสต์ คือแถวที่รายการแสดงอยู่ตอนนี้ ล้างการค้นหาและตัวกรองก่อนเพื่อรวมทุกรายการ",
 });

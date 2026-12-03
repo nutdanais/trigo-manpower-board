@@ -369,7 +369,7 @@ async function step(name, fn) {
       await p.evaluate(() => cloud.loadMissionRegister().then(refreshAndRender));
       await row(p, `TSTTH.${YY}.0888`).locator("td.ml-first").dblclick();
       await p.locator("#modal-mission:not(.hidden)").waitFor();
-      assert.match(await p.locator("#mission-modal-title").innerText(), /New Mission/);
+      assert.match(await p.locator("#mission-modal-title").innerText(), /New mission/);
       assert.equal(await p.inputValue("#form-mission [name=number]"), `TSTTH.${YY}.0888`);
       assert.equal(await p.inputValue("#form-mission [name=customer]"), "Cust Registered");
       assert.equal(await p.locator("#mission-board").inputValue(), "b1");
@@ -591,7 +591,7 @@ async function step(name, fn) {
       await p.click("#btn-md-dup");
       await sure();
       await p.locator("#form-mission").waitFor();
-      assert.match(await p.locator("#mission-modal-title").innerText(), /New Mission/);
+      assert.match(await p.locator("#mission-modal-title").innerText(), /New mission/);
       assert.equal(await p.inputValue("#form-mission [name=number]"), "");
       assert.equal(await p.inputValue("#form-mission [name=customer]"), "Cust Seven");
       await p.evaluate(() => closeModal());
@@ -711,7 +711,7 @@ async function step(name, fn) {
       await p.locator("#context-menu .ctx-item", { hasText: "Duplicate" }).click();
       await sure();
       await p.locator("#form-mission").waitFor();
-      assert.match(await p.locator("#mission-modal-title").innerText(), /New Mission/);
+      assert.match(await p.locator("#mission-modal-title").innerText(), /New mission/);
       assert.equal(await p.inputValue("#form-mission [name=customer]"), "Cust Seven");
       await p.evaluate(() => closeModal());
       await goMissions(p);
