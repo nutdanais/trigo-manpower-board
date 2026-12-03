@@ -9,7 +9,7 @@
      on a board sees only their own mission for their next working day. It is not the board app: it
      loads no app.js and needs no account. It talks to Supabase with the public key, and that key can
      only call crew_sign_in, crew_cards_for and crew_confirm (supabase/migration-2026-12-02b-crew-link.sql).
-     ?demo runs it on invented sample data, with no database (demo/crew-demo.js). -->
+     ?demo runs it on invented sample data, with no database, shared with the board's /?demo (demo/crew-demo.js). -->
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-180.png?v=3">
 <meta name="theme-color" content="#062a44">
@@ -32,11 +32,11 @@
 <noscript><p class="cr-main">ต้องเปิด JavaScript เพื่อดูมิชชั่นของคุณ · Turn on JavaScript to see your mission.</p></noscript>
 <script src="version.js?v=2026-12-03e"></script>
 <script>
-  // ?demo: invented sample data in this tab only, no database (like the board's /?demo)
+  // ?demo: invented sample data, no database: the same sample data as the board's /?demo in this browser
   (function () {
     var v = encodeURIComponent(window.APP_VERSION || "");
     if (/(^|[?&])demo(=|&|$)/.test(location.search)) {
-      ["fake-db.js", "fake-client.js", "seed.js", "crew-demo.js"].forEach(function (f) {
+      ["fake-db.js", "fake-client.js", "seed.js", "shared-db.js", "crew-demo.js"].forEach(function (f) {
         document.write('<script src="demo/' + f + "?v=" + v + '"><\/script>');
       });
     } else {
