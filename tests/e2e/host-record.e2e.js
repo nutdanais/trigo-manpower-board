@@ -129,7 +129,7 @@ async function step(name, fn) {
         assert.equal(chips.filter((c) => c.exp).length, mx.exp, `${n}: the experienced ones are marked`);
         assert.equal(await p.locator("#host-detail .hr-people-box [data-more]").count(), 0, "no +N more");
         // an at-risk host shows the red alert with its fix
-        assert.equal(await p.locator("#host-detail .rp-alert .lt-al-bad").count(), mx.atRisk && mx.people ? 1 : 0, `${n}: at-risk alert`);
+        assert.equal(await p.locator("#host-detail .rp-alert .lt-al-bad").count(), mx.atRisk && mx.exp ? 1 : 0, `${n}: at-risk alert (only once the host has had experienced people)`);
         await p.evaluate(() => closeModal());
       }
     });

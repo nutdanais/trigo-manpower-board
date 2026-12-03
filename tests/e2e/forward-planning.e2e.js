@@ -167,9 +167,15 @@ function asUser(db, user) { return (q) => { const r = db.exec(q, user); if (r.er
         await until(async () => (await pb.locator("#missions-grid .mission-card").count()) === 3, "B sees A's forecast live");
         await pb.click('#missions-grid .emp-card[data-emp-id="e1"]');
         await missionCard(pb, "102").locator(".mission-body").evaluate((el) => el.click());
-        await until(() => pb.isVisible("#modal-confirm"), "hold confirmation");
-        assert.match(await pb.textContent("#confirm-message"), /Person A — held by eng\.a@example\.com in mission 101/);
-        await pb.click("#btn-confirm-yes");
+        await until(() => pb.isVisible("#modal-take-held"), "Take held people dialog");
+        const row = pb.locator('#take-held-list .sg-row[data-emp-id="e1"]');
+        assert.match(await row.textContent(), /Person A[\s\S]*Held by\s*eng\.a@example\.com · 101/);
+        assert.ok(await row.locator(".sg-check").isChecked(), "ticked to start");
+        assert.equal((await pb.textContent("#btn-take-held-yes")).trim(), "Take 1 person");
+        await row.locator(".sg-check").uncheck();
+        assert.ok(await pb.isDisabled("#btn-take-held-yes"), "nothing to take at 0");
+        await row.locator(".sg-check").check();
+        await pb.click("#btn-take-held-yes");
         await until(() => db.t("forecast_hold_events").length === 1, "event recorded");
         const ev = db.t("forecast_hold_events")[0];
         assert.equal(ev.from_held_by, "eng.a@example.com");

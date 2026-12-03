@@ -1937,6 +1937,19 @@
     </div>
   </div>
 
+  <!-- Take held people (forecast): who is held by another engineer, one row each, all ticked; untick who stays -->
+  <div class="modal hidden" id="modal-take-held" role="dialog" aria-modal="true" aria-labelledby="take-held-title">
+    <h3><span id="take-held-title">Take held people</span><small id="take-held-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <p class="sg-why">These people are held in other engineers' forecasts. Each one you take puts a red flag on that engineer's mission until they acknowledge it.</p>
+    <div class="sg-list" id="take-held-list" role="group" aria-labelledby="take-held-title"></div>
+    <p class="sg-host hidden" id="take-held-others"></p>
+    <div class="modal-actions">
+      <span class="sg-count" id="take-held-count"></span>
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-take-held-yes">Take</button>
+    </div>
+  </div>
+
   <!-- Add crew: Last crew and Suggested, as tabs; each person with why; tick who to add, across both -->
   <div class="modal hidden" id="modal-suggest" aria-labelledby="suggest-title">
     <h3><span id="suggest-title">Add crew</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>

@@ -196,7 +196,7 @@ async function step(name, fn) {
       assert.ok((await experienced()) > before, "with 2 days, more people count as experienced than with 5");
       assert.ok((await atRisk()) <= atRiskBefore, "at 0 people, no more hosts are at risk than at 2");
       await page.evaluate(async () => { await cloud.saveHostAtRiskMax(99); await refreshAndRender(); });
-      assert.equal(await atRisk(), await page.evaluate(() => hostMatrixRows().length), "at 99 people every host is at risk");
+      assert.equal(await atRisk(), await page.evaluate(() => hostMatrixRows().filter((m) => m.x.experienced.length).length), "at 99 people every host with an experienced person is at risk");
       assert.deepEqual(errors, [], "page errors");
       await ctx.close();
       const again = await open("?demo");

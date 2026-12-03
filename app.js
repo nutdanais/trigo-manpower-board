@@ -341,7 +341,8 @@ function hostExperiencedDays() {
    `days` is { employeeId: days worked at the host }. A person is experienced at hostExperiencedDays()
    days or more; a host is at risk when hostAtRiskMax() or fewer of the experienced people are
    active (on the roster on `date`: not deactivated or resigned yet). Someone whose record no longer
-   exists is not counted. Returns { experienced: [ids], active: [ids], atRisk } */
+   exists is not counted. A host with no experienced people at all is `none`, not at risk: there is
+   nobody left to lose, so the red flag would only be noise. Returns { experienced, active, none, atRisk } */
 function hostExperience(days, date = todayStr()) {
   const emps = new Map(D().employees.map(e => [e.id, e]));
   const experienced = [], active = [], need = hostExperiencedDays();
@@ -351,7 +352,7 @@ function hostExperience(days, date = todayStr()) {
     experienced.push(id);
     if (cloud.rosterOn(e, date)) active.push(id);
   }
-  return { experienced, active, atRisk: active.length <= hostAtRiskMax() };
+  return { experienced, active, none: !experienced.length, atRisk: experienced.length > 0 && active.length <= hostAtRiskMax() };
 }
 const OV_IDLE_SHOWN = 6;   // idle names shown per board in the attention card before "+N more"
 /* the utilization formula, said once behind an ⓘ (hover / focus) instead of
@@ -7165,8 +7166,8 @@ function renderProfile() {
     const top = hosts.slice(0, 3);
     const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="hosts">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
     strong.insertAdjacentHTML("beforeend", top.length
-      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
-        + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${needDays}+ days</span></p>`
+      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: Math.max(top[0].days, needDays) * 1.2, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
+        + `<p class="rp-note">${top.some(h => h.days >= needDays) ? `<span class="rp-lg"><i class="rp-lg-exp"></i><span>Experienced, ${needDays}+ days</span></span>` : ""}<span class="rp-lg"><i class="rp-lg-mark"></i><span>${needDays} days: counts as experienced</span></span></p>`
       : `<p class="ov-muted">No mission history yet.</p>`);
     const go = strong.querySelector("[data-go]");
     if (go) go.onclick = () => { pr.tab = "hosts"; renderProfile(); };
@@ -8444,11 +8445,11 @@ function renderOverview() {
     };
     // the shared rule (hostExperience): experienced = hostExperiencedDays()+ days there, at risk = hostAtRiskMax() or fewer of them active
     const rated = todaysHosts.map(h => ({ host: h, ...hostExperience((cov[h] || {}).days, state.date) }));
-    const thin = rated.filter(r => r.atRisk)
+    const thin = rated.filter(r => r.atRisk || r.none)
       .map(r => ({ ...r, people: r.experienced.map(id => ({ id, name: (empById.get(id) || {}).name || "Unknown", ...statusOf(id) })) }))
       .map(r => ({ ...r, away: r.people.filter(p => p.away && r.active.includes(p.id)).length }))
       .sort((a, b) => (b.away - a.away) || (a.active.length - b.active.length) || a.host.localeCompare(b.host));
-    const covered = rated.filter(r => !r.atRisk).sort((a, b) => a.host.localeCompare(b.host));
+    const covered = rated.filter(r => !(r.atRisk || r.none)).sort((a, b) => a.host.localeCompare(b.host));
     if (!todaysHosts.length) {
       hostSec.appendChild(Object.assign(document.createElement("p"), { className: "import-note", textContent: "No missions today." }));
     }
@@ -9933,8 +9934,10 @@ function hostAlerts(r) {
   const out = [];
   if (state.hostlist.dir) {
     const x = hostExpOf(r);
-    if (x.atRisk) out.push({ kind: "risk", level: 2, text: `${x.active.length} experienced`,
-      title: `At risk: ${x.active.length} of the ${x.experienced.length} experienced people are still on the roster (at risk at ${hostAtRiskMax()} or fewer)` });
+    // a host nobody has reached the experienced days at yet is no alarm (its record names who is closest): the
+    // alert is for a host that had experienced people and is losing them
+    if (x.atRisk && x.experienced.length) out.push({ kind: "risk", level: 2, text: `${x.active.length} of ${x.experienced.length} experienced`,
+      title: `Only ${x.active.length} of ${x.experienced.length} experienced people ${x.active.length === 1 ? "is" : "are"} still on the roster. A host is at risk at ${hostAtRiskMax()} or fewer.` });
   }
   if (!r.location && !r.mapUrl) out.push({ kind: "noloc", level: 1, text: "No location", title: "This host has no location and no Maps link yet" });
   return out;
@@ -12434,22 +12437,32 @@ async function renderHostRecord(name) {
 
   // the Overview: the bench (experienced people, and how many of them are free on the day), then who knows the site
   const expFree = people.filter(p => p.exp && p.st.kind === "free").length;
+  // nobody experienced yet: a calm note naming who is closest, instead of an alarm
+  if (!x.experienced.length && people.length) {
+    const most = people[0].i.days, lead = people.filter(p => p.i.days === most).slice(0, 2);
+    const names = lead.map(p => `<b data-no-i18n>${escapeHtml(p.i.name)}</b>`).join(" <span>and</span> ");
+    const note = document.createElement("p");
+    note.className = "rp-calm";
+    note.innerHTML = `<span>No one has ${need} days here yet.</span> ${names} <span>${lead.length > 1 ? `have the most, ${plural(most, "day", "days")} each.` : `has the most, ${plural(most, "day", "days")}.`}</span>`;
+    panes.overview.appendChild(note);
+  }
   panes.overview.appendChild(rpSummaryEl({
     pct: r.inspectors.length ? x.experienced.length / r.inspectors.length * 100 : 0, big: x.experienced.length,
     small: `<span>of</span> ${r.inspectors.length}`, tone: "ok",
     title: `<span>${x.experienced.length} experienced</span>`,
     sub: `<span>${need}+ days here, of ${r.inspectors.length} people who worked here</span>`,
     extra: `<div class="rp-keys"><span class="rp-key"><i class="k-free"></i><span>Free on ${escapeHtml(dayLabel)}</span> <b>${expFree}</b></span>`
-      + (x.atRisk ? `<span class="rp-key rp-key-bad"><i class="k-risk"></i><span>At risk: ${x.active.length} still on the roster</span></span>` : "") + `</div>`,
+      + (x.atRisk && x.experienced.length ? `<span class="rp-key rp-key-bad"><i class="k-risk"></i><span>At risk: ${x.active.length} of ${x.experienced.length} still on the roster</span></span>` : "") + `</div>`,
   }));
   const top = people.slice(0, 5);
   const knows = rpBlockEl("Who knows this site", people.length > top.length ? `<button type="button" class="lt-act" data-go="people">All ${people.length} people</button>` : `<span class="ov-muted">most days first</span>`, "hr-knows");
   knows.insertAdjacentHTML("beforeend", top.length
     ? rpBarsHtml(top.map(p => ({
       nameHtml: seeProfile ? `<button type="button" class="lt-act hr-person-ov" data-emp="${escapeHtml(p.i.id)}" data-no-i18n>${escapeHtml(p.i.name)}</button>` : `<span data-no-i18n>${escapeHtml(p.i.name)}</span>`,
-      subHtml: p.st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
-      value: p.i.days, max: top[0].i.days, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
-      + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${need}+ days</span> · <span>The dashed line is ${need} days</span></p>`
+      subHtml: p.st.number ? `<span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
+      // the scale always reaches past the experienced line, so the line is drawn even when every bar is shorter
+      value: p.i.days, max: Math.max(top[0].i.days, need) * 1.2, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
+      + `<p class="rp-note">${top.some(p => p.exp) ? `<span class="rp-lg"><i class="rp-lg-exp"></i><span>Experienced, ${need}+ days</span></span>` : ""}<span class="rp-lg"><i class="rp-lg-mark"></i><span>${need} days: counts as experienced</span></span></p>`
     : `<p class="ov-muted">Nobody has worked at this host yet.</p>`);
   for (const b of knows.querySelectorAll(".hr-person-ov")) b.onclick = () => openProfile(b.dataset.emp);
   const go = knows.querySelector("[data-go]");
@@ -12871,16 +12884,65 @@ function assignEmployeesTo(empIds, payload) {
   const plan = getPlan();
   const taken = entries.filter(e => e.prior && isOthersHold(plan.holds && plan.holds[e.empId]));
   if (!taken.length) { run(); return; }
-  const lines = taken.map(e => {
-    const emp = D().employees.find(x => x.id === e.empId);
-    const where = e.prior.missionId
-      ? "mission " + ((plan.missions.find(m => m.id === e.prior.missionId) || {}).number || "?")
-      : ZONE_LABELS[e.prior.zone] || e.prior.zone;
-    return `${emp ? emp.name : "?"} — held by ${plan.holds[e.empId]} in ${where}`;
+  openTakeHeld(taken, entries.length - taken.length, payload, (keep) => {
+    // the people left unticked stay where they were: only the ticked held people and the unheld ones move
+    const drop = new Set(taken.filter(e => !keep.has(e.empId)).map(e => e.empId));
+    for (let i = entries.length - 1; i >= 0; i--) if (drop.has(entries[i].empId)) entries.splice(i, 1);
+    if (entries.length) run(); else clearSelection();
   });
-  showConfirm(taken.length === 1 ? "Take a held person?" : `Take ${taken.length} held people?`,
-    `${lines.join("\n")}\n\nMove ${taken.length === 1 ? "them" : "them all"} anyway? The engineer who placed ${taken.length === 1 ? "them" : "each one"} will see a red flag on their mission until they acknowledge it.`,
-    run);
+}
+
+/* Take held people (forecast): one row per person held in another engineer's forecast, all ticked; untick who stays.
+   Same rows and footer as Add crew. onTake gets the Set of ticked ids. `others` = people moving who are not held. */
+function openTakeHeld(taken, others, payload, onTake) {
+  const plan = getPlan();
+  const target = payload && payload.missionId ? (plan.missions.find(m => m.id === payload.missionId) || {}).number
+    : payload && payload.zone ? (ZONE_LABELS[payload.zone] || payload.zone) : "Available";
+  $("#take-held-title").textContent = "Take held people";
+  $("#take-held-sub").textContent = `Moving to ${target || "?"} · ${fmtDow(state.date)} ${fmtDate(state.date)}`;
+  const picked = new Set(taken.map(e => e.empId));
+  const list = $("#take-held-list"), yes = $("#btn-take-held-yes"), count = $("#take-held-count");
+  list.innerHTML = `<div class="sg-sec"><span>${taken.length === 1 ? "1 held" : `${taken.length} held`}</span>`
+    + (taken.length > 1 ? `<span class="sg-tools"><button type="button" class="sg-link" data-pick="all">Select all</button><button type="button" class="sg-link" data-pick="none">Clear</button></span>` : "")
+    + `</div>` + taken.map(e => {
+      const emp = D().employees.find(x => x.id === e.empId) || { name: "?" };
+      const [first, surname] = splitFullName(emp.name);
+      const where = e.prior.missionId ? ((plan.missions.find(m => m.id === e.prior.missionId) || {}).number || "?") : (ZONE_LABELS[e.prior.zone] || e.prior.zone);
+      return `<label class="sg-row is-on" data-emp-id="${escapeHtml(e.empId)}">
+        <input type="checkbox" class="sg-check" checked>
+        <span class="sg-main">
+          <span class="sg-name"><span data-no-i18n><b>${escapeHtml(first)}</b>${surname ? ` ${escapeHtml(surname)}` : ""}</span>${emp.trigoId ? `<span class="sg-tid" data-no-i18n>${escapeHtml(emp.trigoId)}</span>` : ""}</span>
+          <span class="sg-tags"><span class="sg-tag sg-busy"><span>Held by</span>&nbsp;<span data-no-i18n>${escapeHtml(plan.holds[e.empId])} · ${escapeHtml(where)}</span></span></span>
+        </span>
+      </label>`;
+    }).join("");
+  $("#take-held-others").textContent = others ? `${others === 1 ? "1 other person who is not held moves" : `${others} other people who are not held move`} as well.` : "";
+  $("#take-held-others").classList.toggle("hidden", !others);
+  const sync = () => {
+    for (const r of list.querySelectorAll(".sg-row")) r.classList.toggle("is-on", r.querySelector(".sg-check").checked);
+    const n = picked.size;
+    yes.disabled = !n && !others;
+    yes.textContent = n ? (n === 1 ? "Take 1 person" : `Take ${n} people`) : others ? "Move the others only" : "Take";
+    count.textContent = `${n} selected`;
+  };
+  list.onchange = (ev) => {
+    const box = ev.target.closest(".sg-check");
+    if (!box) return;
+    const id = box.closest(".sg-row").dataset.empId;
+    if (box.checked) picked.add(id); else picked.delete(id);
+    sync();
+  };
+  list.onclick = (ev) => {
+    const t = ev.target.closest("[data-pick]");
+    if (!t) return;
+    ev.preventDefault();
+    for (const b of list.querySelectorAll(".sg-check")) { b.checked = t.dataset.pick === "all"; const id = b.closest(".sg-row").dataset.empId; if (b.checked) picked.add(id); else picked.delete(id); }
+    sync();
+  };
+  sync();
+  _confirmCancel = null;
+  openModal("#modal-take-held");
+  yes.onclick = () => { closeModal(); onTake(new Set(picked)); };
 }
 
 function undoLast() {
@@ -21695,8 +21757,8 @@ const HOSTEXP_FIELDS = {
   risk: { input: "#hostexp-risk", note: "#hostexp-risk-note", draft: "risk", min: () => HOST_AT_RISK_MAX_MIN, max: () => HOST_AT_RISK_MAX_MAX, saved: () => hostAtRiskMax(),
     label: "People for a host to be at risk", save: (n) => cloud.saveHostAtRiskMax(n), errorName: "The number of people",
     ok: (n) => n === 0
-      ? "A host is at risk only when nobody active is experienced there."
-      : `A host is at risk when ${n} or fewer active people are experienced there.` },
+      ? "A host is at risk only when nobody active is experienced there. A host no one has experience at yet is not flagged."
+      : `A host is at risk when ${n} or fewer active people are experienced there. A host no one has experience at yet is not flagged.` },
 };
 /* what was typed -> a whole number in range, or null. "", "5.5", "-1" and "1e2" are all caught here
    rather than by the browser's number parsing. */
