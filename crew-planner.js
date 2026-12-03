@@ -165,6 +165,7 @@
     const shareTile = `<div class="cs-tile"><span class="cs-tile-k">${icon("copy")}<span>Share with the crew</span></span>` +
       `<p class="cs-note">The group message, in Thai, with the link to <span data-no-i18n>crew.html</span>.</p>` +
       `<div class="cs-tile-acts">${st.sent && !st.withdrawn ? `<button type="button" class="btn cs-btn-sm btn-primary" data-cs-do="message">${icon("clipboard")} ${phone && navigator.share ? "Share message" : "Copy message"}</button>` : ""}` +
+      `<button type="button" class="btn cs-btn-sm" data-cs-do="preview">${icon("eye")} Preview message</button>` +
       `<button type="button" class="btn cs-btn-sm" data-cs-do="copylink">${icon("copy")} Copy link</button></div></div>`;
     const shown = pinShown[boardId];
     const pinTile = `<div class="cs-tile"><span class="cs-tile-k">${icon("lock")}<span>Board PIN</span></span>` +
@@ -332,6 +333,7 @@
       else if (what === "hidepin") { delete pinShown[boardId]; redraw(); }
       else if (what === "pin") openPin(boardId, null);
       else if (what === "message") shareMessage(groupMessage(boardId, state.date, "first", {}));
+      else if (what === "preview") openPreview(boardId);
       else if (what === "timeline") { timelineOpen = !timelineOpen; redraw(); }
       else if (what === "withdraw") confirmWithdraw(boardId);
     };
@@ -382,6 +384,25 @@
     }
     await copyText(text, "Message copied: paste it in the group.");
   }
+
+  /* Preview message: the group message exactly as Copy message copies it (the board's wording from Settings -> Boards,
+     the day in Thai, the link). Copy is offered only once the day is sent, as in the tile, so no one pastes a link
+     to a plan the crew can't open yet. */
+  function openPreview(boardId) {
+    const date = state.date;
+    const st = (cloud.crewStatusOn(boardId, date) || { sent: false });
+    const text = groupMessage(boardId, date, "first", {});
+    const live = st.sent && !st.withdrawn;
+    const share = phoneLike() && navigator.share;
+    const m = frame("Group message", `<span>What the crew get in the group chat for</span> <span data-no-i18n>${escapeHtml(dayName(date))}</span>.`,
+      `<div class="cs-msg" data-no-i18n>${escapeHtml(text)}</div>` +
+      `<p class="cs-note">${live ? "The wording is set per board in Settings → Boards." : "You can copy it once this day is sent to the crew. The wording is set per board in Settings → Boards."}</p>`,
+      `<button type="button" class="btn" data-crew-close>Close</button>` +
+      (live ? `<button type="button" class="btn btn-primary" id="crew-preview-copy">${icon("clipboard")} ${share ? "Share message" : "Copy message"}</button>` : ""));
+    const c = m.querySelector("#crew-preview-copy");
+    if (c) c.onclick = () => { shareMessage(text); closeModal(); };
+  }
+  CP.openPreview = openPreview;
 
   /* ---------- the dialog: Send, Send again, Change PIN ---------- */
   function modal() {
