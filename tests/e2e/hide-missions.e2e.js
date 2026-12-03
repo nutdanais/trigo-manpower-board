@@ -143,12 +143,14 @@ async function step(name, fn) {
 
     await step("ticking tags rows in place and the footer says what Save will do", async () => {
       await dlg.locator(".hm-select", { hasText: "Select all 1" }).click();
-      assert.equal(await summary(), "Hide 1 · nobody returns to Standby");
+      assert.equal(await summary(), "1 to hide · nobody returns to Standby");
+      assert.equal(await p.locator("#btn-hide-missions-save").innerText(), "Hide 1", "the button says what it does");
       await dlg.locator('.hm-row[data-id="s101"] input').check();
       assert.match(await dlg.locator('.hm-row[data-id="s101"] .hm-tag').innerText(), /Will hide · 2 → Standby/);
       assert.deepEqual(await groupRows("On the board").allInnerTexts(), ["101", "102", "103"], "row did not move");
       await dlg.locator('.hm-row[data-id="s105"] input').uncheck();
-      assert.equal(await summary(), "Hide 2 · Unhide 1 · 2 people return to Standby");
+      assert.equal(await summary(), "2 to hide · 1 to unhide · 2 people return to Standby");
+      assert.equal(await p.locator("#btn-hide-missions-save").innerText(), "Hide 2 · Unhide 1", "and names both sides");
       assert.equal(await dlg.locator(".hm-select").innerText(), "Clear selection");
     });
 

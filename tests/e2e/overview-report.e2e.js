@@ -54,10 +54,11 @@ async function step(name, fn) {
     db.seed("missions", missions);
     db.seed("assignments", as);
     db.seed("employee_loans", [{ employee_id: "e6", to_board_id: "b2", start_date: d[1], end_date: d[2], note: "" }]);
-    // Host Alpha has three experienced active people; Host Beta and Host Gamma have none
+    // Host Alpha has three experienced active people, Host Beta one (at risk), Host Gamma none (nothing to lose, so not at risk)
     const dh = [];
     let off = 40;
     for (const e of ["e1", "e2", "e3"]) for (let i = 0; i < 5; i++) dh.push({ employee_id: e, plan_date: h.addDays(today, -(off++)), mission_number: "9", host: "Host Alpha", customer: "Cust Alpha", board_id: "b1" });
+    for (let i = 0; i < 5; i++) dh.push({ employee_id: "e4", plan_date: h.addDays(today, -(off++)), mission_number: "8", host: "Host Beta", customer: "Cust Beta", board_id: "b1" });
     db.seed("deployment_history", dh);
 
     const a = await env.openAs(db, h.USERS.a);
@@ -210,7 +211,7 @@ async function step(name, fn) {
       const eng = sheet("Engineer workload");
       assert.deepEqual([eng.length, eng[1][0]], [2, "Eng One"], "the header and the one engineer who ran missions");
       const skills = sheet("Skills risks");
-      assert.deepEqual(skills.filter((r) => /^Host /.test(r[0])).map((r) => r[0]), ["Host Beta", "Host Gamma"], "Host Alpha has three experienced active people");
+      assert.deepEqual(skills.filter((r) => /^Host /.test(r[0])).map((r) => r[0]), ["Host Beta"], "Alpha has three experienced active people; Gamma has no one experienced, which is not a risk");
       const wf = sheet("Workforce");
       assert.equal(wf.filter((r) => /^[A-Z][a-z]+ \d{4}$/.test(r[0])).length, 12, "twelve months");
       assert.deepEqual(sheet("Report").find((r) => r[0] === "Names"), ["Names", "Left out"]);

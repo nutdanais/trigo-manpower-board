@@ -341,7 +341,8 @@ function hostExperiencedDays() {
    `days` is { employeeId: days worked at the host }. A person is experienced at hostExperiencedDays()
    days or more; a host is at risk when hostAtRiskMax() or fewer of the experienced people are
    active (on the roster on `date`: not deactivated or resigned yet). Someone whose record no longer
-   exists is not counted. Returns { experienced: [ids], active: [ids], atRisk } */
+   exists is not counted. A host with no experienced people at all is `none`, not at risk: there is
+   nobody left to lose, so the red flag would only be noise. Returns { experienced, active, none, atRisk } */
 function hostExperience(days, date = todayStr()) {
   const emps = new Map(D().employees.map(e => [e.id, e]));
   const experienced = [], active = [], need = hostExperiencedDays();
@@ -351,7 +352,7 @@ function hostExperience(days, date = todayStr()) {
     experienced.push(id);
     if (cloud.rosterOn(e, date)) active.push(id);
   }
-  return { experienced, active, atRisk: active.length <= hostAtRiskMax() };
+  return { experienced, active, none: !experienced.length, atRisk: experienced.length > 0 && active.length <= hostAtRiskMax() };
 }
 const OV_IDLE_SHOWN = 6;   // idle names shown per board in the attention card before "+N more"
 /* the utilization formula, said once behind an ⓘ (hover / focus) instead of
@@ -1922,7 +1923,7 @@ function updateResetButton() {
     btn.title = "Start this day's forecast from a copy of the latest confirmed working day";
     return;
   }
-  setIconLabel(btn, "reset", empty ? "Carry over" : "Reset Board");
+  setIconLabel(btn, "reset", empty ? "Carry over" : "Reset board");
   btn.title = empty
     ? "Bring in a copy of the last working day's plan (missions + crew)"
     : "Replace this day's plan with a fresh copy of the last working day";
@@ -2903,7 +2904,7 @@ function renderMissionCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep
     }, null, "check");
     addItem("Return crew to Standby", () => guardEdit(() => showConfirm("Return crew to Standby?",
       `Take ${crew.length === 1 ? crew[0].name : crew.length + " people"} off ${m.number}? ${crew.length === 1 ? "They go" : "They all go"} back to Standby. The mission stays on the board.`,
-      () => assignEmployeesTo(crew.map(e => e.id), null))), null, "return");
+      () => assignEmployeesTo(crew.map(e => e.id), null), null, "Return to Standby")), null, "return");
   } else {
     addTitle(`${m.number} · ${m.shift === "night" ? "Night" : "Day"} · ${crew.length} crew`);
     addItem("Mission details", () => openMissionModal(m.id), null, "clipboard");
@@ -6741,9 +6742,14 @@ function rpTabs(prefix, tabs, sel, onPick) {
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(k === sel));
     b.innerHTML = `<span>${escapeHtml(label)}</span>${n != null ? `<span class="rp-tab-n">${n}</span>` : ""}`;
-    b.onclick = () => onPick(k);
+    // the picked tab scrolls into view, so a tab half off the edge of a phone comes out whole
+    b.onclick = () => { onPick(k); b.scrollIntoView({ block: "nearest", inline: "nearest" }); };
     return b;
   }));
+  // a row wider than the panel fades at its right edge while there is more to scroll to
+  const more = () => row.classList.toggle("more", row.scrollWidth - row.scrollLeft - row.clientWidth > 2);
+  row.onscroll = more;
+  requestAnimationFrame(more);
 }
 /* a count that is only known once something has loaded (a Missions or Crew tab) */
 function rpTabCount(prefix, key, n) {
@@ -7165,8 +7171,8 @@ function renderProfile() {
     const top = hosts.slice(0, 3);
     const strong = rpBlockEl("Hosts worked", hosts.length > top.length ? `<button type="button" class="lt-act" data-go="hosts">All ${hosts.length} hosts</button>` : "", "rp-prof-hosts");
     strong.insertAdjacentHTML("beforeend", top.length
-      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: top[0].days, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
-        + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${needDays}+ days</span></p>`
+      ? rpBarsHtml(top.map(h => ({ nameHtml: sc(h.host), subHtml: `<span>last worked</span> <span>${escapeHtml(fmtDate(h.last))}</span>`, value: h.days, max: Math.max(top[0].days, needDays) * 1.2, exp: h.days >= needDays, valueHtml: `${h.days}<small>d</small>` })), needDays)
+        + `<p class="rp-note">${top.some(h => h.days >= needDays) ? `<span class="rp-lg"><i class="rp-lg-exp"></i><span>Experienced, ${needDays}+ days</span></span>` : ""}<span class="rp-lg"><i class="rp-lg-mark"></i><span>${needDays} days: counts as experienced</span></span></p>`
       : `<p class="ov-muted">No mission history yet.</p>`);
     const go = strong.querySelector("[data-go]");
     if (go) go.onclick = () => { pr.tab = "hosts"; renderProfile(); };
@@ -8444,11 +8450,11 @@ function renderOverview() {
     };
     // the shared rule (hostExperience): experienced = hostExperiencedDays()+ days there, at risk = hostAtRiskMax() or fewer of them active
     const rated = todaysHosts.map(h => ({ host: h, ...hostExperience((cov[h] || {}).days, state.date) }));
-    const thin = rated.filter(r => r.atRisk)
+    const thin = rated.filter(r => r.atRisk || r.none)
       .map(r => ({ ...r, people: r.experienced.map(id => ({ id, name: (empById.get(id) || {}).name || "Unknown", ...statusOf(id) })) }))
       .map(r => ({ ...r, away: r.people.filter(p => p.away && r.active.includes(p.id)).length }))
       .sort((a, b) => (b.away - a.away) || (a.active.length - b.active.length) || a.host.localeCompare(b.host));
-    const covered = rated.filter(r => !r.atRisk).sort((a, b) => a.host.localeCompare(b.host));
+    const covered = rated.filter(r => !(r.atRisk || r.none)).sort((a, b) => a.host.localeCompare(b.host));
     if (!todaysHosts.length) {
       hostSec.appendChild(Object.assign(document.createElement("p"), { className: "import-note", textContent: "No missions today." }));
     }
@@ -8980,7 +8986,7 @@ function emplistXlsxRows() {
 function openEmplistXlsxModal() {
   const n = emplistFilteredSorted().length;
   if (!n) { toast("No employees match the current filters, so there is nothing to export.", "info"); return; }
-  $("#emplist-xlsx-summary").textContent = `${n} ${n === 1 ? "employee" : "employees"} — the rows the table is showing now (search and filters apply).`;
+  $("#emplist-xlsx-summary").innerHTML = `<b>${n} ${n === 1 ? "employee" : "employees"}</b>: the rows the table shows now, with its search and filters.`;
   setXlsxLangRadios("emplist-xlsx-lang", xlsxSavedLang());
   renderExportTypes($("#emplist-export-type"), "manpower", ["xlsx"]);
   openModal("#modal-emplist-xlsx");
@@ -9081,13 +9087,14 @@ function openBulkModal(kind) {
   const emp = kind === "employees", mis = kind === "missions";
   $("#bulk-title").textContent = emp ? "Bulk edit employees" : mis ? "Bulk edit missions" : "Bulk edit hosts";
   $("#bulk-intro").textContent = emp
-    ? "Change many employees at once in a spreadsheet. Download the template (it holds everyone's current details), edit it, save it and upload it back. Rename people, change contract, position, phone, dates, service area, board or status, or add new people on the empty rows."
+    // two short sentences: the template itself shows which fields can change
+    ? "Change or add many people at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
     : mis
-    ? "Change many missions at once in a spreadsheet, or add a new board's starting missions on the empty rows. Download the template, edit it and upload it back. Close a mission with Status Closed and its Finish date; enter next year's numbers in the New number column."
-    : "Change many hosts at once in a spreadsheet: Location, Google Maps link, Service area, Note and Status. Download the template, edit it and upload it back. A host's name is its key — renaming or merging hosts is still done from the Host List.";
+    ? "Change or add many missions at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
+    : "Change many hosts at once: download the list, edit it in Excel, upload it back. Renaming or merging hosts is done from the Host List.";
   const n = bulkTemplateRows(kind, false).length;
   const nouns = emp ? ["employee", "employees"] : mis ? ["mission", "missions"] : ["host", "hosts"];
-  $("#bulk-dl-note").textContent = `${n} ${n === 1 ? nouns[0] : nouns[1]} — the rows the list is showing now. Clear the search and filters first to include everyone. The Excel file has dropdowns, real dates and keeps Thai text intact.`;
+  $("#bulk-dl-note").textContent = `${n} ${n === 1 ? nouns[0] : nouns[1]}, the rows the list shows now. Clear the search and filters first to include everyone.`;
   $("#bulk-file").value = "";
   bulkDropLabel();
   $("#bulk-preview").classList.add("hidden");
@@ -9933,8 +9940,10 @@ function hostAlerts(r) {
   const out = [];
   if (state.hostlist.dir) {
     const x = hostExpOf(r);
-    if (x.atRisk) out.push({ kind: "risk", level: 2, text: `${x.active.length} experienced`,
-      title: `At risk: ${x.active.length} of the ${x.experienced.length} experienced people are still on the roster (at risk at ${hostAtRiskMax()} or fewer)` });
+    // a host nobody has reached the experienced days at yet is no alarm (its record names who is closest): the
+    // alert is for a host that had experienced people and is losing them
+    if (x.atRisk && x.experienced.length) out.push({ kind: "risk", level: 2, text: `${x.active.length} of ${x.experienced.length} experienced`,
+      title: `Only ${x.active.length} of ${x.experienced.length} experienced people ${x.active.length === 1 ? "is" : "are"} still on the roster. A host is at risk at ${hostAtRiskMax()} or fewer.` });
   }
   if (!r.location && !r.mapUrl) out.push({ kind: "noloc", level: 1, text: "No location", title: "This host has no location and no Maps link yet" });
   return out;
@@ -11497,7 +11506,7 @@ function openMissionAddModal(r, opts = {}) {
   _addingMission = r;
   const hosts = hostsOfMission(r);
   const several = hosts.length > 1;
-  $("#mission-add-what").textContent = `${r.number} · ${boardNameOf(r.boardId)} · ${r.shift === "night" ? "Night" : "Day"} · ${several ? hosts.join(" / ") : (r.host || "—")} → ${r.customer || "—"}. It is added with no crew.`;
+  $("#mission-add-what").textContent = `${r.number} · ${boardNameOf(r.boardId)} · ${r.shift === "night" ? "Night" : "Day"} · ${several ? hosts.join(" / ") : (r.host || "—")} → ${r.customer || "—"}`;
   $("#mission-add-host-row").classList.toggle("hidden", !several);
   $("#mission-add-host").innerHTML = several ? hosts.map(h => `<option value="${escapeHtml(h)}"${h === r.host ? " selected" : ""}>${escapeHtml(h)}</option>`).join("") : "";
   const d = $("#mission-add-date");
@@ -11889,9 +11898,9 @@ async function downloadTableXlsx(sheetName, fileName, columns, rows, totalText) 
 function openHostlistExportModal() {
   const n = hostlistFilteredSorted().length;
   if (!n) { toast("No hosts match the current filters, so there is nothing to export.", "info"); return; }
-  $("#hostlist-export-summary").textContent = state.hostlist.view === "matrix"
+  $("#hostlist-export-summary").innerHTML = state.hostlist.view === "matrix"
     ? `Skills matrix: the days each person has worked at the ${n} ${n === 1 ? "host" : "hosts"} the table is showing now (search and filters apply), people down the side and hosts across.`
-    : `${n} ${n === 1 ? "host" : "hosts"} — the rows the table is showing now (search and filters apply).`;
+    : `<b>${n} ${n === 1 ? "host" : "hosts"}</b>: the rows the table shows now, with its search and filters.`;
   renderExportTypes($("#hostlist-export-type"), "hostlist", ["xlsx"]);
   openModal("#modal-hostlist-export");
 }
@@ -12434,22 +12443,32 @@ async function renderHostRecord(name) {
 
   // the Overview: the bench (experienced people, and how many of them are free on the day), then who knows the site
   const expFree = people.filter(p => p.exp && p.st.kind === "free").length;
+  // nobody experienced yet: a calm note naming who is closest, instead of an alarm
+  if (!x.experienced.length && people.length) {
+    const most = people[0].i.days, lead = people.filter(p => p.i.days === most).slice(0, 2);
+    const names = lead.map(p => `<b data-no-i18n>${escapeHtml(p.i.name)}</b>`).join(" <span>and</span> ");
+    const note = document.createElement("p");
+    note.className = "rp-calm";
+    note.innerHTML = `<span>No one has ${need} days here yet.</span> ${names} <span>${lead.length > 1 ? `have the most, ${plural(most, "day", "days")} each.` : `has the most, ${plural(most, "day", "days")}.`}</span>`;
+    panes.overview.appendChild(note);
+  }
   panes.overview.appendChild(rpSummaryEl({
     pct: r.inspectors.length ? x.experienced.length / r.inspectors.length * 100 : 0, big: x.experienced.length,
     small: `<span>of</span> ${r.inspectors.length}`, tone: "ok",
     title: `<span>${x.experienced.length} experienced</span>`,
     sub: `<span>${need}+ days here, of ${r.inspectors.length} people who worked here</span>`,
     extra: `<div class="rp-keys"><span class="rp-key"><i class="k-free"></i><span>Free on ${escapeHtml(dayLabel)}</span> <b>${expFree}</b></span>`
-      + (x.atRisk ? `<span class="rp-key rp-key-bad"><i class="k-risk"></i><span>At risk: ${x.active.length} still on the roster</span></span>` : "") + `</div>`,
+      + (x.atRisk && x.experienced.length ? `<span class="rp-key rp-key-bad"><i class="k-risk"></i><span>At risk: ${x.active.length} of ${x.experienced.length} still on the roster</span></span>` : "") + `</div>`,
   }));
   const top = people.slice(0, 5);
   const knows = rpBlockEl("Who knows this site", people.length > top.length ? `<button type="button" class="lt-act" data-go="people">All ${people.length} people</button>` : `<span class="ov-muted">most days first</span>`, "hr-knows");
   knows.insertAdjacentHTML("beforeend", top.length
     ? rpBarsHtml(top.map(p => ({
       nameHtml: seeProfile ? `<button type="button" class="lt-act hr-person-ov" data-emp="${escapeHtml(p.i.id)}" data-no-i18n>${escapeHtml(p.i.name)}</button>` : `<span data-no-i18n>${escapeHtml(p.i.name)}</span>`,
-      subHtml: p.st.number ? `<span>On mission</span> <span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
-      value: p.i.days, max: top[0].i.days, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
-      + `<p class="rp-note"><span>Green bars are experienced people</span> · <span>${need}+ days</span> · <span>The dashed line is ${need} days</span></p>`
+      subHtml: p.st.number ? `<span data-no-i18n>${escapeHtml(p.st.number)}</span>` : escapeHtml(p.st.label),
+      // the scale always reaches past the experienced line, so the line is drawn even when every bar is shorter
+      value: p.i.days, max: Math.max(top[0].i.days, need) * 1.2, exp: p.exp, valueHtml: `${p.i.days}<small>d</small>` })), need)
+      + `<p class="rp-note">${top.some(p => p.exp) ? `<span class="rp-lg"><i class="rp-lg-exp"></i><span>Experienced, ${need}+ days</span></span>` : ""}<span class="rp-lg"><i class="rp-lg-mark"></i><span>${need} days: counts as experienced</span></span></p>`
     : `<p class="ov-muted">Nobody has worked at this host yet.</p>`);
   for (const b of knows.querySelectorAll(".hr-person-ov")) b.onclick = () => openProfile(b.dataset.emp);
   const go = knows.querySelector("[data-go]");
@@ -12871,16 +12890,65 @@ function assignEmployeesTo(empIds, payload) {
   const plan = getPlan();
   const taken = entries.filter(e => e.prior && isOthersHold(plan.holds && plan.holds[e.empId]));
   if (!taken.length) { run(); return; }
-  const lines = taken.map(e => {
-    const emp = D().employees.find(x => x.id === e.empId);
-    const where = e.prior.missionId
-      ? "mission " + ((plan.missions.find(m => m.id === e.prior.missionId) || {}).number || "?")
-      : ZONE_LABELS[e.prior.zone] || e.prior.zone;
-    return `${emp ? emp.name : "?"} — held by ${plan.holds[e.empId]} in ${where}`;
+  openTakeHeld(taken, entries.length - taken.length, payload, (keep) => {
+    // the people left unticked stay where they were: only the ticked held people and the unheld ones move
+    const drop = new Set(taken.filter(e => !keep.has(e.empId)).map(e => e.empId));
+    for (let i = entries.length - 1; i >= 0; i--) if (drop.has(entries[i].empId)) entries.splice(i, 1);
+    if (entries.length) run(); else clearSelection();
   });
-  showConfirm(taken.length === 1 ? "Take a held person?" : `Take ${taken.length} held people?`,
-    `${lines.join("\n")}\n\nMove ${taken.length === 1 ? "them" : "them all"} anyway? The engineer who placed ${taken.length === 1 ? "them" : "each one"} will see a red flag on their mission until they acknowledge it.`,
-    run);
+}
+
+/* Take held people (forecast): one row per person held in another engineer's forecast, all ticked; untick who stays.
+   Same rows and footer as Add crew. onTake gets the Set of ticked ids. `others` = people moving who are not held. */
+function openTakeHeld(taken, others, payload, onTake) {
+  const plan = getPlan();
+  const target = payload && payload.missionId ? (plan.missions.find(m => m.id === payload.missionId) || {}).number
+    : payload && payload.zone ? (ZONE_LABELS[payload.zone] || payload.zone) : "Available";
+  $("#take-held-title").textContent = "Take held people";
+  $("#take-held-sub").textContent = `Moving to ${target || "?"} · ${fmtDow(state.date)} ${fmtDate(state.date)}`;
+  const picked = new Set(taken.map(e => e.empId));
+  const list = $("#take-held-list"), yes = $("#btn-take-held-yes"), count = $("#take-held-count");
+  list.innerHTML = `<div class="sg-sec"><span>${taken.length === 1 ? "1 held" : `${taken.length} held`}</span>`
+    + (taken.length > 1 ? `<span class="sg-tools"><button type="button" class="sg-link" data-pick="all">Select all</button><button type="button" class="sg-link" data-pick="none">Clear</button></span>` : "")
+    + `</div>` + taken.map(e => {
+      const emp = D().employees.find(x => x.id === e.empId) || { name: "?" };
+      const [first, surname] = splitFullName(emp.name);
+      const where = e.prior.missionId ? ((plan.missions.find(m => m.id === e.prior.missionId) || {}).number || "?") : (ZONE_LABELS[e.prior.zone] || e.prior.zone);
+      return `<label class="sg-row is-on" data-emp-id="${escapeHtml(e.empId)}">
+        <input type="checkbox" class="sg-check" checked>
+        <span class="sg-main">
+          <span class="sg-name"><span data-no-i18n><b>${escapeHtml(first)}</b>${surname ? ` ${escapeHtml(surname)}` : ""}</span>${emp.trigoId ? `<span class="sg-tid" data-no-i18n>${escapeHtml(emp.trigoId)}</span>` : ""}</span>
+          <span class="sg-tags"><span class="sg-tag sg-busy"><span>Held by</span>&nbsp;<span data-no-i18n>${escapeHtml(plan.holds[e.empId])} · ${escapeHtml(where)}</span></span></span>
+        </span>
+      </label>`;
+    }).join("");
+  $("#take-held-others").textContent = others ? `${others === 1 ? "1 other person who is not held moves" : `${others} other people who are not held move`} as well.` : "";
+  $("#take-held-others").classList.toggle("hidden", !others);
+  const sync = () => {
+    for (const r of list.querySelectorAll(".sg-row")) r.classList.toggle("is-on", r.querySelector(".sg-check").checked);
+    const n = picked.size;
+    yes.disabled = !n && !others;
+    yes.textContent = n ? (n === 1 ? "Take 1 person" : `Take ${n} people`) : others ? "Move the others only" : "Take";
+    count.textContent = `${n} selected`;
+  };
+  list.onchange = (ev) => {
+    const box = ev.target.closest(".sg-check");
+    if (!box) return;
+    const id = box.closest(".sg-row").dataset.empId;
+    if (box.checked) picked.add(id); else picked.delete(id);
+    sync();
+  };
+  list.onclick = (ev) => {
+    const t = ev.target.closest("[data-pick]");
+    if (!t) return;
+    ev.preventDefault();
+    for (const b of list.querySelectorAll(".sg-check")) { b.checked = t.dataset.pick === "all"; const id = b.closest(".sg-row").dataset.empId; if (b.checked) picked.add(id); else picked.delete(id); }
+    sync();
+  };
+  sync();
+  _confirmCancel = null;
+  openModal("#modal-take-held");
+  yes.onclick = () => { closeModal(); onTake(new Set(picked)); };
 }
 
 function undoLast() {
@@ -13607,7 +13675,9 @@ function trapModalTab(ev) {
 /* Signal's small dialog names the action on its button, and a destructive one
    is red. Callers pass a title; the label and the danger flag come from it here,
    so the 30-odd callers didn't each need a new argument. A caller's own
-   yesLabel still wins. "Cannot …" titles are notices: one OK, no Cancel. */
+   yesLabel still wins, and `danger` (true/false) overrides the red. "Cannot …"
+   titles are notices: one OK, no Cancel. New callers pass their label: a title
+   that matches nothing here would get a bare "OK", so that logs a warning. */
 const CONFIRM_ACTIONS = [
   [/^Withdraw /, "Withdraw", true],
   [/^Cannot /, "OK", false, true],
@@ -13638,14 +13708,17 @@ const CONFIRM_ACTIONS = [
   [/^Mark as holiday/, "Mark as holiday"],
   [/^Make it a working day/, "Make it a working day"],
 ];
-function showConfirm(title, message, onYes, onCancel, yesLabel) {
-  const act = CONFIRM_ACTIONS.find(([re]) => re.test(title)) || [null, "OK", false, false];
+function showConfirm(title, message, onYes, onCancel, yesLabel, danger) {
+  const found = CONFIRM_ACTIONS.find(([re]) => re.test(title));
+  const act = found || [null, "OK", false, false];
+  if (!found && !yesLabel) console.warn(`showConfirm("${title}"): pass a yesLabel; the button would only say OK`);
+  const red = danger == null ? !!act[2] : !!danger;
   $("#confirm-title").textContent = title;
   $("#confirm-message").textContent = message;
   const yes = $("#btn-confirm-yes");
   yes.textContent = yesLabel || act[1];
-  yes.classList.toggle("btn-danger-solid", !!act[2]);
-  yes.classList.toggle("btn-primary", !act[2]);
+  yes.classList.toggle("btn-danger-solid", red);
+  yes.classList.toggle("btn-primary", !red);
   $("#btn-confirm-no").classList.toggle("hidden", !!act[3]);
   _confirmCancel = onCancel || null;
   openModal("#modal-confirm");
@@ -14156,7 +14229,7 @@ function missionPanelHead(m) {
 function setMissionFormTitle() {
   const m = state.editingMissionId ? getPlan().missions.find(x => x.id === state.editingMissionId) : null;
   if (m) missionPanelHead(m);
-  else rpFillHead("mission-modal", { title: isForecastView() ? "New Forecast Mission" : "New Mission" });
+  else rpFillHead("mission-modal", { title: isForecastView() ? "New forecast mission" : "New mission" });
 }
 function setMissionView(view) {
   const detail = view === "detail";
@@ -14170,15 +14243,21 @@ function addMoreHostRow(value = "") {
   row.className = "mh-row";
   row.innerHTML = `<input class="mh-input" list="host-options" autocomplete="off" placeholder="Search the Host list…" value="${escapeHtml(value)}">`
     + `<button type="button" class="mh-remove" aria-label="Remove this host" title="Remove this host">&times;</button>`;
-  row.querySelector(".mh-remove").onclick = () => row.remove();
+  row.querySelector(".mh-remove").onclick = () => { row.remove(); syncMoreHosts(); };
   $("#mission-more-hosts").appendChild(row);
+  syncMoreHosts();
   return row;
+}
+/* the "Also at" rows show only once there is one; until then "+ Another host" on the Host line is all there is */
+function syncMoreHosts() {
+  $("#mission-more-hosts-row").classList.toggle("hidden", !$("#mission-more-hosts .mh-row"));
 }
 function fillMoreHosts(src, missionId) {
   const show = missionHostsOn() && !isForecastView();
-  $("#mission-more-hosts-row").classList.toggle("hidden", !show);
+  $("#btn-mission-add-host").classList.toggle("hidden", !show);
   $("#mission-more-hosts").innerHTML = "";
   if (show && src && missionId) for (const h of cloud.registerHosts(D().activeBoardId, src.number, src.shift)) if (h !== src.host) addMoreHostRow(h);
+  syncMoreHosts();
 }
 function fillMissionForm(src, missionId, opts = {}) {
   const form = $("#form-mission");
@@ -14731,10 +14810,17 @@ function openHighlightNoteModal(m) {
   const form = $("#form-highlight");
   form.reset();
   form.note.value = m.highlight === "other" ? m.highlightNote : "";
-  $("#highlight-sub").textContent = m.number;
+  $("#highlight-title").textContent = `Highlight ${m.number}`;
+  $("#highlight-sub").textContent = `${m.host || "No host"} · ${m.shift === "night" ? "Night" : "Day"}`;
   $("#highlight-error").classList.add("hidden");
+  highlightCount();
   openModal("#modal-highlight");
   form.note.focus();
+}
+/* the live count under the box: the card's tag holds 40 characters */
+function highlightCount() {
+  const n = $("#form-highlight").note.value.length;
+  $("#highlight-count").textContent = `Shows on the card. ${n} of 40 characters.`;
 }
 function saveHighlightNote(ev) {
   ev.preventDefault();
@@ -16972,14 +17058,13 @@ function exportTypeSaved(tab, types) {
 /* the File type radios at the top of an export dialog */
 const EXPORT_FILE_NAMES = { manpower: "Manpower list", hostlist: "Host list" };
 function renderExportTypes(el, tab, types, onChange) {
-  // One file type is nothing to choose between: say what the file is instead
-  // of drawing a one-option switch. The checked radio stays (hidden) so
-  // pickedExportType() reads the same either way.
+  // One file type is nothing to choose between: the dialog's title names it
+  // ("Export Host List to Excel"), so nothing is drawn. The checked radio stays
+  // (hidden) so pickedExportType() reads the same either way.
   if (types.length === 1) {
     const t = types[0];
     el.classList.add("export-type-single");
-    el.innerHTML = `<input type="radio" name="${tab}-export-type" value="${t}" checked hidden>` +
-      `<div class="file-chip"><span class="fc-ic">${escapeHtml(t.toUpperCase())}</span><span><b>${escapeHtml(EXPORT_FILE_NAMES[tab] || "Export")}.${escapeHtml(t)}</b><small>${escapeHtml(EXPORT_TYPES[t])} workbook</small></span></div>`;
+    el.innerHTML = `<input type="radio" name="${tab}-export-type" value="${t}" checked hidden>`;
     return;
   }
   el.classList.remove("export-type-single");
@@ -17593,7 +17678,7 @@ function importRowHtml(it) {
       <span class="hm-no" title="${escapeHtml(it.number)}">${escapeHtml(it.number)}</span>
       <span class="hm-route" title="${escapeHtml(it.host)} → ${escapeHtml(it.customer)}">${escapeHtml(it.host)} ${icon("arrow-right")} ${escapeHtml(it.customer)}</span>
     </span>
-    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(it.startTime)}-${escapeHtml(it.endTime)}</span>
+    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)}</span>
     <span class="hm-eng">${eng ? `<i style="background:${escapeHtml(eng.color)}"></i>${escapeHtml(eng.name)}` : ""}</span>
     <span class="hm-crew${it.crew === 0 ? " zero" : ""}"${it.crew == null ? "" : ` title="${it.crew} on this mission"`}>${it.crew == null ? "" : icon("users") + it.crew}</span>
     <span class="hm-state">${importStateTag(it)}</span>
@@ -17643,11 +17728,11 @@ function updateImportSummary() {
   const picked = importUi.items.filter(it => importUi.picked.has(it.key));
   const btn = $("#btn-import-confirm");
   btn.disabled = !picked.length;
-  btn.textContent = picked.length ? `Add ${picked.length} ${picked.length === 1 ? "mission" : "missions"}` : "Add selected";
+  btn.textContent = picked.length ? `Add ${picked.length} ${picked.length === 1 ? "mission" : "missions"}` : "Add missions";
   const el = $("#import-summary");
   if (!importUi.items.length) { el.textContent = ""; return; }
   if (!picked.length) { el.textContent = "Nothing selected yet."; return; }
-  let txt = `<b>${picked.length}</b> selected`;
+  let txt = `<b>${picked.length} ${picked.length === 1 ? "mission" : "missions"} selected</b>`;
   if (importMode === "forecast") {
     const people = picked.reduce((n, it) => n + (it.crew || 0), 0);
     txt += $("#import-with-crew").checked
@@ -17837,7 +17922,7 @@ function hideRowHtml(m, crew) {
       <span class="hm-no" title="${escapeHtml(m.number)}">${escapeHtml(m.number)}</span>
       <span class="hm-route" title="${escapeHtml(m.host)} → ${escapeHtml(m.customer)}">${escapeHtml(m.host)} ${icon("arrow-right")} ${escapeHtml(m.customer)}</span>
     </span>
-    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}-${escapeHtml(m.endTime)}</span>
+    <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}–${escapeHtml(m.endTime)}</span>
     <span class="hm-eng">${eng ? `<i style="background:${escapeHtml(eng.color)}"></i>${escapeHtml(eng.name)}` : ""}</span>
     <span class="hm-crew${crew ? "" : " zero"}" title="${crew} assigned from this board">${icon("users")}${crew}</span>
     <span class="hm-state">${hideStateTag(m, crew)}</span>
@@ -17903,11 +17988,14 @@ function updateHideSummary() {
   const hide = changed.filter(m => !m.hidden), unhide = changed.filter(m => m.hidden);
   const people = hide.reduce((n, m) => n + m.members.length, 0);
   const el = $("#hide-missions-summary");
-  $("#btn-hide-missions-save").disabled = !changed.length;
+  const save = $("#btn-hide-missions-save");
+  save.disabled = !changed.length;
+  // the button names both sides of the change: "Hide 2 · Unhide 1"
+  save.textContent = [hide.length ? `Hide ${hide.length}` : "", unhide.length ? `Unhide ${unhide.length}` : ""].filter(Boolean).join(" · ") || "Save";
   if (!changed.length) { el.textContent = "No changes yet."; return; }
   const parts = [];
-  if (hide.length) parts.push(`<b>Hide ${hide.length}</b>`);
-  if (unhide.length) parts.push(`<b>Unhide ${unhide.length}</b>`);
+  if (hide.length) parts.push(`<b>${hide.length} to hide</b>`);
+  if (unhide.length) parts.push(`<b>${unhide.length} to unhide</b>`);
   el.innerHTML = parts.join(" · ") + (people
     ? ` · <span class="hm-warn">${people} ${people === 1 ? "person returns" : "people return"} to Standby</span>`
     : " · nobody returns to Standby");
@@ -18018,6 +18106,9 @@ function openMoveMissionModal(missionId, targetId) {
     box.appendChild(btn);
   }
   openModal("#modal-move-mission");
+  // the only board it can go to is picked already: one click fewer, and the preview shows at once
+  const open = [...box.querySelectorAll(".mm-board:not(:disabled)")];
+  if (!targetId && open.length === 1) targetId = open[0].dataset.board;
   pickMoveTarget(targetId);
 }
 
@@ -18313,7 +18404,7 @@ function endLoanFor(emp) {
       await cloud.endLoans([emp.id], state.date);
       clearSelection();
       await refreshAndRender();
-    }));
+    }), null, "End loan", true);
 }
 
 function bindLendModal() {
@@ -18345,7 +18436,7 @@ function resetBoard() {
   if (planIsEmpty(getPlan())) { run(); return; }
   const stale = currentStale();
   showConfirm("Reset board?",
-    `This will replace ${fmtDow(state.date)} ${fmtDate(state.date)} on ${boardName} with a fresh copy of the last working day's plan — its missions and employee assignments. Any changes already made to this day will be overwritten. Continue?` +
+    `This will replace ${fmtDow(state.date)} ${fmtDate(state.date)} on ${boardName} with a fresh copy of the last working day's plan — its missions and employee assignments. Changes already made to this day are replaced.` +
       (stale ? "\n\nTip: \"Review changes\" in the banner above updates only what changed, and keeps everything else on this day." : ""),
     run);
 }
@@ -20012,7 +20103,7 @@ function openForecastViewer() {
           <span class="hm-no">${escapeHtml(m.number)}</span>
           <span class="hm-route">${escapeHtml(m.host)} ${icon("arrow-right")} ${escapeHtml(m.customer)}</span>
         </span>
-        <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}-${escapeHtml(m.endTime)}</span>
+        <span class="hm-when"><span class="hm-shift${night ? " night" : ""}">${night ? icon("moon") + "NIGHT" : "DAY"}</span>${escapeHtml(m.startTime)}–${escapeHtml(m.endTime)}</span>
         <span class="fv-people">${m.members.length ? escapeHtml(m.members.map(empName).join(", ")) : '<span class="fv-none">Nobody yet</span>'}</span>`;
       g.appendChild(row);
     }
@@ -20277,7 +20368,7 @@ function capResetSandbox(boardId) {
   if (!n) { toast(`You have no requests on ${board.name}. The grid already shows the running board.`, "info"); return; }
   showConfirm("Reset my sandbox?",
     `This removes your ${plural(n, "request", "requests")} on ${board.name} from this device, and the grid goes back to the running board. The board itself is not changed.\n\nThis cannot be undone. Use Export first if you still need this plan.`,
-    () => { state.capacity.sel = null; capSaveSandbox(boardId, []); toast(`Your sandbox for ${board.name} is reset.`, "info"); });
+    () => { state.capacity.sel = null; capSaveSandbox(boardId, []); toast(`Your sandbox for ${board.name} is reset.`, "info"); }, null, "Reset sandbox", true);
 }
 
 /* the stats row on the Capacity tab: one summary line instead of four chips */
@@ -21695,8 +21786,8 @@ const HOSTEXP_FIELDS = {
   risk: { input: "#hostexp-risk", note: "#hostexp-risk-note", draft: "risk", min: () => HOST_AT_RISK_MAX_MIN, max: () => HOST_AT_RISK_MAX_MAX, saved: () => hostAtRiskMax(),
     label: "People for a host to be at risk", save: (n) => cloud.saveHostAtRiskMax(n), errorName: "The number of people",
     ok: (n) => n === 0
-      ? "A host is at risk only when nobody active is experienced there."
-      : `A host is at risk when ${n} or fewer active people are experienced there.` },
+      ? "A host is at risk only when nobody active is experienced there. A host no one has experience at yet is not flagged."
+      : `A host is at risk when ${n} or fewer active people are experienced there. A host no one has experience at yet is not flagged.` },
 };
 /* what was typed -> a whole number in range, or null. "", "5.5", "-1" and "1e2" are all caught here
    rather than by the browser's number parsing. */
@@ -22780,6 +22871,7 @@ function wireApp() {
   });
   $("#area-loc-clear").onclick = () => { $("#form-area-loc").mapUrl.value = ""; areaLoc.mapUrl = ""; areaLocSetPin(null); };
   $("#form-highlight").onsubmit = saveHighlightNote;
+  $("#form-highlight").note.oninput = highlightCount;
   $("#form-add-area").areaColor.oninput = (ev) => { ev.target.parentElement.querySelector("b").textContent = swHex(ev.target.value); };
 
   initTheme();

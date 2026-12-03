@@ -88,8 +88,8 @@ async function step(name, fn) {
       await p.waitForSelector("#hostlist-matrix-wrap:not(.hidden) .mx-table");
       assert.equal(await p.locator("#hostlist-views .btn.active").textContent(), "Skills matrix");
       const rows = await p.evaluate(() => [...document.querySelectorAll(".mx-row")].map((tr) => [tr.dataset.host, tr.classList.contains("is-risk"), [...tr.cells].map((c) => c.textContent.replace(/\s+/g, " ").trim()).slice(1)]));
-      assert.deepEqual(rows.map((r) => r[0]), ["Host Delta", "Host Beta", "Host Gamma", "Host Alpha"], "at risk first, fewest active experienced first");
-      assert.deepEqual(rows.filter((r) => r[1]).map((r) => r[0]).sort(), ["Host Beta", "Host Delta", "Host Gamma"]);
+      assert.deepEqual(rows.map((r) => r[0]), ["Host Beta", "Host Gamma", "Host Delta", "Host Alpha"], "at risk first, fewest active experienced first; Delta has no one experienced, so it is not at risk");
+      assert.deepEqual(rows.filter((r) => r[1]).map((r) => r[0]).sort(), ["Host Beta", "Host Gamma"]);
       const todays = ["Host Alpha", "Host Beta", "Host Gamma"];
       assert.deepEqual(rows.filter((r) => r[1] && todays.includes(r[0])).map((r) => r[0]).sort(), cardRisk.slice().sort(), "card and matrix agree");
       const by = Object.fromEntries(rows.map((r) => [r[0], r[2]]));

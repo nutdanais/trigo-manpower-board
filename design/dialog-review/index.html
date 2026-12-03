@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dialog design review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an internal audit, plain and exact, like a punch list a site lead signs off.
+   IDEA: the board's own mission card: navy header strip, a tag for the module, the count in a chip.
+   PICTURE: the ranked ladder at the top, then each finding beside the real screenshot from the demo.
+   COLOUR and TYPE: the app's light palette (navy #003a66, ground #eef1f4, white panels), Noto Sans like the app.
+   LAYOUT: one 1080px column; finding = text left, screenshot right; stacks below 760px. */
+:root{color-scheme:light;--bg:#eef1f4;--panel:#fff;--ink:#1f2937;--muted:#5b6472;--line:#d8dde4;--navy:#003a66;--green:#a8c855;
+--hi:#b42318;--hi-bg:#fef2f2;--md:#8a4f10;--md-bg:#fdf3e2;--lo:#3f5c7a;--lo-bg:#eaf0f6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans","Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--navy);color:#fff;border-bottom:4px solid var(--green)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px)}
+.top .wrap{padding-block:clamp(28px,4vw,48px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 12px;text-wrap:balance;font-weight:700;letter-spacing:-.4px}
+.top p{margin:0;max-width:68ch;color:#d6e1ec}
+.top p+p{margin-top:8px}
+.top a{color:#fff}
+h2{font-size:22px;margin:0 0 4px;line-height:1.25;text-wrap:balance}
+.ladder{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:28px 0 8px;overflow:hidden}
+.ladder table{width:100%;border-collapse:collapse;font-size:15px}
+.ladder th{font-size:13px;color:var(--muted);font-weight:600;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);background:#f7f9fb}
+.ladder td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.ladder tr:last-child td{border-bottom:0}
+.ladder td:first-child{width:3em;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.ladder a{color:var(--ink);text-decoration:none;font-weight:600}
+.ladder a:hover,.ladder a:focus-visible{color:var(--navy);text-decoration:underline}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.high{color:var(--hi);background:var(--hi-bg)}.med{color:var(--md);background:var(--md-bg)}.low{color:var(--lo);background:var(--lo-bg)}
+.mod{display:inline-block;font-size:13px;color:var(--navy);border:1px solid #b9c8d8;border-radius:4px;padding:0 6px;margin:2px 4px 2px 0;white-space:nowrap}
+.note{font-size:14px;color:var(--muted);margin:6px 0 32px}
+.f{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0 0 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:24px;padding:22px 24px;scroll-margin-top:16px}
+.f .n{font-size:14px;color:var(--muted);margin-bottom:2px}
+.f .tags{margin:6px 0 12px}
+.f h3{font-size:14px;margin:14px 0 2px;color:var(--navy)}
+.f p,.f ul{margin:0 0 4px}
+.f ul{padding-left:20px}
+.f code{font-size:13.5px;background:#f1f4f7;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.shots{display:flex;flex-direction:column;gap:10px;align-self:start}
+.shots.row{flex-direction:row;align-items:flex-start}
+.shots.row figure{flex:1 1 0}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+figure.clip img{aspect-ratio:1000/760;object-fit:cover;object-position:top}
+figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.q{font-style:normal;background:#f7f9fb;border-left:3px solid var(--line);padding:6px 10px;margin:6px 0;font-size:15px;white-space:pre-line}
+.scroll{overflow-x:auto}
+.end{padding:8px 0 48px;font-size:14px;color:var(--muted)}
+.end p{max-width:72ch}
+a:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+@media(max-width:760px){.f{grid-template-columns:minmax(0,1fr);padding:18px}.shots{max-width:420px}}
+@media(max-width:600px){.ladder td:nth-child(3),.ladder th:nth-child(3){display:none}.ladder td,.ladder th{padding:9px 10px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>14 dialog problems, ranked. The top two give planners the wrong choice or a false alarm.</h1>
+<p>I opened every dialog and side panel in Board, Host, Mission and Manpower on the demo (<code>/?demo</code>), at desktop and phone width, and read each confirm message in <code>app.js</code>. The bar is what PRs 173 and 174 fixed: a dialog that lists people in plain text and acts on all of them, a generic button, and a note that belongs inside the dialog.</p>
+<p>The proposed fix for each finding is drawn in <a href="https://claude.ai/artifact/2c9MW6DN3giyQuQMJSs8Vk">Dialog fixes, proposed</a> (source: <code>fixes.html</code> beside this page), beside today's dialog.</p>
+<p>The list is ranked by impact: how often planners meet the dialog, and whether it gives wrong information or forces the wrong action. Screenshots come from the demo build at version 2026-12-03p. The code references point at <code>main</code>.</p>
+</div></header>
+
+<main class="wrap">
+<div class="ladder scroll"><table>
+<thead><tr><th>#</th><th>Finding</th><th>Module</th><th>Impact</th></tr></thead>
+<tbody id="ladder"></tbody>
+</table></div>
+<p class="note">High: a wrong action or wrong information. Medium: an extra step, or a layout that hides what matters, in a dialog planners use every week. Low: polish and consistency.</p>
+
+<section class="f" id="f1"><div>
+<div class="n">1</div><h2>Taking held people is a plain-text, all-or-nothing confirm</h2>
+<div class="tags"><span class="mod">Board</span><span class="mod">Forecast</span> <span class="chip high">High</span></div>
+<p>Dropping people who are held in another engineer's forecast opens the generic Confirm box. It lists them as lines of text and offers one choice: take all of them, or none.</p>
+<p class="q">Somchai — held by Anan in mission AMATA.26.0003
+Niran — held by Anan in Standby
+…
+Move them all anyway?</p>
+<h3>Why it matters</h3>
+<p>This is the pattern PR 173 removed from Find crew. A planner who wants two of the three has to cancel, re-select and drag again. Each person taken raises a red flag on a colleague's mission, so taking one too many has a cost.</p>
+<h3>Fix</h3>
+<p>Reuse the Add crew rows: one row per person with a tick box, their name, and "Held by Anan · AMATA.26.0003" as a badge. Everyone starts ticked. The button reads <b>Take 2 people</b> and is turned off at 0.</p>
+<h3>Where</h3>
+<p><code>app.js:12881</code> (the <code>showConfirm</code> call in the move-with-holds path)</p>
+</div><div class="shots row">
+<figure><img src="confirm-take-held.jpg" alt="Take 3 held people? confirm listing three names as text"><figcaption>Desktop</figcaption></figure>
+<figure><img src="phone-take-held.jpg" alt="The same confirm as a phone bottom sheet"><figcaption>Phone</figcaption></figure>
+</div></section>
+
+<section class="f" id="f2"><div>
+<div class="n">2</div><h2>The Host record raises a red "At risk" alarm when no one is experienced yet</h2>
+<div class="tags"><span class="mod">Host</span> <span class="chip high">High</span></div>
+<p>A host where nobody has reached 5 days opens with a red banner:</p>
+<p class="q">0 experienced · At risk: 0 of the 0 experienced people are still on the roster (at risk at 2 or fewer)</p>
+<p>The ring below says 0 of 14 again, and the legend adds "At risk: 0 still on the roster". The "Who knows this site" chart then says "Green bars are experienced people · The dashed line is 5 days". There are no green bars, and no dashed line, because the longest bar is 3 days.</p>
+<h3>Why it matters</h3>
+<p>The red alarm sits on a site that simply has no veterans yet, so it trains planners to ignore it on the sites where it is real. The "0 of the 0" sentence reads like a bug. The same at-risk text feeds the Host List row tag.</p>
+<h3>Fix</h3>
+<ul><li>With 0 experienced, show a calm note instead of an alarm: "No one has 5+ days here yet. Arunee has the most, 3 days."</li>
+<li>Keep red for a site that had experienced people and is losing them, and word it as "Only 1 of 4 experienced people is still on the roster".</li>
+<li>Show the legend only for what is drawn. Draw the 5-day line even when every bar is shorter, so the gap is visible.</li></ul>
+<h3>Where</h3>
+<p><code>app.js:9937</code> (alert text), <code>app.js:12437</code> (summary), <code>app.js:12452</code> and <code>app.js:7169</code> (the same legend in another panel)</p>
+</div><div class="shots">
+<figure><img src="host-record.jpg" alt="Host record for Office AMATA(9) with a red 0 experienced banner"><figcaption>Desktop</figcaption></figure>
+</div></section>
+
+<section class="f" id="f3"><div>
+<div class="n">3</div><h2>Move or copy makes you pick the only board; Lend picks it for you</h2>
+<div class="tags"><span class="mod">Board</span><span class="mod">Mission</span> <span class="chip med">Medium</span></div>
+<p>Open <b>Move or copy…</b> from the mission panel. "To board" shows one board, Rayong, unselected. The footer says "Pick a board." and Move stays off. Lend to board, built on the same panel, starts with the first board selected.</p>
+<h3>Why it matters</h3>
+<p>With two boards there is nothing to choose, yet every move costs an extra click. It also looks broken: the one option sits there and Move stays off. The two sibling panels behave differently.</p>
+<h3>Fix</h3>
+<p>Select the board when only one is open to it, as Lend does. With several boards, select none, as now.</p>
+<h3>Where</h3>
+<p><code>app.js:17996</code> (<code>targetId: null</code>) and <code>app.js:18218</code> (Lend's first-board default)</p>
+</div><div class="shots row">
+<figure class="clip"><img src="move-mission.jpg" alt="Move or copy panel with Rayong not selected"><figcaption>Move: nothing selected</figcaption></figure>
+<figure class="clip"><img src="lend.jpg" alt="Lend panel with Rayong selected"><figcaption>Lend: selected</figcaption></figure>
+</div></section>
+
+<section class="f" id="f4"><div>
+<div class="n">4</div><h2>Single-field forms open as full-height panels, with the label pressed against the header</h2>
+<div class="tags"><span class="mod">Board</span><span class="mod">Mission</span> <span class="chip med">Medium</span></div>
+<p><b>Highlight mission</b> (one 40-character box) and <b>New Board</b> (a name and the weekend days) open a 500px panel the full height of the screen, mostly empty. The first label starts 6px under the header rule, because <code>.modal-side &gt; form</code> has <code>padding-top: 6px</code>. The record panels avoid this with their own group boxes. The same shell is used by Add a service area, Add someone and Add an engineer in Settings.</p>
+<p>New Board's weekday picker also stops at Sat, with a blank strip where the row should fill.</p>
+<h3>Fix</h3>
+<p>Give side-panel forms the same 18px top inset as the record panels. Move Highlight and Rename-style one-field asks to the small centered dialog (Rename board already is one).</p>
+<h3>Where</h3>
+<p><code>styles.css:5466</code>, <code>index.html:1409</code> and <code>index.html:1457</code></p>
+</div><div class="shots row">
+<figure class="clip"><img src="highlight.jpg" alt="Highlight mission panel with the label touching the header"><figcaption>Highlight mission</figcaption></figure>
+<figure class="clip"><img src="board-new.jpg" alt="New Board panel with the label touching the header"><figcaption>New Board</figcaption></figure>
+</div></section>
+
+<section class="f" id="f5"><div>
+<div class="n">5</div><h2>Three confirms still answer with a bare "OK"</h2>
+<div class="tags"><span class="mod">Board</span><span class="mod">Manpower</span> <span class="chip med">Medium</span></div>
+<p><code>showConfirm</code> picks the button label by matching the dialog's title against a list of patterns. These titles match none of them, so the button falls back to <b>OK</b>:</p>
+<ul><li>End loan? (right-click a lent person)</li><li>Return crew to Standby? (mission menu → Crew)</li><li>Reset my sandbox? (the demo strip)</li></ul>
+<h3>Why it matters</h3>
+<p>"OK" doesn't say what happens. End loan clears the person's places on the other board, so it is also a mildly destructive action shown in plain navy. The label depends on the title's exact wording, so rewording a title quietly brings back "OK".</p>
+<h3>Fix</h3>
+<p>Label them <b>End loan</b>, <b>Return to Standby</b> and <b>Reset sandbox</b>. Over time, have each caller pass its label and drop the title-matching list (<code>CONFIRM_ACTIONS</code>), so no confirm can end up with a blank verb again.</p>
+<h3>Where</h3>
+<p><code>app.js:13611</code> (<code>CONFIRM_ACTIONS</code>), <code>app.js:2904</code>, <code>app.js:18310</code> and <code>app.js:20278</code></p>
+</div><div class="shots">
+<figure><img src="confirm-endloan.jpg" alt="End loan? confirm with an OK button"><figcaption>End loan, with OK</figcaption></figure>
+</div></section>
+
+<section class="f" id="f6"><div>
+<div class="n">6</div><h2>Copy from weekday and Hide/Unhide don't count what they will do, and squeeze the host</h2>
+<div class="tags"><span class="mod">Board</span> <span class="chip med">Medium</span></div>
+<ul><li>The buttons read <b>Add selected</b> and <b>Save</b>. The earlier modal review (<code>design/modal-review.html</code>) set "Add 2 missions" and a running total in the footer, and Add crew now does it ("Add 3 people"). On Hide/Unhide, "Save" doesn't say whether it will hide or unhide.</li>
+<li>"Office AMATA(9) → Hos…" is cut off at about 150px, while some 200px stays empty to the right of the crew column.</li>
+<li>Times are written 08:00-17:00 with a hyphen; the board cards use 08:00–17:00.</li></ul>
+<h3>Fix</h3>
+<p>Name the outcome in the button: <b>Add 4 missions</b>, <b>Hide 2 · Unhide 1</b>. Give the host → customer column the spare width (<code>minmax(0,1fr)</code>) and show the whole text as a tooltip.</p>
+<h3>Where</h3>
+<p><code>index.html:1474</code> and <code>index.html:1493</code>, <code>app.js:17691</code> and <code>app.js:17809</code></p>
+</div><div class="shots">
+<figure class="clip"><img src="import.jpg" alt="Copy from weekday list with truncated hosts and empty space at right"><figcaption>Copy from weekday</figcaption></figure>
+</div></section>
+
+<section class="f" id="f7"><div>
+<div class="n">7</div><h2>The mission form splits Host from Customer with a block most missions never use</h2>
+<div class="tags"><span class="mod">Mission</span> <span class="chip med">Medium</span></div>
+<p>Between Host and Customer, every new mission shows "Also at (other hosts of this mission)", a full-width "+ Add another host" button, and two lines of explanation. That breaks the two-column grid, so Customer and Engineer drop a row and the Job box grows by about 90px.</p>
+<h3>Fix</h3>
+<p>Turn it into a small "+ Another host" link under the Host box. Put the explanation in its tooltip, or show it once the first extra host row is added.</p>
+<h3>Where</h3>
+<p><code>index.html:1078</code></p>
+</div><div class="shots">
+<figure class="clip"><img src="mission-new.jpg" alt="New Mission form with the Also at block between Host and Customer"><figcaption>New Mission</figcaption></figure>
+</div></section>
+
+<section class="f" id="f8"><div>
+<div class="n">8</div><h2>New employee puts English name under Contact</h2>
+<div class="tags"><span class="mod">Manpower</span> <span class="chip med">Medium</span></div>
+<ul><li>English name sits in Contact next to Mobile number, and its help ("Used when you export to Excel in English…") runs under both, so it reads as a note about the phone number.</li>
+<li>Identity has Thai name, then TRIGO ID alone at half width with nothing beside it.</li>
+<li>"Required. This is the name shown in the app by default." repeats the red asterisk.</li></ul>
+<h3>Fix</h3>
+<p>Identity: Thai name and English name side by side, then TRIGO ID. Contact: Mobile number alone. Help text: "Shown in the app" under Thai name, and "Used in English Excel files" under English name.</p>
+<h3>Where</h3>
+<p><code>#tpl-employee-form</code> in <code>index.html</code> (the shared template, so the Profile's Details tab changes too)</p>
+</div><div class="shots">
+<figure class="clip"><img src="employee-new.jpg" alt="New employee form"><figcaption>New employee</figcaption></figure>
+</div></section>
+
+<section class="f" id="f9"><div>
+<div class="n">9</div><h2>On a phone, Close mission stays a floating card while Confirm becomes a bottom sheet</h2>
+<div class="tags"><span class="mod">Mission</span><span class="mod">Board</span> <span class="chip low">Low</span></div>
+<p>Close mission, Add to the board, Fix mission number and Deactivate stay as centered cards with small buttons over the board. The Confirm next to them turns into a thumb-height bottom sheet. On desktop the same dialogs use three footers: a grey band, a white footer, and the side-panel footer. In Close mission and Add to the board the "Non-Rayong · Day · Office AMATA(9) → Hoshino High-Tech" line sits in the body, where side panels put it under the title.</p>
+<h3>Fix</h3>
+<p>Use one small-dialog shell: the context line under the title, one footer style, and the bottom sheet under 600px for all of them.</p>
+<h3>Where</h3>
+<p><code>index.html:1832</code>, <code>1889</code>, <code>1867</code> and <code>1815</code>; the phone rules for <code>#modal-confirm</code> in <code>styles.css</code></p>
+</div><div class="shots row">
+<figure><img src="phone-close-mission.jpg" alt="Close mission as a centered card on a phone"><figcaption>Close mission</figcaption></figure>
+<figure><img src="phone-take-held.jpg" alt="Confirm as a bottom sheet on a phone"><figcaption>Confirm</figcaption></figure>
+</div></section>
+
+<section class="f" id="f10"><div>
+<div class="n">10</div><h2>Host record tabs run off the edge on a phone</h2>
+<div class="tags"><span class="mod">Host</span> <span class="chip low">Low</span></div>
+<p>At 390px the tab row reads "Overview · People 14 · History · Missions 2 · Deta", with Details cut off and no fade or arrow to show that it scrolls. Details is where the Edit form lives. In "Who knows this site" the mission numbers are cut to "AMATA.26.00…", which drops the part that tells missions apart.</p>
+<h3>Fix</h3>
+<p>Fade the tab row's right edge, or shorten the labels on a phone. Let the sub-line wrap, or keep the number's tail and cut the "On mission" prefix.</p>
+</div><div class="shots">
+<figure><img src="phone-host-record.jpg" alt="Host record on a phone with tabs cut off"><figcaption>Phone, 390px</figcaption></figure>
+</div></section>
+
+<section class="f" id="f11"><div>
+<div class="n">11</div><h2>Host List and Manpower List exports show a one-option "picker"</h2>
+<div class="tags"><span class="mod">Host</span><span class="mod">Manpower</span> <span class="chip low">Low</span></div>
+<p>Both dialogs show a bordered "Host list.xlsx · Excel workbook" card that looks like a choice. It is the only option and does nothing when clicked. The copy reads like developer notes: "Only the table header — no banner."</p>
+<h3>Fix</h3>
+<p>Drop the card. Make the title "Export Host List to Excel" and keep one plain line: "24 hosts, the rows the table shows now." Manpower keeps its language switch.</p>
+<h3>Where</h3>
+<p><code>index.html:1597</code> and <code>index.html:1610</code></p>
+</div><div class="shots">
+<figure><img src="hostlist-export.jpg" alt="Export Host List with a single file card"><figcaption>Export Host List</figcaption></figure>
+</div></section>
+
+<section class="f" id="f12"><div>
+<div class="n">12</div><h2>Bulk edit: the button touches its note, and the backup box floats</h2>
+<div class="tags"><span class="mod">Manpower</span> <span class="chip low">Low</span></div>
+<p>"Download Excel template" sits directly on its help text with no gap. Both step boxes carry about 20px of dead space at the bottom. In the footer, "Download a backup of the current list first" is bold and indented about 60px off the panel's left edge.</p>
+<h3>Fix</h3>
+<p>Leave 8px under the button. Trim the step boxes' bottom padding to match the top. Align the checkbox with the panel content and use regular weight.</p>
+<h3>Where</h3>
+<p><code>index.html:1629</code> and <code>bulk-edit.js</code></p>
+</div><div class="shots">
+<figure class="clip"><img src="bulk.jpg" alt="Bulk edit employees panel"><figcaption>Bulk edit employees</figcaption></figure>
+</div></section>
+
+<section class="f" id="f13"><div>
+<div class="n">13</div><h2>Main panels and Confirm are not announced as dialogs</h2>
+<div class="tags"><span class="mod">All four</span> <span class="chip low">Low</span></div>
+<p>Close mission, Lend and the export dialogs carry <code>role="dialog"</code> and <code>aria-modal</code>. The ones used most do not: the Mission, Employee and Host record panels, Confirm, Add crew, New Board, and Copy from weekday and Hide/Unhide (labelled, but not modal). A screen reader lands in them without hearing that a dialog opened, and can browse the board behind. Focus trapping works, so this is about what is announced, not about getting stuck.</p>
+<h3>Fix</h3>
+<p>Add <code>role="dialog" aria-modal="true" aria-labelledby</code> to every <code>.modal</code> root, and add a check to the e2e tests.</p>
+<h3>Where</h3>
+<p><code>index.html:1043</code>, <code>1120</code>, <code>1219</code>, <code>1457</code>, <code>1474</code>, <code>1493</code>, <code>1931</code> and <code>1941</code></p>
+</div><div class="shots"></div></section>
+
+<section class="f" id="f14"><div>
+<div class="n">14</div><h2>Copy that has drifted from the app around it</h2>
+<div class="tags"><span class="mod">All four</span> <span class="chip low">Low</span></div>
+<ul><li>Titles disagree on case: "New employee" next to "New Mission" and "New Board". The toolbar has "Reset Board"; its confirm says "Reset board?".</li>
+<li>New Board's hint tells you to use "Mark as Holiday" / "Unmark Holiday". Those buttons no longer exist; the toolbar has a Holiday switch.</li>
+<li>Reset board's message ends with "Continue?" when the button already says "Reset board".</li>
+<li>Remark is marked "optional", and its placeholder says "Optional notes" again.</li>
+<li>Labels joined with a spaced em dash: "Archived — keep the history, stop offering it on new missions". "Archived: kept with its history, not offered on new missions" reads better as a switch label.</li></ul>
+<h3>Where</h3>
+<p><code>index.html:1122</code>, <code>1463</code> and <code>1105</code>, <code>app.js:18347</code>, and the host form's archive switch</p>
+</div><div class="shots"></div></section>
+
+<div class="end">
+<p><b>What I checked:</b> 34 dialogs, panels and confirms opened in the demo at 1400×860 and 390×844, plus all 33 <code>showConfirm</code> callers read in code. Report, Present, Capacity and Settings dialogs were outside this review. Where they share a shell with a finding (side-panel padding in finding 4, roles in finding 13), the fix carries over to them.</p>
+<p><b>Not proven by the demo:</b> real data volumes (long host names, a board with dozens of missions in Copy from weekday) and Thai text widths. Findings 6 and 10 will look worse with real names.</p>
+</div>
+</main>
+
+<script>
+{
+  const rows = [...document.querySelectorAll("section.f")].map(s => {
+    const h = s.querySelector("h2").textContent;
+    const mods = [...s.querySelectorAll(".mod")].map(m => m.textContent);
+    const chip = s.querySelector(".chip");
+    return { id: s.id, n: s.querySelector(".n").textContent, h, mods, lvl: chip.className.split(" ")[1], txt: chip.textContent };
+  });
+  const esc = t => t.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  document.getElementById("ladder").innerHTML = rows.map(r =>
+    `<tr><td>${r.n}</td><td><a href="#${r.id}">${esc(r.h)}</a></td><td>${r.mods.map(m => `<span class="mod">${esc(m)}</span>`).join("")}</td><td><span class="chip ${r.lvl}">${esc(r.txt)}</span></td></tr>`).join("");
+}
+</script>
+</body>
+</html>

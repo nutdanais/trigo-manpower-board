@@ -160,7 +160,7 @@ const TABS = {
       assert.equal(await p.locator("#hostlist-body .toggle, #hostlist-body .hl-edit").count(), 0, "no switch and no pencil");
       const risk = await p.locator("#hostlist-body tr td.el-status .lt-al-bad, #hostlist-body tr td.hl-status .lt-al-bad").count();
       assert.ok(risk >= 1, "a red alert on a host that is at risk");
-      assert.match(await p.locator("#hostlist-body td.hl-status .lt-al-bad").first().innerText(), /^\d+ experienced$/);
+      assert.match(await p.locator("#hostlist-body td.hl-status .lt-al-bad").first().innerText(), /^\d+ of \d+ experienced$/);
       assert.ok(await p.locator("#hostlist-body td.hl-status .lt-al-warn", { hasText: "No location" }).count() >= 1, "an amber No location");
       const chip = p.locator("#board-status .status-chip", { hasText: "at risk" });
       assert.equal(Number((await chip.locator("b").innerText()).trim()), risk, "the chip counts them");

@@ -34,7 +34,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-03p">
+<link rel="stylesheet" href="styles.css?v=2026-12-03q">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-03p"></script>
+<script src="version.js?v=2026-12-03q"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -721,7 +721,7 @@
       <div id="row1-end">
         <button id="btn-forecast-copy" class="btn btn-quiet hidden" title="Copy this forecast onto the next working days that have none yet"><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"></use></svg> Copy forecast</button>
         <button id="btn-undo" class="btn btn-quiet" title="Undo last assignment change (Ctrl+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"></use></svg><span class="undo-label">Undo</span></button>
-        <button id="btn-reset-board" class="btn btn-reset" title="Replace this day's plan with a copy of the last working day"><svg class="ic" aria-hidden="true"><use href="#i-reset"></use></svg> Reset Board</button>
+        <button id="btn-reset-board" class="btn btn-reset" title="Replace this day's plan with a copy of the last working day"><svg class="ic" aria-hidden="true"><use href="#i-reset"></use></svg> Reset board</button>
       </div>
     </div>
   </div>
@@ -1040,9 +1040,9 @@
   <!-- Mission panel (a record panel, like the Manpower profile; see "The record panel" in app.js): the header holds
        the number, the status, what it is and the actions; an existing mission opens read-first in #mission-detail,
        and Edit swaps the form below in. A new or duplicated mission goes straight to the form. -->
-  <div class="modal modal-side modal-record hidden" id="modal-mission">
+  <div class="modal modal-side modal-record hidden" id="modal-mission" role="dialog" aria-modal="true" aria-labelledby="mission-modal-title">
     <div class="rp-head">
-      <h3><span class="rp-t1"><span id="mission-modal-title" class="rp-title">New Mission</span><span id="mission-modal-status" class="rp-status"></span></span><small id="mission-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+      <h3><span class="rp-t1"><span id="mission-modal-title" class="rp-title">New mission</span><span id="mission-modal-status" class="rp-status"></span></span><small id="mission-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="mission-modal-acts" class="rp-acts hidden"></div>
       <div id="mission-modal-tabs" class="rp-tabs hidden"></div>
     </div>
@@ -1070,7 +1070,12 @@
              it, and #mission-host-note says live whether what's typed is a known
              host. A host that isn't on the list is caught on save, which offers
              to create it (see saveMission). -->
-        <label>Host (company) <span class="req" aria-hidden="true">*</span> <input name="host" required list="host-options" autocomplete="off" placeholder="Search the Host list…"></label>
+        <!-- "+ Another host" sits on the Host label's line, outside the <label> (a button inside it
+             would become the label's control). It shows the "Also at" rows below. -->
+        <div class="mf-host">
+          <label>Host (company) <span class="req" aria-hidden="true">*</span> <input name="host" required list="host-options" autocomplete="off" placeholder="Search the Host list…"></label>
+          <button type="button" class="mh-add hidden" id="btn-mission-add-host" title="One mission has one customer, but can be done at several hosts. Whenever it is put on a day you choose which host.">+ Another host</button>
+        </div>
         <datalist id="host-options"></datalist>
         <p id="mission-host-note" class="import-note hidden"></p>
         <!-- One mission has one customer but can be done at several hosts: the other hosts, one row each
@@ -1078,7 +1083,6 @@
         <div id="mission-more-hosts-row" class="rp-full mh-block hidden">
           <div class="mh-title">Also at (other hosts of this mission)</div>
           <div id="mission-more-hosts"></div>
-          <button type="button" class="btn btn-sm" id="btn-mission-add-host">+ Add another host</button>
           <p class="import-note">One mission has one customer, but can be done at several hosts. Whenever it is put on a day you choose which host; the same mission can be at two hosts on one day.</p>
         </div>
         <label>Customer (company) <span class="req" aria-hidden="true">*</span> <input name="customer" required placeholder="e.g. Hayashi"></label>
@@ -1102,7 +1106,7 @@
       <div class="rp-grid">
         <label class="rp-full">PPE (required equipment) <span class="opt">optional</span> <input name="ppe" placeholder="e.g. Safety shoes, helmet, glasses"></label>
         <div id="mission-ppe-chips" class="ppe-chips rp-full" role="group" aria-label="Common PPE: tap to add or remove"></div>
-        <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="Optional notes"></textarea></label>
+        <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="e.g. Gate 3, ask for Khun Somchai"></textarea></label>
       </div>
       </div>
       <!-- pinned at the bottom of the panel: the destructive action on the left as red text, Cancel and Save on the right -->
@@ -1117,7 +1121,7 @@
 
   <!-- New employee. An existing person is edited in their Profile (#modal-profile); both
        draw the same form from #tpl-employee-form, so the fields exist in one place. -->
-  <div class="modal modal-side modal-record hidden" id="modal-employee">
+  <div class="modal modal-side modal-record hidden" id="modal-employee" role="dialog" aria-modal="true" aria-labelledby="employee-modal-title">
     <div class="rp-head">
       <h3><span class="rp-t1"><span id="employee-modal-title" class="rp-title">New Employee</span></span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     </div>
@@ -1129,9 +1133,17 @@
       <div class="rp-fields">
       <div class="form-group">Identity</div>
       <div class="rp-grid">
-        <label class="rp-full">Thai name <span class="req" aria-hidden="true">*</span> <input name="name" required placeholder="First name and surname, e.g. สมชาย ใจดี" title="The full name only — no ID, initial or nickname. Use the TRIGO ID field to tell people with the same name apart."></label>
-        <p class="field-hint rp-full" id="hint-name-th">Required. This is the name shown in the app by default.</p>
+        <!-- both names side by side, each with its own help line under it -->
+        <div class="fld">
+          <label>Thai name <span class="req" aria-hidden="true">*</span> <input name="name" required placeholder="e.g. สมชาย ใจดี" aria-describedby="hint-name-th" title="The full name only — no ID, initial or nickname. Use the TRIGO ID field to tell people with the same name apart."></label>
+          <p class="field-hint" id="hint-name-th">The name the app shows.</p>
+        </div>
+        <div class="fld">
+          <label>English name <span class="opt">optional</span> <input name="nameEn" maxlength="200" autocomplete="off" placeholder="e.g. Somchai Jaidee" aria-describedby="hint-name-en" title="Used when you export to Excel in English. If it is empty, the Thai name is used."></label>
+          <p class="field-hint" id="hint-name-en">Used in English Excel files.</p>
+        </div>
         <label>TRIGO ID <span class="opt">optional</span> <input name="trigoId" placeholder="e.g. T329" maxlength="8" autocomplete="off" title="The letter T and digits, like T329. Must be unique; two people may share a name only when both have a TRIGO ID."></label>
+        <label>Mobile number <span class="opt">optional</span> <input name="phone" type="tel" placeholder="e.g. 081-234-5678"></label>
       </div>
       <div class="form-group">Contract</div>
       <div class="rp-grid">
@@ -1161,12 +1173,6 @@
         </label>
         <label>Start date <span class="opt">optional</span> <input name="startDate" type="date" min="1980-01-01" max="2099-12-31"></label>
         <label>On the board from <span class="opt">optional</span> <input name="addedOn" type="date" min="2000-01-01" max="2099-12-31" title="The day this person was added to the app. Dashboard headcount and Standby count them only from this date. Blank on a new employee = today; clear it on an existing one = counted on every date."></label>
-      </div>
-      <div class="form-group">Contact</div>
-      <div class="rp-grid">
-        <label>Mobile number <span class="opt">optional</span> <input name="phone" type="tel" placeholder="e.g. 081-234-5678"></label>
-        <label>English name <span class="opt">optional</span> <input name="nameEn" maxlength="200" autocomplete="off" placeholder="e.g. Somchai Jaidee" title="Used when you export to Excel in English. If it is empty, the Thai name is used."></label>
-        <p class="field-hint rp-full" id="hint-name-en">Used when you export to Excel in English. If it is empty, the Thai name is used.</p>
       </div>
       <div class="form-group">Placement</div>
       <div class="rp-grid">
@@ -1216,7 +1222,7 @@
   <!-- Host record (a record panel, like the mission panel: see "The record panel" in app.js). The header holds the
        name, the status, what it is (Host, its boards, its service area) and the actions; an existing host opens
        read-first in #host-detail, and Edit swaps the form in. A new host goes straight to the form. -->
-  <div class="modal modal-side modal-record hidden" id="modal-host">
+  <div class="modal modal-side modal-record hidden" id="modal-host" role="dialog" aria-modal="true" aria-labelledby="host-modal-title">
     <div class="rp-head">
       <h3><span class="rp-t1"><span id="host-modal-title" class="rp-title">Host</span><span id="host-modal-status" class="rp-status"></span></span><small id="host-modal-sub" class="h3-sub rp-sub hidden"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
       <div id="host-modal-acts" class="rp-acts hidden"></div>
@@ -1237,7 +1243,7 @@
         <label class="toggle toggle-archived rp-full" title="A site the team no longer serves: kept here with all of its history, but not offered when creating a mission">
           <input type="checkbox" name="archived">
           <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          <span class="toggle-text">Archived — keep the history, stop offering it on new missions</span>
+          <span class="toggle-text">Archived: kept with its history, not offered on new missions</span>
         </label>
       </div>
       <!-- Merge: the fix for a duplicate or a misspelled host. It rewrites the
@@ -1295,7 +1301,7 @@
   <!-- My account &rarr; Change password: its own form, never part of the page's
        draft, and cleared as soon as it is closed or submitted. -->
   <div class="modal hidden" id="modal-password" role="dialog" aria-modal="true" aria-labelledby="password-title">
-    <h3 id="password-title">Change password<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="password-title">Change password</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-account-password" autocomplete="off" novalidate>
       <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
       <label>Repeat it <input name="confirm" type="password" required minlength="8" autocomplete="new-password"></label>
@@ -1309,7 +1315,7 @@
   </div>
 
   <div class="modal modal-side hidden" id="modal-add-area" role="dialog" aria-modal="true" aria-labelledby="add-area-title">
-    <h3 id="add-area-title">Add a service area<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="add-area-title">Add a service area</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-add-area" autocomplete="off">
       <label>Area name <input name="areaName" type="text" required maxlength="60" placeholder="e.g. Rayong"></label>
       <label>Colour <span class="sw-pick"><input name="areaColor" type="color" value="#9ca3af" aria-label="Area colour"><b>9CA3AF</b></span></label>
@@ -1324,7 +1330,7 @@
 
   <!-- An area's location: its base on the maps (Settings → Service areas → Location, migration-2026-12-02-area-pins.sql) -->
   <div class="modal modal-side hidden" id="modal-area-loc" role="dialog" aria-modal="true" aria-labelledby="area-loc-title">
-    <h3 id="area-loc-title"><span>Location · <span id="area-loc-name" data-no-i18n></span></span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="area-loc-title">Location · <span id="area-loc-name" data-no-i18n></span></span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-area-loc" autocomplete="off">
       <label>Google Maps link <input name="mapUrl" type="url" inputmode="url" placeholder="Paste the area's base from Google Maps" maxlength="2000"></label>
       <p id="area-loc-read" class="area-loc-read" role="status" aria-live="polite"></p>
@@ -1351,7 +1357,7 @@
     </form>
   </div>
 
-  <div class="modal modal-side hidden" id="modal-user">
+  <div class="modal modal-side hidden" id="modal-user" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
     <h3><span id="user-modal-title">User</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-user">
       <p id="user-modal-email" class="import-note"></p>
@@ -1385,8 +1391,8 @@
 
   <!-- No invitation email is possible here, so the account is made outright and
        the admin carries the password over by hand. -->
-  <div class="modal modal-side hidden" id="modal-add-user">
-    <h3>Add someone<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side hidden" id="modal-add-user" role="dialog" aria-modal="true" aria-labelledby="add-user-title">
+    <h3><span id="add-user-title">Add someone</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-add-user">
       <label>Their name <input name="fullName" type="text" maxlength="80" autocomplete="off"></label>
       <label>Display name <input name="displayName" type="text" maxlength="40" autocomplete="off" placeholder="from their email address"></label>
@@ -1406,12 +1412,12 @@
        missions themselves. -->
   <!-- Highlight › Other… on a mission card's right-click menu: the reason in the
        engineer's own words, shown on the card's tag (openHighlightNoteModal) -->
-  <div class="modal modal-side hidden" id="modal-highlight" role="dialog" aria-modal="true" aria-labelledby="highlight-title">
-    <h3><span id="highlight-title">Highlight mission</span><small id="highlight-sub" class="h3-sub" data-no-i18n></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal hidden" id="modal-highlight" role="dialog" aria-modal="true" aria-labelledby="highlight-title">
+    <h3><span id="highlight-title">Highlight mission</span><small id="highlight-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-highlight" autocomplete="off" novalidate>
-      <label>Why is this mission highlighted? <input name="note" type="text" maxlength="40" placeholder="e.g. VIP visit"></label>
+      <label>Why is it highlighted? <input name="note" type="text" maxlength="40" placeholder="e.g. VIP visit" aria-describedby="highlight-count"></label>
       <p id="highlight-error" class="import-note settings-error hidden" role="alert"></p>
-      <p class="import-note">Shows on the card, up to 40 characters.</p>
+      <p class="import-note" id="highlight-count">Shows on the card. 0 of 40 characters.</p>
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Highlight</button>
@@ -1419,8 +1425,8 @@
     </form>
   </div>
 
-  <div class="modal modal-side hidden" id="modal-add-engineer">
-    <h3>Add an engineer<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side hidden" id="modal-add-engineer" role="dialog" aria-modal="true" aria-labelledby="add-engineer-title">
+    <h3><span id="add-engineer-title">Add an engineer</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-add-engineer">
       <label>Person <select name="profileId" required></select></label>
       <div class="ae-pick">
@@ -1438,7 +1444,7 @@
   <!-- The only place a temporary password is ever visible. It is generated in
        the Edge Function and never stored anywhere readable, so closing this
        without passing it on means issuing another one. -->
-  <div class="modal hidden" id="modal-temp-password">
+  <div class="modal hidden" id="modal-temp-password" role="dialog" aria-modal="true" aria-labelledby="temp-password-title">
     <h3><span id="temp-password-title">Account created.</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="temp-password-for" class="import-note"></p>
     <div class="temp-password">
@@ -1454,13 +1460,13 @@
     </div>
   </div>
 
-  <div class="modal modal-side hidden" id="modal-board">
-    <h3>New Board<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side hidden" id="modal-board" role="dialog" aria-modal="true" aria-labelledby="board-title">
+    <h3><span id="board-title">New board</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-board">
       <label>Board name <input name="name" required placeholder="e.g. Rayong"></label>
-      <div class="field-label">Weekend (non-working) days</div>
+      <div class="field-label">Weekend days</div>
       <div id="board-weekend-days" class="weekday-picker"></div>
-      <p class="import-note">Ticked days are the board's weekend — they start empty and use "Copy from weekday". You can still override a single date later with "Mark as Holiday" / "Unmark Holiday".</p>
+      <p class="import-note">Weekend days start empty. Use Copy from weekday to fill one, or the Holiday switch to change a single date.</p>
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Create board</button>
@@ -1471,7 +1477,7 @@
   <!-- Same layout as Hide/Unhide missions: search, filter chips, rows grouped by
        the area prefix of the mission number, a tag on what Add will do, and a
        running total next to the button (see renderImportList). -->
-  <div class="modal hidden" id="modal-import" role="dialog" aria-labelledby="import-title">
+  <div class="modal hidden" id="modal-import" role="dialog" aria-modal="true" aria-labelledby="import-title">
     <h3><span id="import-title">Copy from weekday</span><small id="import-source-note"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div id="import-tools" class="hidden">
       <label class="hm-search"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><input type="search" id="import-q" placeholder="Search mission, host, customer or engineer" aria-label="Search missions" autocomplete="off"></label>
@@ -1483,14 +1489,14 @@
     <div class="modal-actions">
       <span id="import-summary" aria-live="polite"></span>
       <button type="button" class="btn" id="btn-import-cancel" data-close>Cancel</button>
-      <button type="button" class="btn btn-primary" id="btn-import-confirm">Add selected</button>
+      <button type="button" class="btn btn-primary" id="btn-import-confirm">Add missions</button>
     </div>
   </div>
 
   <!-- Wide on a desktop, full-screen on a phone (styles.css). Missions with no
        crew are grouped first as the suggestion; groups follow the SAVED state so
        a row never jumps while it is being ticked (see renderHideMissions). -->
-  <div class="modal hidden" id="modal-hide-missions" role="dialog" aria-labelledby="hide-missions-title">
+  <div class="modal hidden" id="modal-hide-missions" role="dialog" aria-modal="true" aria-labelledby="hide-missions-title">
     <h3><span id="hide-missions-title">Hide/Unhide missions</span><small id="hide-missions-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div id="hide-missions-tools">
       <label class="hm-search"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><input type="search" id="hide-missions-q" placeholder="Search mission, host, customer or engineer" aria-label="Search missions" autocomplete="off"></label>
@@ -1504,7 +1510,7 @@
     </div>
   </div>
 
-  <div class="modal modal-side modal-export hidden" id="modal-xlsx" role="dialog" aria-modal="true">
+  <div class="modal modal-side modal-export hidden" id="modal-xlsx" role="dialog" aria-modal="true" aria-labelledby="board-export-title">
     <h3><span id="board-export-title">Export</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="modal-body">
     <div class="xlsx-lang export-type" id="board-export-type" role="radiogroup" aria-label="File type"></div>
@@ -1573,8 +1579,8 @@
   </div>
 
   <!-- Capacity tab export: format, which boards, which Host-list columns -->
-  <div class="modal modal-side modal-export hidden" id="modal-cap-export" role="dialog" aria-modal="true">
-    <h3>Export Capacity<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side modal-export hidden" id="modal-cap-export" role="dialog" aria-modal="true" aria-labelledby="cap-export-title">
+    <h3><span id="cap-export-title">Export Capacity</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="modal-body">
     <div class="xlsx-lang export-type" id="cap-export-type" role="radiogroup" aria-label="File type"></div>
     <p class="import-note" id="cap-export-summary"></p>
@@ -1594,12 +1600,12 @@
     </div>
   </div>
 
-  <div class="modal modal-side modal-export hidden" id="modal-hostlist-export" role="dialog" aria-modal="true">
-    <h3>Export Host List<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side modal-export hidden" id="modal-hostlist-export" role="dialog" aria-modal="true" aria-labelledby="hostlist-export-title">
+    <h3><span id="hostlist-export-title">Export Host List to Excel</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="modal-body">
     <div class="xlsx-lang export-type" id="hostlist-export-type" role="radiogroup" aria-label="File type"></div>
     <p class="import-note" id="hostlist-export-summary"></p>
-    <p class="import-note">One sheet with every column of the list: location, Google Maps link, service area, note, inspectors, deployment days, boards, missions and first / last seen.</p>
+    <p class="import-note">One sheet with every column: location, Maps link, service area, note, inspectors, deployment days, boards, missions, and first and last seen.</p>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn" data-close>Cancel</button>
@@ -1607,8 +1613,8 @@
     </div>
   </div>
 
-  <div class="modal modal-side modal-export hidden" id="modal-emplist-xlsx" role="dialog" aria-modal="true">
-    <h3>Export Manpower List<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal modal-side modal-export hidden" id="modal-emplist-xlsx" role="dialog" aria-modal="true" aria-labelledby="emplist-xlsx-title">
+    <h3><span id="emplist-xlsx-title">Export Manpower List to Excel</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="modal-body">
     <div class="xlsx-lang export-type" id="emplist-export-type" role="radiogroup" aria-label="File type"></div>
     <p class="import-note" id="emplist-xlsx-summary"></p>
@@ -1617,7 +1623,7 @@
       <label data-no-i18n><input type="radio" name="emplist-xlsx-lang" value="th"> ไทย</label>
       <label data-no-i18n><input type="radio" name="emplist-xlsx-lang" value="en"> English</label>
     </div>
-    <p class="import-note">One sheet with the same columns as the table (plus Years of Service, counted up to today), in the order shown. Only the table header — no banner. The language choice is remembered on this device.</p>
+    <p class="import-note">Remembered on this device. The sheet adds Years of service.</p>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn" data-close>Cancel</button>
@@ -1643,19 +1649,18 @@
         <b id="bulk-drop-title">Drop the .xlsx here</b>
         <small id="bulk-drop-sub">or <u>choose a file</u></small>
       </label>
-      <span class="import-note">Nothing is saved yet — you review every change first.</span>
     </div>
     <div id="bulk-preview" class="hidden"></div>
     </div>
     <div class="modal-actions">
-      <label id="bulk-backup-row" class="bulk-check"><input type="checkbox" id="bulk-backup" checked> Download a backup of the current list first</label>
+      <label id="bulk-backup-row" class="bulk-check"><input type="checkbox" id="bulk-backup" checked> Download a backup first</label>
       <button type="button" class="btn" data-close>Cancel</button>
       <button type="button" class="btn btn-primary" id="btn-bulk-apply" disabled>Apply changes</button>
     </div>
   </div>
 
   <!-- PlanDiff: "Review changes" (stale carry-over) and "Review & merge" (forecast) -->
-  <div class="modal hidden" id="modal-plandiff">
+  <div class="modal hidden" id="modal-plandiff" role="dialog" aria-modal="true" aria-labelledby="plandiff-title">
     <h3><span id="plandiff-title">Review changes</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="plandiff-sub" class="import-note"></p>
     <p id="plandiff-loans" class="import-note lend-note host-note-gap hidden"></p>
@@ -1673,7 +1678,7 @@
 
   <!-- Review & merge (forecast): the carry-over and the forecast side by side,
        one row per mission, and a decision for every difference (PlanDiff merge model) -->
-  <div class="modal hidden" id="modal-merge">
+  <div class="modal hidden" id="modal-merge" role="dialog" aria-modal="true" aria-labelledby="merge-title">
     <h3><span id="merge-title">Review &amp; merge forecast</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="merge-sub" class="import-note"></p>
     <p id="merge-loans" class="import-note lend-note host-note-gap hidden"></p>
@@ -1688,7 +1693,7 @@
   </div>
 
   <!-- the decisions behind a merged forecast (forecast_merge_decisions) -->
-  <div class="modal hidden" id="modal-merge-log">
+  <div class="modal hidden" id="modal-merge-log" role="dialog" aria-modal="true" aria-labelledby="merge-log-title">
     <h3><span id="merge-log-title">Merge decisions</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="merge-log-sub" class="import-note"></p>
     <label class="merge-log-filter"><input type="checkbox" id="merge-log-only"> Only what was not used from the forecast</label>
@@ -1698,7 +1703,7 @@
     </div>
   </div>
 
-  <div class="modal hidden" id="modal-holds">
+  <div class="modal hidden" id="modal-holds" role="dialog" aria-modal="true" aria-labelledby="holds-title">
     <h3><span id="holds-title">Holds taken</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p class="import-note" id="holds-note">Someone moved these people out of a forecast they were held in. The flag stays on the mission until it is acknowledged.</p>
     <div id="holds-list"></div>
@@ -1708,8 +1713,8 @@
     </div>
   </div>
 
-  <div class="modal hidden" id="modal-forecast-copy">
-    <h3>Copy forecast to the next working days<button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+  <div class="modal hidden" id="modal-forecast-copy" role="dialog" aria-modal="true" aria-labelledby="forecast-copy-title">
+    <h3><span id="forecast-copy-title">Copy forecast to the next working days</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="form-group" id="forecast-copy-label">How many working days</div>
     <div class="fc-stepper" role="group" aria-labelledby="forecast-copy-label">
       <button type="button" class="btn" id="btn-forecast-copy-minus" aria-label="One day fewer">&minus;</button>
@@ -1724,7 +1729,7 @@
     </div>
   </div>
 
-  <div class="modal hidden" id="modal-forecast-view">
+  <div class="modal hidden" id="modal-forecast-view" role="dialog" aria-modal="true" aria-labelledby="forecast-view-title">
     <h3><span id="forecast-view-title">Forecast</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p class="import-note">Read-only. A forecast is kept for reference after it has been merged.</p>
     <div id="forecast-view-list"></div>
@@ -1748,7 +1753,7 @@
 
   <!-- Move or copy one mission to another board, on the date on screen. Opened
        from the mission card's quick panel (openMoveMissionModal). -->
-  <div class="modal modal-side hidden" id="modal-move-mission" role="dialog" aria-labelledby="move-mission-title">
+  <div class="modal modal-side hidden" id="modal-move-mission" role="dialog" aria-modal="true" aria-labelledby="move-mission-title">
     <h3><span id="move-mission-title">Move mission</span><small id="move-mission-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-move-mission" novalidate>
       <div class="form-group">To board</div>
@@ -1789,7 +1794,7 @@
   <!-- Lend people to another board for a day or a few days (employee_loans),
        or change the dates of a loan. Opened from the employee card's menu
        (openLendModal). Moving someone for good stays in Edit Employee. -->
-  <div class="modal modal-side hidden" id="modal-lend" role="dialog" aria-labelledby="lend-title">
+  <div class="modal modal-side hidden" id="modal-lend" role="dialog" aria-modal="true" aria-labelledby="lend-title">
     <h3><span id="lend-title">Lend to another board</span><small id="lend-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-lend" novalidate>
       <div class="form-group">To board</div>
@@ -1830,9 +1835,8 @@
   <!-- Close a mission: its last working day. The days after lose it, carry over never brings it
        back, its history stays (cloud.closeMission -> close_mission()). -->
   <div class="modal hidden" id="modal-close-mission" role="dialog" aria-modal="true" aria-labelledby="close-mission-title">
-    <h3><span id="close-mission-title">Close mission</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="close-mission-title">Close mission</span><small id="close-mission-what" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-close-mission">
-      <p class="import-note" id="close-mission-what"></p>
       <label>Last working day <input type="date" name="closedOn" id="close-mission-date" required></label>
       <p class="close-mission-effect" id="close-mission-effect"></p>
       <label>Reason (optional) <input name="note" id="close-mission-note" maxlength="200" placeholder="e.g. Contract ended"></label>
@@ -1865,9 +1869,8 @@
   <!-- Fix number: a wrong or temporary mission number corrected on every day (cloud.replaceMissionNumber,
        migration-2026-11-11). From a card's flag, a Missions row and the mission panel. -->
   <div class="modal hidden" id="modal-fix-number" role="dialog" aria-modal="true" aria-labelledby="fix-number-title">
-    <h3><span id="fix-number-title">Fix mission number</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="fix-number-title">Fix mission number</span><small id="fix-number-what" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-fix-number">
-      <p class="import-note" id="fix-number-what"></p>
       <p class="import-note" id="fix-number-why"></p>
       <div id="fix-number-mode" class="num-mode hidden" role="radiogroup" aria-label="New number">
         <label class="num-opt"><input type="radio" name="numMode" value="etraq" checked><span>I have the Etraq number</span></label>
@@ -1887,12 +1890,12 @@
 
   <!-- Put a mission from the Missions tab on a day of its board (no crew). -->
   <div class="modal hidden" id="modal-mission-add" role="dialog" aria-modal="true" aria-labelledby="mission-add-title">
-    <h3><span id="mission-add-title">Add to the board</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="mission-add-title">Add to the board</span><small id="mission-add-what" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <form id="form-mission-add">
-      <p class="import-note" id="mission-add-what"></p>
       <label>Date <input type="date" name="date" id="mission-add-date" required></label>
       <!-- a mission with several hosts: which host on this day, every time it is added -->
       <label id="mission-add-host-row" class="hidden">Host on this day <select name="host" id="mission-add-host"></select></label>
+      <p class="import-note">It is added with no crew.</p>
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary">Add to the board</button>
@@ -1928,7 +1931,7 @@
     </div>
   </div>
 
-  <div class="modal hidden" id="modal-confirm">
+  <div class="modal hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h3><span id="confirm-title">Confirm</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p id="confirm-message"></p>
     <div class="modal-actions">
@@ -1937,8 +1940,21 @@
     </div>
   </div>
 
+  <!-- Take held people (forecast): who is held by another engineer, one row each, all ticked; untick who stays -->
+  <div class="modal hidden" id="modal-take-held" role="dialog" aria-modal="true" aria-labelledby="take-held-title">
+    <h3><span id="take-held-title">Take held people</span><small id="take-held-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <p class="sg-why">These people are held in other engineers' forecasts. Each one you take puts a red flag on that engineer's mission until they acknowledge it.</p>
+    <div class="sg-list" id="take-held-list" role="group" aria-labelledby="take-held-title"></div>
+    <p class="sg-host hidden" id="take-held-others"></p>
+    <div class="modal-actions">
+      <span class="sg-count" id="take-held-count"></span>
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-take-held-yes">Take</button>
+    </div>
+  </div>
+
   <!-- Add crew: Last crew and Suggested, as tabs; each person with why; tick who to add, across both -->
-  <div class="modal hidden" id="modal-suggest" aria-labelledby="suggest-title">
+  <div class="modal hidden" id="modal-suggest" role="dialog" aria-modal="true" aria-labelledby="suggest-title">
     <h3><span id="suggest-title">Add crew</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="seg-pick sg-tabs" id="suggest-tabs" role="tablist" aria-label="Which people"></div>
     <div class="sg-head">
@@ -1966,26 +1982,26 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-03p"></script>
-<script src="i18n-th.js?v=2026-12-03p"></script>
-<script src="planning.js?v=2026-12-03p"></script>
-<script src="employee-id.js?v=2026-12-03p"></script>
-<script src="mission-number.js?v=2026-12-03p"></script>
-<script src="mission-activity.js?v=2026-12-03p"></script>
-<script src="host-pin.js?v=2026-12-03p"></script>
-<script src="area-map.js?v=2026-12-03p"></script>
-<script src="host-map.js?v=2026-12-03p"></script>
+<script src="i18n.js?v=2026-12-03q"></script>
+<script src="i18n-th.js?v=2026-12-03q"></script>
+<script src="planning.js?v=2026-12-03q"></script>
+<script src="employee-id.js?v=2026-12-03q"></script>
+<script src="mission-number.js?v=2026-12-03q"></script>
+<script src="mission-activity.js?v=2026-12-03q"></script>
+<script src="host-pin.js?v=2026-12-03q"></script>
+<script src="area-map.js?v=2026-12-03q"></script>
+<script src="host-map.js?v=2026-12-03q"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-03p"></script>
-<script src="cloud.js?v=2026-12-03p"></script>
-<script src="charts.js?v=2026-12-03p"></script>
-<script src="xlsx-export.js?v=2026-12-03p"></script>
-<script src="orgchart-pptx.js?v=2026-12-03p"></script>
-<script src="bulk-edit.js?v=2026-12-03p"></script>
-<script src="app.js?v=2026-12-03p"></script>
-<script src="report.js?v=2026-12-03p"></script>
-<script src="present.js?v=2026-12-03p"></script>
-<script src="crew-planner.js?v=2026-12-03p"></script>
+<script src="demo/demo-gate.js?v=2026-12-03q"></script>
+<script src="cloud.js?v=2026-12-03q"></script>
+<script src="charts.js?v=2026-12-03q"></script>
+<script src="xlsx-export.js?v=2026-12-03q"></script>
+<script src="orgchart-pptx.js?v=2026-12-03q"></script>
+<script src="bulk-edit.js?v=2026-12-03q"></script>
+<script src="app.js?v=2026-12-03q"></script>
+<script src="report.js?v=2026-12-03q"></script>
+<script src="present.js?v=2026-12-03q"></script>
+<script src="crew-planner.js?v=2026-12-03q"></script>
 </body>
 </html>

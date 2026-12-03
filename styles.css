@@ -4589,7 +4589,7 @@ body.forecast-mode .zone { border-style: dashed; }
 .hm-group.is-suggest .hm-select { border-color: var(--warn-line); background: var(--panel); color: var(--warn-text); }
 .modal .hm-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 150px 130px 44px 150px;
+  grid-template-columns: 20px minmax(0, 1fr) 128px 130px 44px 150px;
   grid-template-areas: "cb mission when eng crew state";
   gap: 10px;
   align-items: center;
@@ -4608,7 +4608,9 @@ body.forecast-mode .zone { border-style: dashed; }
    "Bangna New Mission_Alpha", so no fixed column fits them all; this cell takes
    the spare width and each line truncates on its own (full text on hover) */
 .hm-mission { grid-area: mission; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.hm-no, .hm-route { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-no { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* host → customer wraps to a second line rather than losing its end to an ellipsis */
+.hm-route { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hm-no { font-family: var(--font-condensed); font-weight: 700; font-size: 14px; line-height: 1.3; }
 .hm-route { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .hm-route .ic { width: 12px; height: 12px; vertical-align: -.15em; color: var(--muted); }
@@ -5278,6 +5280,12 @@ table.merge-log tr.not-used td { background: var(--danger-tint); }
 .bulk-table .bulk-warn { display: block; color: var(--warn-text, #7a5b00); font-size: 12px; }
 #modal-bulk label.bulk-check, #modal-bulk label.bulk-create { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 #modal-bulk input[type="checkbox"] { width: auto; margin: 0; flex: none; }
+/* even spacing: the note 8px under its button, the same padding top and bottom in a step,
+   and the backup box on the footer's left edge in regular weight */
+#modal-bulk .bulk-step { padding: 12px 14px; }
+#modal-bulk .bulk-step > :last-child { margin-bottom: 0; }
+#modal-bulk #bulk-dl-note { display: block; margin-top: 8px; }
+#modal-bulk label.bulk-check { margin: 0 auto 0 0; padding: 0; font-weight: 400; }
 
 /* ---------- TRIGO ID ---------- */
 /* chip in the corner of every employee card that has an ID */
@@ -5466,12 +5474,12 @@ body.board-view #toolbar-row2 #area-bar { gap: 6px 8px; margin-top: 0; }
 .modal-side > form,
 .modal-side .employee-pane-stack {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  padding: 6px 22px 0; display: flex; flex-direction: column;
+  padding: 18px 22px 0; display: flex; flex-direction: column;
 }
 .modal-side .form-group {
   margin: 18px 0 8px; font-size: 12.5px; font-weight: 650; color: var(--muted);
 }
-.modal-side form > .form-group:first-child { margin-top: 12px; }
+.modal-side form > .form-group:first-child { margin-top: 0; }
 .modal-side label { margin-bottom: 12px; font-size: 13px; font-weight: 600; }
 .modal-side .form-row { gap: 12px; }
 .modal-side input:not([type="checkbox"]):not([type="color"]):not([type="radio"]),
@@ -6525,6 +6533,10 @@ th.ov-mcell .ov-mgrid > :first-child { text-align: right; grid-column: 1 / -1; j
 .fc-days span { padding: 3px 10px; border-radius: 999px; background: var(--bg-soft); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 #modal-rename-board { width: min(420px, 94vw); }
+#modal-highlight { width: min(440px, 94vw); }
+/* New board: the seven days share the row evenly, edge to edge */
+#board-weekend-days { display: flex; }
+#board-weekend-days .weekday-chip { flex: 1 1 0; min-width: 0; padding: 0 4px; }
 
 /* Bulk edit on a phone: the backup tick gets its own line above the buttons */
 @media (max-width: 640px) {
@@ -6730,7 +6742,7 @@ label > .pk { margin-top: 5px; }
 .toast-msg { padding-top: 2px; }
 
 /* 15 · an export with one file type names the file instead of a one-option switch */
-.export-type-single { display: block; }
+.export-type-single { display: none; }
 .file-chip { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--panel); }
 .file-chip .fc-ic {
   flex: none; display: grid; place-items: center; width: 32px; height: 36px; border-radius: 5px;
@@ -6746,23 +6758,23 @@ label > .pk { margin-top: 5px; }
 /* 19 · on a phone the small centred dialogs rise from the bottom as short sheets,
    with full-width buttons and the main action on top */
 @media (max-width: 640px) {
-  #modal-backdrop:has(> :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view):not(.hidden)) {
+  #modal-backdrop:has(> :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view, #modal-close-mission, #modal-mission-add, #modal-fix-number, #modal-deactivate, #modal-highlight):not(.hidden)) {
     align-items: flex-end; justify-content: stretch;
   }
-  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view) {
+  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view, #modal-close-mission, #modal-mission-add, #modal-fix-number, #modal-deactivate, #modal-highlight) {
     width: 100%; max-width: 100%; max-height: 88dvh; border-radius: 16px 16px 0 0;
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     animation: sheet-in .3s cubic-bezier(.2, .8, .2, 1);
   }
-  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view) .modal-actions {
+  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view, #modal-close-mission, #modal-mission-add, #modal-fix-number, #modal-deactivate, #modal-highlight) .modal-actions {
     flex-direction: column-reverse; align-items: stretch; margin-bottom: calc(-20px - env(safe-area-inset-bottom, 0px));
     padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px));
   }
-  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view) .modal-actions .btn { width: 100%; min-height: 44px; justify-content: center; margin: 0; }
+  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view, #modal-close-mission, #modal-mission-add, #modal-fix-number, #modal-deactivate, #modal-highlight) .modal-actions .btn { width: 100%; min-height: 44px; justify-content: center; margin: 0; }
   #modal-confirm .modal-actions { margin-bottom: 0; padding-bottom: 0; }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
-  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view) { animation: none; }
+  :is(#modal-confirm, #modal-unsaved, #modal-password, #modal-rename-board, #modal-temp-password, #modal-forecast-copy, #modal-perm-review, #modal-holds, #modal-merge-log, #modal-forecast-view, #modal-close-mission, #modal-mission-add, #modal-fix-number, #modal-deactivate, #modal-highlight) { animation: none; }
 }
 
 /* 20 · long help text folds to one line, with More / Less */
@@ -7871,6 +7883,10 @@ form.rp-form { display: flex; flex-direction: column; min-height: 0; }
 .rp-grid > label, .rp-grid > .form-row, .rp-grid > p { margin-bottom: 12px; min-width: 0; }
 .rp-grid > .rp-full, .rp-grid > p { grid-column: 1 / -1; }
 .rp-grid > p.field-hint { margin: -6px 0 12px; }
+/* a field with its own help line under it (the employee form's two names) */
+.rp-grid > .fld { min-width: 0; margin-bottom: 12px; }
+.rp-grid > .fld > label { margin-bottom: 4px; }
+.rp-grid > .fld > .field-hint { margin: 0; }
 .rp-grid > p.hidden, .rp-grid > label.hidden { display: none; }
 .rp-grid .form-row { display: flex; gap: 12px; }
 .rp-grid .form-row > label { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
@@ -8028,6 +8044,12 @@ label.num-opt input[type="radio"] { width: auto; flex: none; margin: 0; accent-c
 
 /* the other hosts of a mission, in the mission form: one row each */
 .mh-block { display: grid; gap: 6px; }
+/* Host keeps its grid cell; "+ Another host" is a link on the label's line */
+.rp-grid > .mf-host { position: relative; min-width: 0; margin-bottom: 12px; }
+.rp-grid > .mf-host > label { margin-bottom: 0; }
+.mh-add { position: absolute; top: 0; right: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--primary-text); cursor: pointer; line-height: 1.4; }
+.mh-add:hover { text-decoration: underline; }
+.mh-add.hidden { display: none; }
 .mh-title { font-weight: 600; font-size: 13px; }
 .mh-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .mh-row input { flex: 1; min-width: 0; }
@@ -8053,6 +8075,12 @@ label.num-opt input[type="radio"] { width: auto; flex: none; margin: 0; accent-c
 .profile-body.is-form > .rp-pane:not(.hidden) { flex: 1 1 auto; min-height: 0; gap: 0; }
 .profile-body.is-form > .rp-pane > form.rp-form { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 640px) { .rp-tabs { padding: 0 12px; } }
+.rp-tabs.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+/* on a phone the name and its mission number get the width; the bar gives it up */
+@media (max-width: 640px) {
+  .rp-bar-row { grid-template-columns: minmax(0, 1.7fr) minmax(36px, 1fr) 36px; gap: 8px; }
+  .rp-bar-n small { text-overflow: clip; }
+}
 
 /* the facts at the top of an Overview: two columns, an icon each */
 .rp-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
@@ -8097,6 +8125,13 @@ label.num-opt input[type="radio"] { width: auto; flex: none; margin: 0; accent-c
 .rp-block-h { display: flex; align-items: baseline; gap: 8px; }
 .rp-block-r { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .rp-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+/* the bar legend names only what is drawn: the green of an experienced bar, and the dashed experienced line */
+.rp-note:has(.rp-lg) { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.rp-lg { display: inline-flex; align-items: center; gap: 6px; }
+.rp-lg-exp { width: 12px; height: 8px; border-radius: 2px; background: var(--ok-dot); }
+.rp-lg-mark { width: 0; height: 12px; border-left: 1.5px dashed var(--muted); }
+/* a host nobody is experienced at yet: a plain note, not an alarm */
+.rp-calm { margin: 0 0 14px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-soft); font-size: 13px; line-height: 1.45; }
 
 /* day by day: a calendar, Monday first */
 .rp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
@@ -8954,8 +8989,10 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
    dialog is wide enough. The proposed ones come ticked; people who cannot be
    added (busy, leave, another board) are greyed with where they are. The
    footer stays in view while a long crew scrolls. */
-#modal-suggest { width: 560px; }
-#modal-suggest .modal-actions { position: sticky; bottom: -20px; z-index: 3; }
+#modal-suggest, #modal-take-held { width: 560px; }
+#modal-take-held .sg-why { margin: 0 0 12px; }
+#modal-take-held .sg-host { margin-top: 8px; }
+#modal-suggest .modal-actions, #modal-take-held .modal-actions { position: sticky; bottom: -20px; z-index: 3; }
 .sg-tabs { margin: -4px 0 12px; }
 .sg-head { margin: 0 0 12px; }
 .sg-hint { color: var(--warn-text); }
@@ -9011,4 +9048,4 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .sg-ic { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .modal-actions > .sg-count { margin-left: 0; margin-right: auto; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sg-count.sg-over { color: var(--warn-text); }
-#modal-suggest .modal-actions .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+#modal-suggest .modal-actions .btn-primary:disabled, #modal-take-held .modal-actions .btn-primary:disabled { opacity: .5; cursor: not-allowed; }

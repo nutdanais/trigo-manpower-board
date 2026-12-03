@@ -128,7 +128,7 @@ async function step(name, fn) {
       await rightClick("102");
       await item("Duplicate mission").click();
       await p.locator("#modal-mission:not(.hidden)").waitFor();
-      assert.equal(await p.locator("#mission-modal-title").innerText(), "New Mission");
+      assert.equal(await p.locator("#mission-modal-title").innerText(), "New mission");
       assert.equal(await p.inputValue("#form-mission [name=number]"), "");
       assert.equal(await p.inputValue("#form-mission [name=host]"), "Host Beta");
       assert.equal(await p.inputValue("#form-mission [name=customer]"), "Cust Beta");

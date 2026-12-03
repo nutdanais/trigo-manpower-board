@@ -47,8 +47,10 @@ async function sheetOf(path) {
       await p.evaluate(() => openEmployeeModal(null));
       assert.equal(await p.locator("#form-employee input[name=name]").getAttribute("required"), "");
       assert.equal(await p.locator("#form-employee input[name=nameEn]").getAttribute("required"), null);
-      assert.match(await p.textContent("#hint-name-th"), /Required.*shown in the app by default/);
-      assert.match(await p.textContent("#hint-name-en"), /English.*Thai name is used/);
+      assert.match(await p.textContent("#hint-name-th"), /The name the app shows/);
+      assert.match(await p.textContent("#hint-name-en"), /English Excel files/);
+      const [th, en] = await Promise.all(["name", "nameEn"].map((n) => p.locator(`#form-employee input[name=${n}]`).boundingBox()));
+      assert.ok(Math.abs(th.y - en.y) < 2, "both names side by side under Identity");
       assert.match(await p.textContent("#form-employee"), /Thai name\s*\*/);
       await p.locator("#modal-employee [data-close].btn:visible").first().click();
     });

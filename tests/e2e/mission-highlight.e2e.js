@@ -110,7 +110,13 @@ async function step(name, fn) {
       await item("Other…").click();
       const dlg = p.locator("#modal-highlight:not(.hidden)");
       await dlg.waitFor();
-      assert.equal(await p.locator("#highlight-sub").innerText(), "102");
+      assert.equal(await p.locator("#highlight-title").innerText(), "Highlight 102", "a small dialog named after the mission");
+      assert.equal(await p.locator("#highlight-sub").innerText(), "Host Beta · Day", "its host and shift under the title");
+      assert.ok(!(await p.locator("#modal-highlight").evaluate((el) => el.classList.contains("modal-side"))), "not a side panel");
+      assert.match(await p.locator("#highlight-count").innerText(), /0 of 40 characters/);
+      await p.fill('#form-highlight input[name="note"]', "VIP");
+      assert.match(await p.locator("#highlight-count").innerText(), /3 of 40 characters/, "the count follows the typing");
+      await p.fill('#form-highlight input[name="note"]', "");
       assert.equal(await p.getAttribute("#form-highlight [name=note]", "maxlength"), "40");
       await p.click("#form-highlight button[type=submit]");
       assert.equal(await p.locator("#highlight-error").isVisible(), true);
@@ -232,8 +238,9 @@ async function step(name, fn) {
         const attrs = [...el.querySelectorAll("[title],[aria-label],[placeholder]")].map((x) => [x.title, x.getAttribute("aria-label"), x.placeholder].join(" "));
         return el.innerText + "\n" + attrs.join("\n");
       });
-      // the mission number and "VIP" (in the Thai example) are the only Latin letters
-      assert.deepEqual((shown.replace(/VIP|null|undefined/g, "").match(/[A-Za-z]{2,}/g) || []), []);
+      // the mission number, its host's name and "VIP" (in the Thai example) are the only Latin letters
+      assert.match(shown, /Host Alpha · กะกลางวัน/, "the host is data; the shift is Thai");
+      assert.deepEqual((shown.replace(/VIP|Host Alpha|null|undefined/g, "").match(/[A-Za-z]{2,}/g) || []), []);
       await p.keyboard.press("Escape");
       assert.equal(await tag("101").innerText(), "งานที่ต้องเน้น");
       assert.equal((await p.locator("#filter-hl .filter-hl-text").textContent()).trim(), "เฉพาะที่ไฮไลต์");
