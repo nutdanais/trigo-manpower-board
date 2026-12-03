@@ -1,6 +1,6 @@
 /* The crew page (crew.html) on its demo data (crew.html?demo): no database, no config.js, no
    internet. Checks that
-     - it opens in Thai, with the sign-in form and the demo's sample ID and PIN,
+     - it opens in Thai, with the sign-in form and the demo's sample people (ID or mobile, and PIN),
      - the one field recognises a TRIGO ID typed loosely (t100) and a mobile number,
      - a wrong PIN is refused without saying which part was wrong,
      - signing in shows that person's own card: time and place first, Open map, Call engineer, and
@@ -108,13 +108,9 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     await step("a reload opens straight on the card", async () => {
       await page.reload();
       await page.waitForSelector(".cr-card, #cr-id");
-      // a reload of the demo starts a fresh sample database, so the key from the last one is unknown:
-      // the page must ask again rather than fail. The real page keeps its key (checked below).
-      assert.ok(await page.isVisible("#cr-id") || await page.isVisible(".cr-card"));
-      if (await page.isVisible("#cr-id")) {
-        await page.fill("#cr-id", id); await page.fill("#cr-pin", "4821"); await page.click("button[type=submit]");
-        await page.waitForSelector(".cr-card");
-      }
+      // the demo's sample data lasts the day in this browser (demo/shared-db.js), and the tab keeps its sign-in
+      assert.ok(await page.isVisible(".cr-card"), "still signed in after a reload");
+      assert.match(await page.textContent(".cr-banner.done"), /คุณรับทราบการเปลี่ยนแปลงเมื่อ/, "Got it is remembered");
       await page.evaluate(() => { window.CrewPageReloaded = true; });
     });
 
@@ -140,7 +136,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     await step("a browser set up for one person cannot sign in as someone else", async () => {
       const r = await page.evaluate(async (args) => {
         const db = window.__demo.db;
-        const token = localStorage.getItem("crewdemo.token");
+        const token = sessionStorage.getItem("crewdemo.token");
         const other = db.t("employees").find((e) => e.board_id === "b1" && e.trigo_id && e.trigo_id !== args.id && e.active !== false);
         return db.rpcs.crew_sign_in({ p_ident: other.trigo_id, p_pin: "4821", p_device: "t", p_token: token });
       }, { id });

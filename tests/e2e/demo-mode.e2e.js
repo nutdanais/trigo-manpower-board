@@ -3,8 +3,9 @@
    internet at all. Checks that
      - a normal visit loads nothing of the demo (the gate is a no-op),
      - ?demo opens the board on the invented sample data and shows the DEMO strip,
-     - a mission created through the UI is kept for the session and gone after a
-       reload (every visitor's sandbox starts from the seed),
+     - a mission created through the UI is kept after a reload (today's sample data lasts in this
+       browser, shared with the crew page's demo) and gone after Reset (every visitor's sandbox starts
+       from the seed),
      - ?demo&role=viewer signs in with that role's permissions (no New Mission),
      - Settings → Users lists the sample accounts, and creating an account says
        it is switched off instead of failing,
@@ -79,7 +80,7 @@ async function step(name, fn) {
       await ctx.close();
     });
 
-    await step("a mission created in the UI stays for the session and is gone after a reload", async () => {
+    await step("a mission created in the UI stays after a reload and is gone after Reset", async () => {
       const { ctx, page } = await open("?demo");
       await board(page);
       const count = () => page.evaluate(() => window.__demo.db.t("missions").length);
@@ -97,7 +98,10 @@ async function step(name, fn) {
       assert.equal(await count(), seeded + 1);
       await page.reload();
       await board(page);
-      assert.equal(await count(), seeded, "back to the seed after a reload");
+      assert.equal(await count(), seeded + 1, "still there after a reload");
+      await Promise.all([page.waitForNavigation(), page.click("#demo-strip .reset")]);
+      await board(page);
+      assert.equal(await count(), seeded, "back to the seed after Reset");
       await ctx.close();
     });
 
