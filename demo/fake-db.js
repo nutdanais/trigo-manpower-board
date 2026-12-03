@@ -46,7 +46,7 @@ const DEFAULTS = {
   missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", hidden: false, ppe: null, remark: null, engineer_id: null }),
   forecast_missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", ppe: null, remark: null, engineer_id: null }),
   employees: () => ({ active: true, position: null, phone: null, start_date: null, added_on: null, oncall_terms: null }),
-  boards: () => ({ weekend_days: [0, 6], crew_link: false, crew_reminder: "17:00:00" }),
+  boards: () => ({ weekend_days: [0, 6], crew_link: false, crew_reminder: "17:00:00", crew_message: null, crew_message_again: null }),
   plan_day_ready: () => ({ ticked_at: new Date().toISOString() }),
   mission_register: () => ({ status: "open", source: "board", host: null, customer: null, start_time: null, end_time: null, engineer_id: null,
     ppe: null, remark: null, opened_on: null, last_on: null, closed_on: null, closed_by: null, closed_at: null, close_note: null, updated_by: null }),
@@ -995,8 +995,11 @@ class FakeDb {
           change_send: mc ? mc.s.id : null, change_at: mc ? mc.s.sent_at : null, was: mc ? mc.cc.was : null, confirmed_at: conf ? conf.at : null,
           phones: phones(c.employee_id) };
       });
+      const sendsList = all.map((s) => { const cs = this.t("crew_cards").filter((c) => c.send_id === s.id);
+        return { seq: s.seq, sent_at: s.sent_at, sent_by: s.sent_by, withdrawn_at: s.withdrawn_at || null, people: cs.length,
+          major: cs.filter((c) => c.change === "major").length, minor: cs.filter((c) => c.change === "minor").length }; });
       return { sent: true, pin_set: pinSet, seq: last.seq, send_id: last.id, sent_at: last.sent_at, sent_by: last.sent_by, first_sent_at: all[0].sent_at,
-        withdrawn: !!last.withdrawn_at, people };
+        withdrawn: !!last.withdrawn_at, sends: sendsList, people };
     };
 
     this.rpcs.crew_preview = (a, u) => {

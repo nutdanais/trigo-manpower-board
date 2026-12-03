@@ -60,7 +60,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
     await page.goto(base + query);
     await page.waitForSelector("#board-tabs .board-tab", { state: "attached", timeout: 20000 });
-    await page.waitForSelector("#crew-steps", { timeout: 20000 });
+    await page.waitForSelector("#crew-steps", { state: "attached", timeout: 20000 });
     return { ctx, page, errors };
   };
   const stepText = (page, key) => page.locator(`#crew-steps [data-cs="${key}"]`).innerText();
@@ -190,10 +190,33 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await page.evaluate(() => closeModal());
     });
 
-    await step("Settings -> Boards has the crew link switch and the reminder time", async () => {
+    await step("Send's details: three tiles, and the Sent tile lists every send of the day", async () => {
+      if (!(await page.locator("#crew-steps .cs-tiles").count())) await page.click('#crew-steps [data-cs="send"]');
+      await page.waitForSelector("#crew-steps .cs-tiles");
+      assert.equal(await page.locator("#crew-steps .cs-tile").count(), 3);
+      const sends = await page.evaluate((d) => (cloud.crewStatusOn("b1", d).sends || []).length, next);
+      assert.ok(sends >= 3, "three sends by now");
+      assert.ok(await page.locator("#crew-steps .cs-tl li").count() >= sends, "every send on the timeline");
+      await shot(page, "6-send-tiles", "#crew-steps");
+    });
+
+    await step("Settings -> Boards: the crew link switch, the reminder time and the board's own group message", async () => {
       const has = await page.evaluate(async () => { openSettingsView("boards"); await new Promise((r) => setTimeout(r, 300)); return document.querySelectorAll("#settings-boards .sv-crew").length; });
       assert.equal(has, 2, "one per board");
+      const row = page.locator("#settings-boards .sv-row", { hasText: "Non-Rayong" }).first();
+      if (!(await row.locator(".sv-crew-msg textarea").first().isVisible())) await row.click();
+      const ta = row.locator(".sv-crew-msg textarea").first();
+      await ta.waitFor();
+      await ta.fill("ไม่มีลิงก์");
+      await page.click("#btn-sv-save");
+      await page.waitForFunction(() => /\{link\}/.test(document.querySelector("#settings-view").innerText), null, { timeout: 5000 });
+      await ta.fill("ทีม {board} แผน {day}\nเปิดที่ {link}");
+      await page.click("#btn-sv-save");
+      await page.waitForFunction(() => /ทีม \{board\}/.test(D().boards.find((b) => b.id === "b1").crewMessage || ""));
       await page.evaluate(() => closeSettingsView());
+      const msg = await page.evaluate((d) => CrewPlanner.groupMessage("b1", d, "first", {}), next);
+      assert.match(msg, /^ทีม Non-Rayong แผน วัน/);
+      assert.match(msg, /crew\.html/);
     });
 
     await step("Overview's attention card names a board whose next working day is not sent by its reminder time", async () => {
@@ -257,6 +280,18 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
 
     assert.deepEqual(errors, [], "page errors");
     await ctx.close();
+
+    await step("on a phone the Sent tile shows the latest send, and a tap unfolds the timeline", async () => {
+      const p = await open("?demo", { viewport: { width: 390, height: 844 } });
+      await p.page.waitForSelector("#m-ready .cs-bar", { state: "attached" });
+      await p.page.click('#m-ready [data-cs="send"]');
+      await p.page.waitForSelector("#m-ready .cs-tiles");
+      assert.equal(await p.page.locator("#m-ready .cs-tl li").count(), 1, "folded to the latest");
+      await p.page.click('#m-ready [data-cs-do="timeline"]');
+      await p.page.waitForFunction(() => document.querySelectorAll("#m-ready .cs-tl li").length >= 2);
+      if (SHOTS) await p.page.locator("#m-ready").screenshot({ path: path.join(SHOTS, "7-phone-send.png") });
+      await p.ctx.close();
+    }).catch((e) => { throw e; });
 
     await step("a Viewer sees the steps with no buttons", async () => {
       const v = await open("?demo&role=viewer");

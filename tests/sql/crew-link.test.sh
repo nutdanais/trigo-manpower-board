@@ -141,6 +141,10 @@ eq "select public.crew_confirm('$TOK', '$S2')->>'ok'" true "Got it on a major ch
 eq "$(as viewer.e@example.com) select (x->>'confirmed_at') is not null from jsonb_array_elements(public.crew_status('$BRD', '$D')->'people') x where x->>'employee_id' = '$PM'" t "a Viewer sees on the steps that he confirmed"
 eq "$(as viewer.e@example.com) select (x->>'opened_at') is not null from jsonb_array_elements(public.crew_status('$BRD', '$D')->'people') x where x->>'employee_id' = '$P2'" f "and that the Leader has not opened it"
 
+eq "$(as viewer.e@example.com) select string_agg((x->>'seq') || ':' || (x->>'people') || ':' || (x->>'major'), ',' order by (x->>'seq')::int) from jsonb_array_elements(public.crew_status('$BRD', '$D')->'sends') x" "1:5:0,2:5:1" "the status lists every send, with its people and changes (the Sent timeline)"
+eq "select column_name from information_schema.columns where table_name = 'boards' and column_name like 'crew_message%' order by 1" "crew_message
+crew_message_again" "boards keep a group message per board"
+
 # ---------- withdraw ----------
 qa mgr.c@example.com "select public.crew_withdraw('$BRD', '$D')" >/dev/null
 eq "select public.crew_cards_for('$TOK')->'cards'->0->>'withdrawn'" true "after Withdraw the crew sees the plan as being revised"

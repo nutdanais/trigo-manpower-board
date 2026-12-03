@@ -132,21 +132,53 @@
     if (open === "changes") return changesPopHtml(m);
     return "";
   }
+  /* Send's details (design/crew-send-panel-options.html, layout B with C's timeline): three tiles, Sent (every send
+     of the day as a timeline; on a phone the latest only until the tile is tapped), Share with the crew (the group
+     message and the link) and Board PIN, then amber strips for who can't sign in and anyone on 3 or more phones. */
+  let timelineOpen = false;   // the phone's Sent tile: folded to the latest send until tapped
+  const whoName = (email) => who(email).replace(/(^|\.)([a-z])/g, (a, d, c) => d + c.toUpperCase());   // "nattaya.s" -> "Nattaya.S"
+  function timelineHtml(st, phone) {
+    const sends = st.sends || [];
+    const items = [];
+    for (const s of sends) {
+      const changed = s.seq > 1 ? ` · ${plural(s.major || 0, "person changed", "people changed")}${s.minor ? ` · ${plural(s.minor, "small edit", "small edits")}` : ""}` : ` · ${plural(s.people || 0, "person", "people")}`;
+      items.push(`<li class="${s.seq > 1 && s.major ? "chg" : ""}"><time>${hm(s.sent_at)}</time><span>${s.seq > 1 ? "Sent again" : "Sent"} by <span data-no-i18n>${escapeHtml(whoName(s.sent_by))}</span>${changed}</span></li>`);
+      if (s.withdrawn_at) items.push(`<li class="wd"><time>${hm(s.withdrawn_at)}</time><span>Withdrawn</span></li>`);
+    }
+    const shown = phone && !timelineOpen ? items.slice(-1) : items;
+    return `<ol class="cs-tl">${shown.join("")}</ol>`;
+  }
   function sendPopHtml(boardId, m) {
     const st = m.st, mayEdit = can("board", "edit") && !isReadOnlyCrew();
+    const phone = openWhere === "phone";
     const cannot = m.people.filter((p) => p.cannot);
     const many = m.people.filter((p) => p.phones >= 3);
-    const rows = [];
-    if (st.sent) rows.push(["Sent", `${hm(st.first_sent_at)}${st.seq > 1 ? ` · again ${hm(st.sent_at)} (send ${st.seq})` : ""} <small>by <span data-no-i18n>${escapeHtml(who(st.sent_by))}</span></small>`]);
-    rows.push(["Crew link", `<code data-no-i18n>${escapeHtml(crewLink())}</code> <button type="button" class="cs-lnk" data-cs-do="copylink">${icon("copy")} Copy</button>`]);
-    if (mayEdit) rows.push(["Board PIN", pinHtml(boardId, st.pin_set)]);
-    if (cannot.length) rows.push(["Can't sign in", `${cannot.map((p) => personLink(p.employee_id) + (p.cannot === "other_board" ? " <small>(lent from another board)</small>" : "")).join(", ")}`]);
-    if (many.length) rows.push(["Check phones", many.map((p) => `${personLink(p.employee_id)} <small>signed in on ${p.phones} phones</small>`).join(", ")]);
-    const acts = [];
-    if (st.sent && !st.withdrawn) acts.push(`<button type="button" class="btn cs-btn-sm" data-cs-do="message">${icon("clipboard")} Message for the group</button>`);
-    if (mayEdit && st.sent && !st.withdrawn) acts.push(`<button type="button" class="btn cs-btn-sm btn-danger" data-cs-do="withdraw">Withdraw…</button>`);
+    const n = (st.sends || []).length;
+    // Sent: the timeline (on a phone the tile's head unfolds it), Withdraw quiet at the foot
+    const sentHead = phone && n > 1
+      ? `<button type="button" class="cs-tile-k cs-tile-tog" data-cs-do="timeline" aria-expanded="${timelineOpen}">${icon("check")}<span>Sent</span><small>${plural(n, "send", "sends")}</small>${icon("chevron-down")}</button>`
+      : `<span class="cs-tile-k">${icon("check")}<span>${st.sent ? "Sent" : "Not sent yet"}</span>${n > 1 ? `<small>${plural(n, "send", "sends")}</small>` : ""}</span>`;
+    const sentTile = `<div class="cs-tile cs-tile-sent${timelineOpen ? " open" : ""}">${sentHead}` +
+      (st.sent ? timelineHtml(st, phone) : `<p class="cs-note">${m.late ? "Past the reminder time." : "Nothing sent for this day yet."}</p>`) +
+      `<div class="cs-tile-acts">${!st.sent && mayEdit ? `<button type="button" class="btn cs-btn-sm btn-primary" data-cs-act="send">Send to crew</button>` : ""}` +
+      (mayEdit && st.sent && !st.withdrawn ? `<button type="button" class="cs-lnk cs-danger" data-cs-do="withdraw">Withdraw…</button>` : "") + `</div></div>`;
+    const shareTile = `<div class="cs-tile"><span class="cs-tile-k">${icon("copy")}<span>Share with the crew</span></span>` +
+      `<p class="cs-note">The group message, in Thai, with the link to <span data-no-i18n>crew.html</span>.</p>` +
+      `<div class="cs-tile-acts">${st.sent && !st.withdrawn ? `<button type="button" class="btn cs-btn-sm btn-primary" data-cs-do="message">${icon("clipboard")} ${phone && navigator.share ? "Share message" : "Copy message"}</button>` : ""}` +
+      `<button type="button" class="btn cs-btn-sm" data-cs-do="copylink">${icon("copy")} Copy link</button></div></div>`;
+    const shown = pinShown[boardId];
+    const pinTile = `<div class="cs-tile"><span class="cs-tile-k">${icon("lock")}<span>Board PIN</span></span>` +
+      (!mayEdit ? `<p class="cs-note">Planners who can edit the board see the PIN.</p>`
+        : !st.pin_set ? `<p class="cs-note">No PIN yet. Set one before sending.</p><div class="cs-tile-acts"><button type="button" class="btn cs-btn-sm btn-primary" data-cs-do="pin">Set PIN…</button></div>`
+        : `<span class="cs-tile-v cs-pin" data-no-i18n>${shown ? escapeHtml(shown) : "••••"}</span><div class="cs-tile-acts">` +
+          `<button type="button" class="btn cs-btn-sm" data-cs-do="${shown ? "hidepin" : "showpin"}">${icon(shown ? "eye-off" : "eye")} ${shown ? "Hide" : "Show"}</button>` +
+          `<button type="button" class="btn cs-btn-sm" data-cs-do="pin">Change PIN…</button></div>`) + `</div>`;
+    const strip = (html, act) => `<div class="cs-strip">${icon("alert")}<span>${html}</span>${act || ""}</div>`;
+    const strips = (cannot.length ? strip(`${plural(cannot.length, "person can't", "people can't")} sign in: ` +
+        cannot.map((p) => personLink(p.employee_id) + (p.cannot === "other_board" ? " <small>(lent from another board)</small>" : " <small>(no TRIGO ID or mobile number)</small>")).join(", ")) : "") +
+      (many.length ? strip(`Signed in on 3 or more phones: ` + many.map((p) => `${personLink(p.employee_id)} <small>${p.phones}</small>`).join(", ")) : "");
     return `<div class="cs-h"><b>${st.sent ? (st.withdrawn ? "Withdrawn" : "Sent to crew") : "Not sent yet"} · <span>${escapeHtml(dayName(state.date))}</span></b></div>` +
-      `<dl class="cs-kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` + (acts.length ? `<div class="cs-acts">${acts.join("")}</div>` : "");
+      `<div class="cs-tiles">${sentTile}${shareTile}${pinTile}</div>` + strips;
   }
   function pinHtml(boardId, set) {
     if (!set) return `<span class="cs-muted">No PIN yet</span> <button type="button" class="cs-lnk" data-cs-do="pin">Set PIN…</button>`;
@@ -300,6 +332,7 @@
       else if (what === "hidepin") { delete pinShown[boardId]; redraw(); }
       else if (what === "pin") openPin(boardId, null);
       else if (what === "message") shareMessage(groupMessage(boardId, state.date, "first", {}));
+      else if (what === "timeline") { timelineOpen = !timelineOpen; redraw(); }
       else if (what === "withdraw") confirmWithdraw(boardId);
     };
   }
@@ -320,10 +353,20 @@
   const TH_DOW = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัส", "ศุกร์", "เสาร์"];
   const TH_MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
   function thDay(iso) { const d = new Date(iso + "T00:00:00"); return `วัน${TH_DOW[d.getDay()]}ที่ ${d.getDate()} ${TH_MON[d.getMonth()]}`; }
+  /* The group message: the board's own wording from Settings -> Boards, else these. {board} {day} {link} in the
+     first; {day} {time} {changed} {link} in the one after Send again. The new PIN's line is added below when ticked. */
+  const DEFAULT_MESSAGE = "แผนงาน {board} {day}\nดูมิชชั่นของคุณที่ลิงก์เดิม: {link}";
+  const DEFAULT_MESSAGE_AGAIN = "แผน{day} อัปเดต {time} · มิชชั่นเปลี่ยน {changed} คน\nเปิดลิงก์ดูอีกครั้ง: {link}";
+  CP.DEFAULT_MESSAGE = DEFAULT_MESSAGE;
+  CP.DEFAULT_MESSAGE_AGAIN = DEFAULT_MESSAGE_AGAIN;
+  function fillMessage(tpl, vals) { return String(tpl).replace(/\{(board|day|link|time|changed)\}/g, (all, k) => (vals[k] != null ? String(vals[k]) : all)); }
+  CP.fillMessage = fillMessage;
+  CP.sampleValues = (boardName) => ({ board: boardName || "", day: thDay(nextWorkingDates(D().activeBoardId && !isNonBoardView() ? D().activeBoardId : (D().boards[0] || {}).id, todayStr(), 1)[0] || todayStr()), link: crewLink(), time: nowHM(), changed: 2 });
   function groupMessage(boardId, date, kind, o) {
     const b = D().boards.find((x) => x.id === boardId) || { name: "" };
-    if (kind === "again") return `แผน${thDay(date)} อัปเดต ${o.at || nowHM()} · มิชชั่นเปลี่ยน ${o.changed || 0} คน\nเปิดลิงก์ดูอีกครั้ง: ${crewLink()}`;
-    let s = `แผนงาน ${b.name} ${thDay(date)}\nดูมิชชั่นของคุณที่ลิงก์เดิม: ${crewLink()}`;
+    const vals = { board: b.name, day: thDay(date), link: crewLink(), time: o.at || nowHM(), changed: o.changed || 0 };
+    if (kind === "again") return fillMessage(b.crewMessageAgain || DEFAULT_MESSAGE_AGAIN, vals);
+    let s = fillMessage(b.crewMessage || DEFAULT_MESSAGE, vals);
     if (o.pin) s += `\nPIN ใหม่ของบอร์ด: ${o.pin} ` + (o.signout ? "ทุกคนต้องพิมพ์ PIN ใหม่อีกครั้ง" : "ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม");
     return s;
   }

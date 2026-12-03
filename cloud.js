@@ -454,7 +454,9 @@ const cloud = {
     if (error) throw error;
     this.data.boards = data.map((b) => ({ id: b.id, name: b.name, weekendDays: b.weekend_days || [0, 6],
       // the crew mission link (migration-2026-12-02b): on or off, and when an unsent day turns amber
-      crewLink: !!b.crew_link, crewReminder: String(b.crew_reminder || "17:00").slice(0, 5) }));
+      crewLink: !!b.crew_link, crewReminder: String(b.crew_reminder || "17:00").slice(0, 5),
+      // the board's own group messages (Settings -> Boards); "" = the app's default text
+      crewMessage: b.crew_message || "", crewMessageAgain: b.crew_message_again || "" }));
   },
   async _loadEmployees() {
     const { data, error } = await sb.from("employees").select("*").order("name_th");
@@ -2935,10 +2937,13 @@ const cloud = {
   crewClearPhone(employeeId) { return this._crewRpc("crew_clear_phone", { p_employee: employeeId }); },
   crewPerson(employeeId) { return this._crewRpc("crew_person", { p_employee: employeeId }); },
   /* Settings -> Boards: the crew link switch and the reminder time ("HH:MM") */
-  async saveBoardCrew(boardId, { crewLink, crewReminder }) {
+  async saveBoardCrew(boardId, { crewLink, crewReminder, crewMessage, crewMessageAgain }) {
     const patch = {};
     if (crewLink !== undefined) patch.crew_link = !!crewLink;
     if (crewReminder !== undefined) patch.crew_reminder = crewReminder;
+    // a blank message goes back to the default text
+    if (crewMessage !== undefined) patch.crew_message = String(crewMessage || "").trim() || null;
+    if (crewMessageAgain !== undefined) patch.crew_message_again = String(crewMessageAgain || "").trim() || null;
     const { error } = await sb.from("boards").update(patch).eq("id", boardId);
     if (error) throw error;
     await this._loadBoards();

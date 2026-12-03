@@ -15260,6 +15260,14 @@ function settingsSaveOps(section) {
         const on = !!d["crew|" + b.id].after;
         ops.push({ keys: ["crew|" + b.id], label: `${b.name}: crew link`, run: () => cloud.saveBoardCrew(b.id, { crewLink: on }) });
       }
+      for (const [key, field, def] of [["crewmsg", "crewMessage", window.CrewPlanner && CrewPlanner.DEFAULT_MESSAGE], ["crewmsg2", "crewMessageAgain", window.CrewPlanner && CrewPlanner.DEFAULT_MESSAGE_AGAIN]]) {
+        if (!d[key + "|" + b.id]) continue;
+        const text = String(d[key + "|" + b.id].after || "").replace(/\r/g, "").trim();
+        if (text && !text.includes("{link}")) { errors.push(`The ${b.name} group message must keep {link}, so the crew can open the page.`); continue; }
+        // the default text (or a blank) is stored as "use the default", so a later change to the default reaches it
+        const value = !text || text === def ? "" : text;
+        ops.push({ keys: [key + "|" + b.id], label: `${b.name}: group message`, run: () => cloud.saveBoardCrew(b.id, { [field]: value }) });
+      }
       if (d["crewrem|" + b.id]) {
         const at = String(d["crewrem|" + b.id].after || "17:00").slice(0, 5);
         if (!/^\d{2}:\d{2}$/.test(at)) errors.push(`The crew reminder for ${b.name} must be a time.`);
@@ -16234,6 +16242,30 @@ function renderBoardRows() {
         sdMarkRow(row, "boards", b.id);
       };
       meta.appendChild(crew);
+      // the group message a planner copies after a send, the board's own wording (blank = the default)
+      if (window.CrewPlanner) {
+        const CPm = CrewPlanner;
+        const msgs = document.createElement("div");
+        msgs.className = "sv-crew-msgs";
+        const field = (key, saved, def, label, keys) => {
+          const wrap = document.createElement("label");
+          wrap.className = "sv-crew-msg";
+          wrap.innerHTML = `<span class="sv-crew-msg-h"><b>${label}</b><button type="button" class="sv-crew-def">Use the default</button></span>` +
+            `<textarea rows="3" spellcheck="false" data-no-i18n></textarea><small>Fills in: ${keys}</small>`;
+          const ta = wrap.querySelector("textarea");
+          ta.value = sdVal("boards", key + "|" + b.id, saved || def);
+          const set = () => {
+            sdSet("boards", key + "|" + b.id, ta.value, `${b.name} ${label.toLowerCase()}`, () => { const x = boardOf(b.id); return x ? (x[key === "crewmsg" ? "crewMessage" : "crewMessageAgain"] || def) : undefined; });
+            sdMarkRow(row, "boards", b.id);
+          };
+          ta.oninput = set;
+          wrap.querySelector(".sv-crew-def").onclick = (ev) => { ev.preventDefault(); ta.value = def; set(); };
+          return wrap;
+        };
+        msgs.appendChild(field("crewmsg", b.crewMessage, CPm.DEFAULT_MESSAGE, "Group message after Send to crew", "{board} {day} {link}"));
+        msgs.appendChild(field("crewmsg2", b.crewMessageAgain, CPm.DEFAULT_MESSAGE_AGAIN, "Group message after Send again", "{day} {time} {changed} {link}"));
+        meta.appendChild(msgs);
+      }
     }
 
     // Rename and delete share the "Rename & delete boards" permission (Admin only

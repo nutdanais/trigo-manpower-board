@@ -39,6 +39,10 @@ alter table employees add column if not exists active boolean not null default t
 -- ===== the switch and the reminder time, per board =====
 alter table boards add column if not exists crew_link boolean not null default false;
 alter table boards add column if not exists crew_reminder time not null default '17:00';
+-- the group message a planner copies after a send, per board (Settings -> Boards); NULL = the app's default text.
+-- {board} {day} {link} in the first, {day} {time} {changed} {link} in the second (after Send again).
+alter table boards add column if not exists crew_message text;
+alter table boards add column if not exists crew_message_again text;
 
 -- ===== tables =====
 create table if not exists crew_board_pins (
@@ -399,6 +403,12 @@ begin
     'sent', true, 'pin_set', exists (select 1 from crew_board_pins where board_id = p_board),
     'seq', v_last.seq, 'send_id', v_last.id, 'sent_at', v_last.sent_at, 'sent_by', v_last.sent_by,
     'first_sent_at', v_first.sent_at, 'withdrawn', v_last.withdrawn_at is not null,
+    -- every send of the day, oldest first: the Sent tile's timeline
+    'sends', (select coalesce(jsonb_agg(jsonb_build_object('seq', s.seq, 'sent_at', s.sent_at, 'sent_by', s.sent_by, 'withdrawn_at', s.withdrawn_at,
+                'people', (select count(*) from crew_cards c where c.send_id = s.id),
+                'major', (select count(*) from crew_cards c where c.send_id = s.id and c.change = 'major'),
+                'minor', (select count(*) from crew_cards c where c.send_id = s.id and c.change = 'minor')) order by s.seq), '[]'::jsonb)
+              from crew_sends s where s.board_id = p_board and s.plan_date = p_date),
     'people', (select coalesce(jsonb_agg(x order by x->>'employee_id'), '[]'::jsonb) from (
       select jsonb_build_object(
         'employee_id', c.employee_id,
