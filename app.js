@@ -2289,7 +2289,12 @@ function wireTopbarMenus() {
   $("#user-menu").addEventListener("click", closeTopbarMenus);
   // the people panel starts under the banner, wherever the banner ends
   const head = $("#sticky-header");
-  const setBar = () => document.documentElement.style.setProperty("--bar-h", head.offsetHeight + "px");
+  const setBar = () => {
+    document.documentElement.style.setProperty("--bar-h", head.offsetHeight + "px");
+    // the phone's #m-ready (steps / Planned ticks) caps its height from where it starts in the header (styles.css)
+    const mr = $("#m-ready");
+    if (mr && mr.offsetParent) document.documentElement.style.setProperty("--m-ready-top", Math.round(mr.getBoundingClientRect().top - head.getBoundingClientRect().top) + "px");
+  };
   setBar();
   if (window.ResizeObserver) new ResizeObserver(setBar).observe(head);
   // On a board the people panel starts under toolbar row 1 (the buttons run the full
