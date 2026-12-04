@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Crew link icon options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  plain design review, like the other pages in design/: options side by side, a recommendation, nothing loud.
+   IDEA   a phone's home screen: the icon is judged where it lives, next to the board's own icon.
+   PICTURE a home-screen mock with the board icon and the five crew options, then each option at every real size.
+   COLOUR and TYPE  the app's own: navy #004983 / #062a44, TRIGO green #a8c855, white page; Geist + Noto Sans Thai.
+   LAYOUT one column up to 1100px; each option a row of sizes that wraps on a phone. Light mode only, like the app. */
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--ink:#0f1e2c;--muted:#5a6b7b;--line:#dde3e9;--navy:#062a44;--blue:#004983;--green:#a8c855}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--navy);color:#fff;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+.top p{margin:0;max-width:66ch;color:#c9d6e2}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:28px}
+.phone{background:linear-gradient(160deg,#6d93b5 0%,#9db6c6 45%,#d8c7a6 100%);border-radius:34px;padding:34px 22px 28px;border:8px solid #111;max-width:420px;width:100%;justify-self:center;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 10px}
+.app{display:grid;justify-items:center;gap:6px}
+.app .ic{width:min(64px,100%);aspect-ratio:1;border-radius:23%;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.app .ic svg{display:block;width:100%;height:100%}
+.app span{font-size:11.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);text-align:center;line-height:1.2;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app.ghost .ic{background:rgba(255,255,255,.35);box-shadow:none}
+.legend{display:grid;gap:10px;color:#dfe8f0;font-size:15px}
+.legend b{color:#fff}
+.legend .k{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--green);color:var(--navy);font-weight:700;margin-right:8px;font-size:13px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px);margin-bottom:18px;display:grid;grid-template-columns:180px minmax(0,1fr);gap:clamp(16px,3vw,32px)}
+.opt.rec{border:2px solid var(--blue)}
+.big{width:180px;height:180px;border-radius:40px;overflow:hidden;box-shadow:0 4px 14px rgba(0,30,60,.18)}
+.big svg{width:100%;height:100%;display:block}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+.tag{display:inline-block;font-size:13px;font-weight:600;background:#e6eef6;color:var(--blue);border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:3px}
+.rec .tag{background:var(--blue);color:#fff}
+.opt p{margin:0 0 14px;color:#33475a;max-width:68ch}
+.sizes{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:flex-end}
+.sz{display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.sz svg{display:block}
+.round{border-radius:50%;overflow:hidden;background:var(--blue)}
+.tabs{display:flex;gap:2px;background:#dfe5eb;border-radius:10px 10px 0 0;padding:6px 6px 0;width:min(100%,360px)}
+.tab{display:flex;align-items:center;gap:7px;background:#eef2f5;border-radius:8px 8px 0 0;padding:7px 10px;font-size:12.5px;color:#334;flex:1;white-space:nowrap;overflow:hidden}
+.tab.on{background:#fff}
+.tab svg{flex:none}
+.pair{display:flex;gap:10px;align-items:center;background:linear-gradient(160deg,#6d93b5,#d8c7a6);padding:10px 14px;border-radius:12px}
+.pair .ic{width:52px;height:52px;border-radius:12px;overflow:hidden}
+.pair svg{width:100%;height:100%;display:block}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px)}
+.notes h2{margin-bottom:10px}
+.notes ul{margin:0;padding-left:20px;display:grid;gap:8px;color:#33475a}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.opt{grid-template-columns:1fr}.big{width:140px;height:140px;border-radius:32px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Crew link icon: five options beside the board's icon</h1>
+  <p>Every option keeps the board's 2×2 tile mark and TRIGO colours and changes one thing, so the crew page looks like part of the same app and you can still tell the two icons apart on a phone or in a browser tab. The home screen below is a mock-up; the labels use the name the crew page would install with.</p>
+  <div class="hero">
+    <div class="phone" aria-label="Phone home screen mock-up">
+      <div class="grid" id="home"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap" id="opts"></div>
+<div class="wrap notes">
+  <h2>Notes for whichever one you pick</h2>
+  <ul>
+    <li><b>Name on the home screen.</b> iPhone shows about 12 characters under an icon, so "มิชชั่นของฉัน · TRIGO" gets cut off. I'd use <b>มิชชั่นของฉัน</b> as the full name and <b>มิชชั่น</b> as the short name.</li>
+    <li><b>Same files as the board's icon:</b> SVG favicon, 16/32/48 px PNGs, 180 px Apple icon, 192/512 px icons and a 512 px maskable icon (Android crops it to a circle, shown in the last size of each row). They'd go in <code>icons/crew-*</code>, so the board's own files stay as they are.</li>
+    <li><b>Page header.</b> The crew page's small header mark (<code>.cr-mark</code>) would change to match the chosen icon.</li>
+    <li><b>Only crew see it.</b> A crew member who hasn't installed the board sees just this icon. Telling them apart matters most for planners who have both, and for browser tabs.</li>
+  </ul>
+</div>
+</main>
+
+<script>
+{
+const NAVY="#004983",GREEN="#a8c855",W="#fff";
+const tile=(x,y,f,o)=>`<rect x="${x}" y="${y}" width="32" height="32" rx="3" fill="${f}"${o?` fill-opacity="${o}"`:""}/>`;
+const wrap=(body,bg)=>`<rect width="100" height="100" fill="${bg||NAVY}"/>${body}`;
+const person=(cx,cy,f)=>`<circle cx="${cx}" cy="${cy-6}" r="6" fill="${f}"/><path d="M${cx-11} ${cy+12}a11 10 0 0 1 22 0z" fill="${f}"/>`;
+const ICONS={
+  board:wrap(tile(16,16,W)+tile(52,16,GREEN)+tile(16,52,W)+tile(52,52,W)),
+  A:wrap(tile(16,16,W,.22)+tile(52,16,GREEN)+tile(16,52,W,.22)+tile(52,52,W,.22)),
+  B:wrap(tile(16,16,NAVY)+tile(52,16,W)+tile(16,52,NAVY)+tile(52,52,NAVY),GREEN),
+  C:wrap(tile(16,16,W)+tile(52,16,GREEN)+tile(16,52,W)+tile(52,52,W)+person(68,34,NAVY)),
+  D:wrap(`<path d="M50 89C40 73 22 61 22 41a28 28 0 0 1 56 0C78 61 60 73 50 89Z" fill="${W}"/>`+
+    `<rect x="37" y="28" width="12" height="12" rx="2" fill="${NAVY}"/><rect x="51" y="28" width="12" height="12" rx="2" fill="${GREEN}"/><rect x="37" y="42" width="12" height="12" rx="2" fill="${NAVY}"/><rect x="51" y="42" width="12" height="12" rx="2" fill="${NAVY}"/>`),
+  E:wrap(`<rect x="17" y="18" width="66" height="64" rx="7" fill="${W}"/><path d="M17 25a7 7 0 0 1 7-7h52a7 7 0 0 1 7 7v11H17z" fill="${GREEN}"/>`+
+    `<rect x="26" y="46" width="40" height="7" rx="3.5" fill="${NAVY}"/><rect x="26" y="60" width="26" height="7" rx="3.5" fill="${NAVY}" fill-opacity=".45"/>`)
+};
+const svg=(k,s,extra)=>`<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"${extra||""}>${ICONS[k]}</svg>`;
+/* the maskable preview: content shrunk to Android's safe zone, then cropped to a circle */
+const mask=(k,s)=>{const m=k==="B"?GREEN:NAVY;return `<div class="round" style="width:${s}px;height:${s}px;background:${m}"><svg viewBox="-12 -12 124 124" width="${s}" height="${s}">${ICONS[k]}</svg></div>`};
+
+const OPTS=[
+  {k:"A",name:"Your tile",tag:"",why:"Same as the board's icon, but the three white tiles are dimmed and only the green one stays lit. The idea: the board shows everyone, and the crew page shows only your own mission.",verdict:"Closest to the board's icon. Next to it at 16 px the dimmed tiles are faint, so in a browser tab it reads as one green square."},
+  {k:"B",name:"Green ground",tag:"Recommended",why:"The board's icon with its colours swapped: a TRIGO green background, navy tiles, and the board's green tile turned white. The same shape in the opposite colours.",verdict:"The easiest to tell apart at every size, including a 16 px tab, and still plainly the same family. White on green has low contrast, but it is one tile in a mark, not text."},
+  {k:"C",name:"Person in the tile",tag:"",why:"The board's icon unchanged except for a navy head and shoulders in the green tile: this tile is you.",verdict:"Clearest meaning at home-screen size. At 32 px and below the person disappears and it looks exactly like the board's icon, so tabs can't be told apart."},
+  {k:"D",name:"Map pin",tag:"",why:"A white map pin on the board's navy, with the tile mark inside it. The card puts time and place first, and Open map is the main button.",verdict:"Very easy to tell apart, and it says where you are going. It moves furthest from the board's icon; at 16 px the tiles inside become a dot."},
+  {k:"E",name:"Mission card",tag:"",why:"A small white card with a green top band and two lines, like the card the crew page shows. The 2×2 tiles are gone.",verdict:"Says what the page is, and works at every size. It no longer shares the tile mark, so it looks less like part of the board."}
+];
+
+document.getElementById("home").innerHTML=[
+  ["board","Manpower Board"],["A","มิชชั่น A"],["B","มิชชั่น B"],["C","มิชชั่น C"],
+  ["D","มิชชั่น D"],["E","มิชชั่น E"],[null,""],[null,""]
+].map(([k,l])=>k?`<div class="app"><div class="ic">${svg(k,64)}</div><span>${l}</span></div>`:`<div class="app ghost"><div class="ic"></div><span>&nbsp;</span></div>`).join("");
+
+document.getElementById("legend").innerHTML=`<div><b>First icon:</b> the board's icon, unchanged.</div>`+
+  OPTS.map(o=>`<div><span class="k">${o.k}</span><b>${o.name}</b>${o.tag?" · recommended":""}</div>`).join("");
+
+document.getElementById("opts").innerHTML=OPTS.map(o=>`
+<section class="opt${o.tag?" rec":""}">
+  <div class="big">${svg(o.k,180)}</div>
+  <div>
+    <h2>${o.k} · ${o.name}${o.tag?`<span class="tag">${o.tag}</span>`:""}</h2>
+    <p>${o.why}</p>
+    <p><b>At small sizes:</b> ${o.verdict}</p>
+    <div class="sizes">
+      <div class="sz"><div class="pair"><div class="ic">${svg("board",52)}</div><div class="ic">${svg(o.k,52)}</div></div>Board and crew side by side</div>
+      <div class="sz">${svg(o.k,48)}48 px</div>
+      <div class="sz">${svg(o.k,32)}32 px</div>
+      <div class="sz">${svg(o.k,16)}16 px</div>
+      <div class="sz">${mask(o.k,64)}Android circle</div>
+      <div class="sz"><div class="tabs"><div class="tab">${svg("board",16)}Manpower Board</div><div class="tab on">${svg(o.k,16)}มิชชั่นของฉัน · TRIGO</div></div>Browser tabs</div>
+    </div>
+  </div>
+</section>`).join("");
+}
+</script>
+</body>
+</html>

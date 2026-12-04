@@ -15,6 +15,9 @@ Copy-Item (Join-Path $root "app.js") $deploy -Force
 Copy-Item (Join-Path $root "crew.html") $deploy -Force
 Copy-Item (Join-Path $root "crew.css") $deploy -Force
 Copy-Item (Join-Path $root "crew.js") $deploy -Force
+# its home-screen install: own manifest and the service worker that keeps the page for no signal
+Copy-Item (Join-Path $root "crew.webmanifest") $deploy -Force
+Copy-Item (Join-Path $root "crew-sw.js") $deploy -Force
 Copy-Item (Join-Path $root "crew-planner.js") $deploy -Force
 Copy-Item (Join-Path $root "cloud.js") $deploy -Force
 Copy-Item (Join-Path $root "planning.js") $deploy -Force
@@ -51,6 +54,11 @@ $guide = Join-Path $deploy "design\user-guide"
 New-Item -ItemType Directory -Force (Join-Path $guide "img") | Out-Null
 Copy-Item (Join-Path $root "design\user-guide\index.html") $guide -Force
 Copy-Item (Join-Path $root "design\user-guide\img\*") (Join-Path $guide "img") -Force
+# the crew page's install guide (Thai), opened from the link at the bottom of crew.html
+$crewGuide = Join-Path $deploy "design\crew-install"
+New-Item -ItemType Directory -Force (Join-Path $crewGuide "img") | Out-Null
+Copy-Item (Join-Path $root "design\crew-install\index.html") $crewGuide -Force
+Copy-Item (Join-Path $root "design\crew-install\img\*") (Join-Path $crewGuide "img") -Force
 New-Item -ItemType Directory -Force (Join-Path $deploy "help") | Out-Null
 Copy-Item (Join-Path $root "help\index.html") (Join-Path $deploy "help") -Force
 if (Test-Path (Join-Path $root "logo.png")) { Copy-Item (Join-Path $root "logo.png") $deploy -Force }

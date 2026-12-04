@@ -62,3 +62,38 @@ test("the loading screen is the first thing in <body>, shows the version, and is
   const app = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
   assert.match(app, /finally \{\s*hideSplash\(\)/, "main() must dismiss the splash even if boot() throws");
 });
+
+/* The crew page (crew.html) installs as its own app: its own icons (icons/crew-*) and manifest, so the
+   home screen shows "มิชชั่น" in green beside the board's blue Manpower Board. */
+const crew = fs.readFileSync(path.join(ROOT, "crew.html"), "utf8");
+
+test("every icon crew.html links exists, at the size it claims, and none is the board's", () => {
+  const links = [...crew.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 3, "svg + png favicon + apple touch icon, found " + links.length);
+  for (const tag of links) {
+    const href = /href="([^"]+)"/.exec(tag)[1];
+    assert.match(href, /^icons\/crew-/, href + " should be one of the crew icons");
+    assert.ok(exists(href), href + " is linked but missing");
+    const size = /sizes="(\d+)x(\d+)"/.exec(tag);
+    if (size) assert.deepEqual(pngSize(href.split("?")[0]), [+size[1], +size[2]], href);
+  }
+});
+
+test("the crew manifest is linked, opens the crew page, and each of its icons exists at its stated size", () => {
+  assert.match(crew, /<link rel="manifest" href="crew\.webmanifest/);
+  const man = JSON.parse(fs.readFileSync(path.join(ROOT, "crew.webmanifest"), "utf8"));
+  assert.equal(man.name, "มิชชั่นของฉัน");
+  assert.equal(man.short_name, "มิชชั่น", "short enough for a home screen");
+  assert.equal(man.start_url, "crew.html");
+  assert.ok(new URL(man.start_url, "https://x/").pathname.startsWith(new URL(man.scope, "https://x/").pathname), "start_url inside scope");
+  assert.equal(man.display, "standalone");
+  assert.ok(man.icons.some((i) => i.purpose === "maskable"), "an Android adaptive icon");
+  for (const i of man.icons) {
+    assert.match(i.src, /^icons\/crew-/);
+    assert.ok(exists(i.src), i.src + " is in the manifest but missing");
+    const [w, h] = i.sizes.split("x").map(Number);
+    assert.deepEqual(pngSize(i.src), [w, h], i.src);
+  }
+  assert.match(crew, /<meta name="apple-mobile-web-app-title" content="มิชชั่น">/, "iOS gets the same short name");
+  assert.ok(exists("crew-sw.js"), "the service worker crew.html registers");
+});
