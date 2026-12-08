@@ -543,7 +543,7 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
   <div class="part-head">
     <div class="eyebrow">Meeting result · 8 December 2026</div>
     <h2>What the team decided, and what is still open</h2>
-    <p class="muted">All 41 columns were gone through: <b>36 kept, 5 dropped</b>. A dropped column is left out of the app and of the export. The table above now opens with these decisions filled in. Batch B (Phase 2) can start. Phase 3 waits for open points 1 to 8.</p>
+    <p class="muted">All 41 columns were gone through: <b>36 kept, 5 dropped</b>. A dropped column is left out of the app and of the export. The table above now opens with these decisions filled in. Batch B (Phase 2) can start. All 12 open points were answered on 8 Dec, and two small things are still open (listed under the table).</p>
   </div>
   <div class="panel tbl-wrap">
     <h3>Counts by phase</h3>
@@ -554,14 +554,14 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
     </tbody></table>
     <h3>Remarks that change a field</h3>
     <table class="guide"><thead><tr><th>Col</th><th>Field</th><th>Decision</th></tr></thead><tbody>
-      <tr><td>V</td><td class="colname">MO/PO/QT status</td><td>Per suffix, free-text input (not a Received / Waiting dropdown).</td></tr>
+      <tr><td>V</td><td class="colname">MO/PO/QT status</td><td>Free-text input (not a Received / Waiting dropdown), once per mission. The Admin may edit it per suffix later.</td></tr>
       <tr><td>X</td><td class="colname">Work Instruction status</td><td>Dropdown with Uploaded, Waiting, N/A.</td></tr>
       <tr><td>AK</td><td class="colname">Document sent to finance</td><td>Tick boxes, with a remark at the end.</td></tr>
       <tr><td>AE</td><td class="colname">Rate for Customer (rate/hour)</td><td>Accepts several lines of input.</td></tr>
       <tr><td>AG</td><td class="colname">Rate/price</td><td>Renamed “Rate/Piece”. Asked for only when Invoicing type (AF) is “Piece price”.</td></tr>
     </tbody></table>
-    <h3>Open points that need your feedback</h3>
-    <p class="small muted">Each has a suggested default. For every point pick <b>Go with the suggestion</b>, <b>My answer</b> (and type it) or <b>Ask the admins first</b>. Then press <b>Copy answers</b> and paste the text to me.</p>
+    <h3>Open points: your answers of 8 December</h3>
+    <p class="small muted">Your answers are filled in below. Change any of them if needed: pick <b>Go with the suggestion</b>, <b>My answer</b> (and type it) or <b>Ask the admins first</b>, then press <b>Copy answers</b> and paste the text to me.</p>
     <div class="fb-note" id="oq-note">Answers are loading…</div>
     <table class="guide"><thead><tr><th>#</th><th>Open point</th><th>Suggested default</th></tr></thead><tbody><tr class="main-row"><td>1</td><td class="colname">D DATA ENTRY (IN USED / UNUSED): what does it mean?<small>Kept by the team, but nobody said what it is. The Rule sheet calls it “Customer Type”.</small></td><td>Ask the admins. Until then, a two-value dropdown with the workbook’s own labels.</td></tr>
       <tr class="fb-row" data-oq="1"><td></td><td colspan="2"><div class="fb-line">
@@ -678,6 +678,12 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
       <span class="small muted" id="oq-count"></span>
       <textarea id="oq-out" hidden readonly aria-label="Answers as text"></textarea>
     </div>
+    <h3>Still open</h3>
+    <ul class="small">
+      <li><b>Which phase is “the next phase” for the suffix?</b> I assumed Phase 3. If it is later, Phase 3 drops Month (A) and Continue / Close at month end (U), which only make sense with the suffix.</li>
+      <li><b>The name of the admin owner</b> to try the screens and sign off the import preview (point 8). “You name one” needs a name.</li>
+      <li><b>The units for AE and AG rows</b> (small, with a default): currency and unit as two boxes, with units per hour, per day, per piece, per month, fixed.</li>
+    </ul>
   </div></section>
 
 <!-- ============ PLAN ============ -->
@@ -723,7 +729,7 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
       ["M", "Sub-system", "", "new", "C", "E", "special", "A dropdown that depends on System: picking a System shows only its sub-systems.", "70 pairs on the System & Sub-System sheet."],
       ["N", "Mission Type", "", "new", "C", "E", "", "Dropdown with “INSPECTION – corrective sorting…” as the default.", "The same value in 333 / 338."],
       ["P", "Types of Operation", "", "new", "C", "E", "", "Dropdown: Sort, Rework, Sort & Rework, Other. The note says Reflash counts as Rework.", "Sort 262 · Sort&Rework 40 · Rework 34."],
-      ["O", "Breakpoint", "", "newp", "D", "E", "special", "A quantity with a unit, or TBC. It can change with a new suffix, so it's kept per period.", "TBC in 179. Mixes 99,554 Pcs., 7,000 pcs and codes such as PM12/24."],
+      ["O", "Breakpoint", "", "newp", "D", "E", "special", "A quantity with a unit, or TBC. Once per mission (8 Dec); the Admin may edit it per suffix later.", "TBC in 179. Mixes 99,554 Pcs., 7,000 pcs and codes such as PM12/24."],
       ["Z", "Sorting speed", "Agreed pace", "new", "D", "E", "special", "A number in pcs/hr per inspector, or N/A. Some cells hold two paces (“800 / 270”), so allow one per part or per step.", "324 filled. 55 say N/A."],
       ["AA", "Sorting speed", "Wished pace", "new", "D", "E", "special", "As Agreed pace. 2025 also had an Actual pace column, dropped in 2026.", "324 filled."],
     ]],
@@ -740,7 +746,7 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
       ["U", "Mission status", "Able to close (if non-continue)", "auto", "C", "A", "special", "Becomes the Continue / Close at month end choice in the monthly suffix routine.", "Continue 317 · Non-continue 21."],
     ]],
     ["Documents (admin)", [
-      ["V", "MO/PO/QT", "Status", "newp", "C", "A", "ask", "Dropdown: Received / Waiting. Per suffix, or once per mission?", "Received 329 · Waiting 9."],
+      ["V", "MO/PO/QT", "Status", "newp", "C", "A", "ask", "Free text, once per mission (8 Dec); the Admin may edit it per suffix later.", "Received 329 · Waiting 9."],
       ["W", "MO/PO/QT", "Type", "new", "C", "A", "", "Dropdown: MO, QT, Cost estimate, PO.", "MO 255 · QT 44 · Cost estimate 31 · PO 5."],
       ["X", "Work Instruction", "Status", "drop", "C", "EA", "", "Dropdown with “Received” as the default. Spelling fixed.", "“Recived” in 337 / 338."],
       ["Y", "Work Instruction", "Rev.", "drop", "C", "EA", "", "Dropdown, default Rev.00.", "Rev.00 in 335 / 338."],
@@ -939,6 +945,9 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
     document.getElementById("oq-count").textContent = `${done} of ${OQN} answered`;
   }
   function oqFill(n, rec) { oqSel(n).value = rec && rec.s ? rec.s : ""; oqTxt(n).value = rec && rec.t ? rec.t : ""; oqPaint(n); }
+  /* the answers given on 8 Dec 2026, filled in once per browser; a later change is kept */
+  const OQ8 = {"1":{"s":"own","t":"Just keep the value."},"2":{"s":"own","t":"In next phase"},"3":{"s":"own","t":"all column change once per mission. Admin might edit them by each suffix if needed"},"11":{"s":"own","t":"Multiple row input with its unit."},"4":{"s":"ok","t":""},"5":{"s":"ok","t":""},"6":{"s":"ok","t":""},"7":{"s":"ok","t":""},"8":{"s":"ok","t":""},"9":{"s":"ok","t":""},"10":{"s":"ok","t":""},"12":{"s":"ok","t":""}};
+  if (!oq._seed8dec) { for (const n in OQ8) oq[n] = OQ8[n]; oq._seed8dec = 1; try { localStorage.setItem(OQK, JSON.stringify(oq)); } catch (e) {} }
   for (let n = 1; n <= OQN; n++) oqFill(n, oq[n]);
   oqCount();
   async function oqSave(n) {
