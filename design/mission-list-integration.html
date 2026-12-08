@@ -194,7 +194,7 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
   <h1 style="margin-top:8px">Bringing the admins' Mission List into the Missions module</h1>
   <p class="lede">This page reviews the 2026 sheet of <span class="mono">2026_BANGN_Mission_List</span> (338 rows, 41 columns, plus the lookup sheets and the Rule sheet). It recommends making the Missions module the one place the list lives, proposes how the app keeps the monthly suffix and the yearly new number, and gives a column-by-column guide for your meeting with the admin team. Each column shows how it would be entered and who fills it in, and a flag marks every column that needs a special way of entering or editing it. You can mark Keep, Drop or Discuss on each row during the meeting and copy the result back to me.</p>
   <nav class="toc" aria-label="Sections">
-    <a href="#phase1">Phase 1</a><a href="#findings">What the file shows</a><a href="#recommend">Recommendation</a><a href="#suffix">Monthly suffix</a><a href="#methods">Input methods</a><a href="#guide">Column guide</a><a href="#meeting">Meeting checklist</a><a href="#plan">Effect on the plan</a>
+    <a href="#phase1">Phase 1</a><a href="#findings">What the file shows</a><a href="#recommend">Recommendation</a><a href="#suffix">Monthly suffix</a><a href="#methods">Input methods</a><a href="#guide">Column guide</a><a href="#meeting">Meeting checklist</a><a href="#result">Meeting result, 8 Dec</a><a href="#plan">Effect on the plan</a>
   </nav>
 </header>
 
@@ -538,6 +538,34 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
   </div>
 </section>
 
+<!-- ============ RESULT ============ -->
+<section class="part" id="result">
+  <div class="part-head">
+    <div class="eyebrow">Meeting result · 8 December 2026</div>
+    <h2>What the team decided, and what is still open</h2>
+    <p class="muted">All 41 columns were gone through: <b>36 kept, 5 dropped</b>. A dropped column is left out of the app and of the export. The table above now opens with these decisions filled in. Batch B (Phase 2) can start. Phase 3 waits for open points 1 to 8.</p>
+  </div>
+  <div class="panel tbl-wrap">
+    <h3>Counts by phase</h3>
+    <table class="guide"><thead><tr><th>Phase</th><th>Columns</th><th>Dropped</th><th>Kept</th></tr></thead><tbody>
+      <tr><td>Phase 1 (built)</td><td>8</td><td>none</td><td>8</td></tr>
+      <tr><td>Phase 2, job details</td><td>17</td><td>K Defect category, Y Work Instruction Rev.</td><td>15</td></tr>
+      <tr><td>Phase 3, admin and invoicing</td><td>16</td><td>W MO/PO/QT type, AN PO status, AO PO number</td><td>13</td></tr>
+    </tbody></table>
+    <h3>Remarks that change a field</h3>
+    <table class="guide"><thead><tr><th>Col</th><th>Field</th><th>Decision</th></tr></thead><tbody>
+      <tr><td>V</td><td class="colname">MO/PO/QT status</td><td>Per suffix, free-text input (not a Received / Waiting dropdown).</td></tr>
+      <tr><td>X</td><td class="colname">Work Instruction status</td><td>Dropdown with Uploaded, Waiting, N/A.</td></tr>
+      <tr><td>AK</td><td class="colname">Document sent to finance</td><td>Tick boxes, with a remark at the end.</td></tr>
+      <tr><td>AE</td><td class="colname">Rate for Customer (rate/hour)</td><td>Accepts several lines of input.</td></tr>
+      <tr><td>AG</td><td class="colname">Rate/price</td><td>Renamed “Rate/Piece”. Asked for only when Invoicing type (AF) is “Piece price”.</td></tr>
+    </tbody></table>
+    <h3>Open points that need your feedback</h3>
+    <p class="small muted">Each has a suggested default. Say “go with the suggestion” and I use it, and list it in the PR.</p>
+    <table class="guide"><thead><tr><th>#</th><th>Open point</th><th>Suggested default</th></tr></thead><tbody><tr><td>1</td><td class="colname">D DATA ENTRY (IN USED / UNUSED): what does it mean?<small>Kept by the team, but nobody said what it is. The Rule sheet calls it “Customer Type”.</small></td><td>Ask the admins. Until then, a two-value dropdown with the workbook’s own labels.</td></tr><tr><td>2</td><td class="colname">Does the monthly suffix come into the app?<small>V and O were kept “per suffix”, and A and U are kept. That only works if suffix periods exist. Also open: what starts a new suffix, whether Etraq needs one for every open month, and which number the crew sees.</small></td><td>Yes, in Phase 3. A new suffix on a new month or a changed breakpoint. The crew keeps seeing the yearly number without the suffix.</td></tr><tr><td>3</td><td class="colname">Which columns change per suffix?<small>Decided: V and O. Not decided: AK documents, AE and AG rates, AF invoicing type, AJ rate profile.</small></td><td>Only V and O per suffix. Everything else once per mission.</td></tr><tr><td>4</td><td class="colname">Who may see rates and contacts?<small></small></td><td>Rates (AE, AF, AG, AH, AI, AJ): Admin, Manager, Site Admin. Contacts (AB, AC): every role that can edit missions.</td></tr><tr><td>5</td><td class="colname">Who keeps the lookup lists in Settings?<small>System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq.</small></td><td>Admin and Manager.</td></tr><tr><td>6</td><td class="colname">Import date, the side-by-side month, and the 34 missions last copied before October<small>Are those 34 ended or still running?</small></td><td>Import when Phase 3 is ready. Run January’s suffixes and the year-end numbers in both places. Retire the workbook in February.</td></tr><tr><td>7</td><td class="colname">Export layout<small>Same column order as today, so the Etraq check keeps working? Thai or English headers? Five columns are now dropped, so there are gaps.</small></td><td>Same order, English headers, the five dropped columns left out, with a note on the file.</td></tr><tr><td>8</td><td class="colname">Name one admin owner<small>To try the screens before release and sign off the import preview.</small></td><td>You name one.</td></tr><tr><td>9</td><td class="colname">X Work Instruction status: default and old values<small>The list is now Uploaded, Waiting, N/A. The workbook said “Received”.</small></td><td>New missions start on Waiting. The import maps Received to Uploaded.</td></tr><tr><td>10</td><td class="colname">AK Document sent to finance: which tick boxes?<small>MO type, PO status and PO number were dropped.</small></td><td>Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them.</td></tr><tr><td>11</td><td class="colname">AE and AG: how are the lines built?<small>AE takes several lines: structured (label, amount, currency) or free text? Is Rate/Piece one amount or several? The old AG held hourly role rates as well as piece prices.</small></td><td>AE lines are structured. Rate/Piece is one amount and currency. Role-based hourly lines from the old AG go to AE on import.</td></tr><tr><td>12</td><td class="colname">Data in the dropped columns<small>K (47 rows), Y, W, AN and AO (148 PO numbers, 36 “Waiting PO”) are not imported. Fine, with the workbook kept read-only as the record?</small></td><td>Not imported. The workbook is kept read-only.</td></tr></tbody></table>
+  </div>
+</section>
+
 <!-- ============ PLAN ============ -->
 <section class="part" id="plan">
   <div class="part-head">
@@ -547,8 +575,8 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
   <div class="panel" style="gap:0">
     <div class="phase"><span class="pn">Number</span><div><p class="small">A mission number becomes <span class="mono">PREFIX.YY.NNNN</span> plus a suffix <span class="mono">.AA</span>–<span class="mono">.ZZ</span> (Q3). The register's identity is the yearly number. The suffix belongs to the period, and the board and history store the full number in force on each day.</p></div></div>
     <div class="phase"><span class="pn">Release 1</span><div><p class="small"><b>Phase 1:</b> the register with its 8 columns, Close and Reopen, the Site Admin role, the new-year numbers list with its alert after a week, and the number history across years. No suffix and no monthly routine.</p></div></div>
-    <div class="phase"><span class="pn">Release 2</span><div><p class="small"><b>Phase 2</b> job details. The monthly suffix routine moves to Phase 3, and only if the team wants it in the app.</p></div></div>
-    <div class="phase"><span class="pn">Release 3</span><div><p class="small"><b>Phase 3</b> admin and invoicing (16 columns, admin only, including the suffix if wanted), the one-off import of this workbook and the Export in its full layout. There is no Customer list (team decision).</p></div></div>
+    <div class="phase"><span class="pn">Release 2</span><div><p class="small"><b>Phase 2</b> job details (15 columns after the 8 Dec meeting). The monthly suffix routine moves to Phase 3, and only if the team wants it in the app.</p></div></div>
+    <div class="phase"><span class="pn">Release 3</span><div><p class="small"><b>Phase 3</b> admin and invoicing (13 columns after the 8 Dec meeting, admin only, including the suffix if wanted), the one-off import of this workbook and the Export in its full layout. There is no Customer list (team decision).</p></div></div>
   </div>
 </section>
 
@@ -631,6 +659,9 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
   const ALL = G.flatMap((g) => g[1].map((r) => r));
   const KEY = "mission-list-meeting-v1";
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+  /* the team's decisions of 8 Dec 2026, filled in once per browser; a later change is kept */
+  const DEC8 = {"A":"keep","B":"keep","C":"keep","D":"keep","E":"keep","F":"keep","J":"keep","G":"keep","H":"keep","I":"keep","K":"drop","L":"keep","M":"keep","N":"keep","P":"keep","O":"keep","Z":"keep","AA":"keep","Q":"keep","AD":"keep","AB":"keep","AC":"keep","R":"keep","S":"keep","T":"keep","U":"keep","V":"keep","W":"drop","X":"keep","Y":"drop","AK":"keep","AN":"drop","AO":"drop","AE":"keep","AF":"keep","AG":"keep","AH":"keep","AI":"keep","AJ":"keep","AL":"keep","AM":"keep"};
+  if (!saved._seed8dec) { for (const c in DEC8) { saved[c] = DEC8[c]; saved["_d" + c] = 1; } saved._seed8dec = 1; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
   const body = document.getElementById("guide-body");
   const FL = { special: "Special", attn: "Attention", ask: "Ask" };
   const who = { E: "Engineer", A: "Admin", EA: "Engineer or Admin", "-": "App" };

@@ -11,8 +11,8 @@ until they are answered (section 6).
 | Batch | What | Size |
 |---|---|---|
 | A | Edit Mission asks "This day only / From this day on" (decision D2) | small |
-| B | Phase 2: the job details (17 columns, engineer input) | large |
-| C | Phase 3: admin and invoicing (14 columns), the monthly suffix if wanted, the workbook import and export | large, needs answers first |
+| B | Phase 2: the job details (15 columns after the 8 Dec meeting, engineer input) | large |
+| C | Phase 3: admin and invoicing (13 columns after the 8 Dec meeting), the monthly suffix if wanted, the workbook import and export | large, needs answers first |
 
 ---
 
@@ -28,6 +28,42 @@ until they are answered (section 6).
 
 When a choice is genuinely open, the session uses the default written here and lists it under
 "Choices made" in the PR description. It asks the user only when this brief says to.
+
+---
+
+## 0b. Meeting decisions, 8 December 2026 (read this before Batch B or C)
+
+The admin team went through all 41 columns of the workbook on `design/mission-list-integration.html`.
+**36 are kept and 5 are dropped** (a dropped column is left out of the app **and** out of the export).
+Where the team kept a column, the suggestion in the guide stands unless a remark below changes it.
+
+| Phase | Columns | Dropped | Kept |
+|---|---|---|---|
+| P1 (built) | 8: B C F Q AD R S T | none | 8 |
+| P2 (Batch B) | 17 | **K** Defect category, **Y** Work Instruction Rev. | 15 |
+| P3 (Batch C) | 16 | **W** MO/PO/QT type, **AN** PO status, **AO** PO number | 13 |
+
+Remarks that change a field (they override the suggestion in sections 4 and 5):
+
+| Col | Field | Decision |
+|---|---|---|
+| V | MO/PO/QT status | Kept **per suffix**, a **free-text** input (not the Received / Waiting dropdown) |
+| X | Work Instruction status | Kept as a dropdown with **Uploaded**, **Waiting**, **N/A** (not "Received") |
+| AK | Document sent to finance | **Tick boxes with a remark at the end** |
+| AE | Rate for customer (rate/hour) | **Accepts several lines** of input |
+| AG | Rate/price | Renamed **"Rate/Piece"**; asked for **only when Invoicing type (AF) is "Piece price"** |
+
+Kept against the original suggestion: D DATA ENTRY (was "Ask in meeting"), A Month, B, S, T and U
+(were "Automatic"): they stay visible and exported, and nobody types them. D is built only after
+its meaning is known (open point 1 in section 6).
+
+Consequences of the drops:
+
+- Phase 2 has **no Defect category list** and **no Work Instruction revision**: no `defect` or
+  `wi_rev` kind in `mission_lists`, no Settings list for them.
+- Phase 3 has **no PO number and no PO status**, so no "Waiting PO" reminder, and no MO/PO/QT type
+  (the tick boxes of AK carry which documents went to finance).
+- The Export in the workbook's column order leaves these five columns out.
 
 ---
 
@@ -68,6 +104,7 @@ Decisions already made (do not reopen them):
 - **Etraq** is the name everyone knows; write "Etraq", never "ERP".
 - **Engineers can also enter** Customer contact, Host contact and the Work Instruction status / Rev. (team remarks).
 - Close is for Engineer and up; Reopen and new-year numbers for Site Admin, Manager and Admin.
+- **The column decisions of 8 Dec** (section 0b): five columns dropped, five fields changed by remarks.
 
 ---
 
@@ -110,7 +147,7 @@ the register explicitly, and make the trigger skip the detail copy when a sessio
 
 ---
 
-## 4. Batch B: phase 2, the job details (17 columns)
+## 4. Batch B: phase 2, the job details (15 columns after the 8 Dec decisions)
 
 The columns (letters are the workbook's; full evidence per column is in the guide on
 `design/mission-list-integration.html`):
@@ -122,22 +159,22 @@ The columns (letters are the workbook's; full evidence per column is in the guid
 | G | Part number | a list: one part per line, each with an optional note | Engineer | cells held several parts and notes |
 | H | Part name | text beside each part | Engineer | |
 | I | Problem / activity description | long text | Engineer | |
-| K | Defect category | dropdown (Settings list, 60 items) | Engineer | only 47 / 338 filled: optional |
+| K | ~~Defect category~~ | **dropped 8 Dec: do not build** | | |
 | L | System | dropdown (Settings list) | Engineer | |
 | M | Sub-system | dropdown that depends on System | Engineer | 70 System / Sub-system pairs |
 | N | Mission type | dropdown, default "INSPECTION - corrective sorting & basic rework / containment" | Engineer | same value in 333 / 338 |
 | P | Type of operation | dropdown: Sort, Rework, Sort & Rework, Other (Reflash counts as Rework) | Engineer | |
-| O | Breakpoint | quantity + unit, or TBC | Engineer | 179 / 338 were TBC |
+| O | Breakpoint | quantity + unit, or TBC | Engineer | 179 / 338 were TBC. Kept **per suffix** (8 Dec): until the suffix exists, one value per mission, moved onto the suffix period in Batch C |
 | Z | Agreed pace (pcs/hr) | number or N/A; allow one per part | Engineer | some cells held two paces |
 | AA | Wished pace (pcs/hr) | same | Engineer | |
 | AB | Customer contact | names + emails on the mission | Engineer or Admin | carried to the next year with the mission |
 | AC | Host contact | names + emails on the Host list record | Engineer or Admin | shared by every mission at the host |
-| X | Work Instruction status | dropdown, default Received | Engineer or Admin | |
-| Y | Work Instruction Rev. | dropdown, default Rev.00 | Engineer or Admin | |
+| X | Work Instruction status | dropdown: **Uploaded, Waiting, N/A** (8 Dec) | Engineer or Admin | default not stated: see section 6 |
+| Y | ~~Work Instruction Rev.~~ | **dropped 8 Dec: do not build** | | |
 
 Suggested design (defaults; list them under "Choices made"):
 
-- **Storage**: columns on `mission_register` (one set per board + number + shift), except Host contact on `hosts`. The lookup lists in one table `mission_lists (kind, value, parent, sort, active)` (kind = defect / system / subsystem / mission_type / operation / wi_status / wi_rev), edited in **Settings → Mission lists** (Admin, Manager). Seed it from the workbook's own lists (the category sheets; their values are in the workbook, ask the user for the file again if needed: it is not in the repo).
+- **Storage**: columns on `mission_register` (one set per board + number + shift), except Host contact on `hosts`. The lookup lists in one table `mission_lists (kind, value, parent, sort, active)` (kind = system / subsystem / mission_type / operation; the Work Instruction status has three fixed values, so it needs no list), edited in **Settings → Mission lists** (Admin, Manager). Seed it from the workbook's own lists (the category sheets; their values are in the workbook, ask the user for the file again if needed: it is not in the repo).
 - **Where they are edited**: a click on a row of the Missions tab opens a side panel (like Edit Employee) with the phase 1 fields read-only and the job details editable. Keep it out of the board's mission form, which stays short for planners.
 - **Bulk edit**: add the columns to `MISSION_COLUMNS`, with dropdowns from the lists.
 - **Permissions**: the `missions` area (edit) covers these fields.
@@ -154,14 +191,14 @@ Suggested design (defaults; list them under "Choices made"):
 | Col | Column | Entry | Notes |
 |---|---|---|---|
 | D | DATA ENTRY (IN USED / UNUSED) | ask | meaning unclear: the Rule sheet calls it "Customer Type" |
-| V | MO/PO/QT status | dropdown Received / Waiting | per suffix or per mission? |
-| W | MO/PO/QT type | dropdown MO, QT, Cost estimate, PO | |
-| AK | Document sent to finance | tick boxes (MO signed, PO, QT, Cost estimate) | |
-| AN | PO status | dropdown Normal method / PO needed | |
-| AO | PO number | text; "Waiting PO" is a state with a reminder | changes on most suffix changes |
-| AE | Rate for customer | amount + currency (THB, USD, EUR, CNY, RMB) | **restricted** |
+| V | MO/PO/QT status | **free text, per suffix** (8 Dec) | |
+| W | ~~MO/PO/QT type~~ | **dropped 8 Dec** | |
+| AK | Document sent to finance | tick boxes (MO signed, PO, QT, Cost estimate) **and a remark at the end** (8 Dec) | the exact boxes: see section 6 |
+| AN | ~~PO status~~ | **dropped 8 Dec** | |
+| AO | ~~PO number~~ | **dropped 8 Dec** (so no "Waiting PO" reminder) | |
+| AE | Rate for customer | **several lines** (8 Dec); each line amount + currency (THB, USD, EUR, CNY, RMB) | **restricted**; whether a line is structured or free text: see section 6 |
 | AF | Invoicing type | Hourly, Piece price, Credit hours, Not to be invoiced | |
-| AG | Rate / price | rate lines (role, amount, unit) | **restricted** |
+| AG | **Rate/Piece** (renamed 8 Dec) | amount + currency, **asked only when Invoicing type = Piece price** | **restricted** |
 | AH | Management fee / day | dropdown | |
 | AI | Transportation and additional cost | text | |
 | AJ | Rate profile in Etraq | dropdown | |
@@ -185,19 +222,30 @@ Design constraints:
 
 ---
 
-## 6. Questions for the admin team (answer before Batch C)
+## 6. Open points (after the 8 Dec meeting)
 
-From the meeting checklist on `design/mission-list-integration.html`:
+The meeting settled the column list (section 0b) and left these open. **Batch B can start now**:
+only point 9 touches it, and it has a default. **Batch C waits for points 1 to 8.** Each point has the
+default to use if the user says "go with your suggestion"; list the ones used under "Choices made".
 
-1. What starts a new suffix: the month only, or also a new PO, breakpoint or rate? (24 times in 2026 a mission got two suffixes in one month; 11 of them changed nothing else.)
-2. Does the ERP side (Etraq) need a suffix for every month a mission is open? (5 missions skipped a month.)
-3. Which number does the crew see: with suffix or without?
-4. What does DATA ENTRY (IN USED / UNUSED) mean?
-5. Which columns change per suffix: PO number, breakpoint, MO/PO/QT status, documents?
-6. Who may see rates and contacts? (Suggested: Admin, Manager, Site Admin.)
-7. Who keeps the lookup lists up to date in Settings?
-8. The import: when, and which month to run side by side before the workbook is retired?
-9. Export layout: the same column order as today? Thai or English headers?
+| # | Open point | Needed for | Suggested default |
+|---|---|---|---|
+| 1 | **D DATA ENTRY (IN USED / UNUSED): what does it mean?** Kept by the team, meaning unknown (the Rule sheet calls it "Customer Type"). | C | Ask the admins; until then a two-value dropdown with the workbook's own labels, shown on the mission and exported |
+| 2 | **Does the monthly suffix come into the app?** V and O were kept "per suffix" and A / U are kept, which only make sense if suffix periods exist. Also: what starts a new suffix (month only, or a new breakpoint or rate), does Etraq need one for every month a mission is open (5 skipped a month), and which number does the crew see? | C | Yes, in Batch C; a new suffix on a new month or a changed breakpoint; the crew keeps seeing the yearly number without the suffix, as in phase 1 |
+| 3 | **Which columns change per suffix?** Decided: V (status) and O (breakpoint). Not decided: AK documents, AE and AG rates, AF invoicing type, AJ rate profile. | C | Only V and O per suffix; everything else once per mission |
+| 4 | **Who may see rates and contacts?** | C | Rates (AE, AF, AG, AH, AI, AJ): Admin, Manager, Site Admin. Contacts (AB, AC): every role that can edit missions, since engineers type them |
+| 5 | **Who keeps the lookup lists in Settings** (System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq)? | B, C | Admin and Manager |
+| 6 | **Import date and the side-by-side month.** Also the 34 missions last copied before October: ended or still running? | C | Import after Batch C is in the admins' hands; run January's suffixes and the year-end numbers in both places; retire the workbook in February |
+| 7 | **Export layout.** Same column order as today so the Etraq check keeps working? Thai or English headers? With five columns dropped there are gaps. | C | Same order, English headers, the five dropped columns left out, with a note on the file |
+| 8 | **Name one admin owner** to try the screens before release and sign off the import preview. | B, C | The user names one |
+| 9 | **X Work Instruction status: default and old values.** The list is now Uploaded, Waiting, N/A (the workbook said "Received"). | B | New missions start on **Waiting**; the import maps Received to **Uploaded** |
+| 10 | **AK Document sent to finance: which tick boxes?** MO type, PO status and PO number were dropped. | C | Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them |
+| 11 | **AE and AG: how are the lines built?** AE takes several lines (structured: label, amount, currency, or free text?). Rate/Piece (AG) is one amount, or several? In the workbook the old AG held hourly role rates (Inspector 210 THB/hour, OT) as well as piece prices. | C | AE lines are structured (label, amount, currency); Rate/Piece is one amount and currency; role-based hourly lines in the old AG go to AE on import |
+| 12 | **Data in the dropped columns.** K (47 rows), Y, W, AN and AO (148 PO numbers, 36 "Waiting PO") are not imported. Is that fine, with the workbook kept read-only as the record? | C | Not imported; the workbook is kept read-only |
+
+Taken as accepted, because the team kept the column with no remark: the suggestions for E, J, G, H,
+I, L, M, N, P, Z, AA, AB, AC (section 4) and AF, AH, AI, AJ, AL, AM (section 5, including the
+notes log and the Invoice timing dropdown on AM). If the user disagrees with any, it changes here first.
 
 Note: the admins' workbook (`2026_BANGN_Mission_List_*.xlsx`) holds customer names, contacts and
 rates. It is not in the repo and must not be committed; ask the user to upload it again when a batch
