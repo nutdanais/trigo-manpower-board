@@ -561,10 +561,124 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
       <tr><td>AG</td><td class="colname">Rate/price</td><td>Renamed “Rate/Piece”. Asked for only when Invoicing type (AF) is “Piece price”.</td></tr>
     </tbody></table>
     <h3>Open points that need your feedback</h3>
-    <p class="small muted">Each has a suggested default. Say “go with the suggestion” and I use it, and list it in the PR.</p>
-    <table class="guide"><thead><tr><th>#</th><th>Open point</th><th>Suggested default</th></tr></thead><tbody><tr><td>1</td><td class="colname">D DATA ENTRY (IN USED / UNUSED): what does it mean?<small>Kept by the team, but nobody said what it is. The Rule sheet calls it “Customer Type”.</small></td><td>Ask the admins. Until then, a two-value dropdown with the workbook’s own labels.</td></tr><tr><td>2</td><td class="colname">Does the monthly suffix come into the app?<small>V and O were kept “per suffix”, and A and U are kept. That only works if suffix periods exist. Also open: what starts a new suffix, whether Etraq needs one for every open month, and which number the crew sees.</small></td><td>Yes, in Phase 3. A new suffix on a new month or a changed breakpoint. The crew keeps seeing the yearly number without the suffix.</td></tr><tr><td>3</td><td class="colname">Which columns change per suffix?<small>Decided: V and O. Not decided: AK documents, AE and AG rates, AF invoicing type, AJ rate profile.</small></td><td>Only V and O per suffix. Everything else once per mission.</td></tr><tr><td>4</td><td class="colname">Who may see rates and contacts?<small></small></td><td>Rates (AE, AF, AG, AH, AI, AJ): Admin, Manager, Site Admin. Contacts (AB, AC): every role that can edit missions.</td></tr><tr><td>5</td><td class="colname">Who keeps the lookup lists in Settings?<small>System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq.</small></td><td>Admin and Manager.</td></tr><tr><td>6</td><td class="colname">Import date, the side-by-side month, and the 34 missions last copied before October<small>Are those 34 ended or still running?</small></td><td>Import when Phase 3 is ready. Run January’s suffixes and the year-end numbers in both places. Retire the workbook in February.</td></tr><tr><td>7</td><td class="colname">Export layout<small>Same column order as today, so the Etraq check keeps working? Thai or English headers? Five columns are now dropped, so there are gaps.</small></td><td>Same order, English headers, the five dropped columns left out, with a note on the file.</td></tr><tr><td>8</td><td class="colname">Name one admin owner<small>To try the screens before release and sign off the import preview.</small></td><td>You name one.</td></tr><tr><td>9</td><td class="colname">X Work Instruction status: default and old values<small>The list is now Uploaded, Waiting, N/A. The workbook said “Received”.</small></td><td>New missions start on Waiting. The import maps Received to Uploaded.</td></tr><tr><td>10</td><td class="colname">AK Document sent to finance: which tick boxes?<small>MO type, PO status and PO number were dropped.</small></td><td>Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them.</td></tr><tr><td>11</td><td class="colname">AE and AG: how are the lines built?<small>AE takes several lines: structured (label, amount, currency) or free text? Is Rate/Piece one amount or several? The old AG held hourly role rates as well as piece prices.</small></td><td>AE lines are structured. Rate/Piece is one amount and currency. Role-based hourly lines from the old AG go to AE on import.</td></tr><tr><td>12</td><td class="colname">Data in the dropped columns<small>K (47 rows), Y, W, AN and AO (148 PO numbers, 36 “Waiting PO”) are not imported. Fine, with the workbook kept read-only as the record?</small></td><td>Not imported. The workbook is kept read-only.</td></tr></tbody></table>
-  </div>
-</section>
+    <p class="small muted">Each has a suggested default. For every point pick <b>Go with the suggestion</b>, <b>My answer</b> (and type it) or <b>Ask the admins first</b>. Then press <b>Copy answers</b> and paste the text to me.</p>
+    <div class="fb-note" id="oq-note">Answers are loading…</div>
+    <table class="guide"><thead><tr><th>#</th><th>Open point</th><th>Suggested default</th></tr></thead><tbody><tr class="main-row"><td>1</td><td class="colname">D DATA ENTRY (IN USED / UNUSED): what does it mean?<small>Kept by the team, but nobody said what it is. The Rule sheet calls it “Customer Type”.</small></td><td>Ask the admins. Until then, a two-value dropdown with the workbook’s own labels.</td></tr>
+      <tr class="fb-row" data-oq="1"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-1">Your decision</label>
+        <select id="oq-sel-1" aria-label="Decision for open point 1">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-1">Your answer</label>
+        <textarea class="fb" id="oq-txt-1" rows="2" aria-label="Your answer for open point 1" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-1"></span></div></td></tr>
+      <tr class="main-row"><td>2</td><td class="colname">Does the monthly suffix come into the app?<small>V and O were kept “per suffix”, and A and U are kept. That only works if suffix periods exist. Also open: what starts a new suffix, whether Etraq needs one for every open month, and which number the crew sees.</small></td><td>Yes, in Phase 3. A new suffix on a new month or a changed breakpoint. The crew keeps seeing the yearly number without the suffix.</td></tr>
+      <tr class="fb-row" data-oq="2"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-2">Your decision</label>
+        <select id="oq-sel-2" aria-label="Decision for open point 2">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-2">Your answer</label>
+        <textarea class="fb" id="oq-txt-2" rows="2" aria-label="Your answer for open point 2" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-2"></span></div></td></tr>
+      <tr class="main-row"><td>3</td><td class="colname">Which columns change per suffix?<small>Decided: V and O. Not decided: AK documents, AE and AG rates, AF invoicing type, AJ rate profile.</small></td><td>Only V and O per suffix. Everything else once per mission.</td></tr>
+      <tr class="fb-row" data-oq="3"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-3">Your decision</label>
+        <select id="oq-sel-3" aria-label="Decision for open point 3">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-3">Your answer</label>
+        <textarea class="fb" id="oq-txt-3" rows="2" aria-label="Your answer for open point 3" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-3"></span></div></td></tr>
+      <tr class="main-row"><td>4</td><td class="colname">Who may see rates and contacts?<small></small></td><td>Rates (AE, AF, AG, AH, AI, AJ): Admin, Manager, Site Admin. Contacts (AB, AC): every role that can edit missions.</td></tr>
+      <tr class="fb-row" data-oq="4"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-4">Your decision</label>
+        <select id="oq-sel-4" aria-label="Decision for open point 4">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-4">Your answer</label>
+        <textarea class="fb" id="oq-txt-4" rows="2" aria-label="Your answer for open point 4" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-4"></span></div></td></tr>
+      <tr class="main-row"><td>5</td><td class="colname">Who keeps the lookup lists in Settings?<small>System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq.</small></td><td>Admin and Manager.</td></tr>
+      <tr class="fb-row" data-oq="5"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-5">Your decision</label>
+        <select id="oq-sel-5" aria-label="Decision for open point 5">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-5">Your answer</label>
+        <textarea class="fb" id="oq-txt-5" rows="2" aria-label="Your answer for open point 5" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-5"></span></div></td></tr>
+      <tr class="main-row"><td>6</td><td class="colname">Import date, the side-by-side month, and the 34 missions last copied before October<small>Are those 34 ended or still running?</small></td><td>Import when Phase 3 is ready. Run January’s suffixes and the year-end numbers in both places. Retire the workbook in February.</td></tr>
+      <tr class="fb-row" data-oq="6"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-6">Your decision</label>
+        <select id="oq-sel-6" aria-label="Decision for open point 6">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-6">Your answer</label>
+        <textarea class="fb" id="oq-txt-6" rows="2" aria-label="Your answer for open point 6" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-6"></span></div></td></tr>
+      <tr class="main-row"><td>7</td><td class="colname">Export layout<small>Same column order as today, so the Etraq check keeps working? Thai or English headers? Five columns are now dropped, so there are gaps.</small></td><td>Same order, English headers, the five dropped columns left out, with a note on the file.</td></tr>
+      <tr class="fb-row" data-oq="7"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-7">Your decision</label>
+        <select id="oq-sel-7" aria-label="Decision for open point 7">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-7">Your answer</label>
+        <textarea class="fb" id="oq-txt-7" rows="2" aria-label="Your answer for open point 7" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-7"></span></div></td></tr>
+      <tr class="main-row"><td>8</td><td class="colname">Name one admin owner<small>To try the screens before release and sign off the import preview.</small></td><td>You name one.</td></tr>
+      <tr class="fb-row" data-oq="8"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-8">Your decision</label>
+        <select id="oq-sel-8" aria-label="Decision for open point 8">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-8">Your answer</label>
+        <textarea class="fb" id="oq-txt-8" rows="2" aria-label="Your answer for open point 8" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-8"></span></div></td></tr>
+      <tr class="main-row"><td>9</td><td class="colname">X Work Instruction status: default and old values<small>The list is now Uploaded, Waiting, N/A. The workbook said “Received”.</small></td><td>New missions start on Waiting. The import maps Received to Uploaded.</td></tr>
+      <tr class="fb-row" data-oq="9"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-9">Your decision</label>
+        <select id="oq-sel-9" aria-label="Decision for open point 9">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-9">Your answer</label>
+        <textarea class="fb" id="oq-txt-9" rows="2" aria-label="Your answer for open point 9" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-9"></span></div></td></tr>
+      <tr class="main-row"><td>10</td><td class="colname">AK Document sent to finance: which tick boxes?<small>MO type, PO status and PO number were dropped.</small></td><td>Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them.</td></tr>
+      <tr class="fb-row" data-oq="10"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-10">Your decision</label>
+        <select id="oq-sel-10" aria-label="Decision for open point 10">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-10">Your answer</label>
+        <textarea class="fb" id="oq-txt-10" rows="2" aria-label="Your answer for open point 10" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-10"></span></div></td></tr>
+      <tr class="main-row"><td>11</td><td class="colname">AE and AG: how are the lines built?<small>AE takes several lines: structured (label, amount, currency) or free text? Is Rate/Piece one amount or several? The old AG held hourly role rates as well as piece prices.</small></td><td>AE lines are structured. Rate/Piece is one amount and currency. Role-based hourly lines from the old AG go to AE on import.</td></tr>
+      <tr class="fb-row" data-oq="11"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-11">Your decision</label>
+        <select id="oq-sel-11" aria-label="Decision for open point 11">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-11">Your answer</label>
+        <textarea class="fb" id="oq-txt-11" rows="2" aria-label="Your answer for open point 11" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-11"></span></div></td></tr>
+      <tr class="main-row"><td>12</td><td class="colname">Data in the dropped columns<small>K (47 rows), Y, W, AN and AO (148 PO numbers, 36 “Waiting PO”) are not imported. Fine, with the workbook kept read-only as the record?</small></td><td>Not imported. The workbook is kept read-only.</td></tr>
+      <tr class="fb-row" data-oq="12"><td></td><td colspan="2"><div class="fb-line">
+        <label class="fb-lbl" for="oq-sel-12">Your decision</label>
+        <select id="oq-sel-12" aria-label="Decision for open point 12">
+          <option value="">—</option><option value="ok">Go with the suggestion</option><option value="own">My answer (write it here)</option><option value="ask">Ask the admins first</option>
+        </select>
+        <label class="fb-lbl" for="oq-txt-12">Your answer</label>
+        <textarea class="fb" id="oq-txt-12" rows="2" aria-label="Your answer for open point 12" placeholder="Type your answer or any change to the suggestion…"></textarea>
+        <span class="fb-state small muted" id="oq-st-12"></span></div></td></tr>
+      </tbody></table>
+    <div class="copybar">
+      <button type="button" id="oq-all">Go with all suggestions</button>
+      <button type="button" id="oq-copy">Copy answers</button>
+      <span class="small muted" id="oq-count"></span>
+      <textarea id="oq-out" hidden readonly aria-label="Answers as text"></textarea>
+    </div>
+  </div></section>
 
 <!-- ============ PLAN ============ -->
 <section class="part" id="plan">
@@ -808,6 +922,87 @@ td.num, .num { font-family: var(--font-mono); font-weight: 500; color: var(--pri
     const done = () => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy meeting decisions"), 1600); };
     const fallback = () => { out.hidden = false; out.focus(); out.select(); btn.textContent = "Select and copy the text"; };
     try { navigator.clipboard.writeText(t).then(done, fallback); } catch (e) { fallback(); }
+  });
+  /* open points of 8 Dec: the answers are kept in this browser and, when the page has the shared
+     db, shared with everyone who opens it (and Claude). Copy answers gives the text to paste. */
+  const OQK = "mission-open-points-v1", OQN = 12;
+  let oq = {}; try { oq = JSON.parse(localStorage.getItem(OQK) || "{}"); } catch (e) {}
+  const oqSel = (n) => document.getElementById("oq-sel-" + n), oqTxt = (n) => document.getElementById("oq-txt-" + n);
+  const OQL = { ok: "go with the suggestion", own: "my answer", ask: "ask the admins first" };
+  let oqDb = null, oqUser = null;
+  function oqPaint(n) {
+    const tr = oqSel(n).closest("tr"), v = oqSel(n).value;
+    tr.className = "fb-row" + (v === "ok" ? " d-keep" : v === "ask" ? " d-discuss" : "") + (oqTxt(n).value.trim() ? " has-fb" : "");
+  }
+  function oqCount() {
+    let done = 0; for (let n = 1; n <= OQN; n++) if (oqSel(n).value) done++;
+    document.getElementById("oq-count").textContent = `${done} of ${OQN} answered`;
+  }
+  function oqFill(n, rec) { oqSel(n).value = rec && rec.s ? rec.s : ""; oqTxt(n).value = rec && rec.t ? rec.t : ""; oqPaint(n); }
+  for (let n = 1; n <= OQN; n++) oqFill(n, oq[n]);
+  oqCount();
+  async function oqSave(n) {
+    const rec = { s: oqSel(n).value, t: oqTxt(n).value.trim().slice(0, 2000) };
+    if (rec.s || rec.t) oq[n] = rec; else delete oq[n];
+    try { localStorage.setItem(OQK, JSON.stringify(oq)); } catch (e) {}
+    oqPaint(n); oqCount();
+    if (!oqDb) return;
+    const st = document.getElementById("oq-st-" + n); st.textContent = "saving…";
+    try {
+      const d = oqDb.collection("answers").doc("q" + n);
+      if (oq[n]) await d.set({ s: rec.s, t: rec.t, by: oqUser, at: Date.now() }); else await d.delete();
+      st.textContent = oq[n] ? "saved" : "";
+    } catch (e) { st.textContent = "not saved: kept in this browser"; }
+  }
+  const oqNote = document.getElementById("oq-note");
+  function oqSetNote(shared) {
+    oqNote.className = shared ? "fb-note" : "fb-note local";
+    oqNote.textContent = shared
+      ? "Answers are shared: everyone who opens this page sees them, and Claude can read them directly. They save as you pick or click outside the box."
+      : "Answers are saved in this browser only. Press Copy answers and paste the text to Claude.";
+  }
+  const oqFallback = setTimeout(() => { if (!oqDb) oqSetNote(false); }, 10000);
+  (async () => {
+    try {
+      const db = await window.claude?.use?.("db");
+      if (!db) { clearTimeout(oqFallback); oqSetNote(false); return; }
+      try { const u = await window.claude.use("user"); oqUser = u ? await u.id() : null; } catch (e) {}
+      oqDb = db; clearTimeout(oqFallback); oqSetNote(true);
+      db.collection("answers").onSnapshot((snap) => {
+        for (const d of snap.docs) {
+          const n = Number(String(d.id).replace(/^q/, "")); if (!(n >= 1 && n <= OQN)) continue;
+          const v = d.data() || {};
+          oq[n] = { s: typeof v.s === "string" ? v.s : "", t: typeof v.t === "string" ? v.t : "" };
+          if (!(oqTxt(n) === document.activeElement || oqSel(n) === document.activeElement)) oqFill(n, oq[n]);
+        }
+        try { localStorage.setItem(OQK, JSON.stringify(oq)); } catch (e) {}
+        oqCount();
+      }, () => oqSetNote(false));
+    } catch (e) { clearTimeout(oqFallback); oqSetNote(false); }
+  })();
+  document.getElementById("result").addEventListener("change", (e) => {
+    const m = /^oq-sel-(\d+)$/.exec(e.target.id || ""); if (m) oqSave(Number(m[1]));
+  });
+  document.getElementById("result").addEventListener("focusout", (e) => {
+    const m = /^oq-txt-(\d+)$/.exec(e.target.id || ""); if (!m) return;
+    const n = Number(m[1]); if ((oq[n] ? oq[n].t : "") !== e.target.value.trim()) oqSave(n);
+  });
+  document.getElementById("oq-all").addEventListener("click", () => {
+    for (let n = 1; n <= OQN; n++) if (!oqSel(n).value) { oqSel(n).value = "ok"; oqSave(n); }
+  });
+  document.getElementById("oq-copy").addEventListener("click", () => {
+    const lines = [];
+    for (let n = 1; n <= OQN; n++) {
+      const title = oqSel(n).closest("tr").previousElementSibling.querySelector(".colname").firstChild.textContent;
+      const t = oqTxt(n).value.trim().replace(/\s+/g, " ");
+      lines.push(`${n}. ${title} | ${OQL[oqSel(n).value] || "not answered"}${t ? " | answer: " + t : ""}`);
+    }
+    const text = "Mission List open points, answers\n" + lines.join("\n");
+    const out = document.getElementById("oq-out"), btn = document.getElementById("oq-copy");
+    out.value = text;
+    const done = () => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy answers"), 1600); };
+    const fb = () => { out.hidden = false; out.focus(); out.select(); btn.textContent = "Select and copy the text"; };
+    try { navigator.clipboard.writeText(text).then(done, fb); } catch (e) { fb(); }
   });
 })();
 </script>
