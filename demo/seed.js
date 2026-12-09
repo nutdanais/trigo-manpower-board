@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin"];
+    "missions", "missionadmin", "missionlists"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -349,6 +349,8 @@ function seed(db) {
       if ((area === "ov.history" || area === "ov.byEngineer") && (as === "engineer" || as === "viewer")) level = "none";
       if (area === "missions") level = role === "viewer" ? "view" : "edit";
       if (area === "missionadmin") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
+      // Settings -> Mission lists (migration-2026-12-09): Admin and Manager change them, everyone else reads
+      if (area === "missionlists") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -417,6 +419,32 @@ function seed(db) {
   if (closed) Object.assign(closed, { status: "closed", closed_on: ended[ended.length - 1], closed_by: PROFILES[3].email, closed_at: new Date().toISOString(), close_note: "Contract ended" });
   // ...and the Etraq number of the Alpha Industry job, which ran on a temporary number until three days ago ("New number · was …" on its card for two weeks)
   const renumbered = MISSIONS.b1.find((m) => m[7] && m[7].renumbered);
+  // Mission details (migration-2026-12-09): the lists behind System, Sub-system, Mission type and Type of operation, and a few
+  // missions with their job details filled in, the others left as a new mission is (Work Instruction: Waiting)
+  if (db.missionDetails) {
+    const L = [];
+    const add = (kind, value, parent = "") => L.push({ kind, value, parent, sort: L.filter((x) => x.kind === kind).length + 1, active: true, updated_by: ME.email });
+    for (const v of ["Engine", "Transmission", "Brakes", "Electrical", "Body & trim"]) add("system", v);
+    for (const [p, v] of [["Engine", "Cylinder head"], ["Engine", "Crankshaft"], ["Engine", "Fuel injection"], ["Transmission", "Gearbox"], ["Transmission", "Clutch"],
+      ["Brakes", "Disc"], ["Brakes", "Caliper"], ["Electrical", "Wiring harness"], ["Electrical", "Sensor"], ["Body & trim", "Seat belt"], ["Body & trim", "Bumper"]]) add("subsystem", v, p);
+    add("mission_type", "INSPECTION - corrective sorting & basic rework / containment");
+    add("mission_type", "INSPECTION - final audit");
+    add("mission_type", "REWORK - repair at customer site");
+    for (const v of ["Sort", "Rework", "Sort & Rework", "Other"]) add("operation", v);
+    db.seed("mission_lists", L);
+    const detail = (board, num, d) => { const r = db.t("mission_register").find((x) => x.board_id === board && x.number === num); if (r) Object.assign(r, d); };
+    detail("b1", N("BANGN", "0090"), { customer_code: "100234", prescriber: "Somsak P.", description: "Seat belt buckle spring missing on a batch delivered 3 weeks ago.",
+      parts: [{ no: "73210-0K010", name: "Buckle assembly", note: "" }], system: "Body & trim", sub_system: "Seat belt", operation: "Sort",
+      breakpoint_qty: 5000, breakpoint_unit: "pcs", agreed_pace: [{ for: "", pace: 300 }], wi_status: "Uploaded", customer_contacts: [{ name: "Somsak P.", email: "somsak@kayaba.example" }] });
+    detail("b1", N("AMATA", "0020"), { customer_code: "P000012345", description: "Cable insulation cracks seen at final test.",
+      parts: [{ no: "82111-0K020", name: "Cable assembly", note: "" }, { no: "82111-0K021", name: "Cable assembly, long", note: "" }], system: "Electrical", sub_system: "Wiring harness", operation: "Sort & Rework",
+      breakpoint_tbc: true, agreed_pace: [{ for: "82111-0K020", pace: 250 }, { for: "82111-0K021", pace: 180 }], wished_pace: [{ for: "", pace: 400 }], wi_status: "Waiting" });
+    detail("b2", N("RYGTH", "0108"), { customer_code: "100771", prescriber: "Nattaya K.", description: "Gear teeth burr after machining.", parts: [{ no: "23100-5A000", name: "Output gear", note: "" }],
+      system: "Transmission", sub_system: "Gearbox", operation: "Rework", breakpoint_qty: 1200, breakpoint_unit: "pcs", wi_status: "N/A",
+      customer_contacts: [{ name: "Nattaya K.", email: "" }] });
+    const hh = db.t("hosts").find((h) => h.name === "Map Ta Phut Steel");
+    if (hh) hh.contacts = [{ name: "Khun Prasert", email: "prasert@mtp-steel.example" }];
+  }
   db.seed("mission_number_history", [{ id: "mnh-1", old_number: fill(renumbered[7].renumbered), new_number: mnum(renumbered), valid_from: TODAY.slice(0, 4) + "-01-01",
     entered_by: "ploy.s@trigo-group.com", entered_at: new Date(Date.now() - 3 * 86400e3).toISOString() }]);
   db.seed("assignments", assignments);

@@ -63,6 +63,25 @@ async function fetchAllPages(buildQuery) {
   }
 }
 
+/* The job details are lists of small records kept as jsonb. Whatever comes back (or goes in) is tidied the same way:
+   only the known keys, trimmed text, and nothing for a row that is empty. */
+const _t = (v) => String(v == null ? "" : v).trim();
+function cleanParts(v) {
+  return (Array.isArray(v) ? v : []).map((p) => ({ no: _t(p && p.no), name: _t(p && p.name), note: _t(p && p.note) })).filter((p) => p.no || p.name || p.note);
+}
+function cleanContacts(v) {
+  return (Array.isArray(v) ? v : []).map((c) => ({ name: _t(c && c.name), email: _t(c && c.email) })).filter((c) => c.name || c.email);
+}
+/* a pace is pieces per hour, or the word N/A; `for` says which part (empty = the whole job) */
+function cleanPace(v) {
+  return (Array.isArray(v) ? v : []).map((p) => {
+    const raw = _t(p && p.pace);
+    const n = Number(raw.replace(/,/g, ""));
+    const pace = /^n\/?a$/i.test(raw) ? "N/A" : raw !== "" && Number.isFinite(n) && n >= 0 ? n : raw;
+    return { for: _t(p && p.for), pace };
+  }).filter((p) => p.for || p.pace !== "");
+}
+
 /* What each optional feature needs in the database: tables, and "table.column" for a column a
    later migration added. A feature is on when all of its names are there (cloud._loadFeatures). */
 const FEATURE_NEEDS = {
@@ -86,6 +105,8 @@ const FEATURE_NEEDS = {
   // a mission at several hosts (migration-2026-11-19): the hosts list on the register, the "Confirm host" flag on a day's
   // card, and the day's key with the host in it (one mission at two hosts on one day = two cards)
   missionHosts: ["mission_register", "mission_number_history", "mission_register.hosts", "missions.host_unconfirmed"],
+  // the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09)
+  missionDetails: ["mission_register", "mission_register.customer_code", "mission_register.wi_status", "mission_lists", "hosts.contacts"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -142,6 +163,8 @@ const cloud = {
              (see loadMissionRegister), and every new-year number entered */
           register: [],
           numberHistory: [],
+          /* the lists behind the job details' dropdowns (migration-2026-12-09, Settings -> Mission lists) */
+          missionLists: [],
           /* employee_loans (migration-2026-10-20): [{id, employeeId, toBoardId,
              startDate, endDate, note, createdBy}] — see boardOn below */
           loans: [],
@@ -371,7 +394,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -677,6 +700,8 @@ const cloud = {
         areaId: h.area_id || "", archived: !!h.archived, note: h.note || "",
         // the pin on the Map (migration-2026-12-01-host-pins.sql): null until read from the link or placed
         lat: h.lat == null ? null : Number(h.lat), lng: h.lng == null ? null : Number(h.lng), pinSource: h.pin_source || null,
+        // the host's contacts, shared by every mission there (migration-2026-12-09): [{ name, email }]
+        contacts: cleanContacts(h.contacts),
       }));
       // false on a database that has not run the pins migration (select * returns no lat column)
       this.data.hostPinsReady = !(data || []).length || "lat" in data[0];
@@ -2869,6 +2894,15 @@ const cloud = {
       source: r.source || "board", updatedAt: r.updated_at || null,
       // when the mission was first registered: a temporary number's three days count from here
       createdAt: r.created_at || null,
+      // the job details (migration-2026-12-09): once per mission, the same on every row with the number
+      ...(r.wi_status === undefined ? {} : {
+        customerCode: r.customer_code || "", prescriber: r.prescriber || "", description: r.description || "",
+        parts: cleanParts(r.parts), system: r.system || "", subSystem: r.sub_system || "", missionType: r.mission_type || "",
+        operation: r.operation || "",
+        breakpoint: { qty: r.breakpoint_qty == null ? null : Number(r.breakpoint_qty), unit: r.breakpoint_unit || "", tbc: !!r.breakpoint_tbc },
+        agreedPace: cleanPace(r.agreed_pace), wishedPace: cleanPace(r.wished_pace),
+        customerContacts: cleanContacts(r.customer_contacts), wiStatus: r.wi_status || "Waiting",
+      }),
     };
   },
   /* ---------- shared settings (migration-2026-11-09b) ----------
@@ -3021,6 +3055,97 @@ const cloud = {
     if (hist.error) throw hist.error;
     this.data.register = (reg || []).map((r) => this._registerFromRow(r));
     this.data.numberHistory = (hist.data || []).map((h) => ({ oldNumber: h.old_number, newNumber: h.new_number, validFrom: h.valid_from, enteredBy: h.entered_by || "", enteredAt: h.entered_at }));
+  },
+  /* ---------- the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09) ----------
+     The details are once per MISSION (the team's answer of 8 Dec): a save changes every register row with the number, so
+     Day and Night, and a mission on two boards, agree. They need the 'missions' area (Engineer and up, Site Admin). */
+  async loadMissionLists() {
+    if (!(this.data.features && this.data.features.missionDetails)) { this.data.missionLists = []; return; }
+    const { data, error } = await sb.from("mission_lists").select("*").order("kind").order("parent").order("sort").order("value");
+    if (error) throw error;
+    this.data.missionLists = (data || []).map((l) => ({ id: l.id, kind: l.kind, value: l.value, parent: l.parent || "", sort: l.sort || 0, active: l.active !== false }));
+  },
+  /* the values of one list, in order; `parent` narrows the sub-systems to one System; `keep` is a value that is
+     offered even when it has been switched off, so a mission that already has it still shows it */
+  missionListValues(kind, { parent, keep } = {}) {
+    const rows = (this.data.missionLists || []).filter((l) => l.kind === kind && (l.active || l.value === keep) && (parent === undefined || l.parent === parent));
+    return [...new Set(rows.map((l) => l.value))];
+  },
+  /* One save, for every row of the mission. `d` holds only the fields to change, in the app's own names. */
+  async saveMissionDetails(number, d) {
+    if (!(this.data.features && this.data.features.missionDetails)) throw new Error("Saving the job details needs a one-time database update (migration-2026-12-09-mission-details.sql).");
+    const patch = {};
+    const text = (v) => { const t = String(v == null ? "" : v).trim(); return t || null; };
+    if ("customerCode" in d) patch.customer_code = text(d.customerCode) && String(d.customerCode).trim().toUpperCase().replace(/\s+/g, "");
+    if ("prescriber" in d) patch.prescriber = text(d.prescriber);
+    if ("description" in d) patch.description = text(d.description);
+    if ("parts" in d) patch.parts = cleanParts(d.parts);
+    if ("system" in d) patch.system = text(d.system);
+    if ("subSystem" in d) patch.sub_system = text(d.subSystem);
+    if ("missionType" in d) patch.mission_type = text(d.missionType);
+    if ("operation" in d) patch.operation = text(d.operation);
+    if ("breakpoint" in d) {
+      const b = d.breakpoint || {};
+      patch.breakpoint_tbc = !!b.tbc;
+      patch.breakpoint_qty = b.tbc || b.qty === "" || b.qty == null ? null : Number(b.qty);
+      patch.breakpoint_unit = b.tbc ? null : text(b.unit);
+    }
+    if ("agreedPace" in d) patch.agreed_pace = cleanPace(d.agreedPace);
+    if ("wishedPace" in d) patch.wished_pace = cleanPace(d.wishedPace);
+    if ("customerContacts" in d) patch.customer_contacts = cleanContacts(d.customerContacts);
+    if ("wiStatus" in d) patch.wi_status = d.wiStatus || "Waiting";
+    if (!Object.keys(patch).length) return 0;
+    const by = await this._currentEmail();
+    const { data, error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("number", number).select("id");
+    if (error) throw error;
+    // RLS shows a role that may not edit as "0 rows changed", not as an error
+    if (!(data || []).length) throw new Error("Your role cannot change the job details of this mission.");
+    await this.loadMissionRegister();
+    return data.length;
+  },
+  /* The host's contacts: [{ name, email }]. Shared by every mission at the host. */
+  async saveHostContacts(hostName, contacts) {
+    if (!(this.data.features && this.data.features.missionDetails)) throw new Error("Saving host contacts needs a one-time database update (migration-2026-12-09-mission-details.sql).");
+    const { data, error } = await sb.from("hosts").update({ contacts: cleanContacts(contacts), updated_at: new Date().toISOString() }).eq("name", hostName).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error(`${hostName} is not in the Host list, or your role cannot change it.`);
+    await this._loadHosts();
+  },
+  /* Add values to a list. `items`: [{ value, parent? }]; a value already there is left alone. Returns how many were added. */
+  async addMissionListItems(kind, items) {
+    const have = new Set((this.data.missionLists || []).filter((l) => l.kind === kind).map((l) => l.parent + "\u0001" + l.value.toLowerCase()));
+    let sort = Math.max(0, ...(this.data.missionLists || []).filter((l) => l.kind === kind).map((l) => l.sort)) + 1;
+    const rows = [];
+    for (const it of items || []) {
+      const value = String(it.value || "").trim().replace(/\s+/g, " ");
+      const parent = kind === "subsystem" ? String(it.parent || "").trim().replace(/\s+/g, " ") : "";
+      if (!value || (kind === "subsystem" && !parent)) continue;
+      const key = parent + "\u0001" + value.toLowerCase();
+      if (have.has(key)) continue;
+      have.add(key);
+      rows.push({ kind, value, parent, sort: sort++, updated_by: await this._currentEmail() });
+    }
+    if (!rows.length) return 0;
+    const { error } = await sb.from("mission_lists").insert(rows);
+    if (error) throw error;
+    await this.loadMissionLists();
+    return rows.length;
+  },
+  async updateMissionListItem(id, patch) {
+    const row = { updated_at: new Date().toISOString(), updated_by: await this._currentEmail() };
+    if (patch.value !== undefined) row.value = String(patch.value).trim().replace(/\s+/g, " ");
+    if (patch.active !== undefined) row.active = !!patch.active;
+    if (patch.sort !== undefined) row.sort = patch.sort;
+    const { data, error } = await sb.from("mission_lists").update(row).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the Mission lists.");
+    await this.loadMissionLists();
+  },
+  async deleteMissionListItem(id) {
+    const { data, error } = await sb.from("mission_lists").delete().eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the Mission lists.");
+    await this.loadMissionLists();
   },
   /* What the Missions tab needs to say how each mission has been staffed lately: for the last
      `spanDays` days up to `today`, every mission row with how many people were on it and whether it
@@ -3269,13 +3394,22 @@ const cloud = {
       const { error } = await sb.from("mission_register").insert({
         board_id: c.boardId, number: c.number, shift: c.shift, source: "list", status: "open", updated_by: by, ...dbFields(c),
       });
-      if (error) fail(r, error.code === "23505" ? { message: `${c.number} (${c.shift}) is already on that board's Missions list` } : error);
+      if (error) { fail(r, error.code === "23505" ? { message: `${c.number} (${c.shift}) is already on that board's Missions list` } : error); continue; }
+      // the job details are once per mission: written to every row of the number, this new one included
+      if (c.details && Object.keys(c.details).length) {
+        try { await this.saveMissionDetails(c.number, c.details); } catch (e) { fail(r, e); }
+      }
     }
+    const regNumber = (id) => ((this.data.register || []).find((x) => x.id === id) || {}).number;
+    const updatedNumber = (r) => regNumber(r.id);
     for (const r of updates) {
       const patch = dbFields(r.patch);
       if (Object.keys(patch).length) {
         const { error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("id", r.id);
         if (error) { fail(r, error); continue; }
+      }
+      if (r.patch.details) {
+        try { await this.saveMissionDetails(updatedNumber(r), r.patch.details); } catch (e) { fail(r, e); continue; }
       }
       if (r.reopen) { const { error } = await sb.rpc("reopen_mission", { p_id: r.id }); if (error) { fail(r, error); continue; } }
       if (r.close) { const { error } = await sb.rpc("close_mission", { p_id: r.id, p_closed_on: r.close.date, p_note: "Closed by Bulk edit" }); if (error) { fail(r, error); continue; } }
@@ -3343,6 +3477,10 @@ const cloud = {
     if (this.data.features.missions) {
       // the Missions tab, and which missions carry over
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_register" }, async () => { await this.loadMissionRegister(); this.notify({ register: true }); });
+    }
+    if (this.data.features.missionDetails) {
+      // a list changed in Settings: the dropdowns of everyone who has the Job details open follow
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_lists" }, async () => { await this.loadMissionLists(); this.notify({ lists: true }); });
     }
     if (this.data.features.appSettings) {
       // a changed rule redraws the Host tab, Overview and the report for everybody

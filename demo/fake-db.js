@@ -37,6 +37,7 @@ const UNIQUE = {
   role_permissions: ["role_key", "area"],
   profiles: ["id"],
   mission_register: ["board_id", "number", "shift"],
+  mission_lists: ["kind", "parent", "value"],
   app_settings: ["key"],
   plan_day_ready: ["board_id", "plan_date", "engineer_id"],
 };
@@ -51,7 +52,15 @@ const DEFAULTS = {
   mission_register: () => ({ status: "open", source: "board", host: null, customer: null, start_time: null, end_time: null, engineer_id: null,
     ppe: null, remark: null, opened_on: null, last_on: null, closed_on: null, closed_by: null, closed_at: null, close_note: null, updated_by: null }),
 };
-const TIMESTAMPS = new Set(["mission_register", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
+/* migration-2026-12-09: the job details a mission_register row has, with their defaults */
+const MISSION_TYPE_DEFAULT = "INSPECTION - corrective sorting & basic rework / containment";
+const DETAIL_COLS = ["customer_code", "prescriber", "parts", "description", "system", "sub_system", "mission_type", "operation",
+  "breakpoint_qty", "breakpoint_unit", "breakpoint_tbc", "agreed_pace", "wished_pace", "customer_contacts", "wi_status"];
+const DETAIL_DEFAULTS = () => ({ customer_code: null, prescriber: null, parts: [], description: null, system: null, sub_system: null,
+  mission_type: MISSION_TYPE_DEFAULT, operation: null, breakpoint_qty: null, breakpoint_unit: null, breakpoint_tbc: false,
+  agreed_pace: null, wished_pace: null, customer_contacts: [], wi_status: "Waiting" });
+const MISSION_LIST_KINDS = ["system", "subsystem", "mission_type", "operation"];
+const TIMESTAMPS = new Set(["mission_register", "mission_lists", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const nowIso = () => new Date(Date.now()).toISOString();
@@ -97,6 +106,9 @@ class FakeDb {
     // migration-2026-12-03 (app_schema_has: which optional tables and columns there are, in one call); { schemaHas: false } is a
     // database without it, where the app reads each one instead
     this.schemaHas = opts.schemaHas !== false;
+    // migration-2026-12-09 (mission_register's job details, hosts.contacts and the mission_lists table); { missionDetails: false }
+    // is a database without it
+    this.missionDetails = this.missions && opts.missionDetails !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -124,6 +136,7 @@ class FakeDb {
     return (!this.forwardPlanning && FORWARD_TABLES.has(table)) || (!this.mergeLog && table === "forecast_merge_decisions")
       || (!this.loans && table === "employee_loans")
       || (!this.missions && (table === "mission_register" || table === "mission_number_history"))
+      || (!this.missionDetails && table === "mission_lists")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table));
@@ -160,9 +173,9 @@ class FakeDb {
      and employees.oncall_terms are emulated (the others predate every test). */
   _missingColumn(q) {
     const cols = q.table === "missions" ? [].concat(this.highlight ? [] : ["highlight", "highlight_note"], this.lead ? [] : ["lead_employee_id"], this.missionHosts ? [] : ["host_unconfirmed"])
-      : q.table === "mission_register" && !this.missionHosts ? ["hosts"]
+      : q.table === "mission_register" && (!this.missionHosts || !this.missionDetails) ? [].concat(this.missionHosts ? [] : ["hosts"], this.missionDetails ? [] : DETAIL_COLS)
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
-      : q.table === "hosts" && !this.hostPins ? ["lat", "lng", "pin_source"]
+      : q.table === "hosts" && (!this.hostPins || !this.missionDetails) ? [].concat(this.hostPins ? [] : ["lat", "lng", "pin_source"], this.missionDetails ? [] : ["contacts"])
       : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"] : [];
     if (!cols.length) return null;
     const col = cols.find((c) =>
@@ -208,6 +221,10 @@ class FakeDb {
           !ring(v.ring_inner_km) || !ring(v.ring_outer_km) || (v.ring_inner_km != null && v.ring_outer_km != null && v.ring_inner_km >= v.ring_outer_km)));
         if (badRing) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_rings_check"' } };
       }
+      if (this.missionDetails && q.op !== "select" && q.op !== "delete" && q.op !== "rpc") {
+        const refused = this._detailsCheck(q);
+        if (refused) return { data: null, error: refused };
+      }
       if (q.table === "app_settings") {
         const refused = this._appSettingsGuard(q, user);
         if (refused) return { data: null, error: refused };
@@ -236,6 +253,37 @@ class FakeDb {
     } catch (e) {
       return { data: null, error: { code: e.code || "FAKE", message: e.message } };
     }
+  }
+
+  /* the check constraints of migration-2026-12-09 (mission_register's details, hosts.contacts, mission_lists), by their names */
+  _detailsCheck(q) {
+    const bad = (name, table) => ({ code: "23514", message: `new row for relation "${table}" violates check constraint "${name}"` });
+    const values = [].concat(q.values || []).filter(Boolean);
+    const isArr = (v) => Array.isArray(v);
+    if (q.table === "mission_register") {
+      for (const v of values) {
+        if (v.customer_code != null && !/^([0-9]{6}|P[0-9]{9})$/.test(String(v.customer_code))) return bad("mission_register_customer_code_check", "mission_register");
+        if ("wi_status" in v && !["Uploaded", "Waiting", "N/A"].includes(v.wi_status)) return bad("mission_register_wi_status_check", "mission_register");
+        if (v.breakpoint_qty != null && Number(v.breakpoint_qty) < 0) return bad("mission_register_breakpoint_qty_check", "mission_register");
+        for (const c of ["parts", "agreed_pace", "wished_pace", "customer_contacts"]) {
+          if (c in v && v[c] != null && !isArr(v[c])) return bad("mission_register_details_arrays", "mission_register");
+        }
+        if (("parts" in v && v.parts == null) || ("customer_contacts" in v && v.customer_contacts == null)) {
+          const e = { code: "23502", message: `null value in column "${"parts" in v && v.parts == null ? "parts" : "customer_contacts"}" of relation "mission_register" violates not-null constraint` }; return e;
+        }
+      }
+    }
+    if (q.table === "hosts") {
+      for (const v of values) if ("contacts" in v && !isArr(v.contacts)) return bad("hosts_contacts_array", "hosts");
+    }
+    if (q.table === "mission_lists") {
+      for (const v of values) {
+        if ("kind" in v && !MISSION_LIST_KINDS.includes(v.kind)) return bad("mission_lists_kind_check", "mission_lists");
+        if ("value" in v && !String(v.value || "").trim()) return bad("mission_lists_value_check", "mission_lists");
+        if (q.op === "insert" && v.kind !== "subsystem" && v.parent) return bad("mission_lists_parent_check", "mission_lists");
+      }
+    }
+    return null;
   }
 
   _match(row, filters) {
@@ -328,6 +376,9 @@ class FakeDb {
       const e = new Error('null value in column "host_unconfirmed" of relation "missions" violates not-null constraint'); e.code = "23502"; throw e;
     }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
+    if (this.missionDetails && table === "mission_register") for (const [k, v] of Object.entries(DETAIL_DEFAULTS())) if (!(k in row)) row[k] = v;
+    if (this.missionDetails && table === "hosts" && !("contacts" in row)) row.contacts = [];
+    if (this.missionDetails && table === "mission_lists") { if (!("parent" in row)) row.parent = ""; if (!("active" in row)) row.active = true; if (!("sort" in row)) row.sort = 0; }
     if (this.hostPins && table === "hosts") for (const c of ["lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
     if (this.areaPins && table === "service_areas") for (const c of ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]) if (!(c in row)) row[c] = null;
     if (TIMESTAMPS.has(table)) {
@@ -418,7 +469,13 @@ class FakeDb {
     for (const r of hits) {
       const old = clone(r);
       Object.assign(r, this._caps(q.table, clone(q.values)));
-      try { this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old); } catch (e) { Object.assign(r, old); throw e; }
+      try {
+        this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old);
+        // mission_lists_kind_parent_value_key (migration-2026-12-09): a value is in a list once
+        if (q.table === "mission_lists" && this.t("mission_lists").some((x) => x !== r && x.kind === r.kind && x.parent === r.parent && x.value === r.value)) {
+          const e = new Error('duplicate key value violates unique constraint "mission_lists_kind_parent_value_key"'); e.code = "23505"; throw e;
+        }
+      } catch (e) { Object.assign(r, old); throw e; }
       this._afterWrite(q.table, "UPDATE", r, old, user);
     }
     if (!q.returning) return { data: null, error: null };
@@ -427,7 +484,10 @@ class FakeDb {
 
   _delete(q, user) {
     const hits = this.t(q.table).filter((r) => this._match(r, q.filters));
+    const gone = hits.map(clone);
     for (const r of hits) this._deleteRow(q.table, r, user);
+    // delete ... returning (.select() after .delete()): the rows that went, so a caller can tell a refused delete from a done one
+    if (q.returning) return this._finish(gone, { ...q, filters: [] });
     return { data: null, error: null };
   }
 

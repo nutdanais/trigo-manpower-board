@@ -681,6 +681,7 @@ const PERM_AREAS = [
     { key: "emplist",  label: "Manpower",       hint: "The employee roster" },
     { key: "hostlist", label: "Host",           hint: "Sites and their records" },
     { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
+    { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
     { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
@@ -4070,7 +4071,10 @@ const LIST_COLS = {
     cols: [{ k: "mission", l: "Mission", fixed: 1 }, { k: "status", l: "Status", fixed: 1 }, { k: "boardarea", l: "Board and area" }, { k: "host", l: "Host and responsible" },
       { k: "shift", l: "Shift" }, { k: "onboard", l: "On the board" }, { k: "crew", l: "Crew" }, { k: "note", l: "Note" },
       { k: "customer", l: "Customer", opt: 1 }, { k: "engineer", l: "Trigo responsible", opt: 1 }, { k: "startTime", l: "Time", opt: 1 }, { k: "openedOn", l: "Start date", opt: 1 },
-      { k: "lastOn", l: "Last on board", opt: 1 }, { k: "avgCrew", l: "Avg crew", opt: 1 }, { k: "ppe", l: "PPE", opt: 1 }, { k: "remark", l: "Remark", opt: 1 }],
+      { k: "lastOn", l: "Last on board", opt: 1 }, { k: "avgCrew", l: "Avg crew", opt: 1 }, { k: "ppe", l: "PPE", opt: 1 }, { k: "remark", l: "Remark", opt: 1 },
+      // Job details (migration-2026-12-09): only offered once the database has them
+      { k: "customerCode", l: "Customer code", opt: 1, needs: "missionDetails" }, { k: "parts", l: "Part numbers", opt: 1, needs: "missionDetails" },
+      { k: "operation", l: "Type of operation", opt: 1, needs: "missionDetails" }],
   },
 };
 /* what an earlier release kept for Missions: the keys of the hidden columns. Those that still exist as a column are
@@ -4099,6 +4103,7 @@ function saveListColumns(tab) {
 function listColShown(tab, k) {
   const c = LIST_COLS[tab].cols.find(x => x.k === k);
   if (!c) return true;
+  if (c.needs && !feat()[c.needs]) return false;
   const o = state.listCols[tab][k];
   return c.fixed ? true : o !== undefined ? o : !c.opt;
 }
@@ -4106,7 +4111,7 @@ function listColShown(tab, k) {
    button and its list up to date. A phone's cards ignore this and show every field. */
 function renderListColumns(tab) {
   const cfg = LIST_COLS[tab], table = $(cfg.table), over = state.listCols[tab];
-  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()));
+  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()) && (!c.needs || feat()[c.needs]));
   for (const c of cfg.cols) {
     const off = !listColShown(tab, c.k);
     for (const el of table.querySelectorAll(`[data-col="${c.k}"]`)) el.classList.toggle("lt-col-off", off);
@@ -9042,6 +9047,12 @@ function bulkMissionCtx(rows) {
     register: rows, boards: D().boards, hosts: D().hosts.filter(h => !h.archived).map(h => h.name), engineers,
     canReopen: can("missions", "edit"), canRenumber: can("missionadmin", "edit"),
     previousNumber: (n) => cloud.previousNumber(n),
+    // the job details (migration-2026-12-09): the columns, and the lists a cell is checked against
+    details: !!feat().missionDetails,
+    lists: feat().missionDetails ? {
+      system: cloud.missionListValues("system"), mission_type: cloud.missionListValues("mission_type"), operation: cloud.missionListValues("operation"),
+      subsystem: (D().missionLists || []).filter(l => l.kind === "subsystem" && l.active).map(l => ({ parent: l.parent, value: l.value })),
+    } : {},
   };
 }
 const bulkCtx = (kind, rows) => kind === "employees"
@@ -9139,7 +9150,7 @@ async function onBulkFile(ev) {
   try {
     const rows2d = await bulkReadFile(file);
     bulk.table = bulkIsMis()
-      ? BulkEdit.readTable(rows2d, BulkEdit.MISSION_COLUMNS, { key: "number", keyLabel: "Mission number" })
+      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails), { key: "number", keyLabel: "Mission number" })
       : BulkEdit.readTable(rows2d, bulkIsEmp() ? BulkEdit.EMP_COLUMNS : BulkEdit.HOST_COLUMNS);
     bulk.plan = bulkMakePlan();
     bulk.fileName = file.name;
@@ -11092,7 +11103,10 @@ function missionRowsFiltered() {
   const q = st.search.trim().toLowerCase();
   let rows = missionScopeRows().filter(r => missionRowMatchesFilters(r, st.filters));
   if (q) {
-    rows = rows.filter(r => [...cloud.numberChain(r.number), r.customer, r.host, r.ppe, r.remark, engineerLabelFor(r.engineerId), boardNameOf(r.boardId)]
+    rows = rows.filter(r => [...cloud.numberChain(r.number), r.customer, r.host, r.ppe, r.remark, engineerLabelFor(r.engineerId), boardNameOf(r.boardId),
+      // the job details, when the database has them
+      r.customerCode, r.prescriber, r.description, r.system, r.subSystem, r.missionType, r.operation,
+      ...(Array.isArray(r.parts) ? r.parts.flatMap(p => [p.no, p.name, p.note]) : [])]
       .some(x => String(x || "").toLowerCase().includes(q)));
   }
   return rows;
@@ -11108,6 +11122,7 @@ function missionRows() {
     : key === "avgCrew" ? (info(r).avg == null ? "" : String(Math.round(info(r).avg * 100)).padStart(6, "0"))
     : key === "crew" ? (info(r).day ? String(info(r).day.hidden ? 0 : info(r).day.crew + 1).padStart(4, "0") : "")
     : key === "alerts" ? String(info(r).worst + 1) + String(info(r).alerts.length).padStart(2, "0")
+    : key === "parts" ? ((r.parts && r.parts[0] && r.parts[0].no) || "")
     : (r[key] || "");
   return rows.slice().sort((a, b) => String(val(a)).localeCompare(String(val(b))) * dir || a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
 }
@@ -11189,6 +11204,13 @@ function renderMissionStats(bar) {
     t.onclick = () => setStatus(v);
     t.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatus(v); } };
   }
+}
+/* the parts of a mission in one cell: the first number, and how many more */
+function missionPartsCell(parts) {
+  const list = Array.isArray(parts) ? parts.filter(p => p && p.no) : [];
+  if (!list.length) return emptyCell();
+  const all = list.map(p => p.name ? `${p.no} ${p.name}` : p.no).join("\n");
+  return `<span class="ml-clamp lt-l1" title="${escapeHtml(all)}" data-no-i18n>${escapeHtml(list[0].no)}${list.length > 1 ? ` <small class="ov-muted">+${list.length - 1}</small>` : ""}</span>`;
 }
 function renderMissionList() {
   const st = state.missions;
@@ -11316,6 +11338,9 @@ function renderMissionList() {
       <td data-label="${lbl("Avg crew / week")}" data-col="avgCrew" class="ml-avg num lt-opt">${avg}</td>
       <td data-label="${lbl("PPE")}" data-col="ppe" class="ml-text lt-opt">${missionTextCell(r.ppe)}</td>
       <td data-label="${lbl("Remark")}" data-col="remark" class="ml-text lt-opt">${missionTextCell(r.remark)}</td>
+      <td data-label="${lbl("Customer code")}" data-col="customerCode" class="ml-code lt-opt">${r.customerCode ? `<span class="mono" data-no-i18n>${escapeHtml(r.customerCode)}</span>` : emptyCell()}</td>
+      <td data-label="${lbl("Part numbers")}" data-col="parts" class="ml-text lt-opt">${missionPartsCell(r.parts)}</td>
+      <td data-label="${lbl("Type of operation")}" data-col="operation" class="ml-text lt-opt">${r.operation ? `<span data-no-i18n>${escapeHtml(r.operation)}</span>` : emptyCell()}</td>
       <td class="ml-actions" data-col="actions">${acts.join("")}</td></tr>`;
   }).join("");
   $("#missions-crew-date").textContent = fmtDayMon(state.date);
@@ -14008,7 +14033,8 @@ let mdState = { fromDetail: false, tab: "overview", editing: false, crewN: null 
 /* the tab row of an existing mission opened read-first; a new mission, or one opened straight in the form, has none */
 function missionTabsDraw() {
   const show = !!state.editingMissionId && mdState.fromDetail;
-  rpTabs("mission-modal", show ? [["overview", "Overview"], ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
+  const withJob = show && !!mdState.jobTab;   // the Job details tab: only when the mission has a register row with the details columns
+  rpTabs("mission-modal", show ? [["overview", "Overview"], ...(withJob ? [["job", "Job details"]] : []), ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
 }
 /* a tab: Details opens the form (what was typed is kept until Save or Cancel); the others show their pane */
 function missionPickTab(k) {
@@ -14215,6 +14241,324 @@ function missionCrewByExperience(box, crew, people, seeAll) {
   };
   draw();
 }
+/* ---------- The job details of a mission (Missions phase 2, migration-2026-12-09) ----------
+   The mission panel's "Job details" tab: what the job is and who to talk to. Once per MISSION (a save changes every
+   register row with the number), edited by Engineer and up and Site Admin (the 'missions' area). The dropdowns read the
+   Mission lists (Settings -> Mission lists). Host contacts are saved on the host, since every mission there shares them. */
+const JD_UNITS = ["pcs", "kg", "hours", "boxes", "sets"];
+/* The Work Instruction words are shown in Thai on their own: the shared dictionary says "Waiting" is "รออนุมัติ" (for an
+   approval), which is not what a missing Work Instruction is */
+const JD_WI_TH = { Uploaded: "อัปโหลดแล้ว", Waiting: "รอดำเนินการ", "N/A": "ไม่เกี่ยวข้อง" };
+const jdWiLabel = (v) => (window.I18N && I18N.lang() === "th" && JD_WI_TH[v]) || v;
+const JD_WI = ["Uploaded", "Waiting", "N/A"];
+const JD_CODE = /^([0-9]{6}|P[0-9]{9})$/;
+const jdTr = (t) => (window.I18N ? I18N.t(t) : t);
+/* the register row a mission's Job details are read from and saved to; null on a forecast day or before the migration */
+function jobRegOf(m) {
+  if (!m || isForecastView() || !feat().missionDetails || !missionsOn()) return null;
+  const r = cloud.registerFor(D().activeBoardId, m.number, m.shift);
+  return r && r.wiStatus !== undefined ? r : null;
+}
+const jdText = (s) => (s ? `<span data-no-i18n>${escapeHtml(s)}</span>` : emptyCell());
+const jdPaceText = (p) => (typeof p.pace === "number" ? `${p.pace.toLocaleString("en-US")} pcs/hr` : String(p.pace));
+function jdBreakpointText(b) {
+  if (!b) return "";
+  if (b.tbc) return "TBC";
+  return b.qty == null ? "" : `${b.qty.toLocaleString("en-US")}${b.unit ? " " + b.unit : ""}`;
+}
+function jdContactsHtml(list) {
+  if (!list || !list.length) return emptyCell();
+  return `<div class="jd-list">${list.map(c => `<div data-no-i18n>${c.name ? escapeHtml(c.name) : ""}${c.name && c.email ? " " : ""}${c.email ? `<a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a>` : ""}</div>`).join("")}</div>`;
+}
+function jdPaceHtml(list) {
+  if (!list || !list.length) return emptyCell();
+  return `<div class="jd-list">${list.map(p => `<div data-no-i18n>${p.for ? `<b>${escapeHtml(p.for)}</b> ` : ""}${escapeHtml(jdPaceText(p))}</div>`).join("")}</div>`;
+}
+function jdPartsHtml(parts) {
+  if (!parts || !parts.length) return emptyCell();
+  return `<div class="jd-list">${parts.map(p => `<div data-no-i18n>${p.no ? `<b>${escapeHtml(p.no)}</b>` : ""}${p.name ? " " + escapeHtml(p.name) : ""}${p.note ? ` <small class="ov-muted">${escapeHtml(p.note)}</small>` : ""}</div>`).join("")}</div>`;
+}
+/* the host's record for a mission's host (by name), and its contacts */
+function jdHostContacts(host) {
+  const h = host ? D().hosts.find(x => x.name === host) : null;
+  return h ? h.contacts || [] : [];
+}
+/* the pane in read: the groups, with Edit for a role that may change them */
+function renderJobDetailsPane(pane, reg, m) {
+  pane.replaceChildren();
+  const canEdit = can("missions", "edit");
+  const head = document.createElement("div");
+  head.className = "jd-head";
+  head.innerHTML = `<span class="ov-muted">Once per mission: the same for its Day and Night shifts and every board it is on.</span>`;
+  if (canEdit) head.appendChild(rpButton("btn-jd-edit", "Edit job details", "edit", () => guardEdit(() => openJobDetailsEditor(pane, reg, m)), "btn btn-edit"));
+  pane.appendChild(head);
+  const host = reg.host || m.host;
+  const hostContacts = jdHostContacts(host);
+  const groups = rpGroupEls([
+    ["Customer", [
+      ["Customer code", reg.customerCode ? `<span class="mono" data-no-i18n>${escapeHtml(reg.customerCode)}</span>` : emptyCell()],
+      ["Prescriber", reg.prescriber ? jdText(reg.prescriber) : (m.customer ? `<span data-no-i18n>${escapeHtml(m.customer)}</span> <small class="ov-muted">the customer</small>` : emptyCell())],
+      ["Customer contact", jdContactsHtml(reg.customerContacts), true],
+    ]],
+    ["Job", [
+      ["Problem / activity", reg.description ? `<span class="jd-long" data-no-i18n>${escapeHtml(reg.description)}</span>` : emptyCell(), true],
+      ["Part numbers", jdPartsHtml(reg.parts), true],
+      ["System", jdText(reg.system)],
+      ["Sub-system", jdText(reg.subSystem)],
+      ["Mission type", jdText(reg.missionType), (reg.missionType || "").length > 36],
+      ["Type of operation", jdText(reg.operation)],
+    ]],
+    ["Agreement", [
+      ["Breakpoint", jdBreakpointText(reg.breakpoint) ? `<span data-no-i18n>${escapeHtml(jdBreakpointText(reg.breakpoint))}</span>` : emptyCell()],
+      ["Work Instruction", `<span data-no-i18n>${escapeHtml(jdWiLabel(reg.wiStatus || "Waiting"))}</span>`],
+      ["Agreed pace", jdPaceHtml(reg.agreedPace)],
+      ["Wished pace", jdPaceHtml(reg.wishedPace)],
+    ]],
+    ["Host contact", [[host ? host : "Host", jdContactsHtml(hostContacts), true]]],
+  ]);
+  pane.append(...groups);
+}
+/* small editors: a list of rows with the same few boxes (parts, paces, contacts) */
+function jdRowsEditor(cols, rows, addLabel) {
+  const wrap = document.createElement("div");
+  wrap.className = "jd-rows";
+  const list = document.createElement("div");
+  list.className = "jd-rows-list";
+  const addRow = (v = {}) => {
+    const row = document.createElement("div");
+    row.className = "jd-row";
+    row.innerHTML = cols.map(c => `<input class="jd-in" data-k="${c.k}" type="${c.type || "text"}" autocomplete="off" placeholder="${escapeHtml(jdTr(c.ph || c.l))}" aria-label="${escapeHtml(jdTr(c.l))}" value="${escapeHtml(v[c.k] == null ? "" : String(v[c.k]))}" style="flex:${c.w || 1} 1 0">`).join("")
+      + `<button type="button" class="jd-x" aria-label="${escapeHtml(jdTr("Remove this row"))}" title="${escapeHtml(jdTr("Remove this row"))}">&times;</button>`;
+    row.querySelector(".jd-x").onclick = () => { row.remove(); if (!list.children.length) addRow(); };
+    list.appendChild(row);
+    return row;
+  };
+  (rows && rows.length ? rows : [{}]).forEach(addRow);
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "lt-act jd-add"; add.textContent = addLabel;
+  add.onclick = () => addRow().querySelector(".jd-in").focus();
+  wrap.append(list, add);
+  wrap.value = () => [...list.children].map(r => Object.fromEntries(cols.map(c => [c.k, r.querySelector(`[data-k="${c.k}"]`).value.trim()]))).filter(o => Object.values(o).some(Boolean));
+  return wrap;
+}
+function jdOptionsHtml(values, current, blank) {
+  const vals = values.slice();
+  if (current && !vals.includes(current)) vals.unshift(current);
+  return `<option value="">${escapeHtml(blank)}</option>` + vals.map(v => `<option value="${escapeHtml(v)}"${v === current ? " selected" : ""} data-no-i18n>${escapeHtml(v)}</option>`).join("");
+}
+/* the pane as a form: Save writes every row of the mission (and the host's contacts), Cancel puts the read view back */
+function openJobDetailsEditor(pane, reg, m) {
+  const host = reg.host || m.host;
+  const canHostEdit = !!host && can("hostlist", "edit") && D().hosts.some(h => h.name === host);
+  const lists = (kind, opts) => cloud.missionListValues(kind, opts);
+  const f = document.createElement("form");
+  f.className = "jd-form";
+  f.noValidate = true;
+  const field = (label, inner, cls = "") => `<div class="jd-field${cls ? " " + cls : ""}"><label class="jd-lbl">${escapeHtml(jdTr(label))}</label>${inner}</div>`;
+  const bp = reg.breakpoint || { qty: null, unit: "", tbc: false };
+  f.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Customer"))}</h4>`
+    + `<div class="jd-grid">`
+    + field("Customer code", `<input class="jd-in" id="jd-code" autocomplete="off" maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, or P and 9 digits"))}" value="${escapeHtml(reg.customerCode)}"><small class="jd-err" id="jd-code-err"></small>`)
+    + field("Prescriber", `<input class="jd-in" id="jd-presc" autocomplete="off" placeholder="${escapeHtml(m.customer || jdTr("The customer"))}" value="${escapeHtml(reg.prescriber)}">`)
+    + `</div><div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Customer contact"))}</label><div id="jd-cc"></div></div>`
+    + `<h4 class="rp-gh">${escapeHtml(jdTr("Job"))}</h4>`
+    + field("Problem / activity", `<textarea class="jd-in" id="jd-desc" rows="3">${escapeHtml(reg.description)}</textarea>`)
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Part numbers"))}</label><div id="jd-parts"></div></div>`
+    + `<div class="jd-grid">`
+    + field("System", `<select class="jd-in" id="jd-sys">${jdOptionsHtml(lists("system", { keep: reg.system }), reg.system, jdTr("None"))}</select>`)
+    + field("Sub-system", `<select class="jd-in" id="jd-sub"></select>`)
+    + field("Mission type", `<select class="jd-in" id="jd-type">${jdOptionsHtml(lists("mission_type", { keep: reg.missionType }), reg.missionType, jdTr("None"))}</select>`, "wide")
+    + field("Type of operation", `<select class="jd-in" id="jd-op">${jdOptionsHtml(lists("operation", { keep: reg.operation }), reg.operation, jdTr("None"))}</select>`)
+    + `</div><h4 class="rp-gh">${escapeHtml(jdTr("Agreement"))}</h4>`
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Breakpoint"))}</label><div class="jd-bp">`
+    + `<input class="jd-in" id="jd-bq" type="text" inputmode="decimal" autocomplete="off" placeholder="${escapeHtml(jdTr("Quantity"))}" value="${bp.qty == null ? "" : bp.qty}">`
+    + `<input class="jd-in" id="jd-bu" list="jd-units" autocomplete="off" placeholder="${escapeHtml(jdTr("Unit"))}" value="${escapeHtml(bp.unit)}"><datalist id="jd-units">${JD_UNITS.map(u => `<option value="${u}">`).join("")}</datalist>`
+    + `<label class="jd-chk"><input type="checkbox" id="jd-btbc"${bp.tbc ? " checked" : ""}> ${escapeHtml(jdTr("TBC"))}</label></div><small class="jd-err" id="jd-bp-err"></small></div>`
+    + field("Work Instruction", `<select class="jd-in" id="jd-wi">${JD_WI.map(s => `<option value="${s}"${s === (reg.wiStatus || "Waiting") ? " selected" : ""} data-no-i18n>${escapeHtml(jdWiLabel(s))}</option>`).join("")}</select>`)
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Agreed pace"))} <small class="ov-muted">${escapeHtml(jdTr("pieces per hour, or N/A"))}</small></label><div id="jd-ap"></div><small class="jd-err" id="jd-ap-err"></small></div>`
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Wished pace"))} <small class="ov-muted">${escapeHtml(jdTr("pieces per hour, or N/A"))}</small></label><div id="jd-wp"></div><small class="jd-err" id="jd-wp-err"></small></div>`
+    + (canHostEdit ? `<h4 class="rp-gh">${escapeHtml(jdTr("Host contact"))}</h4><div class="jd-field"><label class="jd-lbl"><span data-no-i18n>${escapeHtml(host)}</span> <small class="ov-muted">${escapeHtml(jdTr("shared by every mission at this host"))}</small></label><div id="jd-hc"></div></div>` : "")
+    + `<div class="jd-foot"><span class="jd-msg" id="jd-msg" role="status"></span><span class="toolbar-spacer"></span>`
+    + `<button type="button" class="btn" id="btn-jd-cancel">${escapeHtml(jdTr("Cancel"))}</button><button type="submit" class="btn btn-primary" id="btn-jd-save">${escapeHtml(jdTr("Save"))}</button></div>`;
+  pane.replaceChildren(f);
+  const q = (id) => f.querySelector("#" + id);
+  const contactCols = [{ k: "name", l: "Name", w: 2 }, { k: "email", l: "Email", w: 3, type: "email" }];
+  const parts = jdRowsEditor([{ k: "no", l: "Part number", w: 2 }, { k: "name", l: "Part name", w: 2 }, { k: "note", l: "Note", w: 2 }], reg.parts, jdTr("+ Add a part"));
+  const cc = jdRowsEditor(contactCols, reg.customerContacts, jdTr("+ Add a contact"));
+  const ap = jdRowsEditor([{ k: "for", l: "For (part, optional)", w: 3 }, { k: "pace", l: "Pieces per hour", w: 2 }], reg.agreedPace.map(p => ({ for: p.for, pace: p.pace })), jdTr("+ Add a pace"));
+  const wp = jdRowsEditor([{ k: "for", l: "For (part, optional)", w: 3 }, { k: "pace", l: "Pieces per hour", w: 2 }], reg.wishedPace.map(p => ({ for: p.for, pace: p.pace })), jdTr("+ Add a pace"));
+  q("jd-parts").appendChild(parts); q("jd-cc").appendChild(cc); q("jd-ap").appendChild(ap); q("jd-wp").appendChild(wp);
+  const hc = canHostEdit ? jdRowsEditor(contactCols, jdHostContacts(host), jdTr("+ Add a contact")) : null;
+  if (hc) q("jd-hc").appendChild(hc);
+  // the sub-system follows the System: only its own sub-systems are offered
+  const fillSub = (keep) => {
+    const sys = q("jd-sys").value, sub = q("jd-sub");
+    sub.disabled = !sys;
+    sub.innerHTML = sys ? jdOptionsHtml(lists("subsystem", { parent: sys, keep }), keep, jdTr("None")) : `<option value="">${escapeHtml(jdTr("Pick a System first"))}</option>`;
+  };
+  fillSub(reg.subSystem);
+  q("jd-sys").onchange = () => fillSub("");
+  const tbc = () => { q("jd-bq").disabled = q("jd-bu").disabled = q("jd-btbc").checked; };
+  q("jd-btbc").onchange = tbc; tbc();
+  q("btn-jd-cancel").onclick = () => renderJobDetailsPane(pane, reg, m);
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    for (const id of ["jd-code-err", "jd-bp-err", "jd-ap-err", "jd-wp-err"]) q(id).textContent = "";
+    const bad = (id, msg) => { q(id).textContent = jdTr(msg); return true; };
+    let invalid = false;
+    const code = q("jd-code").value.trim().toUpperCase().replace(/\s+/g, "");
+    if (code && !JD_CODE.test(code)) invalid = bad("jd-code-err", "The customer code is 6 digits, or P and 9 digits.");
+    const isTbc = q("jd-btbc").checked;
+    const qtyText = q("jd-bq").value.trim().replace(/,/g, "");
+    if (!isTbc && qtyText && !(Number.isFinite(Number(qtyText)) && Number(qtyText) >= 0)) invalid = bad("jd-bp-err", "The breakpoint quantity is a number.");
+    const paces = (box, errId) => {
+      const rows = box.value();
+      for (const p of rows) if (p.pace && !/^n\/?a$/i.test(p.pace) && !(Number.isFinite(Number(p.pace.replace(/,/g, ""))) && Number(p.pace.replace(/,/g, "")) >= 0)) { invalid = bad(errId, "A pace is a number of pieces per hour, or N/A."); break; }
+      return rows;
+    };
+    const agreed = paces(ap, "jd-ap-err"), wished = paces(wp, "jd-wp-err");
+    if (invalid) { q("jd-msg").textContent = jdTr("Check the marked boxes."); return; }
+    const details = {
+      customerCode: code, prescriber: q("jd-presc").value, description: q("jd-desc").value, parts: parts.value(),
+      system: q("jd-sys").value, subSystem: q("jd-sub").value, missionType: q("jd-type").value, operation: q("jd-op").value,
+      breakpoint: { qty: qtyText, unit: q("jd-bu").value, tbc: isTbc }, agreedPace: agreed, wishedPace: wished,
+      customerContacts: cc.value(), wiStatus: q("jd-wi").value,
+    };
+    const hostContacts = hc ? hc.value() : null;
+    const btn = q("btn-jd-save");
+    btn.disabled = true;
+    q("jd-msg").textContent = jdTr("Saving…");
+    safely(async () => {
+      try {
+        await cloud.saveMissionDetails(reg.number, details);
+        if (hostContacts && JSON.stringify(hostContacts) !== JSON.stringify(jdHostContacts(host))) await cloud.saveHostContacts(host, hostContacts);
+        toast(`Job details of ${reg.number} saved.`);
+      } catch (e) {
+        btn.disabled = false;
+        q("jd-msg").textContent = (e && e.message) || "Could not save.";
+        throw e;
+      }
+      mdState.tab = "job";
+      renderMissionDetail();
+    });
+  };
+  q("jd-code").focus();
+}
+
+/* ---------- Settings -> Mission lists (migration-2026-12-09) ----------
+   The choices behind a mission's System, Sub-system, Mission type and Type of operation. Unlike the other Settings
+   sections a change here is saved at once (add, rename, switch off, delete): a list is edited a value at a time, and
+   everyone's dropdowns follow. A value that is switched off is no longer offered, but missions that have it keep it.
+   Delete is for a typo: the missions that had the value keep the text. Admin and Manager (the 'missionlists' area). */
+const MISSION_LIST_KINDS = [
+  { kind: "system", title: "Systems", one: "System", help: "The system a defect is in, for example Engine.", add: "Add a System" },
+  { kind: "subsystem", title: "Sub-systems", one: "Sub-system", help: "Each belongs to a System. Paste lines as System > Sub-system.", add: "Add a Sub-system" },
+  { kind: "mission_type", title: "Mission types", one: "Mission type", help: "What kind of job it is. The first one is the usual one.", add: "Add a Mission type" },
+  { kind: "operation", title: "Types of operation", one: "Type of operation", help: "What is done on the parts. Reflash counts as Rework.", add: "Add a Type of operation" },
+];
+let missionListDelete = null;   // the row whose Delete is waiting for its second click
+function renderMissionListsPane() {
+  const box = $("#missionlists-pane");
+  if (!box) return;
+  const items = D().missionLists || [];
+  const canEdit = can("missionlists", "edit");
+  const systems = [...new Set(items.filter(l => l.kind === "system").map(l => l.value))];
+  const rowHtml = (l) => `<div class="ml-item${l.active ? "" : " ml-off"}" data-id="${escapeHtml(l.id)}">`
+    + `<input class="ml-val" value="${escapeHtml(l.value)}" aria-label="${escapeHtml(jdTr("Name"))}" data-no-i18n${canEdit ? "" : " disabled"}>`
+    + (canEdit ? `<label class="ml-on"><input type="checkbox" class="ml-act"${l.active ? " checked" : ""}> <span>${escapeHtml(jdTr("Offered"))}</span></label>`
+      + `<button type="button" class="lt-act ml-del">${escapeHtml(jdTr("Delete"))}</button>` : "") + `</div>`;
+  box.innerHTML = MISSION_LIST_KINDS.map(k => {
+    const mine = items.filter(l => l.kind === k.kind);
+    let rows;
+    if (k.kind === "subsystem") {
+      const parents = [...new Set([...systems, ...mine.map(l => l.parent)])];
+      rows = parents.map(p => { const sub = mine.filter(l => l.parent === p); return sub.length ? `<div class="ml-parent" data-no-i18n>${escapeHtml(p)}</div>` + sub.map(rowHtml).join("") : ""; }).join("");
+    } else rows = mine.map(rowHtml).join("");
+    return `<section class="sv-card ml-card" data-kind="${k.kind}"><h2>${escapeHtml(jdTr(k.title))} <small class="ov-muted">${mine.length}</small></h2>`
+      + `<p class="import-note">${escapeHtml(jdTr(k.help))}</p>`
+      + `<div class="ml-items">${rows || `<p class="import-note">${escapeHtml(jdTr("Nothing here yet."))}</p>`}</div>`
+      + (canEdit ? `<div class="ml-addrow">`
+        + (k.kind === "subsystem" ? `<select class="ml-parent-pick" aria-label="${escapeHtml(jdTr("System"))}"><option value="">${escapeHtml(jdTr("System…"))}</option>${systems.map(s => `<option value="${escapeHtml(s)}" data-no-i18n>${escapeHtml(s)}</option>`).join("")}</select>` : "")
+        + `<input class="ml-new" placeholder="${escapeHtml(jdTr(k.add))}" aria-label="${escapeHtml(jdTr(k.add))}"><button type="button" class="btn btn-small ml-add">${escapeHtml(jdTr("Add"))}</button>`
+        + `<button type="button" class="lt-act ml-paste-open">${escapeHtml(jdTr("Paste a list…"))}</button></div>`
+        + `<div class="ml-paste hidden"><textarea rows="6" class="ml-paste-text" aria-label="${escapeHtml(jdTr("One per line"))}" placeholder="${escapeHtml(jdTr(k.kind === "subsystem" ? "One per line: System > Sub-system" : "One per line"))}"></textarea>`
+        + `<button type="button" class="btn btn-small ml-paste-add">${escapeHtml(jdTr("Add all"))}</button></div>` : "")
+      + `</section>`;
+  }).join("") + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the lists. Admin and Manager change them."))}</p>`);
+}
+/* one handler for the whole pane */
+function missionListsClick(e) {
+  const card = e.target.closest(".ml-card");
+  if (!card) return;
+  const kind = card.dataset.kind;
+  const run = (fn, okMsg) => safely(async () => { await fn(); if (okMsg) toast(okMsg); renderMissionListsPane(); });
+  const del = e.target.closest(".ml-del");
+  if (del) {
+    const id = del.closest(".ml-item").dataset.id;
+    if (missionListDelete !== id) {
+      missionListDelete = id; del.textContent = jdTr("Really delete?");
+      setTimeout(() => { if (missionListDelete === id) { missionListDelete = null; if (del.isConnected) del.textContent = jdTr("Delete"); } }, 4000);
+      return;
+    }
+    missionListDelete = null;
+    run(() => cloud.deleteMissionListItem(id));
+    return;
+  }
+  if (e.target.closest(".ml-paste-open")) { card.querySelector(".ml-paste").classList.toggle("hidden"); return; }
+  const addMany = (lines) => {
+    const items = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (kind === "subsystem") {
+        const at = line.indexOf(">");
+        if (at < 1) continue;
+        items.push({ parent: line.slice(0, at).trim(), value: line.slice(at + 1).trim() });
+      } else items.push({ value: line });
+    }
+    return items;
+  };
+  if (e.target.closest(".ml-add")) {
+    const input = card.querySelector(".ml-new");
+    const parent = kind === "subsystem" ? card.querySelector(".ml-parent-pick").value : "";
+    if (!input.value.trim()) { input.focus(); return; }
+    if (kind === "subsystem" && !parent) { toast("Pick the System it belongs to.", "warn"); return; }
+    run(async () => {
+      const n = await cloud.addMissionListItems(kind, [{ value: input.value, parent }]);
+      if (!n) toast("That is already in the list.", "info");
+    });
+    return;
+  }
+  if (e.target.closest(".ml-paste-add")) {
+    const items = addMany(card.querySelector(".ml-paste-text").value.split(/\r?\n/));
+    if (!items.length) { toast(kind === "subsystem" ? "Write one per line as System > Sub-system." : "Write one per line.", "warn"); return; }
+    run(async () => {
+      // a sub-system of a System that is not in the list yet brings the System with it
+      if (kind === "subsystem") await cloud.addMissionListItems("system", [...new Set(items.map(i => i.parent))].map(p => ({ value: p })));
+      const n = await cloud.addMissionListItems(kind, items);
+      toast(`${n} added, ${items.length - n} already there.`);
+    });
+  }
+}
+function missionListsChange(e) {
+  const item = e.target.closest(".ml-item");
+  if (!item) return;
+  const id = item.dataset.id;
+  const row = (D().missionLists || []).find(l => l.id === id);
+  if (!row) return;
+  if (e.target.classList.contains("ml-act")) {
+    safely(async () => { await cloud.updateMissionListItem(id, { active: e.target.checked }); renderMissionListsPane(); });
+  } else if (e.target.classList.contains("ml-val")) {
+    const v = e.target.value.trim();
+    if (!v || v === row.value) { e.target.value = row.value; return; }
+    safely(async () => {
+      try { await cloud.updateMissionListItem(id, { value: v }); }
+      catch (err) { e.target.value = row.value; throw err; }
+      renderMissionListsPane();
+    });
+  }
+}
+
 /* The header of the mission panel, in read and in edit alike: the number, the status pill, "Customer at Host" with the
    board and the host's service area under it. A new mission has no number yet, so it is "New Mission" alone. */
 function missionPanelHead(m) {
@@ -14477,10 +14821,14 @@ async function renderMissionDetail() {
     ]],
   ]);
   // Overview, Crew, History, Details (missionTabsDraw); Details is the form for a role that may plan
-  if (!["overview", "crew", "history", "details"].includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
+  const jobReg = jobRegOf(m);
+  mdState.jobTab = !!jobReg;
+  const tabKeys = ["overview", ...(jobReg ? ["job"] : []), "crew", "history", "details"];
+  if (!tabKeys.includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
   mdState.crewN = crew.length;
   missionTabsDraw();
-  const panes = rpPanes(body, ["overview", "crew", "history", "details"], mdState.tab);
+  const panes = rpPanes(body, tabKeys, mdState.tab);
+  if (jobReg) renderJobDetailsPane(panes.job, jobReg, m);
   panes.details.append(...fields);
   const hostRow = m.host && state.hostlist.dir ? hostRowByName(m.host) : null;
   const hostExp = hostRow ? hostExpOf(hostRow).experienced.length : null;
@@ -14995,6 +15343,7 @@ const SETTINGS_SECTIONS = {
   areas:     { label: "Service areas",       group: "Board setup",    hint: "Labels used across people, missions and hosts." },
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
+  missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "How many characters the site code at the start of a mission number has." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
@@ -15011,6 +15360,8 @@ function settingsTabAllowed(btn) {
   if (area === "account") return true;
   // Crew link exists once its migration has run (migration-2026-12-02b)
   if (btn.dataset.tab === "crew" && !feat().crew) return false;
+  // Mission lists exist once migration-2026-12-09 has run
+  if (btn.dataset.tab === "missionlists" && !feat().missionDetails) return false;
   if (area === "users-edit") return can("users", "edit");
   return can(area, "edit") || (area === "users" && can("users"));
 }
@@ -15174,6 +15525,7 @@ function applySettingsTab() {
   if (state.settingsTab === "roles") renderRolesPane();
   if (state.settingsTab === "hostexp") renderHostExpPane();
   if (state.settingsTab === "missionnum") renderMissionNumPane();
+  if (state.settingsTab === "missionlists") renderMissionListsPane();
   if (state.settingsTab === "crew") renderCrewSettingsPane();
   renderRailMeta();
   renderSettingsFooter();
@@ -15296,6 +15648,7 @@ function svHomeMeta(tab) {
   if (tab === "engineers") return { count: engineerPaneRows().length, sub: n("person", "people", engineerPaneRows().length) };
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
+  if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
   if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} characters (${MissionNumber.EXAMPLE})` };
   if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
   if (tab === "hostexp") return { sub: `${hostExperiencedDays()}+ ${hostExperiencedDays() === 1 ? "day" : "days"} at a host · at risk at ${hostAtRiskMax()} or fewer` };
@@ -22874,6 +23227,8 @@ function wireApp() {
     if (state.settingsOpen && anySettingsDirty()) { ev.preventDefault(); ev.returnValue = ""; }
   });
   wireUserManagement();
+  $("#missionlists-pane").addEventListener("click", missionListsClick);
+  $("#missionlists-pane").addEventListener("change", missionListsChange);
   $("#btn-add-engineer").onclick = openAddEngineerModal;
   $("#form-add-engineer").onsubmit = addEngineerFromModal;
   // back to Settings rather than closing everything: the pane it was opened
