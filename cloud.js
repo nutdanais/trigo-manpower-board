@@ -3195,7 +3195,8 @@ const cloud = {
      rows, take it along). `d` holds only the parts to change. */
   async saveMissionRates(number, d) {
     if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the rates needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
-    const rows = this._rowsOfMission(number);
+    let rows = this._rowsOfMission(number);
+    if (!rows.length) { await this.loadMissionRegister(); rows = this._rowsOfMission(number); }
     if (!rows.length) throw new Error(`Mission ${number} is not in the register.`);
     const current = this.missionMoneyFor(number);
     const next = {
@@ -3534,6 +3535,9 @@ const cloud = {
       if (c.details && Object.keys(c.details).length) {
         try { await this.saveMissionDetails(c.number, c.details); } catch (e) { fail(r, e); }
       }
+      // the admin and invoicing details (migration-2026-12-10), and the money, for the roles that may change them
+      if (c.admin) { try { await this.saveMissionAdmin(c.number, c.admin); } catch (e) { fail(r, e); } }
+      if (c.money) { try { await this.saveMissionRates(c.number, c.money); } catch (e) { fail(r, e); } }
     }
     const regNumber = (id) => ((this.data.register || []).find((x) => x.id === id) || {}).number;
     const updatedNumber = (r) => regNumber(r.id);
@@ -3545,6 +3549,12 @@ const cloud = {
       }
       if (r.patch.details) {
         try { await this.saveMissionDetails(updatedNumber(r), r.patch.details); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.admin) {
+        try { await this.saveMissionAdmin(updatedNumber(r), r.patch.admin); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.money) {
+        try { await this.saveMissionRates(updatedNumber(r), r.patch.money); } catch (e) { fail(r, e); continue; }
       }
       if (r.reopen) { const { error } = await sb.rpc("reopen_mission", { p_id: r.id }); if (error) { fail(r, error); continue; } }
       if (r.close) { const { error } = await sb.rpc("close_mission", { p_id: r.id, p_closed_on: r.close.date, p_note: "Closed by Bulk edit" }); if (error) { fail(r, error); continue; } }

@@ -9041,6 +9041,7 @@ function bulkHostRows() {
   }));
 }
 const bulkIsMis = () => bulk.kind === "missions";
+const bulkAdminOn = () => !!feat().missionDetails && !!feat().missionAdmin && can("missioncommercial", "edit");
 /* the Missions tab's rows for a template / backup / plan (migration-2026-11-09) */
 function bulkMissionCtx(rows) {
   const engineers = D().engineers.map(e => ({ id: e.id, label: engineerLabelFor(e.id) })).filter(e => e.label);
@@ -9050,9 +9051,12 @@ function bulkMissionCtx(rows) {
     previousNumber: (n) => cloud.previousNumber(n),
     // the job details (migration-2026-12-09): the columns, and the lists a cell is checked against
     details: !!feat().missionDetails,
+    // the admin and invoicing columns (migration-2026-12-10): only for a role that may change them
+    admin: bulkAdminOn(), moneyFor: (n) => cloud.missionMoneyFor(n),
     lists: feat().missionDetails ? {
       system: cloud.missionListValues("system"), mission_type: cloud.missionListValues("mission_type"), operation: cloud.missionListValues("operation"),
       subsystem: (D().missionLists || []).filter(l => l.kind === "subsystem" && l.active).map(l => ({ parent: l.parent, value: l.value })),
+      invoice_timing: cloud.missionListValues("invoice_timing"), rate_profile: cloud.missionListValues("rate_profile"),
     } : {},
   };
 }
@@ -9151,7 +9155,7 @@ async function onBulkFile(ev) {
   try {
     const rows2d = await bulkReadFile(file);
     bulk.table = bulkIsMis()
-      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails), { key: "number", keyLabel: "Mission number" })
+      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails, bulkAdminOn()), { key: "number", keyLabel: "Mission number" })
       : BulkEdit.readTable(rows2d, bulkIsEmp() ? BulkEdit.EMP_COLUMNS : BulkEdit.HOST_COLUMNS);
     bulk.plan = bulkMakePlan();
     bulk.fileName = file.name;
