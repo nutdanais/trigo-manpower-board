@@ -2171,6 +2171,8 @@ begin
       update mission_notes set register_id = r_new.id where register_id = r_old.id;
       update mission_rates set register_id = r_new.id
        where register_id = r_old.id and not exists (select 1 from mission_rates x where x.register_id = r_new.id);
+      update mission_fees set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_fees x where x.register_id = r_new.id);
     end if;
     delete from mission_register where id = r_old.id;
   end loop;
@@ -2354,11 +2356,18 @@ create table if not exists mission_rates (
   register_id    uuid primary key references mission_register(id) on delete cascade,
   customer_rates jsonb not null default '[]'::jsonb,
   piece_rates    jsonb not null default '[]'::jsonb,
-  management_fee text,
-  transport      text,
   updated_at     timestamptz not null default now(),
   updated_by     text,
   check (jsonb_typeof(customer_rates) = 'array' and jsonb_typeof(piece_rates) = 'array')
+);
+
+/* the management fee and the transportation cost: apart from the rates so that who sees them is its own setting */
+create table if not exists mission_fees (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  management_fee text,
+  transport      text,
+  updated_at     timestamptz not null default now(),
+  updated_by     text
 );
 
 -- ===== Mission admin: 3. The notes log =====
@@ -2388,12 +2397,28 @@ on conflict (kind, parent, value) do nothing;
 insert into role_permissions (role_key, area, level)
 select v.role_key, v.area, v.level from (values
   ('admin','missioncommercial','edit'),   ('manager','missioncommercial','edit'), ('siteadmin','missioncommercial','edit'),
-  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none')
+  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none'),
+  ('admin','missionfees','edit'),         ('manager','missionfees','edit'),       ('siteadmin','missionfees','edit'),
+  ('engineer','missionfees','view'),      ('viewer','missionfees','none')
 ) as v(role_key, area, level)
 where exists (select 1 from roles r where r.key = v.role_key)
   and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
 
 -- ===== Mission admin: 6. Row Level Security and Realtime =====
+
+alter table mission_fees enable row level security;
+drop policy if exists "mission_fees read" on mission_fees;
+create policy "mission_fees read" on mission_fees
+  for select using ((select public.can('missionfees', 'view')));
+drop policy if exists "mission_fees insert" on mission_fees;
+create policy "mission_fees insert" on mission_fees
+  for insert with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees update" on mission_fees;
+create policy "mission_fees update" on mission_fees
+  for update using ((select public.can('missionfees', 'edit'))) with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees delete" on mission_fees;
+create policy "mission_fees delete" on mission_fees
+  for delete using ((select public.can('missionfees', 'edit')));
 
 alter table mission_rates enable row level security;
 drop policy if exists "mission_rates read" on mission_rates;
@@ -2423,6 +2448,11 @@ create policy "mission_notes delete" on mission_notes
 do $$
 begin
   alter publication supabase_realtime add table mission_rates;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table mission_fees;
 exception when duplicate_object then null;
 end $$;
 do $$

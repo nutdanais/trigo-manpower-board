@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -353,6 +353,8 @@ function seed(db) {
       if (area === "missionlists") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       // Mission admin and rates (migration-2026-12-10): the money and the notes are for Admin, Manager and Site Admin
       if (area === "missioncommercial") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
+      // Mission fee and transport (migration-2026-12-10): the same, and an Engineer may read them
+      if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -461,7 +463,9 @@ function seed(db) {
       detail("b1", N("AMATA", "0020"), { data_entry: "IN USED", invoicing_type: "Piece price", rate_profile: "Senior inspector", invoice_timing: "URGENT INV CASE" });
       const money = (board, num, m) => {
         for (const r of db.t("mission_register").filter((x) => x.board_id === board && x.number === num)) {
-          db.seed("mission_rates", [{ register_id: r.id, customer_rates: [], piece_rates: [], management_fee: null, transport: null, updated_by: ME.email, ...m }]);
+          const { management_fee, transport, ...rates } = m;
+          db.seed("mission_rates", [{ register_id: r.id, customer_rates: [], piece_rates: [], updated_by: ME.email, ...rates }]);
+          if (management_fee || transport) db.seed("mission_fees", [{ register_id: r.id, management_fee: management_fee || null, transport: transport || null, updated_by: ME.email }]);
         }
       };
       money("b1", N("BANGN", "0090"), { customer_rates: [{ label: "Inspector", amount: 210, currency: "THB", unit: "hour" }, { label: "Leader", amount: 260, currency: "THB", unit: "hour" }],

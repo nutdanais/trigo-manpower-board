@@ -682,7 +682,8 @@ const PERM_AREAS = [
     { key: "hostlist", label: "Host",           hint: "Sites and their records" },
     { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
-    { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: customer rates, Rate/Piece, management fee, transport, invoicing details and notes" },
+    { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
+    { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
     { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
@@ -9042,6 +9043,7 @@ function bulkHostRows() {
 }
 const bulkIsMis = () => bulk.kind === "missions";
 const bulkAdminOn = () => !!feat().missionDetails && !!feat().missionAdmin && can("missioncommercial", "edit");
+const bulkFeesOn = () => !!feat().missionDetails && !!feat().missionAdmin && can("missionfees", "edit");
 /* the Missions tab's rows for a template / backup / plan (migration-2026-11-09) */
 function bulkMissionCtx(rows) {
   const engineers = D().engineers.map(e => ({ id: e.id, label: engineerLabelFor(e.id) })).filter(e => e.label);
@@ -9052,7 +9054,7 @@ function bulkMissionCtx(rows) {
     // the job details (migration-2026-12-09): the columns, and the lists a cell is checked against
     details: !!feat().missionDetails,
     // the admin and invoicing columns (migration-2026-12-10): only for a role that may change them
-    admin: bulkAdminOn(), moneyFor: (n) => cloud.missionMoneyFor(n),
+    admin: bulkAdminOn(), fees: bulkFeesOn(), moneyFor: (n) => cloud.missionMoneyFor(n),
     lists: feat().missionDetails ? {
       system: cloud.missionListValues("system"), mission_type: cloud.missionListValues("mission_type"), operation: cloud.missionListValues("operation"),
       subsystem: (D().missionLists || []).filter(l => l.kind === "subsystem" && l.active).map(l => ({ parent: l.parent, value: l.value })),
@@ -9155,7 +9157,7 @@ async function onBulkFile(ev) {
   try {
     const rows2d = await bulkReadFile(file);
     bulk.table = bulkIsMis()
-      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails, bulkAdminOn()), { key: "number", keyLabel: "Mission number" })
+      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails, bulkAdminOn(), bulkFeesOn()), { key: "number", keyLabel: "Mission number" })
       : BulkEdit.readTable(rows2d, bulkIsEmp() ? BulkEdit.EMP_COLUMNS : BulkEdit.HOST_COLUMNS);
     bulk.plan = bulkMakePlan();
     bulk.fileName = file.name;
@@ -14456,8 +14458,10 @@ function openJobDetailsEditor(pane, reg, m) {
 /* ---------- the mission panel's Admin & invoicing tab (migration-2026-12-10) ----------
    DATA ENTRY, the MO/PO/QT status, the documents sent to finance, the invoicing type and timing, the rate profile in Etraq,
    the risk analysis, the customer rates, Rate/Piece, the management fee, the transport cost and a log of notes. Once per
-   mission, like the job details. Only the roles with the "Mission admin and rates" right see the tab at all (Admin, Manager
-   and Site Admin to begin with): the rates and notes come from two tables that other roles are not sent. */
+   mission, like the job details. The paperwork, the rates and the notes are for the roles with the "Mission admin and rates"
+   right (Admin, Manager and Site Admin to begin with); the management fee and the transport have a right of their own,
+   "Mission fee and transport", which an Engineer also has to read. The tab is shown to a role that has either. The rows
+   come from tables that other roles are not sent. */
 const AD_DATA_ENTRY = ["IN USED", "UNUSED"];
 const AD_INVOICING = ["Hourly", "Piece price", "Credit hours", "Not to be invoiced"];
 const AD_FIN_DOCS = ["MO signed", "PO", "QT", "Cost estimate"];
@@ -14467,9 +14471,13 @@ const adUnitLabel = (u) => (AD_UNITS.find(x => x[0] === u) || [u, u])[1];
 /* the register row the tab is read from and saved to; null for a role without the right, a forecast day or before the migration */
 function adminRegOf(m) {
   const r = jobRegOf(m);
-  return r && feat().missionAdmin && can("missioncommercial") && r.invoicingType !== undefined ? r : null;
+  return r && feat().missionAdmin && (can("missioncommercial") || can("missionfees")) && r.invoicingType !== undefined ? r : null;
 }
-const adCanEdit = () => can("missioncommercial", "edit") && can("missions", "edit");
+/* who changes what: the paperwork (register rows) and the rates need both Mission admin and rates and the Missions edit right;
+   the notes need Mission admin and rates; the fee and the transport need Mission fee and transport */
+const adCanEditPaper = () => can("missioncommercial", "edit") && can("missions", "edit");
+const adCanEditFees = () => can("missionfees", "edit");
+const adCanNotes = () => can("missioncommercial", "edit");
 function adRatesHtml(list) {
   if (!list || !list.length) return emptyCell();
   return `<div class="jd-list">${list.map(r => `<div data-no-i18n>${r.label ? `<b>${escapeHtml(r.label)}</b> ` : ""}${escapeHtml(typeof r.amount === "number" ? r.amount.toLocaleString("en-US") : String(r.amount))}${r.currency ? " " + escapeHtml(r.currency) : ""}${r.unit ? " " + escapeHtml(adUnitLabel(r.unit)) : ""}</div>`).join("")}</div>`;
@@ -14477,15 +14485,17 @@ function adRatesHtml(list) {
 const adLong = (t) => (t ? `<span class="jd-long" data-no-i18n>${escapeHtml(t)}</span>` : emptyCell());
 function renderAdminPane(pane, reg, m) {
   pane.replaceChildren();
-  const canEdit = adCanEdit();
+  const seePaper = can("missioncommercial"), seeFees = can("missionfees");
+  const editNotes = adCanNotes();
   const money = cloud.missionMoneyFor(reg.number);
   const head = document.createElement("div");
   head.className = "jd-head";
-  head.innerHTML = `<span class="ov-muted">Once per mission. Only roles with the Mission admin and rates right see this tab.</span>`;
-  if (canEdit) head.appendChild(rpButton("btn-ad-edit", "Edit admin details", "edit", () => guardEdit(() => openAdminEditor(pane, reg, m)), "btn btn-edit"));
+  head.innerHTML = `<span class="ov-muted">Once per mission. Each part is shown to the roles that have its right (Settings → Users & roles).</span>`;
+  if (adCanEditPaper() || adCanEditFees()) head.appendChild(rpButton("btn-ad-edit", "Edit admin details", "edit", () => guardEdit(() => openAdminEditor(pane, reg, m)), "btn btn-edit"));
   pane.appendChild(head);
   const piece = reg.invoicingType === "Piece price" || money.pieceRates.length;
   const groups = rpGroupEls([
+    ...(seePaper ? [
     ["Status", [
       ["DATA ENTRY", reg.dataEntry ? `<span data-no-i18n>${escapeHtml(reg.dataEntry)}</span>` : emptyCell()],
       ["MO / PO / QT status", adLong(reg.moStatus), true],
@@ -14501,22 +14511,26 @@ function renderAdminPane(pane, reg, m) {
     ["Rates", [
       ["Rate for customer", adRatesHtml(money.customerRates), true],
       ...(piece ? [["Rate/Piece", adRatesHtml(money.pieceRates), true]] : []),
+    ]],
+    ] : []),
+    ...(seeFees ? [["Fee and transport", [
       ["Management fee", adLong(money.managementFee), true],
       ["Transportation and additional cost", adLong(money.transport), true],
-    ]],
+    ]]] : []),
   ]);
   pane.append(...groups);
-  // the notes log: oldest first, one line each with who and when
+  // the notes log: oldest first, one line each with who and when (the right of the paperwork and the rates)
   const notes = document.createElement("div");
+  if (!seePaper) notes.hidden = true;
   notes.className = "ad-notes";
   notes.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Notes"))}</h4>`
     + (money.notes.length ? `<ul class="ad-note-list">${money.notes.map(n => `<li data-id="${escapeHtml(n.id)}"><div class="ad-note-body" data-no-i18n>${escapeHtml(n.body)}</div>`
       + `<small class="ov-muted" data-no-i18n>${escapeHtml(n.createdBy || "")}${n.createdAt ? " · " + escapeHtml(String(n.createdAt).slice(0, 10)) : ""}</small>`
-      + (canEdit ? `<button type="button" class="jd-x ad-note-x" aria-label="${escapeHtml(jdTr("Delete this note"))}" title="${escapeHtml(jdTr("Delete this note"))}">&times;</button>` : "") + `</li>`).join("")}</ul>`
+      + (editNotes ? `<button type="button" class="jd-x ad-note-x" aria-label="${escapeHtml(jdTr("Delete this note"))}" title="${escapeHtml(jdTr("Delete this note"))}">&times;</button>` : "") + `</li>`).join("")}</ul>`
       : `<p class="ov-muted">${escapeHtml(jdTr("No notes yet."))}</p>`)
-    + (canEdit ? `<div class="ad-note-add"><textarea class="jd-in" id="ad-note-text" rows="2" placeholder="${escapeHtml(jdTr("Write a note, for example when the invoice was sent"))}"></textarea>`
+    + (editNotes ? `<div class="ad-note-add"><textarea class="jd-in" id="ad-note-text" rows="2" placeholder="${escapeHtml(jdTr("Write a note, for example when the invoice was sent"))}"></textarea>`
       + `<button type="button" class="btn" id="btn-ad-note">${escapeHtml(jdTr("Add note"))}</button></div><small class="jd-err" id="ad-note-err"></small>` : "");
-  pane.appendChild(notes);
+  if (seePaper) pane.appendChild(notes);
   const again = () => { mdState.tab = "admin"; renderMissionDetail(); };
   const addBtn = notes.querySelector("#btn-ad-note");
   if (addBtn) addBtn.onclick = () => {
@@ -14536,13 +14550,15 @@ function renderAdminPane(pane, reg, m) {
 function openAdminEditor(pane, reg, m) {
   const money = cloud.missionMoneyFor(reg.number);
   const lists = (kind, opts) => cloud.missionListValues(kind, opts);
+  // a role edits the part it has the right for: the paperwork and the rates, the fee and the transport, or both
+  const editPaper = adCanEditPaper(), editFees = adCanEditFees();
   const f = document.createElement("form");
   f.className = "jd-form";
   f.noValidate = true;
   const field = (label, inner, cls = "") => `<div class="jd-field${cls ? " " + cls : ""}"><label class="jd-lbl">${escapeHtml(jdTr(label))}</label>${inner}</div>`;
   const sel = (id, values, cur) => `<select class="jd-in" id="${id}">${jdOptionsHtml(values, cur, jdTr("None"))}</select>`;
   const docs = AD_FIN_DOCS.map(d => `<label class="jd-chk"><input type="checkbox" class="ad-doc" value="${escapeHtml(d)}"${reg.financeDocs.includes(d) ? " checked" : ""}> <span data-no-i18n>${escapeHtml(d)}</span></label>`).join("");
-  f.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Status"))}</h4><div class="jd-grid">`
+  const paperHtml = `<h4 class="rp-gh">${escapeHtml(jdTr("Status"))}</h4><div class="jd-grid">`
     + field("DATA ENTRY", sel("ad-de", AD_DATA_ENTRY, reg.dataEntry))
     + field("MO / PO / QT status", `<input class="jd-in" id="ad-mo" autocomplete="off" value="${escapeHtml(reg.moStatus)}">`, "wide")
     + `</div><div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Documents sent to finance"))}</label><div class="jd-docs">${docs}</div></div>`
@@ -14554,46 +14570,54 @@ function openAdminEditor(pane, reg, m) {
     + `</div>` + field("Risk analysis", `<textarea class="jd-in" id="ad-ra" rows="2">${escapeHtml(reg.riskAnalysis)}</textarea>`)
     + `<h4 class="rp-gh">${escapeHtml(jdTr("Rates"))}</h4>`
     + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Rate for customer"))} <small class="ov-muted">${escapeHtml(jdTr("one line for each role or rate"))}</small></label><div id="ad-cr"></div><small class="jd-err" id="ad-cr-err"></small></div>`
-    + `<div class="jd-field" id="ad-pr-box"><label class="jd-lbl">${escapeHtml(jdTr("Rate/Piece"))} <small class="ov-muted">${escapeHtml(jdTr("only for the Piece price invoicing type"))}</small></label><div id="ad-pr"></div><small class="jd-err" id="ad-pr-err"></small></div>`
+    + `<div class="jd-field" id="ad-pr-box"><label class="jd-lbl">${escapeHtml(jdTr("Rate/Piece"))} <small class="ov-muted">${escapeHtml(jdTr("only for the Piece price invoicing type"))}</small></label><div id="ad-pr"></div><small class="jd-err" id="ad-pr-err"></small></div>`;
+  const feesHtml = `<h4 class="rp-gh">${escapeHtml(jdTr("Fee and transport"))}</h4>`
     + field("Management fee", `<input class="jd-in" id="ad-mf" list="ad-mf-list" autocomplete="off" value="${escapeHtml(money.managementFee)}"><datalist id="ad-mf-list">${lists("management_fee").map(v => `<option value="${escapeHtml(v)}">`).join("")}</datalist>`)
-    + field("Transportation and additional cost", `<textarea class="jd-in" id="ad-tr" rows="2">${escapeHtml(money.transport)}</textarea>`)
+    + field("Transportation and additional cost", `<textarea class="jd-in" id="ad-tr" rows="2">${escapeHtml(money.transport)}</textarea>`);
+  f.innerHTML = (editPaper ? paperHtml : "") + (editFees ? feesHtml : "")
     + `<div class="jd-foot"><span class="jd-msg" id="ad-msg" role="status"></span><span class="toolbar-spacer"></span>`
     + `<button type="button" class="btn" id="btn-ad-cancel">${escapeHtml(jdTr("Cancel"))}</button><button type="submit" class="btn btn-primary" id="btn-ad-save">${escapeHtml(jdTr("Save"))}</button></div>`;
   pane.replaceChildren(f);
   const q = (id) => f.querySelector("#" + id);
-  const cols = [{ k: "label", l: "For (role or part)", w: 3 }, { k: "amount", l: "Amount", w: 2 }, { k: "currency", l: "Currency", w: 2, options: AD_CURRENCIES }, { k: "unit", l: "Unit", w: 2, options: AD_UNITS }];
-  const cr = jdRowsEditor(cols, money.customerRates, jdTr("+ Add a rate"), { currency: "THB", unit: "hour" });
-  const pr = jdRowsEditor(cols, money.pieceRates, jdTr("+ Add a rate"), { currency: "THB", unit: "piece" });
-  q("ad-cr").appendChild(cr); q("ad-pr").appendChild(pr);
-  // Rate/Piece is asked for only when the invoicing type is Piece price; what is saved there is kept and still shown when reading
-  const showPiece = () => { q("ad-pr-box").classList.toggle("hidden", q("ad-it").value !== "Piece price"); };
-  q("ad-it").onchange = showPiece; showPiece();
+  let cr = null, pr = null;
+  if (editPaper) {
+    const cols = [{ k: "label", l: "For (role or part)", w: 3 }, { k: "amount", l: "Amount", w: 2 }, { k: "currency", l: "Currency", w: 2, options: AD_CURRENCIES }, { k: "unit", l: "Unit", w: 2, options: AD_UNITS }];
+    cr = jdRowsEditor(cols, money.customerRates, jdTr("+ Add a rate"), { currency: "THB", unit: "hour" });
+    pr = jdRowsEditor(cols, money.pieceRates, jdTr("+ Add a rate"), { currency: "THB", unit: "piece" });
+    q("ad-cr").appendChild(cr); q("ad-pr").appendChild(pr);
+    // Rate/Piece is asked for only when the invoicing type is Piece price; what is saved there is kept and still shown when reading
+    const showPiece = () => { q("ad-pr-box").classList.toggle("hidden", q("ad-it").value !== "Piece price"); };
+    q("ad-it").onchange = showPiece; showPiece();
+  }
   q("btn-ad-cancel").onclick = () => renderAdminPane(pane, reg, m);
   f.onsubmit = (ev) => {
     ev.preventDefault();
-    q("ad-cr-err").textContent = q("ad-pr-err").textContent = "";
-    let invalid = false;
-    const rates = (box, errId) => {
-      const rows = box.value().filter(r => r.label || r.amount);
-      for (const r of rows) if (r.amount && !(Number.isFinite(Number(r.amount.replace(/,/g, ""))) && Number(r.amount.replace(/,/g, "")) >= 0)) { q(errId).textContent = jdTr("An amount is a number."); invalid = true; break; }
-      return rows;
-    };
-    const customerRates = rates(cr, "ad-cr-err");
-    const pieceShown = !q("ad-pr-box").classList.contains("hidden");
-    const pieceRates = pieceShown ? rates(pr, "ad-pr-err") : null;
+    let invalid = false, plain = null, rateParts = null, feeParts = null;
+    if (editPaper) {
+      q("ad-cr-err").textContent = q("ad-pr-err").textContent = "";
+      const rates = (box, errId) => {
+        const rows = box.value().filter(r => r.label || r.amount);
+        for (const r of rows) if (r.amount && !(Number.isFinite(Number(r.amount.replace(/,/g, ""))) && Number(r.amount.replace(/,/g, "")) >= 0)) { q(errId).textContent = jdTr("An amount is a number."); invalid = true; break; }
+        return rows;
+      };
+      const customerRates = rates(cr, "ad-cr-err");
+      const pieceShown = !q("ad-pr-box").classList.contains("hidden");
+      const pieceRates = pieceShown ? rates(pr, "ad-pr-err") : null;
+      plain = {
+        dataEntry: q("ad-de").value, moStatus: q("ad-mo").value, financeDocs: [...f.querySelectorAll(".ad-doc:checked")].map(c => c.value),
+        financeRemark: q("ad-fr").value, invoicingType: q("ad-it").value, invoiceTiming: q("ad-iv").value, rateProfile: q("ad-rp").value, riskAnalysis: q("ad-ra").value,
+      };
+      rateParts = { customerRates, ...(pieceRates ? { pieceRates } : {}) };
+    }
     if (invalid) { q("ad-msg").textContent = jdTr("Check the marked boxes."); return; }
-    const plain = {
-      dataEntry: q("ad-de").value, moStatus: q("ad-mo").value, financeDocs: [...f.querySelectorAll(".ad-doc:checked")].map(c => c.value),
-      financeRemark: q("ad-fr").value, invoicingType: q("ad-it").value, invoiceTiming: q("ad-iv").value, rateProfile: q("ad-rp").value, riskAnalysis: q("ad-ra").value,
-    };
-    const rateParts = { customerRates, managementFee: q("ad-mf").value, transport: q("ad-tr").value, ...(pieceRates ? { pieceRates } : {}) };
+    if (editFees) feeParts = { managementFee: q("ad-mf").value, transport: q("ad-tr").value };
     const btn = q("btn-ad-save");
     btn.disabled = true;
     q("ad-msg").textContent = jdTr("Saving…");
     safely(async () => {
       try {
-        await cloud.saveMissionAdmin(reg.number, plain);
-        await cloud.saveMissionRates(reg.number, rateParts);
+        if (plain) { await cloud.saveMissionAdmin(reg.number, plain); await cloud.saveMissionRates(reg.number, rateParts); }
+        if (feeParts) await cloud.saveMissionFees(reg.number, feeParts);
         toast(`Admin details of ${reg.number} saved.`);
       } catch (e) {
         btn.disabled = false;
@@ -14604,7 +14628,7 @@ function openAdminEditor(pane, reg, m) {
       renderMissionDetail();
     });
   };
-  q("ad-de").focus();
+  (q("ad-de") || q("ad-mf")).focus();
 }
 
 /* ---------- Settings -> Mission lists (migration-2026-12-09) ----------

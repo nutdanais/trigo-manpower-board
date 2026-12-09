@@ -1,6 +1,8 @@
 /* Acceptance run for the mission admin and invoicing details (migration-2026-12-10) in the browser-only demo (/?demo): the real
    app against the in-memory sample database. Checks that
-     - a mission's Admin & invoicing tab shows the sample status, invoicing, rates and notes, and an Engineer or Viewer has no such tab,
+     - a mission's Admin & invoicing tab shows the sample status, invoicing, rates and notes,
+     - an Engineer sees only the management fee and the transport there (the right "Mission fee and transport" is View for an Engineer
+       to begin with), cannot change them, and is sent no rates or notes; a Viewer has no such tab,
      - Edit saves the plain fields and the rates (rate rows with their currency and unit) for every row of the mission,
      - Rate/Piece is asked for only when the invoicing type is Piece price, and a wrong amount is refused,
      - notes are added and deleted, oldest first,
@@ -80,14 +82,29 @@ async function step(name, fn) {
       await ctx.close();
     });
 
-    await step("an Engineer or a Viewer has no Admin & invoicing tab, and is sent no rates", async () => {
-      for (const role of ["engineer", "viewer"]) {
-        const { ctx, page, errors } = await open("?demo&role=" + role);
+    await step("an Engineer sees only the fee and the transport, and cannot change them; a Viewer has no tab", async () => {
+      {
+        const { ctx, page, errors } = await open("?demo&role=engineer");
         await toMissions(page);
         await openMission(page, `BANGN.${yy}.0090`);
-        assert.equal(await page.locator("#modal-mission .rp-tab", { hasText: "Admin & invoicing" }).count(), 0, role + ": no tab");
-        const sent = await page.evaluate(() => [Object.keys(cloud.data.missionRates || {}).length, (cloud.data.missionNotes || []).length]);
-        assert.deepEqual(sent, [0, 0], role + ": the rates and notes were not sent");
+        await page.locator("#modal-mission .rp-tab", { hasText: "Admin & invoicing" }).click();
+        const text = await adminPane(page).innerText();
+        assert.match(text, /Fee A/, "the management fee is shown");
+        assert.match(text, /Taxi 300/, "the transport is shown");
+        assert.doesNotMatch(text, /Inspector|210 THB|Hourly|IN USED|Invoice for November/, "no rates, invoicing details or notes");
+        assert.equal(await adminPane(page).getByRole("button", { name: "Edit" }).count(), 0, "View only: no Edit button");
+        const sent = await page.evaluate(() => [Object.keys(cloud.data.missionRates || {}).length, (cloud.data.missionNotes || []).length, Object.keys(cloud.data.missionFees || {}).length > 0]);
+        assert.deepEqual(sent, [0, 0, true], "the rates and notes were not sent; the fees were");
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      }
+      {
+        const { ctx, page, errors } = await open("?demo&role=viewer");
+        await toMissions(page);
+        await openMission(page, `BANGN.${yy}.0090`);
+        assert.equal(await page.locator("#modal-mission .rp-tab", { hasText: "Admin & invoicing" }).count(), 0, "viewer: no tab");
+        const sent = await page.evaluate(() => [Object.keys(cloud.data.missionRates || {}).length, (cloud.data.missionNotes || []).length, Object.keys(cloud.data.missionFees || {}).length]);
+        assert.deepEqual(sent, [0, 0, 0], "viewer: nothing was sent");
         assert.deepEqual(errors, []);
         await ctx.close();
       }
@@ -124,13 +141,36 @@ async function step(name, fn) {
       await adminPane(page).locator(".rp-group").first().waitFor();
       const saved = await page.evaluate((n) => {
         const rows = cloud.data.register.filter((r) => r.number === n);
-        return rows.map((r) => [r.dataEntry, r.moStatus, r.financeDocs.join("|"), r.financeRemark, r.invoicingType, (cloud.data.missionRates[r.id] || {}).managementFee,
+        return rows.map((r) => [r.dataEntry, r.moStatus, r.financeDocs.join("|"), r.financeRemark, r.invoicingType, (cloud.data.missionFees[r.id] || {}).managementFee,
           JSON.stringify((cloud.data.missionRates[r.id] || {}).customerRates)]);
       }, `AMATA.${yy}.0020`);
       assert.ok(saved.length >= 1);
       for (const s of saved) assert.deepEqual(s, ["UNUSED", "PO received", "PO", "sent by mail", "Piece price", "Fee B: 2,200 THB / day",
         JSON.stringify([{ label: "Inspector", amount: 225, currency: "USD", unit: "day" }])], "every row of the mission has them");
       assert.match(await adminPane(page).innerText(), /Inspector\s+225 USD per day/);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    await step("a role with the fee right only edits the fee and the transport, in a form of their own", async () => {
+      const { ctx, page, errors } = await open("?demo");
+      await toMissions(page);
+      // the Admin without Mission admin and rates (the screen reads the role's rights; the saving is checked in the SQL and cloud tests)
+      await page.evaluate(() => { D().perms.admin.missioncommercial = "none"; });
+      await openMission(page, `AMATA.${yy}.0020`);
+      await page.locator("#modal-mission .rp-tab", { hasText: "Admin & invoicing" }).click();
+      const pane = adminPane(page);
+      assert.doesNotMatch(await pane.innerText(), /82111-0K020|Piece price|Hourly/, "only the fee part is shown");
+      await pane.getByRole("button", { name: "Edit" }).click();
+      assert.equal(await page.locator("#ad-mf").count(), 1, "the fee box is in the form");
+      assert.equal(await page.locator("#ad-it, #ad-cr, #ad-de").count(), 0, "the paperwork and the rates are not");
+      await page.fill("#ad-mf", "Fee C: 1,800 THB / day");
+      await page.fill("#ad-tr", "Taxi 400 THB per trip");
+      await page.getByRole("button", { name: "Save" }).click();
+      await page.waitForFunction(() => cloud.missionMoneyFor(`AMATA.${new Date().getFullYear().toString().slice(2)}.0020`).transport === "Taxi 400 THB per trip");
+      assert.match(await adminPane(page).innerText(), /Fee C: 1,800 THB \/ day/);
+      const rates = await page.evaluate(() => JSON.stringify(Object.values(cloud.data.missionRates)));
+      assert.match(rates, /82111-0K020/, "the rates were left as they were");
       assert.deepEqual(errors, []);
       await ctx.close();
     });

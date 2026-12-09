@@ -123,9 +123,9 @@ const FEATURE_NEEDS = {
   missionHosts: ["mission_register", "mission_number_history", "mission_register.hosts", "missions.host_unconfirmed"],
   // the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09)
   missionDetails: ["mission_register", "mission_register.customer_code", "mission_register.wi_status", "mission_lists", "hosts.contacts"],
-  // the admin and invoicing details of a mission: the rates and the notes are kept apart, for the roles that may see money
-  // (migration-2026-12-10)
-  missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_notes"],
+  // the admin and invoicing details of a mission: the rates and the notes are kept apart, for the roles that may see money,
+  // and the management fee and transport in a table of their own with a right of its own (migration-2026-12-10)
+  missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_fees", "mission_notes"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -3138,22 +3138,27 @@ const cloud = {
   },
   /* ---------- the admin and invoicing details of a mission (migration-2026-12-10) ----------
      The plain fields (DATA ENTRY, MO status, documents sent to finance, invoicing type, rate profile, risk analysis,
-     invoice timing) are on the register rows like the job details. The money (customer rates, Rate/Piece, management
-     fee, transport) and the notes are in two tables only the roles with the "Mission admin and rates" right can read:
-     for everyone else they come back empty, so this side never has to decide who may see them. */
+     invoice timing) are on the register rows like the job details. The rates (customer rates, Rate/Piece) and the notes
+     are in two tables only the roles with the "Mission admin and rates" right can read; the management fee and the
+     transport are in a third that has its own right, "Mission fee and transport" (an Engineer reads it to begin with).
+     For a role without the right the rows come back empty, so this side never has to decide who may see them. */
   async loadMissionMoney() {
     this.data.missionRates = {};
+    this.data.missionFees = {};
     this.data.missionNotes = [];
     if (!(this.data.features && this.data.features.missionAdmin)) return;
-    const [rates, notes] = await Promise.all([
+    const [rates, fees, notes] = await Promise.all([
       fetchAllPages(() => sb.from("mission_rates").select("*")),
+      fetchAllPages(() => sb.from("mission_fees").select("*")),
       fetchAllPages(() => sb.from("mission_notes").select("*").order("created_at")),
     ]);
     for (const r of rates || []) {
       this.data.missionRates[r.register_id] = {
-        registerId: r.register_id, customerRates: cleanRates(r.customer_rates), pieceRates: cleanRates(r.piece_rates),
-        managementFee: r.management_fee || "", transport: r.transport || "", updatedAt: r.updated_at || null,
+        registerId: r.register_id, customerRates: cleanRates(r.customer_rates), pieceRates: cleanRates(r.piece_rates), updatedAt: r.updated_at || null,
       };
+    }
+    for (const f of fees || []) {
+      this.data.missionFees[f.register_id] = { registerId: f.register_id, managementFee: f.management_fee || "", transport: f.transport || "", updatedAt: f.updated_at || null };
     }
     this.data.missionNotes = (notes || []).map((n) => ({ id: n.id, registerId: n.register_id, body: n.body, createdAt: n.created_at, createdBy: n.created_by || "" }));
   },
@@ -3166,9 +3171,10 @@ const cloud = {
   missionMoneyFor(number) {
     const rows = this._rowsOfMission(number);
     const ids = new Set(rows.map((r) => r.id));
-    const rates = rows.map((r) => (this.data.missionRates || {})[r.id]).find(Boolean) || { customerRates: [], pieceRates: [], managementFee: "", transport: "" };
+    const rates = rows.map((r) => (this.data.missionRates || {})[r.id]).find(Boolean) || { customerRates: [], pieceRates: [] };
+    const fees = rows.map((r) => (this.data.missionFees || {})[r.id]).find(Boolean) || { managementFee: "", transport: "" };
     const notes = (this.data.missionNotes || []).filter((n) => ids.has(n.registerId)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-    return { customerRates: rates.customerRates, pieceRates: rates.pieceRates, managementFee: rates.managementFee, transport: rates.transport, notes };
+    return { customerRates: rates.customerRates, pieceRates: rates.pieceRates, managementFee: fees.managementFee, transport: fees.transport, notes };
   },
   /* the plain admin fields, once per mission: one save for every row with the number */
   async saveMissionAdmin(number, d) {
@@ -3191,7 +3197,7 @@ const cloud = {
     await this.loadMissionRegister();
     return data.length;
   },
-  /* The money, once per mission: a rates row for every register row with the number (so a renumber or a merge, which move
+  /* The rates, once per mission: a rates row for every register row with the number (so a renumber or a merge, which move
      rows, take it along). `d` holds only the parts to change. */
   async saveMissionRates(number, d) {
     if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the rates needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
@@ -3202,20 +3208,41 @@ const cloud = {
     const next = {
       customerRates: "customerRates" in d ? cleanRates(d.customerRates) : current.customerRates,
       pieceRates: "pieceRates" in d ? cleanRates(d.pieceRates) : current.pieceRates,
-      managementFee: "managementFee" in d ? _t(d.managementFee) : current.managementFee,
-      transport: "transport" in d ? _t(d.transport) : current.transport,
     };
     const by = await this._currentEmail();
     const now = new Date().toISOString();
     const { data, error } = await sb.from("mission_rates").upsert(rows.map((r) => ({
-      register_id: r.id, customer_rates: next.customerRates, piece_rates: next.pieceRates,
-      management_fee: next.managementFee || null, transport: next.transport || null, updated_at: now, updated_by: by,
+      register_id: r.id, customer_rates: next.customerRates, piece_rates: next.pieceRates, updated_at: now, updated_by: by,
     })), { onConflict: "register_id" }).select("register_id");
     if (error) {
       if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot change the rates of this mission.");
       throw error;
     }
     if (!(data || []).length) throw new Error("Your role cannot change the rates of this mission.");
+    await this.loadMissionMoney();
+    return data.length;
+  },
+  /* The management fee and the transportation and additional cost, once per mission like the rates, under their own right. */
+  async saveMissionFees(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the fee and transport needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    let rows = this._rowsOfMission(number);
+    if (!rows.length) { await this.loadMissionRegister(); rows = this._rowsOfMission(number); }
+    if (!rows.length) throw new Error(`Mission ${number} is not in the register.`);
+    const current = this.missionMoneyFor(number);
+    const next = {
+      managementFee: "managementFee" in d ? _t(d.managementFee) : current.managementFee,
+      transport: "transport" in d ? _t(d.transport) : current.transport,
+    };
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_fees").upsert(rows.map((r) => ({
+      register_id: r.id, management_fee: next.managementFee || null, transport: next.transport || null, updated_at: now, updated_by: by,
+    })), { onConflict: "register_id" }).select("register_id");
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot change the fee and transport of this mission.");
+      throw error;
+    }
+    if (!(data || []).length) throw new Error("Your role cannot change the fee and transport of this mission.");
     await this.loadMissionMoney();
     return data.length;
   },
@@ -3538,6 +3565,7 @@ const cloud = {
       // the admin and invoicing details (migration-2026-12-10), and the money, for the roles that may change them
       if (c.admin) { try { await this.saveMissionAdmin(c.number, c.admin); } catch (e) { fail(r, e); } }
       if (c.money) { try { await this.saveMissionRates(c.number, c.money); } catch (e) { fail(r, e); } }
+      if (c.fees) { try { await this.saveMissionFees(c.number, c.fees); } catch (e) { fail(r, e); } }
     }
     const regNumber = (id) => ((this.data.register || []).find((x) => x.id === id) || {}).number;
     const updatedNumber = (r) => regNumber(r.id);
@@ -3555,6 +3583,9 @@ const cloud = {
       }
       if (r.patch.money) {
         try { await this.saveMissionRates(updatedNumber(r), r.patch.money); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.fees) {
+        try { await this.saveMissionFees(updatedNumber(r), r.patch.fees); } catch (e) { fail(r, e); continue; }
       }
       if (r.reopen) { const { error } = await sb.rpc("reopen_mission", { p_id: r.id }); if (error) { fail(r, error); continue; } }
       if (r.close) { const { error } = await sb.rpc("close_mission", { p_id: r.id, p_closed_on: r.close.date, p_note: "Closed by Bulk edit" }); if (error) { fail(r, error); continue; } }
@@ -3628,9 +3659,10 @@ const cloud = {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_lists" }, async () => { await this.loadMissionLists(); this.notify({ lists: true }); });
     }
     if (this.data.features.missionAdmin) {
-      // rates and notes: only a role that may see them is sent the rows (row level security), the others get nothing
+      // rates, fees and notes: only a role that may see them is sent the rows (row level security), the others get nothing
       const moneyChanged = async () => { await this.loadMissionMoney(); this.notify({ money: true }); };
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
     }
     if (this.data.features.appSettings) {

@@ -4541,7 +4541,7 @@ I18N.add({
   // Admin & invoicing (migration-2026-12-10): a first draft of the terms, to be checked by a Thai reader
   "Admin & invoicing": "งานธุรการและการออกใบแจ้งหนี้",
   "Edit admin details": "แก้ไขข้อมูลธุรการ",
-  "Once per mission. Only roles with the Mission admin and rates right see this tab.": "ใช้ร่วมกันทั้งมิชชั่น เฉพาะบทบาทที่มีสิทธิ์ งานธุรการและอัตราค่าบริการ เท่านั้นที่เห็นแท็บนี้",
+  "Once per mission. Each part is shown to the roles that have its right (Settings → Users & roles).": "ใช้ร่วมกันทั้งมิชชั่น แต่ละส่วนแสดงให้บทบาทที่มีสิทธิ์นั้น (การตั้งค่า → ผู้ใช้และบทบาท)",
   "Invoicing": "การออกใบแจ้งหนี้",
   "Rates": "อัตราค่าบริการ",
   "MO / PO / QT status": "สถานะ MO / PO / QT",
@@ -4580,7 +4580,10 @@ I18N.add({
   "Add a Management fee": "เพิ่มค่าบริหารจัดการ",
   "Add a Rate profile": "เพิ่มโปรไฟล์อัตรา",
   "Mission admin and rates": "งานธุรการและอัตราค่าบริการของมิชชั่น",
-  "A mission's Admin & invoicing tab: customer rates, Rate/Piece, management fee, transport, invoicing details and notes": "แท็บงานธุรการและการออกใบแจ้งหนี้ของมิชชั่น: อัตราของลูกค้า อัตรา/ชิ้น ค่าบริหารจัดการ ค่าขนส่ง ข้อมูลการออกใบแจ้งหนี้ และหมายเหตุ",
+  "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes": "แท็บงานธุรการและการออกใบแจ้งหนี้ของมิชชั่น: รายละเอียดการออกใบแจ้งหนี้ อัตราค่าบริการลูกค้า อัตราต่อชิ้น และบันทึก",
+  "Mission fee and transport": "ค่าบริหารจัดการและค่าขนส่งของมิชชั่น",
+  "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)": "ค่าบริหารจัดการและค่าขนส่งและค่าใช้จ่ายเพิ่มเติมของมิชชั่น (วิศวกรอ่านได้ตั้งแต่เริ่มต้น)",
+  "Fee and transport": "ค่าบริหารจัดการและค่าขนส่ง",
 }, {
   "Job details of {a} saved.": "บันทึกรายละเอียดงานของ {a} แล้ว",
   "Admin details of {a} saved.": "บันทึกข้อมูลธุรการของ {a} แล้ว",

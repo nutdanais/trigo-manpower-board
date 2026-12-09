@@ -21,15 +21,18 @@
 --     permissions can move that).
 --       customer_rates    [{label, amount, currency, unit}]  Rate for customer, one row per role   (col AE)
 --       piece_rates       [{label, amount, currency, unit}]  Rate/Piece, asked for with Piece price (col AG)
---       management_fee    from the Mission lists                                                  (col AH)
+--   * mission_fees: the management fee and the transportation and additional cost, one row per register row, in a table
+--     of their own so that they have an area of their own, 'missionfees' (Admin, Manager and Site Admin edit, Engineer
+--     reads; the team asked on 10 Dec that Engineers can see them, and Settings -> Roles & permissions can change that).
+--       management_fee    from the Mission lists, or typed                                        (col AH)
 --       transport         transportation and additional cost, free text                           (col AI)
---   * mission_notes: the running notes log of a mission (who, when), the same area reads and writes it  (col AM)
+--   * mission_notes: the running notes log of a mission (who, when), the same area as the rates reads and writes it  (col AM)
 --   * mission_lists: three more kinds: management_fee, rate_profile (typed or pasted in Settings -> Mission lists) and
 --     invoice_timing (seeded with the two standard remarks).
 --   Dropped by the team on 8 Dec, so not here: MO/PO/QT type, PO status and PO number.
 --
 -- To undo (the data is lost):
---   drop table mission_notes; drop table mission_rates;
+--   drop table mission_notes; drop table mission_fees; drop table mission_rates;
 --   alter table mission_register drop column data_entry, drop column mo_status, drop column finance_docs, ...;
 
 -- ===== 1. The admin fields on the register =====
@@ -59,11 +62,18 @@ create table if not exists mission_rates (
   register_id    uuid primary key references mission_register(id) on delete cascade,
   customer_rates jsonb not null default '[]'::jsonb,
   piece_rates    jsonb not null default '[]'::jsonb,
-  management_fee text,
-  transport      text,
   updated_at     timestamptz not null default now(),
   updated_by     text,
   check (jsonb_typeof(customer_rates) = 'array' and jsonb_typeof(piece_rates) = 'array')
+);
+
+/* the management fee and the transportation cost: apart from the rates so that who sees them is its own setting */
+create table if not exists mission_fees (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  management_fee text,
+  transport      text,
+  updated_at     timestamptz not null default now(),
+  updated_by     text
 );
 
 -- ===== 3. The notes log =====
@@ -93,12 +103,28 @@ on conflict (kind, parent, value) do nothing;
 insert into role_permissions (role_key, area, level)
 select v.role_key, v.area, v.level from (values
   ('admin','missioncommercial','edit'),   ('manager','missioncommercial','edit'), ('siteadmin','missioncommercial','edit'),
-  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none')
+  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none'),
+  ('admin','missionfees','edit'),         ('manager','missionfees','edit'),       ('siteadmin','missionfees','edit'),
+  ('engineer','missionfees','view'),      ('viewer','missionfees','none')
 ) as v(role_key, area, level)
 where exists (select 1 from roles r where r.key = v.role_key)
   and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
 
 -- ===== 6. Row Level Security and Realtime =====
+
+alter table mission_fees enable row level security;
+drop policy if exists "mission_fees read" on mission_fees;
+create policy "mission_fees read" on mission_fees
+  for select using ((select public.can('missionfees', 'view')));
+drop policy if exists "mission_fees insert" on mission_fees;
+create policy "mission_fees insert" on mission_fees
+  for insert with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees update" on mission_fees;
+create policy "mission_fees update" on mission_fees
+  for update using ((select public.can('missionfees', 'edit'))) with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees delete" on mission_fees;
+create policy "mission_fees delete" on mission_fees
+  for delete using ((select public.can('missionfees', 'edit')));
 
 alter table mission_rates enable row level security;
 drop policy if exists "mission_rates read" on mission_rates;
@@ -132,14 +158,19 @@ exception when duplicate_object then null;
 end $$;
 do $$
 begin
+  alter publication supabase_realtime add table mission_fees;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
   alter publication supabase_realtime add table mission_notes;
 exception when duplicate_object then null;
 end $$;
 
 -- ===== Mission admin: 7. A merged number keeps its notes and rates =====
 -- Fix number can merge two spellings of one job (merge_mission_number): the Missions list row of the old number is
--- deleted, and with it, through the foreign keys, its rates and notes. They now move to the row that stays first (the
--- rates only when that row has none). The function is otherwise the one of migration-2026-11-19-mission-hosts.sql.
+-- deleted, and with it, through the foreign keys, its rates, fees and notes. They now move to the row that stays first (the
+-- rates and fees only when that row has none). The function is otherwise the one of migration-2026-11-19-mission-hosts.sql.
 create or replace function public.merge_mission_number(p_old text, p_new text)
 returns int language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
@@ -253,6 +284,8 @@ begin
       update mission_notes set register_id = r_new.id where register_id = r_old.id;
       update mission_rates set register_id = r_new.id
        where register_id = r_old.id and not exists (select 1 from mission_rates x where x.register_id = r_new.id);
+      update mission_fees set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_fees x where x.register_id = r_new.id);
     end if;
     delete from mission_register where id = r_old.id;
   end loop;

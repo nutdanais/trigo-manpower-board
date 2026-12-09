@@ -1,8 +1,9 @@
 // node --test tests/*.test.js
 // Mission admin and invoicing (migration-2026-12-10) through the real cloud.js and the fake database: the plain fields are once per
 // mission (every row of the number), the rates are a row for each register row and are read from the most recently changed one,
-// the notes are a log, a role without the "Mission admin and rates" right is sent nothing and cannot write, and the checks the
-// database makes. Fixtures are invented.
+// the notes are a log, a role without the "Mission admin and rates" right is sent nothing and cannot write, the management fee and
+// the transport have a right of their own ("Mission fee and transport": an Engineer reads them), and the checks the database makes.
+// Fixtures are invented.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCloud, FakeDb } = require("./fake/load-cloud");
@@ -15,6 +16,7 @@ function setup(user = ADMIN, opts = {}) {
   db.seed("profiles", [{ id: ADMIN.id, email: ADMIN.email, role_key: "admin", status: "active" }, { id: ENG.id, email: ENG.email, role_key: "engineer", status: "active" }]);
   db.seed("role_permissions", [
     { role_key: "admin", area: "missioncommercial", level: "edit" }, { role_key: "engineer", area: "missioncommercial", level: "none" },
+    { role_key: "admin", area: "missionfees", level: "edit" }, { role_key: "engineer", area: "missionfees", level: "view" },
     { role_key: "admin", area: "missions", level: "edit" }, { role_key: "engineer", area: "missions", level: "edit" },
   ]);
   db.seed("boards", [{ id: "b1", name: "Board One" }, { id: "b2", name: "Board Two" }]);
@@ -40,7 +42,8 @@ test("the feature is on only when the migration has run", async () => {
   await off.cloud.loadMissionRegister(); await off.cloud.loadMissionMoney();
   assert.equal(off.cloud.registerFor("b1", "BANGN.26.0007", "day").invoicingType, undefined, "no admin fields before the migration");
   await assert.rejects(() => off.cloud.saveMissionAdmin("BANGN.26.0007", { dataEntry: "UNUSED" }), refused(/one-time database update/));
-  await assert.rejects(() => off.cloud.saveMissionRates("BANGN.26.0007", { transport: "x" }), refused(/one-time database update/));
+  await assert.rejects(() => off.cloud.saveMissionRates("BANGN.26.0007", { customerRates: [] }), refused(/one-time database update/));
+  await assert.rejects(() => off.cloud.saveMissionFees("BANGN.26.0007", { transport: "x" }), refused(/one-time database update/));
 });
 
 test("a new register row has the admin fields as a new mission has them", async () => {
@@ -82,28 +85,33 @@ test("the database refuses a DATA ENTRY word, an invoicing type and a list that 
   for (const v of ["Hourly", "Piece price", "Credit hours", "Not to be invoiced", ""]) await env.cloud.saveMissionAdmin("BANGN.26.0007", { invoicingType: v });
 });
 
-test("the rates are one row for each register row, tidied, and read back by the number", async () => {
+test("the rates and the fees are one row for each register row, tidied, and read back by the number", async () => {
   const env = setup(); await load(env);
   const n = await env.cloud.saveMissionRates("BANGN.26.0007", {
     customerRates: [{ label: " Inspector ", amount: "1,250.5", currency: "thb", unit: "HOUR" }, { label: "", amount: "" }, { label: "Leader", amount: "abc", currency: "USD", unit: "day" }],
-    pieceRates: [{ label: "A-1", amount: "2", currency: "THB", unit: "piece" }], managementFee: " Fee A ", transport: "Taxi 300",
+    pieceRates: [{ label: "A-1", amount: "2", currency: "THB", unit: "piece" }],
   });
   assert.equal(n, 3, "a row for Day, Night and the other board");
   assert.equal(env.db.t("mission_rates").length, 3);
+  assert.equal(await env.cloud.saveMissionFees("BANGN.26.0007", { managementFee: " Fee A ", transport: "Taxi 300" }), 3);
+  assert.equal(env.db.t("mission_fees").length, 3);
   const row = env.db.t("mission_rates").find((x) => x.register_id === "r2");
   assert.deepEqual(JSON.parse(JSON.stringify(row.customer_rates)), [
     { label: "Inspector", amount: 1250.5, currency: "THB", unit: "hour" }, { label: "Leader", amount: "abc", currency: "USD", unit: "day" }]);
-  assert.equal(row.management_fee, "Fee A");
+  assert.equal("management_fee" in row, false, "the fee is not in the rates table");
+  assert.equal(env.db.t("mission_fees").find((x) => x.register_id === "r2").management_fee, "Fee A");
   const m = env.cloud.missionMoneyFor("BANGN.26.0007");
   assert.equal(m.customerRates[0].amount, 1250.5);
   assert.equal(m.managementFee, "Fee A");
   assert.equal(env.cloud.missionMoneyFor("AMATA.26.0001").customerRates.length, 0, "another mission has none");
   // a second save changes only what is named, and does not add rows
-  await env.cloud.saveMissionRates("BANGN.26.0007", { transport: "Taxi 350" });
+  await env.cloud.saveMissionFees("BANGN.26.0007", { transport: "Taxi 350" });
   assert.equal(env.db.t("mission_rates").length, 3);
+  assert.equal(env.db.t("mission_fees").length, 3);
   const again = env.cloud.missionMoneyFor("BANGN.26.0007");
   assert.deepEqual([again.customerRates.length, again.pieceRates.length, again.managementFee, again.transport], [2, 1, "Fee A", "Taxi 350"]);
-  await assert.rejects(() => env.cloud.saveMissionRates("NOPE.26.0001", { transport: "x" }), refused(/not in the register/));
+  await assert.rejects(() => env.cloud.saveMissionRates("NOPE.26.0001", { customerRates: [] }), refused(/not in the register/));
+  await assert.rejects(() => env.cloud.saveMissionFees("NOPE.26.0001", { transport: "x" }), refused(/not in the register/));
 });
 
 test("the notes are a log, oldest first, and are deleted one at a time", async () => {
@@ -117,24 +125,36 @@ test("the notes are a log, oldest first, and are deleted one at a time", async (
   await env.cloud.deleteMissionNote(notes[0].id);
   assert.deepEqual([...env.cloud.missionMoneyFor("BANGN.26.0007").notes.map((x) => x.body)], ["Second invoice sent"]);
   // deleting a register row takes its rates and notes along
-  await env.cloud.saveMissionRates("BANGN.26.0007", { transport: "x" });
+  await env.cloud.saveMissionRates("BANGN.26.0007", { customerRates: [{ label: "x", amount: 1, currency: "THB", unit: "hour" }] });
+  await env.cloud.saveMissionFees("BANGN.26.0007", { transport: "x" });
   env.db.exec({ table: "mission_register", op: "delete", filters: [["eq", "id", "r1"]], returning: true }, ADMIN);
   assert.equal(env.db.t("mission_rates").some((x) => x.register_id === "r1"), false);
+  assert.equal(env.db.t("mission_fees").some((x) => x.register_id === "r1"), false);
   assert.equal(env.db.t("mission_notes").some((x) => x.register_id === "r1"), false);
 });
 
-test("an Engineer is sent no rates or notes and cannot write them", async () => {
+test("an Engineer is sent no rates or notes and cannot write them, but reads the fee and the transport", async () => {
   const boss = setup(); await load(boss);
   await boss.cloud.saveMissionRates("BANGN.26.0007", { customerRates: [{ label: "Inspector", amount: 210, currency: "THB", unit: "hour" }] });
+  await boss.cloud.saveMissionFees("BANGN.26.0007", { managementFee: "Fee A", transport: "Taxi 300" });
   await boss.cloud.addMissionNote("BANGN.26.0007", "private");
   // the same database, read by an Engineer
   const eng = loadCloud({ db: boss.db, user: ENG });
   await load(eng);
   assert.deepEqual(Object.keys(eng.cloud.data.missionRates), [], "no rates sent");
   assert.deepEqual([...eng.cloud.data.missionNotes], [], "no notes sent");
-  await assert.rejects(() => eng.cloud.saveMissionRates("BANGN.26.0007", { transport: "hacked" }), refused(/Your role cannot change the rates/));
+  await assert.rejects(() => eng.cloud.saveMissionRates("BANGN.26.0007", { customerRates: [{ label: "hacked", amount: 1, currency: "THB", unit: "hour" }] }), refused(/Your role cannot change the rates/));
   await assert.rejects(() => eng.cloud.addMissionNote("BANGN.26.0007", "x"), refused(/Your role cannot add notes/));
-  assert.equal(boss.db.t("mission_rates").every((r) => r.transport !== "hacked"), true);
+  assert.equal(boss.db.t("mission_rates").every((r) => JSON.stringify(r.customer_rates).indexOf("hacked") < 0), true);
+  // the fee and the transport: the Engineer's right is View, so it is sent them, and it cannot change them
+  assert.deepEqual([eng.cloud.missionMoneyFor("BANGN.26.0007").managementFee, eng.cloud.missionMoneyFor("BANGN.26.0007").transport], ["Fee A", "Taxi 300"]);
+  await assert.rejects(() => eng.cloud.saveMissionFees("BANGN.26.0007", { transport: "hacked" }), refused(/Your role cannot change the fee and transport/));
+  assert.equal(boss.db.t("mission_fees").every((r) => r.transport !== "hacked"), true);
+  // moved in Settings -> Users & roles: with the right at None the Engineer is sent nothing
+  boss.db.t("role_permissions").find((x) => x.role_key === "engineer" && x.area === "missionfees").level = "none";
+  const eng2 = loadCloud({ db: boss.db, user: ENG });
+  await load(eng2);
+  assert.deepEqual(Object.keys(eng2.cloud.data.missionFees), [], "no fees sent");
   // the plain admin fields follow the Missions edit right, which an Engineer has
   assert.equal(await eng.cloud.saveMissionAdmin("BANGN.26.0007", { rateProfile: "Gold" }), 3);
 });
@@ -144,7 +164,7 @@ test("Bulk edit writes the admin details and the rates of an update and of a new
   const env = setup(); await load(env);
   const c = env.cloud;
   const ctx = { register: c.data.register, boards: [{ id: "b1", name: "Board One" }, { id: "b2", name: "Board Two" }], hosts: ["Host A", "Host B"], engineers: [], canReopen: true, canRenumber: true,
-    previousNumber: () => "", details: true, admin: true, moneyFor: (n) => c.missionMoneyFor(n),
+    previousNumber: () => "", details: true, admin: true, fees: true, moneyFor: (n) => c.missionMoneyFor(n),
     lists: { system: [], subsystem: [], mission_type: [], operation: [], invoice_timing: ["URGENT INV CASE"], rate_profile: [] } };
   const head = ["Board", "Mission number", "Shift", "Customer", "Host", "DATA ENTRY", "Documents sent to finance", "Invoicing type", "Rate for customer", "Management fee"];
   const same = ["IN USED", "PO, QT", "Hourly", "Inspector: 210 THB/hour", "Fee A"];
@@ -152,7 +172,7 @@ test("Bulk edit writes the admin details and the rates of an update and of a new
     ["Board One", "BANGN.26.0007", "Day", "Cust A", "Host A", ...same],
     ["Board One", "BANGN.26.0007", "Night", "Cust A", "Host A", ...same],
     ["Board One", "NEWCO.26.0001", "Day", "Cust N", "Host B", "UNUSED", "", "Piece price", "N-1: 2 THB/piece", ""],
-  ], B.missionColumns(true, true), { key: "number" });
+  ], B.missionColumns(true, true, true), { key: "number" });
   const plan = B.planMissions(table, ctx);
   assert.deepEqual(plan.rows.map((r) => [r.kind, r.errors]), [["update", []], ["update", []], ["create", []]]);
   const res = await c.applyMissionImport(plan, { createNew: true });
@@ -162,6 +182,7 @@ test("Bulk edit writes the admin details and the rates of an update and of a new
     assert.deepEqual([r.data_entry, [...r.finance_docs], r.invoicing_type], ["IN USED", ["PO", "QT"], "Hourly"], id);
   }
   assert.equal(env.db.t("mission_rates").filter((x) => ["r1", "r2", "r3"].includes(x.register_id)).length, 3, "a rates row for each register row of the mission");
+  assert.equal(env.db.t("mission_fees").filter((x) => ["r1", "r2", "r3"].includes(x.register_id)).length, 3, "and a fees row");
   const m = c.missionMoneyFor("BANGN.26.0007");
   assert.deepEqual([m.customerRates[0].label, m.customerRates[0].amount, m.managementFee], ["Inspector", 210, "Fee A"]);
   // the new mission's row was created by the same upload, and has its rates

@@ -232,12 +232,12 @@ On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields
 
 **What C1 chose, where the brief left room** (list these in the PR; change them here first if the team disagrees):
 
-- **Two places for the fields, not one `mission_commercial` table.** The plain admin fields (D, V, AK, AF, AJ, AL and the Invoice timing) are columns on `mission_register`, like the job details, and follow the Missions edit right. Only **the money** is in its own table: `mission_rates` (one row per register row: Rate for customer AE, Rate/Piece AG, Management fee AH, Transportation AI), plus `mission_notes` (the AM log). Both are read and written only with the new area **`missioncommercial`** ("Mission admin and rates": Admin, Manager and Site Admin edit; Engineer and Viewer none). The Admin & invoicing tab is shown only to roles that have it, so the plain fields are not offered to the others either.
-- **Management fee (AH) and transportation (AI) count as money**, so they sit in `mission_rates`. Say so if the team wants them readable by Engineers.
+- **Three places for the fields, not one `mission_commercial` table.** The plain admin fields (D, V, AK, AF, AJ, AL and the Invoice timing) are columns on `mission_register`, like the job details, and are shown and edited with the new area **`missioncommercial`** ("Mission admin and rates": Admin, Manager and Site Admin edit; Engineer and Viewer none). The rates are in `mission_rates` (one row per register row: Rate for customer AE, Rate/Piece AG), and the AM notes log in `mission_notes`; both follow the same area, so the database does not send them to a role without it.
+- **Management fee (AH) and transportation (AI) have a right of their own** (answered 10 Dec: "Engineer can see, add ability to roles setting, so can change later"). They are in `mission_fees` (one row per register row) under the new area **`missionfees`** ("Mission fee and transport"): Admin, Manager and Site Admin edit, **Engineer views**, Viewer none. Because it is its own row in Settings → Users & roles, the team can change it per role later. The Viewer's "none" is my default, since only the Engineer was named.
 - **Rates keyed by register row** (`register_id`), so a new-year renumber and a merge move them with the mission. The app reads the rates of the most recently changed row of the number and writes them for every row.
 - **Rate units** (answer to the open point 3): currency and unit are two boxes; currencies THB, USD, EUR, CNY, RMB; units per hour, per day, per piece, per month, fixed. Rate/Piece is asked for only when Invoicing type is Piece price (rows already saved are kept and still shown when reading).
 - **Lists**: Invoice timing starts with URGENT INV CASE and INV process follow customer schedule. **Management fee and Rate profile start empty**: the category sheet's values are not known here, so the team types or pastes them in Settings → Mission lists (Management fee is offered as suggestions while typing; Rate profile is a dropdown, and a Bulk edit cell takes any text while its list is empty).
-- **Bulk edit** has the admin columns, including the money, only for a role that may change them. Rates are lines such as `Inspector: 210 THB/hour`.
+- **Bulk edit** has the admin columns, including the rates, only for a role that may change them, and the fee and transport columns only for a role with the Mission fee and transport edit right. Rates are lines such as `Inspector: 210 THB/hour`.
 - **Not in C1**: the new columns on the Missions tab list, the suffix (C2) and the import and export (C3).
 
 ---
@@ -257,7 +257,7 @@ under "Choices made" in the PR.
 | 5 | Who keeps the lookup lists in Settings? | The suggestion | Admin and Manager (System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq). |
 | 6 | Import date, the side-by-side month, the 34 missions last copied before October | The suggestion | Import after Batch C is in the admins' hands; run January's suffixes and the year-end numbers in both places; retire the workbook in February. The 34 missions are checked at import time. |
 | 7 | Export layout | The suggestion | Same column order, English headers, the five dropped columns left out, with a note on the file. |
-| 8 | Name one admin owner | The suggestion ("You name one") | **No name was given: still open.** |
+| 8 | Name one admin owner | The suggestion ("You name one") | **Supattra J.** (named 10 Dec) tries the screens and signs off the import preview. |
 | 9 | X Work Instruction status: default and old values | The suggestion | New missions start on **Waiting**; the import maps Received to **Uploaded**. |
 | 10 | AK Document sent to finance: which tick boxes | The suggestion | Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them. |
 | 11 | AE and AG: how are the lines built? | "Multiple row input with its unit." | AE and AG both take several rows; each row has an amount, a currency and its unit (per hour, per piece, per day…). I read "its unit" as the unit of the rate; see "Still open". |
@@ -266,7 +266,7 @@ under "Choices made" in the PR.
 **Still open** (neither blocks Batch B):
 
 1. ~~**Which phase is "the next phase" for the suffix?**~~ **Answered 10 Dec: Phase 3 / Batch C** (built as C2, after C1).
-2. **The name of the admin owner** to try the screens and sign off the import preview (point 8). Still open.
+2. ~~**The name of the admin owner** to try the screens and sign off the import preview (point 8).~~ **Answered 10 Dec: Supattra J.**
 3. ~~**The list of units** for AE and AG rows.~~ **Answered 10 Dec: use the default** (currency and unit are two boxes; units per hour, per day, per piece, per month, fixed).
 
 Taken as accepted, because the team kept the column with no remark: the suggestions for E, J, G, H,
