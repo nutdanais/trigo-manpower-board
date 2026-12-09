@@ -652,7 +652,7 @@ async function step(name, fn) {
       // Columns: PPE and Customer on, as columns of their own (a column with nothing in it stays out of the way, as on Host)
       await p.click("#btn-missions-cols");
       await p.locator("#missions-cols-pop:not(.hidden)").waitFor();
-      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 17, "every column but Mission and Status can be switched (the three job details columns included)");
+      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 19, "every column but Mission and Status can be switched (the job details and the two suffix columns included)");
       assert.equal(await p.locator('#missions-cols-pop input[data-col="ppe"]').isChecked(), false);
       await p.locator('#missions-cols-pop input[data-col="ppe"]').check();
       await p.locator('#missions-cols-pop input[data-col="customer"]').check();
@@ -990,7 +990,7 @@ async function step(name, fn) {
         const attrs = [...el.querySelectorAll("[title],[aria-label],[placeholder]")].map((x) => [x.title, x.getAttribute("aria-label"), x.placeholder].join(" "));
         return el.innerText + "\n" + attrs.join("\n");
       }, sel);
-      const english = (txt) => (txt.replace(/TSTTH\.[0-9.]+|Board (One|Two)|Host (Alpha|Beta|Gamma)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
+      const english = (txt) => (txt.replace(/TSTTH\.[0-9.]+|Board (One|Two)|Host (Alpha|Beta|Gamma)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|A[AB]|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
       await sp.waitForTimeout(300);
       const listText = await shownIn("#missions-panel");
       if (english(listText).length) console.log(listText.split("\n").filter((l) => english(l).length).join("\n"));

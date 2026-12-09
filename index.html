@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-09c">
+<link rel="stylesheet" href="styles.css?v=2026-12-09d">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-09c"></script>
+<script src="version.js?v=2026-12-09d"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -684,6 +684,7 @@
           <button type="button" id="btn-missions-cols" class="btn" aria-haspopup="true" aria-expanded="false" title="Choose which columns the table shows"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg> Columns<span id="missions-cols-count" class="fcount hidden"></span></button>
           <div id="missions-cols-pop" class="tb-pop hidden" aria-label="Columns"></div>
         </div>
+        <button type="button" class="btn hidden" id="btn-missions-suffix" title="The monthly suffix: start the next suffix of every open mission, choose Continue or Close at month end, and tick each one once it is created in Etraq"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> Monthly suffix<span id="missions-suffix-count" class="fcount hidden"></span></button>
         <button type="button" class="btn hidden" id="btn-missions-newyear" title="Enter the new-year numbers Etraq gave the missions still running on last year's number"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> New-year numbers<span id="missions-newyear-count" class="fcount hidden"></span></button>
       </div>
       <div id="filters">
@@ -979,6 +980,8 @@
             <th data-sort="customerCode" data-col="customerCode" title="The customer code from Etraq: six digits, or P and nine digits.">Customer code</th>
             <th data-sort="parts" data-col="parts" title="The part numbers of the mission (the first one, and how many more).">Part numbers</th>
             <th data-sort="operation" data-col="operation" title="What is done on the parts: Sort, Rework, Sort &amp; Rework or Other.">Type of operation</th>
+            <th data-col="suffix" title="The Etraq suffix in force (.AA, .AB ...). The board and the crew keep the yearly number.">Suffix</th>
+            <th data-col="monthPlan" title="Continue or Close at month end, for the suffix in force.">Continue / Close at month end</th>
             <th class="ml-actions-h" data-col="actions" data-keep aria-label="Actions"></th>
           </tr>
         </thead>
@@ -1882,6 +1885,36 @@
     </div>
   </div>
 
+  <!-- The monthly suffix (cloud.startMonthlySuffixes, migration-2026-12-11): the routine for the Admin team -->
+  <div class="modal hidden" id="modal-suffix" role="dialog" aria-modal="true" aria-labelledby="suffix-title">
+    <h3><span id="suffix-title">Monthly suffix</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <p class="import-note" id="suffix-intro">Every open mission gets the next suffix for the month. For each mission choose Continue or Close at month end, start the suffixes, then tick each one once it is created in Etraq. The board and the crew keep the yearly number.</p>
+    <div class="sx-tools">
+      <label class="sx-field"><span>Month</span><input type="month" id="suffix-month" class="jd-in"></label>
+      <label class="sx-field"><span>Board</span><select id="suffix-board" class="jd-in"></select></label>
+    </div>
+    <div id="suffix-newyear" class="import-note hidden" role="status"></div>
+    <div class="table-wrap">
+      <table id="suffix-table">
+        <thead><tr><th>Mission</th><th>Customer</th><th>Now</th><th>Next suffix</th><th>This month</th></tr></thead>
+        <tbody id="suffix-body"></tbody>
+      </table>
+    </div>
+    <p class="import-note" id="suffix-summary" role="status"></p>
+    <h4 class="sx-sub">Not in Etraq yet</h4>
+    <div class="table-wrap">
+      <table id="suffix-etraq-table">
+        <thead><tr><th>Suffix</th><th>Month</th><th>Customer</th><th>Created in Etraq</th></tr></thead>
+        <tbody id="suffix-etraq-body"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="btn-suffix-copy">Copy list for Etraq</button>
+      <button type="button" class="btn" data-close>Close</button>
+      <button type="button" class="btn btn-primary" id="btn-suffix-start" disabled>Start suffixes</button>
+    </div>
+  </div>
+
   <!-- Fix number: a wrong or temporary mission number corrected on every day (cloud.replaceMissionNumber,
        migration-2026-11-11). From a card's flag, a Missions row and the mission panel. -->
   <div class="modal hidden" id="modal-fix-number" role="dialog" aria-modal="true" aria-labelledby="fix-number-title">
@@ -2004,25 +2037,25 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-09c"></script>
-<script src="planning.js?v=2026-12-09c"></script>
-<script src="employee-id.js?v=2026-12-09c"></script>
-<script src="mission-number.js?v=2026-12-09c"></script>
-<script src="mission-activity.js?v=2026-12-09c"></script>
-<script src="host-pin.js?v=2026-12-09c"></script>
-<script src="area-map.js?v=2026-12-09c"></script>
-<script src="host-map.js?v=2026-12-09c"></script>
+<script src="i18n.js?v=2026-12-09d"></script>
+<script src="planning.js?v=2026-12-09d"></script>
+<script src="employee-id.js?v=2026-12-09d"></script>
+<script src="mission-number.js?v=2026-12-09d"></script>
+<script src="mission-activity.js?v=2026-12-09d"></script>
+<script src="host-pin.js?v=2026-12-09d"></script>
+<script src="area-map.js?v=2026-12-09d"></script>
+<script src="host-map.js?v=2026-12-09d"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-09c"></script>
-<script src="cloud.js?v=2026-12-09c"></script>
-<script src="charts.js?v=2026-12-09c"></script>
-<script src="xlsx-export.js?v=2026-12-09c"></script>
-<script src="orgchart-pptx.js?v=2026-12-09c"></script>
-<script src="bulk-edit.js?v=2026-12-09c"></script>
-<script src="app.js?v=2026-12-09c"></script>
-<script src="report.js?v=2026-12-09c"></script>
-<script src="present.js?v=2026-12-09c"></script>
-<script src="crew-planner.js?v=2026-12-09c"></script>
+<script src="demo/demo-gate.js?v=2026-12-09d"></script>
+<script src="cloud.js?v=2026-12-09d"></script>
+<script src="charts.js?v=2026-12-09d"></script>
+<script src="xlsx-export.js?v=2026-12-09d"></script>
+<script src="orgchart-pptx.js?v=2026-12-09d"></script>
+<script src="bulk-edit.js?v=2026-12-09d"></script>
+<script src="app.js?v=2026-12-09d"></script>
+<script src="report.js?v=2026-12-09d"></script>
+<script src="present.js?v=2026-12-09d"></script>
+<script src="crew-planner.js?v=2026-12-09d"></script>
 </body>
 </html>

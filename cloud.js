@@ -126,6 +126,7 @@ const FEATURE_NEEDS = {
   // the admin and invoicing details of a mission: the rates and the notes are kept apart, for the roles that may see money,
   // and the management fee and transport in a table of their own with a right of its own (migration-2026-12-10)
   missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_fees", "mission_notes"],
+  missionSuffix: ["mission_register", "mission_suffixes", "mission_suffixes.suffix"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -413,7 +414,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -3265,6 +3266,76 @@ const cloud = {
     if (!(data || []).length) throw new Error("Your role cannot delete this note.");
     await this.loadMissionMoney();
   },
+  /* ---------- The monthly suffix (migration-2026-12-11-mission-suffix.sql) ----------
+     One period per suffix of a mission number: the suffix in force is the open one. Everybody signed in reads them; the
+     Admin team (the missionadmin right) starts them. The crew never sees the suffix: the board keeps the yearly number. */
+  async loadMissionSuffixes() {
+    this.data.missionSuffixes = [];
+    if (!(this.data.features && this.data.features.missionSuffix)) return;
+    const rows = await fetchAllPages(() => sb.from("mission_suffixes").select("*").order("number").order("suffix"));
+    this.data.missionSuffixes = (rows || []).map((x) => ({
+      id: x.id, number: x.number, suffix: x.suffix, month: x.month, startsOn: x.starts_on, endsOn: x.ends_on || null,
+      plan: x.plan === "close" ? "close" : "continue", etraqCreated: !!x.etraq_created, etraqMarkedAt: x.etraq_marked_at || null,
+      etraqMarkedBy: x.etraq_marked_by || "", reason: x.reason || "", createdAt: x.created_at || null, createdBy: x.created_by || "",
+    }));
+  },
+  /* the periods of one number, oldest first */
+  suffixesOf(number) {
+    return (this.data.missionSuffixes || []).filter((x) => x.number === number).sort((a, b) => (a.suffix < b.suffix ? -1 : a.suffix > b.suffix ? 1 : 0));
+  },
+  /* the suffix in force (the open period) of a number, or null */
+  currentSuffix(number) {
+    return (this.data.missionSuffixes || []).find((x) => x.number === number && !x.endsOn) || null;
+  },
+  /* the next suffix after the last one of a number: AA when it has none, AB after AA, BA after AZ; null after ZZ */
+  nextSuffixOf(number) {
+    const mine = this.suffixesOf(number);
+    const last = mine.length ? mine[mine.length - 1].suffix : null;
+    if (!last) return "AA";
+    if (last === "ZZ") return null;
+    return last[1] === "Z" ? String.fromCharCode(last.charCodeAt(0) + 1) + "A" : last[0] + String.fromCharCode(last.charCodeAt(1) + 1);
+  },
+  _needSuffix() {
+    if (!(this.data.features && this.data.features.missionSuffix)) throw new Error("The monthly suffix needs a one-time database update (migration-2026-12-11-mission-suffix.sql).");
+  },
+  /* The next suffix of an open mission from `startsOn`; the one in force ends the day before. `suffix` is for the first one of a
+     mission that already has a suffix in Etraq. Returns the suffix. */
+  async startMissionSuffix(number, startsOn, reason, suffix) {
+    this._needSuffix();
+    const { data, error } = await sb.rpc("start_mission_suffix", { p_number: number, p_starts_on: startsOn, p_reason: reason || null, p_suffix: suffix || null });
+    if (error) throw error;
+    await this.loadMissionSuffixes();
+    return data;
+  },
+  /* The monthly routine, all or nothing. items: [{ number, plan: "continue" | "close", finish? }]. Returns { started, closed }. */
+  async startMonthlySuffixes(month, items) {
+    this._needSuffix();
+    const { data, error } = await sb.rpc("start_monthly_suffixes", { p_month: month, p_items: items });
+    if (error) throw error;
+    this._invalidatePlans();
+    await this.loadMissionRegister();
+    await this.loadMissionSuffixes();
+    return { started: (data && data.started) || 0, closed: (data && data.closed) || 0 };
+  },
+  /* Continue or Close at month end, for the suffix in force */
+  async setSuffixPlan(id, plan) {
+    this._needSuffix();
+    const { data, error } = await sb.from("mission_suffixes").update({ plan: plan === "close" ? "close" : "continue", updated_at: new Date().toISOString() }).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change suffixes.");
+    await this.loadMissionSuffixes();
+  },
+  /* the "Created in Etraq" tick */
+  async setSuffixEtraq(id, done) {
+    this._needSuffix();
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_suffixes")
+      .update({ etraq_created: !!done, etraq_marked_at: done ? now : null, etraq_marked_by: done ? by : null, updated_at: now }).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change suffixes.");
+    await this.loadMissionSuffixes();
+  },
   /* Add values to a list. `items`: [{ value, parent? }]; a value already there is left alone. Returns how many were added. */
   async addMissionListItems(kind, items) {
     const have = new Set((this.data.missionLists || []).filter((l) => l.kind === kind).map((l) => l.parent + "\u0001" + l.value.toLowerCase()));
@@ -3449,11 +3520,13 @@ const cloud = {
     if (error) throw error;
     this._invalidatePlans();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // a mission closed on every board and shift ends its suffix
   },
   async reopenMission(id) {
     const { error } = await sb.rpc("reopen_mission", { p_id: id });
     if (error) throw error;
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();
   },
   /* items: [{ old, new }]; every day from validFrom on takes the new number. Returns how many changed. */
   async renumberMissions(items, validFrom) {
@@ -3462,6 +3535,7 @@ const cloud = {
     this._invalidatePlans();
     this._invalidateForecast && this._invalidateForecast();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // the old number's suffix ends; the new number starts again at AA
     return data || 0;
   },
   /* A wrong or temporary mission number corrected on every day: the Missions list rows (all boards,
@@ -3484,6 +3558,7 @@ const cloud = {
     this._invalidatePlans();
     this._invalidateForecast && this._invalidateForecast();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // a corrected or merged number takes its suffixes along
     return data || 0;
   },
   /* Put register missions on a day, with the details the register holds (no crew). A mission
@@ -3664,6 +3739,9 @@ const cloud = {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
+    }
+    if (this.data.features.missionSuffix) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_suffixes" }, async () => { await this.loadMissionSuffixes(); this.notify({ suffixes: true }); });
     }
     if (this.data.features.appSettings) {
       // a changed rule redraws the Host tab, Overview and the report for everybody
