@@ -682,6 +682,7 @@ const PERM_AREAS = [
     { key: "hostlist", label: "Host",           hint: "Sites and their records" },
     { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
+    { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: customer rates, Rate/Piece, management fee, transport, invoicing details and notes" },
     { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
@@ -14034,7 +14035,8 @@ let mdState = { fromDetail: false, tab: "overview", editing: false, crewN: null 
 function missionTabsDraw() {
   const show = !!state.editingMissionId && mdState.fromDetail;
   const withJob = show && !!mdState.jobTab;   // the Job details tab: only when the mission has a register row with the details columns
-  rpTabs("mission-modal", show ? [["overview", "Overview"], ...(withJob ? [["job", "Job details"]] : []), ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
+  const withAdmin = show && !!mdState.adminTab;   // Admin & invoicing: only for the roles that may see the money (migration-2026-12-10)
+  rpTabs("mission-modal", show ? [["overview", "Overview"], ...(withJob ? [["job", "Job details"]] : []), ...(withAdmin ? [["admin", "Admin & invoicing"]] : []), ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
 }
 /* a tab: Details opens the form (what was typed is kept until Save or Cancel); the others show their pane */
 function missionPickTab(k) {
@@ -14319,21 +14321,23 @@ function renderJobDetailsPane(pane, reg, m) {
   pane.append(...groups);
 }
 /* small editors: a list of rows with the same few boxes (parts, paces, contacts) */
-function jdRowsEditor(cols, rows, addLabel) {
+function jdRowsEditor(cols, rows, addLabel, blank = {}) {
   const wrap = document.createElement("div");
   wrap.className = "jd-rows";
   const list = document.createElement("div");
   list.className = "jd-rows-list";
-  const addRow = (v = {}) => {
+  const addRow = (v = blank) => {
     const row = document.createElement("div");
     row.className = "jd-row";
-    row.innerHTML = cols.map(c => `<input class="jd-in" data-k="${c.k}" type="${c.type || "text"}" autocomplete="off" placeholder="${escapeHtml(jdTr(c.ph || c.l))}" aria-label="${escapeHtml(jdTr(c.l))}" value="${escapeHtml(v[c.k] == null ? "" : String(v[c.k]))}" style="flex:${c.w || 1} 1 0">`).join("")
+    row.innerHTML = cols.map(c => c.options
+      ? `<select class="jd-in" data-k="${c.k}" aria-label="${escapeHtml(jdTr(c.l))}" style="flex:${c.w || 1} 1 0">${c.options.map(o => `<option value="${escapeHtml(o[0])}"${o[0] === v[c.k] ? " selected" : ""}>${escapeHtml(jdTr(o[1]))}</option>`).join("")}</select>`
+      : `<input class="jd-in" data-k="${c.k}" type="${c.type || "text"}" autocomplete="off" placeholder="${escapeHtml(jdTr(c.ph || c.l))}" aria-label="${escapeHtml(jdTr(c.l))}" value="${escapeHtml(v[c.k] == null ? "" : String(v[c.k]))}" style="flex:${c.w || 1} 1 0">`).join("")
       + `<button type="button" class="jd-x" aria-label="${escapeHtml(jdTr("Remove this row"))}" title="${escapeHtml(jdTr("Remove this row"))}">&times;</button>`;
     row.querySelector(".jd-x").onclick = () => { row.remove(); if (!list.children.length) addRow(); };
     list.appendChild(row);
     return row;
   };
-  (rows && rows.length ? rows : [{}]).forEach(addRow);
+  (rows && rows.length ? rows : [blank]).forEach(r => addRow(r));
   const add = document.createElement("button");
   add.type = "button"; add.className = "lt-act jd-add"; add.textContent = addLabel;
   add.onclick = () => addRow().querySelector(".jd-in").focus();
@@ -14445,6 +14449,160 @@ function openJobDetailsEditor(pane, reg, m) {
   q("jd-code").focus();
 }
 
+/* ---------- the mission panel's Admin & invoicing tab (migration-2026-12-10) ----------
+   DATA ENTRY, the MO/PO/QT status, the documents sent to finance, the invoicing type and timing, the rate profile in Etraq,
+   the risk analysis, the customer rates, Rate/Piece, the management fee, the transport cost and a log of notes. Once per
+   mission, like the job details. Only the roles with the "Mission admin and rates" right see the tab at all (Admin, Manager
+   and Site Admin to begin with): the rates and notes come from two tables that other roles are not sent. */
+const AD_DATA_ENTRY = ["IN USED", "UNUSED"];
+const AD_INVOICING = ["Hourly", "Piece price", "Credit hours", "Not to be invoiced"];
+const AD_FIN_DOCS = ["MO signed", "PO", "QT", "Cost estimate"];
+const AD_UNITS = [["hour", "per hour"], ["day", "per day"], ["piece", "per piece"], ["month", "per month"], ["fixed", "fixed"]];
+const AD_CURRENCIES = RATE_CURRENCIES.map(c => [c, c]);
+const adUnitLabel = (u) => (AD_UNITS.find(x => x[0] === u) || [u, u])[1];
+/* the register row the tab is read from and saved to; null for a role without the right, a forecast day or before the migration */
+function adminRegOf(m) {
+  const r = jobRegOf(m);
+  return r && feat().missionAdmin && can("missioncommercial") && r.invoicingType !== undefined ? r : null;
+}
+const adCanEdit = () => can("missioncommercial", "edit") && can("missions", "edit");
+function adRatesHtml(list) {
+  if (!list || !list.length) return emptyCell();
+  return `<div class="jd-list">${list.map(r => `<div data-no-i18n>${r.label ? `<b>${escapeHtml(r.label)}</b> ` : ""}${escapeHtml(typeof r.amount === "number" ? r.amount.toLocaleString("en-US") : String(r.amount))}${r.currency ? " " + escapeHtml(r.currency) : ""}${r.unit ? " " + escapeHtml(adUnitLabel(r.unit)) : ""}</div>`).join("")}</div>`;
+}
+const adLong = (t) => (t ? `<span class="jd-long" data-no-i18n>${escapeHtml(t)}</span>` : emptyCell());
+function renderAdminPane(pane, reg, m) {
+  pane.replaceChildren();
+  const canEdit = adCanEdit();
+  const money = cloud.missionMoneyFor(reg.number);
+  const head = document.createElement("div");
+  head.className = "jd-head";
+  head.innerHTML = `<span class="ov-muted">Once per mission. Only roles with the Mission admin and rates right see this tab.</span>`;
+  if (canEdit) head.appendChild(rpButton("btn-ad-edit", "Edit admin details", "edit", () => guardEdit(() => openAdminEditor(pane, reg, m)), "btn btn-edit"));
+  pane.appendChild(head);
+  const piece = reg.invoicingType === "Piece price" || money.pieceRates.length;
+  const groups = rpGroupEls([
+    ["Status", [
+      ["DATA ENTRY", reg.dataEntry ? `<span data-no-i18n>${escapeHtml(reg.dataEntry)}</span>` : emptyCell()],
+      ["MO / PO / QT status", adLong(reg.moStatus), true],
+      ["Documents sent to finance", reg.financeDocs.length ? `<div class="jd-list">${reg.financeDocs.map(d => `<div data-no-i18n>&#10003; ${escapeHtml(d)}</div>`).join("")}</div>` : emptyCell(), true],
+      ["Finance remark", adLong(reg.financeRemark), true],
+    ]],
+    ["Invoicing", [
+      ["Invoicing type", reg.invoicingType ? `<span data-no-i18n>${escapeHtml(reg.invoicingType)}</span>` : emptyCell()],
+      ["Invoice timing", adLong(reg.invoiceTiming), (reg.invoiceTiming || "").length > 36],
+      ["Rate profile in ETRAQ", reg.rateProfile ? `<span data-no-i18n>${escapeHtml(reg.rateProfile)}</span>` : emptyCell()],
+      ["Risk analysis", adLong(reg.riskAnalysis), true],
+    ]],
+    ["Rates", [
+      ["Rate for customer", adRatesHtml(money.customerRates), true],
+      ...(piece ? [["Rate/Piece", adRatesHtml(money.pieceRates), true]] : []),
+      ["Management fee", adLong(money.managementFee), true],
+      ["Transportation and additional cost", adLong(money.transport), true],
+    ]],
+  ]);
+  pane.append(...groups);
+  // the notes log: oldest first, one line each with who and when
+  const notes = document.createElement("div");
+  notes.className = "ad-notes";
+  notes.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Notes"))}</h4>`
+    + (money.notes.length ? `<ul class="ad-note-list">${money.notes.map(n => `<li data-id="${escapeHtml(n.id)}"><div class="ad-note-body" data-no-i18n>${escapeHtml(n.body)}</div>`
+      + `<small class="ov-muted" data-no-i18n>${escapeHtml(n.createdBy || "")}${n.createdAt ? " · " + escapeHtml(String(n.createdAt).slice(0, 10)) : ""}</small>`
+      + (canEdit ? `<button type="button" class="jd-x ad-note-x" aria-label="${escapeHtml(jdTr("Delete this note"))}" title="${escapeHtml(jdTr("Delete this note"))}">&times;</button>` : "") + `</li>`).join("")}</ul>`
+      : `<p class="ov-muted">${escapeHtml(jdTr("No notes yet."))}</p>`)
+    + (canEdit ? `<div class="ad-note-add"><textarea class="jd-in" id="ad-note-text" rows="2" placeholder="${escapeHtml(jdTr("Write a note, for example when the invoice was sent"))}"></textarea>`
+      + `<button type="button" class="btn" id="btn-ad-note">${escapeHtml(jdTr("Add note"))}</button></div><small class="jd-err" id="ad-note-err"></small>` : "");
+  pane.appendChild(notes);
+  const again = () => { mdState.tab = "admin"; renderMissionDetail(); };
+  const addBtn = notes.querySelector("#btn-ad-note");
+  if (addBtn) addBtn.onclick = () => {
+    const text = notes.querySelector("#ad-note-text").value.trim();
+    if (!text) { notes.querySelector("#ad-note-err").textContent = jdTr("Write the note first."); return; }
+    addBtn.disabled = true;
+    safely(async () => {
+      try { await cloud.addMissionNote(reg.number, text); } catch (e) { addBtn.disabled = false; notes.querySelector("#ad-note-err").textContent = (e && e.message) || "Could not save."; throw e; }
+      again();
+    });
+  };
+  for (const x of notes.querySelectorAll(".ad-note-x")) x.onclick = () => {
+    const id = x.closest("li").dataset.id;
+    safely(async () => { await cloud.deleteMissionNote(id); again(); });
+  };
+}
+function openAdminEditor(pane, reg, m) {
+  const money = cloud.missionMoneyFor(reg.number);
+  const lists = (kind, opts) => cloud.missionListValues(kind, opts);
+  const f = document.createElement("form");
+  f.className = "jd-form";
+  f.noValidate = true;
+  const field = (label, inner, cls = "") => `<div class="jd-field${cls ? " " + cls : ""}"><label class="jd-lbl">${escapeHtml(jdTr(label))}</label>${inner}</div>`;
+  const sel = (id, values, cur) => `<select class="jd-in" id="${id}">${jdOptionsHtml(values, cur, jdTr("None"))}</select>`;
+  const docs = AD_FIN_DOCS.map(d => `<label class="jd-chk"><input type="checkbox" class="ad-doc" value="${escapeHtml(d)}"${reg.financeDocs.includes(d) ? " checked" : ""}> <span data-no-i18n>${escapeHtml(d)}</span></label>`).join("");
+  f.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Status"))}</h4><div class="jd-grid">`
+    + field("DATA ENTRY", sel("ad-de", AD_DATA_ENTRY, reg.dataEntry))
+    + field("MO / PO / QT status", `<input class="jd-in" id="ad-mo" autocomplete="off" value="${escapeHtml(reg.moStatus)}">`, "wide")
+    + `</div><div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Documents sent to finance"))}</label><div class="jd-docs">${docs}</div></div>`
+    + field("Finance remark", `<textarea class="jd-in" id="ad-fr" rows="2">${escapeHtml(reg.financeRemark)}</textarea>`)
+    + `<h4 class="rp-gh">${escapeHtml(jdTr("Invoicing"))}</h4><div class="jd-grid">`
+    + field("Invoicing type", sel("ad-it", AD_INVOICING, reg.invoicingType))
+    + field("Invoice timing", sel("ad-iv", lists("invoice_timing", { keep: reg.invoiceTiming }), reg.invoiceTiming), "wide")
+    + field("Rate profile in ETRAQ", sel("ad-rp", lists("rate_profile", { keep: reg.rateProfile }), reg.rateProfile))
+    + `</div>` + field("Risk analysis", `<textarea class="jd-in" id="ad-ra" rows="2">${escapeHtml(reg.riskAnalysis)}</textarea>`)
+    + `<h4 class="rp-gh">${escapeHtml(jdTr("Rates"))}</h4>`
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Rate for customer"))} <small class="ov-muted">${escapeHtml(jdTr("one line for each role or rate"))}</small></label><div id="ad-cr"></div><small class="jd-err" id="ad-cr-err"></small></div>`
+    + `<div class="jd-field" id="ad-pr-box"><label class="jd-lbl">${escapeHtml(jdTr("Rate/Piece"))} <small class="ov-muted">${escapeHtml(jdTr("only for the Piece price invoicing type"))}</small></label><div id="ad-pr"></div><small class="jd-err" id="ad-pr-err"></small></div>`
+    + field("Management fee", `<input class="jd-in" id="ad-mf" list="ad-mf-list" autocomplete="off" value="${escapeHtml(money.managementFee)}"><datalist id="ad-mf-list">${lists("management_fee").map(v => `<option value="${escapeHtml(v)}">`).join("")}</datalist>`)
+    + field("Transportation and additional cost", `<textarea class="jd-in" id="ad-tr" rows="2">${escapeHtml(money.transport)}</textarea>`)
+    + `<div class="jd-foot"><span class="jd-msg" id="ad-msg" role="status"></span><span class="toolbar-spacer"></span>`
+    + `<button type="button" class="btn" id="btn-ad-cancel">${escapeHtml(jdTr("Cancel"))}</button><button type="submit" class="btn btn-primary" id="btn-ad-save">${escapeHtml(jdTr("Save"))}</button></div>`;
+  pane.replaceChildren(f);
+  const q = (id) => f.querySelector("#" + id);
+  const cols = [{ k: "label", l: "For (role or part)", w: 3 }, { k: "amount", l: "Amount", w: 2 }, { k: "currency", l: "Currency", w: 2, options: AD_CURRENCIES }, { k: "unit", l: "Unit", w: 2, options: AD_UNITS }];
+  const cr = jdRowsEditor(cols, money.customerRates, jdTr("+ Add a rate"), { currency: "THB", unit: "hour" });
+  const pr = jdRowsEditor(cols, money.pieceRates, jdTr("+ Add a rate"), { currency: "THB", unit: "piece" });
+  q("ad-cr").appendChild(cr); q("ad-pr").appendChild(pr);
+  // Rate/Piece is asked for only when the invoicing type is Piece price; what is saved there is kept and still shown when reading
+  const showPiece = () => { q("ad-pr-box").classList.toggle("hidden", q("ad-it").value !== "Piece price"); };
+  q("ad-it").onchange = showPiece; showPiece();
+  q("btn-ad-cancel").onclick = () => renderAdminPane(pane, reg, m);
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    q("ad-cr-err").textContent = q("ad-pr-err").textContent = "";
+    let invalid = false;
+    const rates = (box, errId) => {
+      const rows = box.value().filter(r => r.label || r.amount);
+      for (const r of rows) if (r.amount && !(Number.isFinite(Number(r.amount.replace(/,/g, ""))) && Number(r.amount.replace(/,/g, "")) >= 0)) { q(errId).textContent = jdTr("An amount is a number."); invalid = true; break; }
+      return rows;
+    };
+    const customerRates = rates(cr, "ad-cr-err");
+    const pieceShown = !q("ad-pr-box").classList.contains("hidden");
+    const pieceRates = pieceShown ? rates(pr, "ad-pr-err") : null;
+    if (invalid) { q("ad-msg").textContent = jdTr("Check the marked boxes."); return; }
+    const plain = {
+      dataEntry: q("ad-de").value, moStatus: q("ad-mo").value, financeDocs: [...f.querySelectorAll(".ad-doc:checked")].map(c => c.value),
+      financeRemark: q("ad-fr").value, invoicingType: q("ad-it").value, invoiceTiming: q("ad-iv").value, rateProfile: q("ad-rp").value, riskAnalysis: q("ad-ra").value,
+    };
+    const rateParts = { customerRates, managementFee: q("ad-mf").value, transport: q("ad-tr").value, ...(pieceRates ? { pieceRates } : {}) };
+    const btn = q("btn-ad-save");
+    btn.disabled = true;
+    q("ad-msg").textContent = jdTr("Saving…");
+    safely(async () => {
+      try {
+        await cloud.saveMissionAdmin(reg.number, plain);
+        await cloud.saveMissionRates(reg.number, rateParts);
+        toast(`Admin details of ${reg.number} saved.`);
+      } catch (e) {
+        btn.disabled = false;
+        q("ad-msg").textContent = (e && e.message) || "Could not save.";
+        throw e;
+      }
+      mdState.tab = "admin";
+      renderMissionDetail();
+    });
+  };
+  q("ad-de").focus();
+}
+
 /* ---------- Settings -> Mission lists (migration-2026-12-09) ----------
    The choices behind a mission's System, Sub-system, Mission type and Type of operation. Unlike the other Settings
    sections a change here is saved at once (add, rename, switch off, delete): a list is edited a value at a time, and
@@ -14455,6 +14613,10 @@ const MISSION_LIST_KINDS = [
   { kind: "subsystem", title: "Sub-systems", one: "Sub-system", help: "Each belongs to a System. Paste lines as System > Sub-system.", add: "Add a Sub-system" },
   { kind: "mission_type", title: "Mission types", one: "Mission type", help: "What kind of job it is. The first one is the usual one.", add: "Add a Mission type" },
   { kind: "operation", title: "Types of operation", one: "Type of operation", help: "What is done on the parts. Reflash counts as Rework.", add: "Add a Type of operation" },
+  // the admin and invoicing choices (migration-2026-12-10); they are shown only once that migration has run
+  { kind: "invoice_timing", title: "Invoice timing", one: "Invoice timing", help: "When the customer is invoiced, for example URGENT INV CASE.", add: "Add an Invoice timing", needs: "missionAdmin" },
+  { kind: "management_fee", title: "Management fees", one: "Management fee", help: "The usual management fees, offered when a mission's fee is typed.", add: "Add a Management fee", needs: "missionAdmin" },
+  { kind: "rate_profile", title: "Rate profiles in ETRAQ", one: "Rate profile", help: "The rate profiles set up in ETRAQ, for the profile of a mission.", add: "Add a Rate profile", needs: "missionAdmin" },
 ];
 let missionListDelete = null;   // the row whose Delete is waiting for its second click
 function renderMissionListsPane() {
@@ -14467,7 +14629,7 @@ function renderMissionListsPane() {
     + `<input class="ml-val" value="${escapeHtml(l.value)}" aria-label="${escapeHtml(jdTr("Name"))}" data-no-i18n${canEdit ? "" : " disabled"}>`
     + (canEdit ? `<label class="ml-on"><input type="checkbox" class="ml-act"${l.active ? " checked" : ""}> <span>${escapeHtml(jdTr("Offered"))}</span></label>`
       + `<button type="button" class="lt-act ml-del">${escapeHtml(jdTr("Delete"))}</button>` : "") + `</div>`;
-  box.innerHTML = MISSION_LIST_KINDS.map(k => {
+  box.innerHTML = MISSION_LIST_KINDS.filter(k => !k.needs || feat()[k.needs]).map(k => {
     const mine = items.filter(l => l.kind === k.kind);
     let rows;
     if (k.kind === "subsystem") {
@@ -14823,12 +14985,15 @@ async function renderMissionDetail() {
   // Overview, Crew, History, Details (missionTabsDraw); Details is the form for a role that may plan
   const jobReg = jobRegOf(m);
   mdState.jobTab = !!jobReg;
-  const tabKeys = ["overview", ...(jobReg ? ["job"] : []), "crew", "history", "details"];
+  const adminReg = adminRegOf(m);
+  mdState.adminTab = !!adminReg;
+  const tabKeys = ["overview", ...(jobReg ? ["job"] : []), ...(adminReg ? ["admin"] : []), "crew", "history", "details"];
   if (!tabKeys.includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
   mdState.crewN = crew.length;
   missionTabsDraw();
   const panes = rpPanes(body, tabKeys, mdState.tab);
   if (jobReg) renderJobDetailsPane(panes.job, jobReg, m);
+  if (adminReg) renderAdminPane(panes.admin, adminReg, m);
   panes.details.append(...fields);
   const hostRow = m.host && state.hostlist.dir ? hostRowByName(m.host) : null;
   const hostExp = hostRow ? hostExpOf(hostRow).experienced.length : null;

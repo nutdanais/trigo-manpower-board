@@ -9074,6 +9074,16 @@ textarea.jd-in { resize: vertical; }
 .jd-x { flex: none; width: 28px; height: 28px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; border-radius: 6px; }
 .jd-x:hover { background: var(--danger-tint); color: var(--danger-text); }
 .jd-add { margin-top: 6px; }
+/* Admin & invoicing (migration-2026-12-10): the documents ticks and the notes log */
+.jd-docs { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.ad-notes { margin-top: 14px; }
+.ad-note-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ad-note-list li { position: relative; padding: 8px 34px 8px 10px; border: 1px solid var(--border, var(--line)); border-radius: 8px; background: var(--panel); }
+.ad-note-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; }
+.ad-note-x { position: absolute; top: 6px; right: 6px; }
+.ad-note-add { display: grid; gap: 8px; justify-items: start; margin-top: 10px; }
+.ad-note-add textarea { width: 100%; }
+
 .jd-foot { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
 .jd-msg { font-size: 12.5px; color: var(--danger-text); }
 @media (max-width: 640px) {

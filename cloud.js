@@ -72,6 +72,22 @@ function cleanParts(v) {
 function cleanContacts(v) {
   return (Array.isArray(v) ? v : []).map((c) => ({ name: _t(c && c.name), email: _t(c && c.email) })).filter((c) => c.name || c.email);
 }
+function cleanStrings(v) {
+  return [...new Set((Array.isArray(v) ? v : []).map(_t).filter(Boolean))];
+}
+/* a rate line: what it is for, an amount, a currency and the unit it is counted in (per hour, per piece ...) */
+const RATE_UNITS = ["hour", "day", "piece", "month", "fixed"];
+const RATE_CURRENCIES = ["THB", "USD", "EUR", "CNY", "RMB"];
+function cleanRates(v) {
+  return (Array.isArray(v) ? v : []).map((r) => {
+    const raw = _t(r && r.amount).replace(/,/g, "");
+    const n = Number(raw);
+    return {
+      label: _t(r && r.label), amount: raw !== "" && Number.isFinite(n) && n >= 0 ? n : raw,
+      currency: _t(r && r.currency).toUpperCase(), unit: _t(r && r.unit).toLowerCase(),
+    };
+  }).filter((r) => r.label || r.amount !== "");
+}
 /* a pace is pieces per hour, or the word N/A; `for` says which part (empty = the whole job) */
 function cleanPace(v) {
   return (Array.isArray(v) ? v : []).map((p) => {
@@ -107,6 +123,9 @@ const FEATURE_NEEDS = {
   missionHosts: ["mission_register", "mission_number_history", "mission_register.hosts", "missions.host_unconfirmed"],
   // the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09)
   missionDetails: ["mission_register", "mission_register.customer_code", "mission_register.wi_status", "mission_lists", "hosts.contacts"],
+  // the admin and invoicing details of a mission: the rates and the notes are kept apart, for the roles that may see money
+  // (migration-2026-12-10)
+  missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_notes"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -394,7 +413,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -2903,6 +2922,12 @@ const cloud = {
         agreedPace: cleanPace(r.agreed_pace), wishedPace: cleanPace(r.wished_pace),
         customerContacts: cleanContacts(r.customer_contacts), wiStatus: r.wi_status || "Waiting",
       }),
+      // the admin and invoicing details (migration-2026-12-10); the money itself is in mission_rates
+      ...(r.invoicing_type === undefined ? {} : {
+        dataEntry: r.data_entry || "", moStatus: r.mo_status || "", financeDocs: cleanStrings(r.finance_docs), financeRemark: r.finance_remark || "",
+        invoicingType: r.invoicing_type || "", rateProfile: r.rate_profile || "", riskAnalysis: r.risk_analysis || "",
+        invoiceTiming: r.invoice_timing || "",
+      }),
     };
   },
   /* ---------- shared settings (migration-2026-11-09b) ----------
@@ -3110,6 +3135,107 @@ const cloud = {
     if (error) throw error;
     if (!(data || []).length) throw new Error(`${hostName} is not in the Host list, or your role cannot change it.`);
     await this._loadHosts();
+  },
+  /* ---------- the admin and invoicing details of a mission (migration-2026-12-10) ----------
+     The plain fields (DATA ENTRY, MO status, documents sent to finance, invoicing type, rate profile, risk analysis,
+     invoice timing) are on the register rows like the job details. The money (customer rates, Rate/Piece, management
+     fee, transport) and the notes are in two tables only the roles with the "Mission admin and rates" right can read:
+     for everyone else they come back empty, so this side never has to decide who may see them. */
+  async loadMissionMoney() {
+    this.data.missionRates = {};
+    this.data.missionNotes = [];
+    if (!(this.data.features && this.data.features.missionAdmin)) return;
+    const [rates, notes] = await Promise.all([
+      fetchAllPages(() => sb.from("mission_rates").select("*")),
+      fetchAllPages(() => sb.from("mission_notes").select("*").order("created_at")),
+    ]);
+    for (const r of rates || []) {
+      this.data.missionRates[r.register_id] = {
+        registerId: r.register_id, customerRates: cleanRates(r.customer_rates), pieceRates: cleanRates(r.piece_rates),
+        managementFee: r.management_fee || "", transport: r.transport || "", updatedAt: r.updated_at || null,
+      };
+    }
+    this.data.missionNotes = (notes || []).map((n) => ({ id: n.id, registerId: n.register_id, body: n.body, createdAt: n.created_at, createdBy: n.created_by || "" }));
+  },
+  /* the register rows of a mission, the most recently changed first */
+  _rowsOfMission(number) {
+    return (this.data.register || []).filter((r) => r.number === number).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  },
+  /* What the screen shows for a mission: the money of its most recently changed row (a save changes all of them) and
+     the notes of every row, oldest first. */
+  missionMoneyFor(number) {
+    const rows = this._rowsOfMission(number);
+    const ids = new Set(rows.map((r) => r.id));
+    const rates = rows.map((r) => (this.data.missionRates || {})[r.id]).find(Boolean) || { customerRates: [], pieceRates: [], managementFee: "", transport: "" };
+    const notes = (this.data.missionNotes || []).filter((n) => ids.has(n.registerId)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    return { customerRates: rates.customerRates, pieceRates: rates.pieceRates, managementFee: rates.managementFee, transport: rates.transport, notes };
+  },
+  /* the plain admin fields, once per mission: one save for every row with the number */
+  async saveMissionAdmin(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the admin and invoicing details needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    const patch = {};
+    const text = (v) => _t(v) || null;
+    if ("dataEntry" in d) patch.data_entry = text(d.dataEntry);
+    if ("moStatus" in d) patch.mo_status = text(d.moStatus);
+    if ("financeDocs" in d) patch.finance_docs = cleanStrings(d.financeDocs);
+    if ("financeRemark" in d) patch.finance_remark = text(d.financeRemark);
+    if ("invoicingType" in d) patch.invoicing_type = text(d.invoicingType);
+    if ("rateProfile" in d) patch.rate_profile = text(d.rateProfile);
+    if ("riskAnalysis" in d) patch.risk_analysis = text(d.riskAnalysis);
+    if ("invoiceTiming" in d) patch.invoice_timing = text(d.invoiceTiming);
+    if (!Object.keys(patch).length) return 0;
+    const by = await this._currentEmail();
+    const { data, error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("number", number).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the admin and invoicing details of this mission.");
+    await this.loadMissionRegister();
+    return data.length;
+  },
+  /* The money, once per mission: a rates row for every register row with the number (so a renumber or a merge, which move
+     rows, take it along). `d` holds only the parts to change. */
+  async saveMissionRates(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the rates needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    const rows = this._rowsOfMission(number);
+    if (!rows.length) throw new Error(`Mission ${number} is not in the register.`);
+    const current = this.missionMoneyFor(number);
+    const next = {
+      customerRates: "customerRates" in d ? cleanRates(d.customerRates) : current.customerRates,
+      pieceRates: "pieceRates" in d ? cleanRates(d.pieceRates) : current.pieceRates,
+      managementFee: "managementFee" in d ? _t(d.managementFee) : current.managementFee,
+      transport: "transport" in d ? _t(d.transport) : current.transport,
+    };
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_rates").upsert(rows.map((r) => ({
+      register_id: r.id, customer_rates: next.customerRates, piece_rates: next.pieceRates,
+      management_fee: next.managementFee || null, transport: next.transport || null, updated_at: now, updated_by: by,
+    })), { onConflict: "register_id" }).select("register_id");
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot change the rates of this mission.");
+      throw error;
+    }
+    if (!(data || []).length) throw new Error("Your role cannot change the rates of this mission.");
+    await this.loadMissionMoney();
+    return data.length;
+  },
+  async addMissionNote(number, body) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Notes need a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    const text = _t(body);
+    if (!text) throw new Error("Write the note first.");
+    const row = this._rowsOfMission(number)[0];
+    if (!row) throw new Error(`Mission ${number} is not in the register.`);
+    const { error } = await sb.from("mission_notes").insert({ register_id: row.id, body: text, created_by: await this._currentEmail() });
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot add notes to this mission.");
+      throw error;
+    }
+    await this.loadMissionMoney();
+  },
+  async deleteMissionNote(id) {
+    const { data, error } = await sb.from("mission_notes").delete().eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot delete this note.");
+    await this.loadMissionMoney();
   },
   /* Add values to a list. `items`: [{ value, parent? }]; a value already there is left alone. Returns how many were added. */
   async addMissionListItems(kind, items) {
@@ -3490,6 +3616,12 @@ const cloud = {
     if (this.data.features.missionDetails) {
       // a list changed in Settings: the dropdowns of everyone who has the Job details open follow
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_lists" }, async () => { await this.loadMissionLists(); this.notify({ lists: true }); });
+    }
+    if (this.data.features.missionAdmin) {
+      // rates and notes: only a role that may see them is sent the rows (row level security), the others get nothing
+      const moneyChanged = async () => { await this.loadMissionMoney(); this.notify({ money: true }); };
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
     }
     if (this.data.features.appSettings) {
       // a changed rule redraws the Host tab, Overview and the report for everybody
