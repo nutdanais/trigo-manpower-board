@@ -3118,7 +3118,10 @@ const cloud = {
     const rows = [];
     for (const it of items || []) {
       const value = String(it.value || "").trim().replace(/\s+/g, " ");
-      const parent = kind === "subsystem" ? String(it.parent || "").trim().replace(/\s+/g, " ") : "";
+      let parent = kind === "subsystem" ? String(it.parent || "").trim().replace(/\s+/g, " ") : "";
+      // a System typed in other capitals is the System that is there
+      const sys = parent && (this.data.missionLists || []).find((l) => l.kind === "system" && l.value.toLowerCase() === parent.toLowerCase());
+      if (sys) parent = sys.value;
       if (!value || (kind === "subsystem" && !parent)) continue;
       const key = parent + "\u0001" + value.toLowerCase();
       if (have.has(key)) continue;
@@ -3136,9 +3139,15 @@ const cloud = {
     if (patch.value !== undefined) row.value = String(patch.value).trim().replace(/\s+/g, " ");
     if (patch.active !== undefined) row.active = !!patch.active;
     if (patch.sort !== undefined) row.sort = patch.sort;
+    const was = (this.data.missionLists || []).find((l) => l.id === id);
     const { data, error } = await sb.from("mission_lists").update(row).eq("id", id).select("id");
     if (error) throw error;
     if (!(data || []).length) throw new Error("Your role cannot change the Mission lists.");
+    // a renamed System takes its sub-systems with it (missions keep the words they were saved with)
+    if (was && was.kind === "system" && row.value && row.value !== was.value) {
+      const { error: e2 } = await sb.from("mission_lists").update({ parent: row.value }).eq("kind", "subsystem").eq("parent", was.value);
+      if (e2) throw e2;
+    }
     await this.loadMissionLists();
   },
   async deleteMissionListItem(id) {

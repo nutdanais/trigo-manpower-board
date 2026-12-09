@@ -134,3 +134,14 @@ test("a database without the migration: nothing to save details to", async () =>
   assert.equal(env.cloud.registerFor("b1", "BANGN.26.0007", "day").wiStatus, undefined, "the panel has no Job details tab");
   await assert.rejects(() => env.cloud.saveMissionDetails("BANGN.26.0007", { prescriber: "x" }), refused(/one-time database update/));
 });
+
+test("a renamed System keeps its sub-systems, and a System typed in other capitals is the System that is there", async () => {
+  const env = setup(); await load(env);
+  const c = env.cloud;
+  assert.equal(await c.addMissionListItems("subsystem", [{ value: "Turbo", parent: "engine" }]), 1);
+  assert.deepEqual([...c.missionListValues("subsystem", { parent: "Engine" })].sort(), ["Cylinder head", "Turbo"]);
+  const engine = c.data.missionLists.find((l) => l.value === "Engine");
+  await c.updateMissionListItem(engine.id, { value: "Engines" });
+  assert.deepEqual([...c.missionListValues("subsystem", { parent: "Engines" })].sort(), ["Cylinder head", "Turbo"]);
+  assert.deepEqual([...c.missionListValues("subsystem", { parent: "Engine" })], []);
+});
