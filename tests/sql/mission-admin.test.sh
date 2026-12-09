@@ -116,4 +116,22 @@ eq "select risk_analysis from mission_register where number = 'TSTTH.27.0001' an
 q "delete from mission_register where id = '$RID'" >/dev/null
 eq "select (select count(*) from mission_rates) || '|' || (select count(*) from mission_notes)" "0|0" "deleting a register row deletes its rates and notes"
 
+# ---------- a merged number (Fix number) keeps the rates and notes of the row that goes ----------
+q "insert into missions (board_id, plan_date, number, host, customer, shift) values
+   ('$B1', '2026-11-05', 'TSTTH.26.0091', 'Host M', 'Cust M', 'day'), ('$B1', '2026-11-06', 'TSTTH.26.0091.', 'Host M', 'Cust M', 'day'),
+   ('$B1', '2026-11-05', 'TSTTH.26.0092', 'Host N', 'Cust N', 'day'), ('$B1', '2026-11-06', 'TSTTH.26.0092.', 'Host N', 'Cust N', 'day');" >/dev/null
+reg() { q "select id from mission_register where number = '$1' and board_id = '$B1'"; }
+GONE="$(reg TSTTH.26.0091.)"; STAYS="$(reg TSTTH.26.0091)"
+q "insert into mission_rates (register_id, transport) values ('$GONE', 'from the old row');
+   insert into mission_notes (register_id, body) values ('$GONE', 'note on the old row'), ('$STAYS', 'note on the row that stays');" >/dev/null
+GONE2="$(reg TSTTH.26.0092.)"; STAYS2="$(reg TSTTH.26.0092)"
+q "insert into mission_rates (register_id, transport) values ('$GONE2', 'old'), ('$STAYS2', 'own');" >/dev/null
+qa admin.e@example.com "select public.merge_mission_number('TSTTH.26.0091.', 'TSTTH.26.0091')" >/dev/null
+qa admin.e@example.com "select public.merge_mission_number('TSTTH.26.0092.', 'TSTTH.26.0092')" >/dev/null
+eq "select count(*) from mission_register where number like 'TSTTH.26.009%'" 2 "the two Missions list rows of each job became one"
+eq "select string_agg(body, ',' order by body) from mission_notes where register_id = '$STAYS'" "note on the old row,note on the row that stays" "the notes of the row that went follow the one that stays"
+eq "select transport from mission_rates where register_id = '$STAYS'" "from the old row" "its rates follow when the row that stays has none"
+eq "select transport from mission_rates where register_id = '$STAYS2'" "own" "the rates of the row that stays are kept when it has its own"
+eq "select count(*) from mission_rates where register_id in ('$GONE', '$GONE2')" 0 "nothing is left on the row that went"
+
 echo "all mission admin checks passed"

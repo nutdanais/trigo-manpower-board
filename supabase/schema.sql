@@ -2165,6 +2165,13 @@ begin
            close_note = case when r_old.status = 'open' or r_new.status = 'open' then null else r_new.close_note end,
            updated_at = now(), updated_by = v_by
      where r.id = r_new.id;
+    -- the notes and rates of the Missions list row that goes follow the row that stays (migration-2026-12-10); the rates only
+    -- when the one that stays has none of its own
+    if to_regclass('public.mission_notes') is not null then
+      update mission_notes set register_id = r_new.id where register_id = r_old.id;
+      update mission_rates set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_rates x where x.register_id = r_new.id);
+    end if;
     delete from mission_register where id = r_old.id;
   end loop;
 
