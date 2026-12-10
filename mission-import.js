@@ -366,6 +366,8 @@
         }
         const rk = text(pick("remark"));
         if (rk) notes.push(rk);
+        // a Trigo name that matches no engineer cannot be an engineer link: it is kept as typed, in the note
+        if (engTyped && !engineerId && !(main && main.engineerId)) notes.push(`Trigo responsible (workbook): ${engTyped}`);
       } else if (rows.some((r) => ["customerRates", "pieceRates", "remark"].some((k) => text(r.cells[k])))) out.skippedByRights.rates = true;
       const fees = {};
       if (have.fees) {

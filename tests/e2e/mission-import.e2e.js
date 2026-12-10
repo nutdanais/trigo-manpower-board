@@ -111,6 +111,9 @@ async function step(name, fn) {
       assert.match(text, /Nowhere Plant/, "the host that is not in the Host list is named");
       assert.match(text, /NOT-A-NUMBER/, "the bad row is named");
       assert.equal(await A.locator("#wbi-board option").count() > 0, true, "the board of the new missions is asked for");
+      assert.equal(await A.locator("#wbi-mode-list").isChecked(), true, "the Missions list only is the default");
+      assert.equal(await A.locator("#wbi-mode-board").count(), 1, "putting them straight on the board is offered");
+      assert.doesNotMatch(text, /two suffixes in one month/i, "two suffixes in one month is normal: not flagged");
       assert.equal(await A.locator("#btn-wbi-apply").isEnabled(), true);
     });
 
@@ -151,6 +154,21 @@ async function step(name, fn) {
       const chips = (await A.locator("#wbi-preview .stat-chip").allInnerTexts()).map((c) => c.replace(/\s+/g, " "));
       assert.deepEqual(chips, ["New missions: 0", "To fill in: 0", "Nothing to add: 3"], "everything is there now");
       assert.equal(await A.locator("#btn-wbi-apply").isEnabled(), false, "nothing to import");
+    });
+
+    await step("Put them straight on the board: a new open mission goes on the chosen day, with no crew", async () => {
+      const book2 = await writeBook(path.join(dir, "book2.xlsx"), [mission(N("9003"), { notes: [] })]);
+      await A.setInputFiles("#wbi-file", []);
+      await A.setInputFiles("#wbi-file", book2);
+      await A.locator("#wbi-preview .bulk-chips").waitFor();
+      await A.check("#wbi-mode-board");
+      const board = await A.locator("#wbi-board").inputValue();
+      const day = await A.locator("#wbi-date").inputValue();
+      await A.click("#btn-wbi-apply");
+      await A.locator("#wbi-preview", { hasText: "Imported." }).waitFor();
+      assert.match(await A.locator("#wbi-preview").innerText(), /Put on the board:\s*1/);
+      const on = await A.evaluate(async (a) => (await cloud.getMissionsForDate(a.board, a.day)).filter((m) => m.number === a.n).length, { board, day, n: N("9003") });
+      assert.equal(on, 1, "the mission is on the board on the chosen day");
     });
 
     await step("a file that is not the workbook is refused in plain words", async () => {

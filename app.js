@@ -11143,7 +11143,8 @@ function renderWorkbookImport() {
     const boards = D().boards.filter((b) => b.id !== MISSIONS_ID);
     const cur = D().activeBoardId !== MISSIONS_ID && boards.some((b) => b.id === D().activeBoardId) ? D().activeBoardId : (boards[0] || {}).id;
     html += `<div class="bulk-step"><div class="bulk-step-head"><span class="bulk-num">2</span>Where the new missions go</div>
-      <p class="import-note">The new missions are added to the Missions list only, not put on any day. An Engineer brings each onto the board when needed.</p>
+      <label class="bulk-create"><input type="radio" name="wbi-mode" id="wbi-mode-list" value="list" checked> <span>Add to the Missions list only: an Engineer brings each onto the board when needed</span></label>
+      <label class="bulk-create"><input type="radio" name="wbi-mode" id="wbi-mode-board" value="board"> <span>Put them straight on the board on</span> <input type="date" id="wbi-date" min="${todayStr()}" value="${feat().forecast ? horizonEndFor(cur) : addDays(todayStr(), 1)}"${feat().forecast ? ` max="${horizonEndFor(cur)}"` : ""}> <span>(the ones that come in open, with no crew)</span></label>
       <label class="bulk-create">Board <select id="wbi-board">${boards.map((b) => `<option value="${escapeHtml(b.id)}"${b.id === cur ? " selected" : ""} data-no-i18n>${escapeHtml(b.name)}</option>`).join("")}</select></label>
       <label class="bulk-create">Shift <select id="wbi-shift"><option value="day">Day</option><option value="night">Night</option></select></label></div>`;
   }
@@ -11151,11 +11152,10 @@ function renderWorkbookImport() {
   const row = (label, count, names) => `<li>${jdTr(label)}<b>${count}</b>${names ? ` <span data-no-i18n>${escapeHtml(names)}</span>` : ""}</li>`;
   const notes = [];
   if (w.skippedMonths.length) notes.push(row("Missions that skip a month between two suffixes (kept as in the workbook): ", w.skippedMonths.length, list(w.skippedMonths.map((x) => x.number))));
-  if (w.sameMonth.length) notes.push(row("Missions with two suffixes in one month (the later one starts the day after the earlier one: check the Suffix tab): ", w.sameMonth.length, list(w.sameMonth.map((x) => x.number))));
   const hostNames = Object.keys(plan.unmatched.hosts);
   if (hostNames.length) notes.push(row("Hosts that are not in the Host list (kept as typed): ", hostNames.length, list(hostNames)));
   const engNames = Object.keys(plan.unmatched.engineers);
-  if (engNames.length) notes.push(row("Trigo names that match no engineer (left empty): ", engNames.length, list(engNames)));
+  if (engNames.length) notes.push(row("Trigo names that match no engineer (kept as typed, in the mission\'s note): ", engNames.length, list(engNames)));
   const unk = Object.entries(plan.unknownList).filter(([, v]) => v.length);
   if (unk.length) notes.push(row("Values not in the Settings lists yet (saved as typed; add them in Settings → Mission lists): ", unk.reduce((x, [, v]) => x + v.length, 0), unk.map(([k, v]) => `${k}: ${list(v, 4)}`).join(" · ")));
   if (w.conflicts.length) notes.push(row("Missions with different values on different rows (the latest row wins): ", new Set(w.conflicts.map((x) => x.number)).size, ""));
@@ -11180,13 +11180,21 @@ async function wbiApply() {
   $("#btn-wbi-apply").disabled = true;
   try {
     const boardId = ($("#wbi-board") || {}).value || "", shift = ($("#wbi-shift") || {}).value || "day";
+    const onBoard = !!($("#wbi-mode-board") && $("#wbi-mode-board").checked);
+    const onBoardDate = onBoard ? ($("#wbi-date") || {}).value || "" : "";
+    if (onBoard) {
+      if (!onBoardDate) { toast("Choose the day to put the new missions on.", "warn"); return; }
+      if (isLocked(boardId, onBoardDate)) { toast(`${boardNameOf(boardId)} is locked on ${fmtDate(onBoardDate)}. Unlock that day first.`, "warn"); return; }
+      if (feat().forecast && onBoardDate > horizonEndFor(boardId)) { toast("That day is a forecast. Pick a day up to the next working day.", "warn"); return; }
+    }
     // the plan is made again from what the app holds now, so a change made while the preview was open is not overwritten
     const plan = MissionImport.buildPlan(wbi.rows, wbiCtx());
-    const out = await cloud.applyWorkbookImport(plan, { boardId, shift });
+    const out = await cloud.applyWorkbookImport(plan, { boardId, shift, onBoardDate });
     await refreshAndRender();
-    const bits = [[out.created, "Missions added: "], [out.filled, "Missions filled in: "], [out.periods, "Suffixes: "], [out.previous, "Numbers of last year: "]]
+    const bits = [[out.created, "Missions added: "], [out.onBoard, "Put on the board: "], [out.filled, "Missions filled in: "], [out.periods, "Suffixes: "], [out.previous, "Numbers of last year: "]]
       .filter(([v]) => v).map(([v, label]) => `${escapeHtml(jdTr(label))}<b>${v}</b>`);
     let html = `<div class="bulk-extra"><b>${jdTr("Imported.")}</b> ${bits.join(" · ") || escapeHtml(jdTr("Nothing to add."))}</div>`;
+    if (out.onBoardError) html += `<div class="bulk-problems">${escapeHtml(jdTr("The new missions were added to the Missions list but could not be put on the board: "))}<span data-no-i18n>${escapeHtml(out.onBoardError)}</span></div>`;
     if (out.previousUnavailable) html += `<div class="bulk-problems">${jdTr("Last year's numbers were not saved: the database needs migration-2026-12-13-mission-previous-number.sql first.")}</div>`;
     if (out.failed.length) html += `<div class="bulk-problems">${jdTr("Missions that failed (the rest were saved; run the import again to retry them): ")}<b>${out.failed.length}</b><ul data-no-i18n>` +
       out.failed.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + "</ul></div>";

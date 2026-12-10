@@ -211,3 +211,14 @@ test("once Settings → Sites has sites, a number whose site is not on the list 
     assert.match(bad[0].message, /site ZZZZZ is not in Settings → Sites/);
   } finally { MN.setSites([]); }
 });
+
+test("a Trigo name that matches no engineer is kept as typed in the mission's note, and listed", async () => {
+  const m = { ...MISSION, number: "BANGN.26.0041", previousNumber: "", engineer: "PHADA", notes: [] };
+  const plan = await planOf([m]);
+  assert.equal(plan.missions[0].register.engineerId, undefined, "no engineer is linked");
+  assert.deepEqual(Object.keys(plan.unmatched.engineers), ["PHADA"], "and it is flagged in the preview");
+  assert.match(plan.missions[0].note, /Trigo responsible \(workbook\): PHADA/);
+  const hit = (await planOf([{ ...m, engineer: "KOMSAN" }])).missions[0];
+  assert.equal(hit.register.engineerId, "e1");
+  assert.doesNotMatch(hit.note || "", /Trigo responsible/);
+});
