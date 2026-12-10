@@ -42,10 +42,11 @@ const UNIQUE = {
   mission_fees: ["register_id"],
   mission_suffixes: ["number", "suffix"],
   mission_required_fields: ["field"],
+  sites: ["code"],
   app_settings: ["key"],
   plan_day_ready: ["board_id", "plan_date", "engineer_id"],
 };
-const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees", "mission_required_fields"]);
+const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees", "mission_required_fields", "sites"]);
 const FORWARD_TABLES = new Set(["plan_day_stamps", "capacity_demand", "forecast_missions", "forecast_assignments", "forecast_hold_events"]);
 const DEFAULTS = {
   missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", hidden: false, ppe: null, remark: null, engineer_id: null }),
@@ -128,6 +129,9 @@ class FakeDb {
     // migration-2026-12-12 (the fields a new mission must have: mission_required_fields, the missionrequired permission);
     // { missionRequired: false } is a database without it
     this.missionRequired = this.missionDetails && opts.missionRequired !== false;
+    // migration-2026-12-14 (sites: the sites a mission number may start with, the sites permission, the trigger that checks a
+    // number's site); { sites: false } is a database without it
+    this.sites = opts.sites !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -159,6 +163,7 @@ class FakeDb {
       || (!this.missionAdmin && (table === "mission_rates" || table === "mission_fees" || table === "mission_notes"))
       || (!this.missionSuffix && table === "mission_suffixes")
       || (!this.missionRequired && table === "mission_required_fields")
+      || (!this.sites && table === "sites")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table));
@@ -254,6 +259,11 @@ class FakeDb {
           if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: `new row violates row-level security policy for table "${q.table}"` } };
           return { data: q.returning ? [] : null, error: null };
         }
+      }
+      if (q.table === "sites" && q.op !== "select" && !this._can(user, "sites", "edit")) {
+        // row level security (migration-2026-12-14): everybody signed in reads the list, the right changes it
+        if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "sites"' } };
+        return { data: q.returning ? [] : null, error: null };
       }
       if (q.table === "mission_required_fields" && q.op !== "select" && !this._can(user, "missionrequired", "edit")) {
         // row level security (migration-2026-12-12): everybody signed in reads the list, the right changes it
@@ -424,6 +434,16 @@ class FakeDb {
     // skip_closed_mission (migration-2026-11-09): a closed mission is never put on a day after it closed
     if (table === "missions" && this.missions && this.t("mission_register").some((r) => r.board_id === row.board_id && r.number === row.number
         && r.shift === row.shift && r.status === "closed" && r.closed_on && row.plan_date > r.closed_on)) return null;
+    if (table === "missions" || table === "forecast_missions" || table === "mission_register") this._checkSite(row.number);
+    if (this.sites && table === "sites") {
+      row.code = String(row.code || "").trim().toUpperCase();
+      if (!/^[A-Z][A-Z0-9]{1,9}$/.test(row.code)) { const e = new Error('new row for relation "sites" violates check constraint "sites_code_check"'); e.code = "23514"; throw e; }
+      row.name = String(row.name == null ? "" : row.name).trim();
+      if (row.name.length > 120) { const e = new Error('new row for relation "sites" violates check constraint "sites_name_check"'); e.code = "23514"; throw e; }
+      if (!row.created_at) row.created_at = this.now();
+      if (row.created_by === undefined) row.created_by = (user && user.email) || "system";
+      if (row.updated_at === undefined) { row.updated_at = null; row.updated_by = null; }
+    }
     if (!NO_ID.has(table) && !row.id) row.id = uuid();
     // migration-2026-11-19 columns and their defaults
     if (this.missionHosts && table === "missions" && !("host_unconfirmed" in row)) row.host_unconfirmed = false;
@@ -591,6 +611,13 @@ class FakeDb {
       const old = clone(r);
       Object.assign(r, this._caps(q.table, clone(q.values)));
       try {
+        if ((q.table === "missions" || q.table === "forecast_missions" || q.table === "mission_register") && r.number !== old.number) {
+          const neu = r.number; r.number = old.number; this._checkSite(neu); r.number = neu;   // the new number is checked as a new one
+        }
+        if (this.sites && q.table === "sites") {
+          if (r.code !== old.code) { const e = new Error("A site code cannot be changed: it is inside the mission numbers. Add the new code and remove this one."); e.code = "23514"; throw e; }
+          r.name = String(r.name == null ? "" : r.name).trim(); r.updated_at = this.now(); r.updated_by = (user && user.email) || "system";
+        }
         this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old);
         // mission_lists_kind_parent_value_key (migration-2026-12-09): a value is in a list once
         if (q.table === "mission_lists" && this.t("mission_lists").some((x) => x !== r && x.kind === r.kind && x.parent === r.parent && x.value === r.value)) {
@@ -605,6 +632,10 @@ class FakeDb {
 
   _delete(q, user) {
     const hits = this.t(q.table).filter((r) => this._match(r, q.filters));
+    // sites_before_delete (migration-2026-12-14): a site that a mission number starts with is not removed
+    if (this.sites && q.table === "sites") for (const r of hits) if (this._siteUse(r.code)) {
+      const e = new Error(`Site ${r.code} is in use by mission numbers, so it cannot be removed. Change those numbers first.`); e.code = "23503"; throw e;
+    }
     const gone = hits.map(clone);
     for (const r of hits) this._deleteRow(q.table, r, user);
     // delete ... returning (.select() after .delete()): the rows that went, so a caller can tell a refused delete from a done one
@@ -711,11 +742,25 @@ class FakeDb {
     return !!rp && (L[rp.level] || 0) >= (L[need] || 0);
   }
 
-  /* public.mission_prefix_length (migration-2026-11-11): the site code length from app_settings, 5 until set */
+  /* public.mission_prefix_length (migration-2026-11-11): the shortest site code, from app_settings, 5 until set; a site code may
+     be longer, up to 10 characters (migration-2026-12-13) */
   _sitePattern() {
     const r = this.appSettings && this.t("app_settings").find((x) => x.key === "mission_prefix_length");
-    const n = r && Number.isInteger(r.value) && r.value >= 2 && r.value <= 10 ? r.value : 5;
-    return "[A-Z][A-Z0-9]{" + (n - 1) + "}";
+    const n = this.sites && this.t("sites").length ? 2 : r && Number.isInteger(r.value) && r.value >= 2 && r.value <= 10 ? r.value : 5;
+    return "[A-Z][A-Z0-9]{" + (n - 1) + ",9}";
+  }
+  /* the trigger aab_mission_site_check (migration-2026-12-14): from the first site on, a new number in the form PREFIX.YY.NNNN
+     (or PREFIX.YY.TMPNNN) must start with a site; a number already in use stays usable */
+  _checkSite(number) {
+    if (!this.sites || !this.t("sites").length) return;
+    const m = /^([A-Z][A-Z0-9]{1,9})\.[0-9]{2}\.([0-9]{4}|TMP[0-9]{3})$/.exec(String(number || ""));
+    if (!m || this.t("sites").some((s) => s.code === m[1])) return;
+    if (["missions", "mission_register", "forecast_missions"].some((t) => this.t(t).some((r) => r.number === number))) return;
+    const e = new Error(`Site ${m[1]} is not in the Sites list. Add it in Settings -> Sites first.`); e.code = "23514"; throw e;
+  }
+  /* how many rows of the three mission tables have a number that starts with the site */
+  _siteUse(code) {
+    return ["missions", "mission_register", "forecast_missions"].reduce((n, t) => n + this.t(t).filter((r) => String(r.number || "").startsWith(code + ".")).length, 0);
   }
 
   /* ---------- RPCs ---------- */
@@ -948,6 +993,7 @@ class FakeDb {
       for (const it of items) {
         if (!new RegExp("^" + this._sitePattern() + "\\.[0-9]{2}\\.[0-9]{4}$").test(it.new)) fail(`Mission number ${it.new} is not in the form PREFIX.YY.NNNN.`, "23514");
         if (it.new === it.old) continue;
+        try { this._checkSite(it.new); } catch (e) { fail(e.message, "23514"); }
         if (!reg().some((r) => r.number === it.old)) fail(`Mission ${it.old} is not in the Missions list.`, "P0002");
         if (reg().some((r) => r.number === it.new) || items.filter((x) => x.new === it.new).length > 1) fail(`Mission number ${it.new} is already used.`, "23505");
       }
@@ -977,6 +1023,7 @@ class FakeDb {
       const site = this._sitePattern();
       if (!new RegExp("^" + site + "\\.[0-9]{2}\\.([0-9]{4}|TMP[0-9]{3})$").test(to)) fail(`Mission number ${to} is not in the form PREFIX.YY.NNNN (or a temporary PREFIX.YY.TMPNNN).`, "23514");
       if (to === from) return 0;
+      try { this._checkSite(to); } catch (e) { fail(e.message, "23514"); }
       if (/\.TMP[0-9]{3}$/.test(to) && new RegExp("^" + site + "\\.[0-9]{2}\\.[0-9]{4}$").test(from)) fail(`Mission ${from} already has its Etraq number.`, "23514");
       const reg = this.t("mission_register").filter((r) => r.number === from);
       if (!reg.length) fail(`Mission ${from} is not in the Missions list.`, "P0002");
@@ -1006,6 +1053,7 @@ class FakeDb {
       const from = String(a.p_old || "").trim(), to = String(a.p_new || "").replace(/\s/g, "").toUpperCase();
       if (!new RegExp("^" + this._sitePattern() + "\\.[0-9]{2}\\.[0-9]{4}$").test(to)) fail(`Mission number ${to} is not in the form PREFIX.YY.NNNN.`, "23514");
       if (to === from) return 0;
+      try { this._checkSite(to); } catch (e) { fail(e.message, "23514"); }
       const reg = this.t("mission_register");
       const olds = reg.filter((r) => r.number === from);
       if (!olds.length) fail(`Mission ${from} is not in the Missions list.`, "P0002");
