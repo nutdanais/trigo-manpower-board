@@ -37,10 +37,15 @@ const UNIQUE = {
   role_permissions: ["role_key", "area"],
   profiles: ["id"],
   mission_register: ["board_id", "number", "shift"],
+  mission_lists: ["kind", "parent", "value"],
+  mission_rates: ["register_id"],
+  mission_fees: ["register_id"],
+  mission_suffixes: ["number", "suffix"],
+  mission_required_fields: ["field"],
   app_settings: ["key"],
   plan_day_ready: ["board_id", "plan_date", "engineer_id"],
 };
-const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready"]);
+const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees", "mission_required_fields"]);
 const FORWARD_TABLES = new Set(["plan_day_stamps", "capacity_demand", "forecast_missions", "forecast_assignments", "forecast_hold_events"]);
 const DEFAULTS = {
   missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", hidden: false, ppe: null, remark: null, engineer_id: null }),
@@ -51,7 +56,21 @@ const DEFAULTS = {
   mission_register: () => ({ status: "open", source: "board", host: null, customer: null, start_time: null, end_time: null, engineer_id: null,
     ppe: null, remark: null, opened_on: null, last_on: null, closed_on: null, closed_by: null, closed_at: null, close_note: null, updated_by: null }),
 };
-const TIMESTAMPS = new Set(["mission_register", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
+/* migration-2026-12-09: the job details a mission_register row has, with their defaults */
+const MISSION_TYPE_DEFAULT = "INSPECTION - corrective sorting & basic rework / containment";
+const DETAIL_COLS = ["customer_code", "prescriber", "parts", "description", "system", "sub_system", "mission_type", "operation",
+  "breakpoint_qty", "breakpoint_unit", "breakpoint_tbc", "agreed_pace", "wished_pace", "customer_contacts", "wi_status"];
+const DETAIL_DEFAULTS = () => ({ customer_code: null, prescriber: null, parts: [], description: null, system: null, sub_system: null,
+  mission_type: MISSION_TYPE_DEFAULT, operation: null, breakpoint_qty: null, breakpoint_unit: null, breakpoint_tbc: false,
+  agreed_pace: null, wished_pace: null, customer_contacts: [], wi_status: "Waiting" });
+const MISSION_LIST_KINDS = ["system", "subsystem", "mission_type", "operation"];
+/* migration-2026-12-10: the admin and invoicing columns of a mission_register row, the lists they add, and the tables with the money */
+const ADMIN_COLS = ["data_entry", "mo_status", "finance_docs", "finance_remark", "invoicing_type", "rate_profile", "risk_analysis", "invoice_timing"];
+const ADMIN_DEFAULTS = () => ({ data_entry: null, mo_status: null, finance_docs: [], finance_remark: null, invoicing_type: null, rate_profile: null,
+  risk_analysis: "Yes: 1 audit per shift per day", invoice_timing: null });
+const ADMIN_LIST_KINDS = ["management_fee", "rate_profile", "invoice_timing"];
+const INVOICING_TYPES = ["Hourly", "Piece price", "Credit hours", "Not to be invoiced"];
+const TIMESTAMPS = new Set(["mission_register", "mission_lists", "mission_rates", "mission_fees", "mission_suffixes", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const nowIso = () => new Date(Date.now()).toISOString();
@@ -97,7 +116,19 @@ class FakeDb {
     // migration-2026-12-03 (app_schema_has: which optional tables and columns there are, in one call); { schemaHas: false } is a
     // database without it, where the app reads each one instead
     this.schemaHas = opts.schemaHas !== false;
-    // migration-2026-12-10 (assignments.part / start_time / end_time, deployment_history.part, the two-part crew card);
+    // migration-2026-12-09 (mission_register's job details, hosts.contacts and the mission_lists table); { missionDetails: false }
+    // is a database without it
+    this.missionDetails = this.missions && opts.missionDetails !== false;
+    // migration-2026-12-10 (the admin and invoicing details, mission_rates and mission_notes, the missioncommercial permission);
+    // { missionAdmin: false } is a database without it
+    this.missionAdmin = this.missionDetails && opts.missionAdmin !== false;
+    // migration-2026-12-11 (the monthly suffix: mission_suffixes, start_mission_suffix, start_monthly_suffixes);
+    // { missionSuffix: false } is a database without it
+    this.missionSuffix = this.missionAdmin && opts.missionSuffix !== false;
+    // migration-2026-12-12 (the fields a new mission must have: mission_required_fields, the missionrequired permission);
+    // { missionRequired: false } is a database without it
+    this.missionRequired = this.missionDetails && opts.missionRequired !== false;
+    // migration-2026-12-13 (assignments.part / start_time / end_time, deployment_history.part, the two-part crew card);
     // { splitDay: false } is a database without it
     this.splitDay = opts.splitDay !== false;
     this.tables = {};
@@ -127,6 +158,10 @@ class FakeDb {
     return (!this.forwardPlanning && FORWARD_TABLES.has(table)) || (!this.mergeLog && table === "forecast_merge_decisions")
       || (!this.loans && table === "employee_loans")
       || (!this.missions && (table === "mission_register" || table === "mission_number_history"))
+      || (!this.missionDetails && table === "mission_lists")
+      || (!this.missionAdmin && (table === "mission_rates" || table === "mission_fees" || table === "mission_notes"))
+      || (!this.missionSuffix && table === "mission_suffixes")
+      || (!this.missionRequired && table === "mission_required_fields")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table));
@@ -163,9 +198,9 @@ class FakeDb {
      and employees.oncall_terms are emulated (the others predate every test). */
   _missingColumn(q) {
     const cols = q.table === "missions" ? [].concat(this.highlight ? [] : ["highlight", "highlight_note"], this.lead ? [] : ["lead_employee_id"], this.missionHosts ? [] : ["host_unconfirmed"])
-      : q.table === "mission_register" && !this.missionHosts ? ["hosts"]
+      : q.table === "mission_register" && (!this.missionHosts || !this.missionDetails || !this.missionAdmin) ? [].concat(this.missionHosts ? [] : ["hosts"], this.missionDetails ? [] : DETAIL_COLS, this.missionAdmin ? [] : ADMIN_COLS)
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
-      : q.table === "hosts" && !this.hostPins ? ["lat", "lng", "pin_source"]
+      : q.table === "hosts" && (!this.hostPins || !this.missionDetails) ? [].concat(this.hostPins ? [] : ["lat", "lng", "pin_source"], this.missionDetails ? [] : ["contacts"])
       : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]
       : q.table === "assignments" && !this.splitDay ? ["part", "start_time", "end_time"]
       : q.table === "deployment_history" && !this.splitDay ? ["part"] : [];
@@ -213,6 +248,32 @@ class FakeDb {
           !ring(v.ring_inner_km) || !ring(v.ring_outer_km) || (v.ring_inner_km != null && v.ring_outer_km != null && v.ring_inner_km >= v.ring_outer_km)));
         if (badRing) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_rings_check"' } };
       }
+      if (q.table === "mission_rates" || q.table === "mission_fees" || q.table === "mission_notes") {
+        // row level security (migration-2026-12-10): the rates and the notes are for the roles with Mission admin and rates
+        // (public.can('missioncommercial', ...)), the management fee and the transport for those with Mission fee and transport
+        // ('missionfees'). A role without the right reads nothing; a write is refused (an update or a delete changes no
+        // rows and says nothing, as in Postgres)
+        const area = q.table === "mission_fees" ? "missionfees" : "missioncommercial";
+        if (q.op === "select") { if (!this._can(user, area, "view")) return this._finish([], q); }
+        else if (!this._can(user, area, "edit")) {
+          if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: `new row violates row-level security policy for table "${q.table}"` } };
+          return { data: q.returning ? [] : null, error: null };
+        }
+      }
+      if (q.table === "mission_required_fields" && q.op !== "select" && !this._can(user, "missionrequired", "edit")) {
+        // row level security (migration-2026-12-12): everybody signed in reads the list, the right changes it
+        if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "mission_required_fields"' } };
+        return { data: q.returning ? [] : null, error: null };
+      }
+      if (q.table === "mission_suffixes" && q.op !== "select" && !this._can(user, "missionadmin", "edit")) {
+        // row level security (migration-2026-12-11): everybody signed in reads the periods, the Admin team changes them
+        if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "mission_suffixes"' } };
+        return { data: q.returning ? [] : null, error: null };
+      }
+      if (this.missionDetails && q.op !== "select" && q.op !== "delete" && q.op !== "rpc") {
+        const refused = this._detailsCheck(q);
+        if (refused) return { data: null, error: refused };
+      }
       if (q.table === "app_settings") {
         const refused = this._appSettingsGuard(q, user);
         if (refused) return { data: null, error: refused };
@@ -241,6 +302,48 @@ class FakeDb {
     } catch (e) {
       return { data: null, error: { code: e.code || "FAKE", message: e.message } };
     }
+  }
+
+  /* the check constraints of migration-2026-12-09 (mission_register's details, hosts.contacts, mission_lists), by their names */
+  _detailsCheck(q) {
+    const bad = (name, table) => ({ code: "23514", message: `new row for relation "${table}" violates check constraint "${name}"` });
+    const values = [].concat(q.values || []).filter(Boolean);
+    const isArr = (v) => Array.isArray(v);
+    if (q.table === "mission_register") {
+      for (const v of values) {
+        if (v.customer_code != null && !/^([0-9]{6}|P[0-9]{9})$/.test(String(v.customer_code))) return bad("mission_register_customer_code_check", "mission_register");
+        if ("wi_status" in v && !["Uploaded", "Waiting", "N/A"].includes(v.wi_status)) return bad("mission_register_wi_status_check", "mission_register");
+        if (this.missionAdmin) {
+          if (v.data_entry != null && !["IN USED", "UNUSED"].includes(v.data_entry)) return bad("mission_register_data_entry_check", "mission_register");
+          if (v.invoicing_type != null && !INVOICING_TYPES.includes(v.invoicing_type)) return bad("mission_register_invoicing_type_check", "mission_register");
+          if ("finance_docs" in v && !isArr(v.finance_docs)) return bad("mission_register_finance_docs_array", "mission_register");
+        }
+        if (v.breakpoint_qty != null && Number(v.breakpoint_qty) < 0) return bad("mission_register_breakpoint_qty_check", "mission_register");
+        for (const c of ["parts", "agreed_pace", "wished_pace", "customer_contacts"]) {
+          if (c in v && v[c] != null && !isArr(v[c])) return bad("mission_register_details_arrays", "mission_register");
+        }
+        if (("parts" in v && v.parts == null) || ("customer_contacts" in v && v.customer_contacts == null)) {
+          const e = { code: "23502", message: `null value in column "${"parts" in v && v.parts == null ? "parts" : "customer_contacts"}" of relation "mission_register" violates not-null constraint` }; return e;
+        }
+      }
+    }
+    if (q.table === "mission_rates") {
+      for (const v of values) for (const c of ["customer_rates", "piece_rates"]) if (c in v && !isArr(v[c])) return bad("mission_rates_arrays", "mission_rates");
+    }
+    if (q.table === "mission_notes") {
+      for (const v of values) if ("body" in v && !String(v.body || "").trim()) return bad("mission_notes_body_check", "mission_notes");
+    }
+    if (q.table === "hosts") {
+      for (const v of values) if ("contacts" in v && !isArr(v.contacts)) return bad("hosts_contacts_array", "hosts");
+    }
+    if (q.table === "mission_lists") {
+      for (const v of values) {
+        if ("kind" in v && !MISSION_LIST_KINDS.concat(this.missionAdmin ? ADMIN_LIST_KINDS : []).includes(v.kind)) return bad("mission_lists_kind_check", "mission_lists");
+        if ("value" in v && !String(v.value || "").trim()) return bad("mission_lists_value_check", "mission_lists");
+        if (q.op === "insert" && v.kind !== "subsystem" && v.parent) return bad("mission_lists_parent_check", "mission_lists");
+      }
+    }
+    return null;
   }
 
   _match(row, filters) {
@@ -334,6 +437,37 @@ class FakeDb {
       const e = new Error('null value in column "host_unconfirmed" of relation "missions" violates not-null constraint'); e.code = "23502"; throw e;
     }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
+    if (this.missionDetails && table === "mission_register") for (const [k, v] of Object.entries(DETAIL_DEFAULTS())) if (!(k in row)) row[k] = v;
+    if (this.missionAdmin && table === "mission_register") for (const [k, v] of Object.entries(ADMIN_DEFAULTS())) if (!(k in row)) row[k] = v;
+    if (this.missionAdmin && (table === "mission_rates" || table === "mission_fees")) {
+      for (const [k, v] of Object.entries(table === "mission_rates" ? { customer_rates: [], piece_rates: [], updated_by: null } : { management_fee: null, transport: null, updated_by: null })) if (!(k in row)) row[k] = v;
+      if (!row.updated_at) row.updated_at = this.now();
+      if (!this.t("mission_register").some((r) => r.id === row.register_id)) { const e = new Error('insert or update on table "' + table + '" violates foreign key constraint "' + table + '_register_id_fkey"'); e.code = "23503"; throw e; }
+    }
+    if (this.missionRequired && table === "mission_required_fields") {
+      if (!/^[A-Za-z]{2,40}$/.test(row.field || "")) { const e = new Error('new row for relation "mission_required_fields" violates check constraint "mission_required_fields_field_check"'); e.code = "23514"; throw e; }
+      if (!row.created_at) row.created_at = this.now();
+    }
+    if (this.missionSuffix && table === "mission_suffixes") {
+      const bad = (c) => { const e = new Error(`new row for relation "mission_suffixes" violates check constraint "mission_suffixes_${c}"`); e.code = "23514"; throw e; };
+      if (!/^[A-Z]{2}$/.test(row.suffix || "")) bad("suffix_check");
+      if (!/^\d{4}-\d{2}-01$/.test(row.month || "")) bad("month_check");
+      if (row.plan == null) row.plan = "continue";
+      if (!["continue", "close"].includes(row.plan)) bad("plan_check");
+      if (row.etraq_created == null) row.etraq_created = false;
+      for (const c of ["ends_on", "etraq_marked_at", "etraq_marked_by", "reason", "created_by", "updated_by"]) if (!(c in row)) row[c] = null;
+      if (row.ends_on && row.ends_on < row.starts_on) bad("check");
+      if (!row.ends_on && this.t("mission_suffixes").some((x) => x.number === row.number && !x.ends_on)) {
+        const e = new Error('duplicate key value violates unique constraint "mission_suffixes_one_open"'); e.code = "23505"; throw e;
+      }
+    }
+    if (this.missionAdmin && table === "mission_notes") {
+      if (!row.created_at) row.created_at = this.now();
+      if (!("created_by" in row)) row.created_by = null;
+      if (!this.t("mission_register").some((r) => r.id === row.register_id)) { const e = new Error('insert or update on table "mission_notes" violates foreign key constraint "mission_notes_register_id_fkey"'); e.code = "23503"; throw e; }
+    }
+    if (this.missionDetails && table === "hosts" && !("contacts" in row)) row.contacts = [];
+    if (this.missionDetails && table === "mission_lists") { if (!("parent" in row)) row.parent = ""; if (!("active" in row)) row.active = true; if (!("sort" in row)) row.sort = 0; }
     if (this.hostPins && table === "hosts") for (const c of ["lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
     if (this.areaPins && table === "service_areas") for (const c of ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]) if (!(c in row)) row[c] = null;
     if (TIMESTAMPS.has(table)) {
@@ -359,7 +493,45 @@ class FakeDb {
     this._checkLoanOverlap(table, row);
     this.t(table).push(row);
     this._afterWrite(table, "INSERT", row, null, user);
+    if (table === "mission_number_history" && this.missionSuffix) this._suffixFollowNumber(row);
     return row;
+  }
+
+  /* ---------- the monthly suffix (migration-2026-12-11) ---------- */
+  _suffixSet(row, patch) {
+    const prev = clone(row);
+    Object.assign(row, patch, { updated_at: this.now() });
+    this._emit("mission_suffixes", "UPDATE", row, prev);
+  }
+  /* mirrors public.mission_suffix_follow_status: a mission closed on every board and shift ends its suffix that day; reopened,
+     the suffix its closing ended continues */
+  _suffixFollowStatus(r) {
+    if (!this.missionSuffix) return;
+    const reg = this.t("mission_register").filter((x) => x.number === r.number);
+    const mine = this.t("mission_suffixes").filter((x) => x.number === r.number);
+    if (r.status === "closed") {
+      if (reg.some((x) => x.status === "open")) return;
+      const open = mine.find((x) => !x.ends_on);
+      if (open) this._suffixSet(open, { ends_on: [open.starts_on, r.closed_on || this.now().slice(0, 10)].sort().pop(), plan: "close" });
+    } else if (!mine.some((x) => !x.ends_on)) {
+      const last = mine.slice().sort((a, b) => (a.suffix < b.suffix ? -1 : 1)).pop();
+      if (last && last.plan === "close") this._suffixSet(last, { ends_on: null, plan: "continue" });
+    }
+  }
+  /* mirrors public.mission_suffix_follow_number: a new-year number ends the old number's suffix the day before and starts
+     again at AA; a corrected or merged number takes its suffixes along (a merge into a mission that has its own drops them) */
+  _suffixFollowNumber(h) {
+    const mine = this.t("mission_suffixes");
+    const year = (n) => String(n).split(".")[1];
+    if (year(h.old_number) !== year(h.new_number)) {
+      const day = new Date(h.valid_from + "T00:00:00Z"); day.setUTCDate(day.getUTCDate() - 1);
+      const before = day.toISOString().slice(0, 10);
+      for (const x of mine.filter((x) => x.number === h.old_number && !x.ends_on)) this._suffixSet(x, { ends_on: [x.starts_on, before].sort().pop() });
+    } else if (mine.some((x) => x.number === h.new_number)) {
+      for (const x of mine.filter((x) => x.number === h.old_number)) this._deleteRow("mission_suffixes", x, null);
+    } else {
+      for (const x of mine.filter((x) => x.number === h.old_number)) this._suffixSet(x, { number: h.new_number });
+    }
   }
 
   _write(q, user, isUpsert) {
@@ -408,7 +580,7 @@ class FakeDb {
     return this._finish(written, { ...q, filters: [], order: null, range: null, limit: null });
   }
 
-  /* assignments_part_kind, assignments_part_hours and assignments_part_check (migration-2026-12-10): a part is day,
+  /* assignments_part_kind, assignments_part_hours and assignments_part_check (migration-2026-12-13): a part is day,
      am or pm; a whole day has no hours of its own; and a whole day can't sit next to a half for one person and date */
   _checkPart(table, row) {
     if (!["day", "am", "pm"].includes(row.part)) {
@@ -448,7 +620,13 @@ class FakeDb {
     for (const r of hits) {
       const old = clone(r);
       Object.assign(r, this._caps(q.table, clone(q.values)));
-      try { this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old); } catch (e) { Object.assign(r, old); throw e; }
+      try {
+        this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old);
+        // mission_lists_kind_parent_value_key (migration-2026-12-09): a value is in a list once
+        if (q.table === "mission_lists" && this.t("mission_lists").some((x) => x !== r && x.kind === r.kind && x.parent === r.parent && x.value === r.value)) {
+          const e = new Error('duplicate key value violates unique constraint "mission_lists_kind_parent_value_key"'); e.code = "23505"; throw e;
+        }
+      } catch (e) { Object.assign(r, old); throw e; }
       this._afterWrite(q.table, "UPDATE", r, old, user);
     }
     if (!q.returning) return { data: null, error: null };
@@ -457,7 +635,10 @@ class FakeDb {
 
   _delete(q, user) {
     const hits = this.t(q.table).filter((r) => this._match(r, q.filters));
+    const gone = hits.map(clone);
     for (const r of hits) this._deleteRow(q.table, r, user);
+    // delete ... returning (.select() after .delete()): the rows that went, so a caller can tell a refused delete from a done one
+    if (q.returning) return this._finish(gone, { ...q, filters: [] });
     return { data: null, error: null };
   }
 
@@ -475,6 +656,11 @@ class FakeDb {
       cascade("forecast_hold_events", (r) => r.from_forecast_mission_id === row.id);
       for (const r of this.t("forecast_hold_events")) if (r.to_forecast_mission_id === row.id) r.to_forecast_mission_id = null;
     }
+    if (table === "mission_register") {
+      cascade("mission_rates", (r) => r.register_id === row.id);
+      cascade("mission_fees", (r) => r.register_id === row.id);
+      cascade("mission_notes", (r) => r.register_id === row.id);
+    }
     if (table === "engineers") cascade("plan_day_ready", (r) => r.engineer_id === row.id);
     if (table === "employees") {
       for (const t of ["assignments", "deployment_history", "forecast_assignments", "forecast_hold_events"]) cascade(t, (r) => r.employee_id === row.id);
@@ -488,7 +674,7 @@ class FakeDb {
   _afterWrite(table, op, row, old, user) {
     this._emit(table, op, row, old);
     // assignments_clear_mission_lead (migration-2026-11-16): the head left the mission
-    // ...unless another part of their day is still on it (migration-2026-12-10)
+    // ...unless another part of their day is still on it (migration-2026-12-13)
     if (table === "assignments" && this.lead && old && old.mission_id
         && (op === "DELETE" || row.mission_id !== old.mission_id || row.plan_date !== old.plan_date)
         && !this.t("assignments").some((x) => x !== row && x.id !== old.id && x.employee_id === old.employee_id && x.plan_date === old.plan_date && x.mission_id === old.mission_id)) {
@@ -569,7 +755,8 @@ class FakeDb {
     const fn = (q.fn === "replace_mission_number" && !this.numberFix) || (q.fn === "merge_mission_number" && !this.numberMerge) ? null : this.rpcs[q.fn];
     if (!fn || (q.fn === "app_schema_has" && !this.schemaHas)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     if (this._missing({ stamp_carry: "plan_day_stamps", stamp_forecast_merge: "plan_day_stamps", set_forecast_assignment: "forecast_assignments", acknowledge_hold_events: "forecast_hold_events", record_forecast_merge: "forecast_merge_decisions",
-      close_mission: "mission_register", reopen_mission: "mission_register", renumber_missions: "mission_register" }[q.fn] || "")) {
+      close_mission: "mission_register", reopen_mission: "mission_register", renumber_missions: "mission_register",
+      start_mission_suffix: "mission_suffixes", start_monthly_suffixes: "mission_suffixes" }[q.fn] || "")) {
       return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     }
     if (!this.crew && /^crew_/.test(q.fn)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
@@ -704,6 +891,7 @@ class FakeDb {
       Object.assign(r, { status: "closed", closed_on: a.p_closed_on, closed_by: email(u), closed_at: this.now(),
         close_note: ((a.p_note || "").trim()) || null, last_on: r.last_on && r.last_on < a.p_closed_on ? r.last_on : a.p_closed_on, updated_at: this.now() });
       this._emit("mission_register", "UPDATE", r, prev);
+      this._suffixFollowStatus(r);
       const gone = this.t("missions").filter(after);
       for (const m of gone) {
         const crew = this.t("assignments").filter((x) => x.mission_id === m.id).map((x) => x.employee_id);
@@ -720,7 +908,66 @@ class FakeDb {
       const prev = clone(r);
       Object.assign(r, { status: "open", closed_on: null, closed_by: null, closed_at: null, close_note: null, updated_at: this.now() });
       this._emit("mission_register", "UPDATE", r, prev);
+      this._suffixFollowStatus(r);
       return null;
+    };
+    /* mirrors public.start_mission_suffix and public.start_monthly_suffixes (migration-2026-12-11) */
+    const nextSuffix = (last) => {
+      if (!last) return "AA";
+      if (!/^[A-Z]{2}$/.test(last)) fail("A suffix is two capital letters, like AA.", "23514");
+      if (last === "ZZ") fail("There is no suffix after ZZ.", "23514");
+      return last[1] === "Z" ? String.fromCharCode(last.charCodeAt(0) + 1) + "A" : last[0] + String.fromCharCode(last.charCodeAt(1) + 1);
+    };
+    const dayBefore = (d) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+    const startSuffix = (number, startsOn, reason, typed, u) => {
+      number = String(number || "").trim();
+      if (!this._can(u, "missionadmin", "edit")) fail("Your role cannot start suffixes.", "42501");
+      if (!startsOn) fail("Choose the date the new suffix starts.", "23514");
+      if (!this.t("mission_register").some((r) => r.number === number && r.status === "open")) fail(`Mission ${number} is not open on the Missions list.`, "P0002");
+      const mine = this.t("mission_suffixes").filter((x) => x.number === number).sort((a, b) => (a.suffix < b.suffix ? -1 : 1));
+      const last = mine.length ? mine[mine.length - 1].suffix : null;
+      const neu = String(typed || "").trim().toUpperCase() || nextSuffix(last);
+      if (!/^[A-Z]{2}$/.test(neu)) fail("A suffix is two capital letters, like AA.", "23514");
+      if (last && neu <= last) fail(`The suffix must come after ${last} (the last one of ${number}): ${neu} does not.`, "23514");
+      if (mine.some((x) => x.ends_on && x.ends_on >= startsOn)) fail(`The new suffix of ${number} must start after the last one ended.`, "23514");
+      const open = mine.find((x) => !x.ends_on);
+      if (open) {
+        if (startsOn <= open.starts_on) fail(`The new suffix of ${number} must start after the current one (from ${open.starts_on}).`, "23514");
+        this._suffixSet(open, { ends_on: dayBefore(startsOn), updated_by: email(u) });
+      }
+      this._insertRow("mission_suffixes", { number, suffix: neu, month: startsOn.slice(0, 8) + "01", starts_on: startsOn,
+        reason: ((reason || "").trim()) || null, created_by: email(u), updated_by: email(u) }, u);
+      return neu;
+    };
+    this.rpcs.start_mission_suffix = (a, u) => startSuffix(a.p_number, a.p_starts_on, a.p_reason, a.p_suffix, u);
+    this.rpcs.start_monthly_suffixes = (a, u) => {
+      if (!this._can(u, "missionadmin", "edit")) fail("Your role cannot start suffixes.", "42501");
+      if (!a.p_month) fail("Choose the month.", "23514");
+      const month = String(a.p_month).slice(0, 8) + "01";
+      const snap = clone(this.tables);   // all or nothing
+      let started = 0, closed = 0;
+      try {
+        for (const it of a.p_items || []) {
+          const number = String(it.number || "").trim(), plan = it.plan || "continue";
+          if (!["continue", "close"].includes(plan)) fail(`The plan of ${number} is Continue or Close at month end.`, "23514");
+          const rows = this.t("mission_register").filter((r) => r.number === number && r.status === "open");
+          if (!rows.length) fail(`Mission ${number} is not open on the Missions list.`, "P0002");
+          if (plan === "close") {
+            if (!it.finish) fail(`Choose the last working day of ${number}.`, "23514");
+            for (const r of rows) this.rpcs.close_mission({ p_id: r.id, p_closed_on: it.finish, p_note: "Closed at month end from the monthly suffix" }, u);
+            closed++;
+          } else {
+            const open = this.t("mission_suffixes").find((x) => x.number === number && !x.ends_on);
+            if (open && open.month >= month) continue;
+            const first = this.t("mission_register").filter((r) => r.number === number).map((r) => r.opened_on).filter(Boolean).sort()[0] || month;
+            const start = first > month ? first : month;
+            if (start.slice(0, 7) !== month.slice(0, 7)) continue;
+            startSuffix(number, start, null, null, u);
+            started++;
+          }
+        }
+      } catch (e) { this.tables = snap; throw e; }
+      return { started, closed };
     };
     /* mirrors public.renumber_missions: all or nothing, the days from p_valid_from on, stamps kept */
     this.rpcs.renumber_missions = (a, u) => {

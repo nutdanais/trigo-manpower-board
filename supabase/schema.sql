@@ -2166,6 +2166,15 @@ begin
            close_note = case when r_old.status = 'open' or r_new.status = 'open' then null else r_new.close_note end,
            updated_at = now(), updated_by = v_by
      where r.id = r_new.id;
+    -- the notes and rates of the Missions list row that goes follow the row that stays (migration-2026-12-10); the rates only
+    -- when the one that stays has none of its own
+    if to_regclass('public.mission_notes') is not null then
+      update mission_notes set register_id = r_new.id where register_id = r_old.id;
+      update mission_rates set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_rates x where x.register_id = r_new.id);
+      update mission_fees set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_fees x where x.register_id = r_new.id);
+    end if;
     delete from mission_register where id = r_old.id;
   end loop;
 
@@ -2218,6 +2227,508 @@ create policy "mission_number_history read" on mission_number_history
 do $$
 begin
   alter publication supabase_realtime add table mission_register;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== The job details of a mission, the Mission lists and the host contacts =====
+-- (migration-2026-12-09-mission-details.sql: the columns, the lists and who may change them are explained there)
+
+-- ===== Mission details: 1. The job details on the register =====
+
+alter table mission_register add column if not exists customer_code     text;
+alter table mission_register add column if not exists prescriber        text;
+alter table mission_register add column if not exists parts             jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists description       text;
+alter table mission_register add column if not exists system            text;
+alter table mission_register add column if not exists sub_system        text;
+alter table mission_register add column if not exists mission_type      text    default 'INSPECTION - corrective sorting & basic rework / containment';
+alter table mission_register add column if not exists operation         text;
+alter table mission_register add column if not exists breakpoint_qty    numeric;
+alter table mission_register add column if not exists breakpoint_unit   text;
+alter table mission_register add column if not exists breakpoint_tbc    boolean not null default false;
+alter table mission_register add column if not exists agreed_pace       jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists wished_pace       jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists customer_contacts jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists wi_status         text    not null default 'Waiting';
+
+alter table mission_register drop constraint if exists mission_register_customer_code_check;
+alter table mission_register add constraint mission_register_customer_code_check
+  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9})$');
+alter table mission_register drop constraint if exists mission_register_wi_status_check;
+alter table mission_register add constraint mission_register_wi_status_check
+  check (wi_status in ('Uploaded', 'Waiting', 'N/A'));
+alter table mission_register drop constraint if exists mission_register_breakpoint_check;
+alter table mission_register add constraint mission_register_breakpoint_check
+  check (breakpoint_qty is null or breakpoint_qty >= 0);
+-- the three lists are lists, whatever the client sends
+alter table mission_register drop constraint if exists mission_register_lists_check;
+alter table mission_register add constraint mission_register_lists_check
+  check (jsonb_typeof(parts) = 'array' and jsonb_typeof(agreed_pace) = 'array'
+     and jsonb_typeof(wished_pace) = 'array' and jsonb_typeof(customer_contacts) = 'array');
+
+-- ===== Mission details: 2. The host contacts =====
+
+alter table hosts add column if not exists contacts jsonb not null default '[]'::jsonb;
+alter table hosts drop constraint if exists hosts_contacts_check;
+alter table hosts add constraint hosts_contacts_check check (jsonb_typeof(contacts) = 'array');
+
+-- ===== Mission details: 3. The Mission lists =====
+
+create table if not exists mission_lists (
+  id         uuid primary key default gen_random_uuid(),
+  kind       text not null check (kind in ('system', 'subsystem', 'mission_type', 'operation', 'management_fee', 'rate_profile', 'invoice_timing')),
+  value      text not null check (btrim(value) <> ''),
+  -- a sub-system belongs to a System (the value of a 'system' row); empty for every other kind
+  parent     text not null default '',
+  sort       int  not null default 0,
+  -- a value that is no longer offered but stays on the missions that already have it
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by text,
+  unique (kind, parent, value),
+  check ((kind = 'subsystem') or parent = '')
+);
+
+insert into mission_lists (kind, value, sort) values
+  ('mission_type', 'INSPECTION - corrective sorting & basic rework / containment', 1),
+  ('operation', 'Sort', 1),
+  ('operation', 'Rework', 2),
+  ('operation', 'Sort & Rework', 3),
+  ('operation', 'Other', 4)
+on conflict (kind, parent, value) do nothing;
+
+-- ===== Mission details: 4. The permission: who changes the lists =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missionlists','edit'),   ('manager','missionlists','edit'),
+  ('engineer','missionlists','view'), ('siteadmin','missionlists','view'), ('viewer','missionlists','view')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Mission details: 5. Row Level Security and Realtime =====
+
+alter table mission_lists enable row level security;
+drop policy if exists "mission_lists read" on mission_lists;
+create policy "mission_lists read" on mission_lists
+  for select using ((select public.is_active()));
+drop policy if exists "mission_lists insert" on mission_lists;
+create policy "mission_lists insert" on mission_lists
+  for insert with check ((select public.can('missionlists', 'edit')));
+drop policy if exists "mission_lists update" on mission_lists;
+create policy "mission_lists update" on mission_lists
+  for update using ((select public.can('missionlists', 'edit'))) with check ((select public.can('missionlists', 'edit')));
+drop policy if exists "mission_lists delete" on mission_lists;
+create policy "mission_lists delete" on mission_lists
+  for delete using ((select public.can('missionlists', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_lists;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== Mission admin: 1. The admin fields on the register =====
+
+alter table mission_register add column if not exists data_entry     text;
+alter table mission_register add column if not exists mo_status      text;
+alter table mission_register add column if not exists finance_docs   jsonb not null default '[]'::jsonb;
+alter table mission_register add column if not exists finance_remark text;
+alter table mission_register add column if not exists invoicing_type text;
+alter table mission_register add column if not exists rate_profile   text;
+alter table mission_register add column if not exists risk_analysis  text default 'Yes: 1 audit per shift per day';
+alter table mission_register add column if not exists invoice_timing text;
+
+alter table mission_register drop constraint if exists mission_register_data_entry_check;
+alter table mission_register add constraint mission_register_data_entry_check
+  check (data_entry is null or data_entry in ('IN USED', 'UNUSED'));
+alter table mission_register drop constraint if exists mission_register_invoicing_type_check;
+alter table mission_register add constraint mission_register_invoicing_type_check
+  check (invoicing_type is null or invoicing_type in ('Hourly', 'Piece price', 'Credit hours', 'Not to be invoiced'));
+alter table mission_register drop constraint if exists mission_register_finance_docs_check;
+alter table mission_register add constraint mission_register_finance_docs_check
+  check (jsonb_typeof(finance_docs) = 'array');
+
+-- ===== Mission admin: 2. The money, in its own table =====
+
+create table if not exists mission_rates (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  customer_rates jsonb not null default '[]'::jsonb,
+  piece_rates    jsonb not null default '[]'::jsonb,
+  updated_at     timestamptz not null default now(),
+  updated_by     text,
+  check (jsonb_typeof(customer_rates) = 'array' and jsonb_typeof(piece_rates) = 'array')
+);
+
+/* the management fee and the transportation cost: apart from the rates so that who sees them is its own setting */
+create table if not exists mission_fees (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  management_fee text,
+  transport      text,
+  updated_at     timestamptz not null default now(),
+  updated_by     text
+);
+
+-- ===== Mission admin: 3. The notes log =====
+
+create table if not exists mission_notes (
+  id          uuid primary key default gen_random_uuid(),
+  register_id uuid not null references mission_register(id) on delete cascade,
+  body        text not null check (btrim(body) <> ''),
+  created_at  timestamptz not null default now(),
+  created_by  text
+);
+create index if not exists mission_notes_register_idx on mission_notes (register_id);
+
+-- ===== Mission admin: 4. Three more lists =====
+
+alter table mission_lists drop constraint if exists mission_lists_kind_check;
+alter table mission_lists add constraint mission_lists_kind_check
+  check (kind in ('system', 'subsystem', 'mission_type', 'operation', 'management_fee', 'rate_profile', 'invoice_timing'));
+
+insert into mission_lists (kind, value, sort) values
+  ('invoice_timing', 'URGENT INV CASE', 1),
+  ('invoice_timing', 'INV process follow customer schedule', 2)
+on conflict (kind, parent, value) do nothing;
+
+-- ===== Mission admin: 5. The permission: who sees and changes the paperwork and the money =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missioncommercial','edit'),   ('manager','missioncommercial','edit'), ('siteadmin','missioncommercial','edit'),
+  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none'),
+  ('admin','missionfees','edit'),         ('manager','missionfees','edit'),       ('siteadmin','missionfees','edit'),
+  ('engineer','missionfees','view'),      ('viewer','missionfees','none')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Mission admin: 6. Row Level Security and Realtime =====
+
+alter table mission_fees enable row level security;
+drop policy if exists "mission_fees read" on mission_fees;
+create policy "mission_fees read" on mission_fees
+  for select using ((select public.can('missionfees', 'view')));
+drop policy if exists "mission_fees insert" on mission_fees;
+create policy "mission_fees insert" on mission_fees
+  for insert with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees update" on mission_fees;
+create policy "mission_fees update" on mission_fees
+  for update using ((select public.can('missionfees', 'edit'))) with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees delete" on mission_fees;
+create policy "mission_fees delete" on mission_fees
+  for delete using ((select public.can('missionfees', 'edit')));
+
+alter table mission_rates enable row level security;
+drop policy if exists "mission_rates read" on mission_rates;
+create policy "mission_rates read" on mission_rates
+  for select using ((select public.can('missioncommercial', 'view')));
+drop policy if exists "mission_rates insert" on mission_rates;
+create policy "mission_rates insert" on mission_rates
+  for insert with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_rates update" on mission_rates;
+create policy "mission_rates update" on mission_rates
+  for update using ((select public.can('missioncommercial', 'edit'))) with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_rates delete" on mission_rates;
+create policy "mission_rates delete" on mission_rates
+  for delete using ((select public.can('missioncommercial', 'edit')));
+
+alter table mission_notes enable row level security;
+drop policy if exists "mission_notes read" on mission_notes;
+create policy "mission_notes read" on mission_notes
+  for select using ((select public.can('missioncommercial', 'view')));
+drop policy if exists "mission_notes insert" on mission_notes;
+create policy "mission_notes insert" on mission_notes
+  for insert with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_notes delete" on mission_notes;
+create policy "mission_notes delete" on mission_notes
+  for delete using ((select public.can('missioncommercial', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_rates;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table mission_fees;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table mission_notes;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== Mission suffix: 1. The periods of a mission =====
+-- One row per suffix of a mission (.AA, .AB ...). Keyed by the mission NUMBER (a mission is one number, on every board and
+-- shift), so a period is not tied to one Missions list row. The open period (ends_on is null) is the suffix in force.
+
+create table if not exists mission_suffixes (
+  id              uuid primary key default gen_random_uuid(),
+  number          text not null,                                   -- PREFIX.YY.NNNN, without the suffix
+  suffix          text not null check (suffix ~ '^[A-Z]{2}$'),     -- AA, AB ... AZ, BA ... ZZ
+  month           date not null check (extract(day from month) = 1),   -- the month it is for (workbook column A)
+  starts_on       date not null,
+  ends_on         date,
+  plan            text not null default 'continue' check (plan in ('continue', 'close')),   -- Able to close (workbook column U)
+  etraq_created   boolean not null default false,                  -- ticked once the suffix is keyed in Etraq
+  etraq_marked_at timestamptz,
+  etraq_marked_by text,
+  reason          text,                                            -- why, for a suffix started in the middle of a month
+  created_at      timestamptz not null default now(),
+  created_by      text,
+  updated_at      timestamptz not null default now(),
+  updated_by      text,
+  unique (number, suffix),
+  check (ends_on is null or ends_on >= starts_on)
+);
+-- one suffix is in force at a time
+create unique index if not exists mission_suffixes_one_open on mission_suffixes(number) where ends_on is null;
+create index if not exists mission_suffixes_month_idx on mission_suffixes(month);
+
+-- ===== Mission suffix: 2. Row Level Security and Realtime =====
+-- Everybody who is signed in reads the periods (they are on the board's numbers); the Admin team (the area missionadmin, the
+-- one that also enters the new-year numbers: Admin, Manager and Site Admin) changes them.
+
+alter table mission_suffixes enable row level security;
+drop policy if exists "mission_suffixes read" on mission_suffixes;
+create policy "mission_suffixes read" on mission_suffixes
+  for select using ((select public.is_active()));
+drop policy if exists "mission_suffixes insert" on mission_suffixes;
+create policy "mission_suffixes insert" on mission_suffixes
+  for insert with check ((select public.can('missionadmin', 'edit')));
+drop policy if exists "mission_suffixes update" on mission_suffixes;
+create policy "mission_suffixes update" on mission_suffixes
+  for update using ((select public.can('missionadmin', 'edit'))) with check ((select public.can('missionadmin', 'edit')));
+drop policy if exists "mission_suffixes delete" on mission_suffixes;
+create policy "mission_suffixes delete" on mission_suffixes
+  for delete using ((select public.can('missionadmin', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_suffixes;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== Mission suffix: 3. The functions =====
+
+/* The suffix after p_last: AA when there is none, AB after AA, BA after AZ. */
+create or replace function public.next_mission_suffix(p_last text)
+returns text language plpgsql immutable as $fn$
+begin
+  if p_last is null then return 'AA'; end if;
+  if p_last !~ '^[A-Z]{2}$' then
+    raise exception 'A suffix is two capital letters, like AA.' using errcode = 'check_violation';
+  end if;
+  if p_last = 'ZZ' then
+    raise exception 'There is no suffix after ZZ.' using errcode = 'check_violation';
+  end if;
+  if right(p_last, 1) = 'Z' then return chr(ascii(left(p_last, 1)) + 1) || 'A'; end if;
+  return left(p_last, 1) || chr(ascii(right(p_last, 1)) + 1);
+end;
+$fn$;
+
+/* Starts the next suffix of an open mission on p_starts_on and ends the one in force the day before. p_suffix is for a mission
+   that already has a suffix in Etraq (the first time it is entered here): it must come after the last one. */
+create or replace function public.start_mission_suffix(p_number text, p_starts_on date, p_reason text default null, p_suffix text default null)
+returns text language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  v_number text := btrim(coalesce(p_number, ''));
+  v_by text := coalesce(auth.jwt() ->> 'email', 'system');
+  v_last text;
+  v_new text;
+  o mission_suffixes%rowtype;
+begin
+  if not (select public.can('missionadmin', 'edit')) then
+    raise exception 'Your role cannot start suffixes.' using errcode = 'insufficient_privilege';
+  end if;
+  if p_starts_on is null then
+    raise exception 'Choose the date the new suffix starts.' using errcode = 'check_violation';
+  end if;
+  if not exists (select 1 from mission_register where number = v_number and status = 'open') then
+    raise exception 'Mission % is not open on the Missions list.', v_number using errcode = 'no_data_found';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('mission_suffix:' || v_number));
+  select suffix into v_last from mission_suffixes where number = v_number order by suffix collate "C" desc limit 1;
+  v_new := coalesce(nullif(upper(btrim(coalesce(p_suffix, ''))), ''), public.next_mission_suffix(v_last));
+  if v_new !~ '^[A-Z]{2}$' then
+    raise exception 'A suffix is two capital letters, like AA.' using errcode = 'check_violation';
+  end if;
+  if v_last is not null and v_new collate "C" <= v_last collate "C" then
+    raise exception 'The suffix must come after % (the last one of %): % does not.', v_last, v_number, v_new using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from mission_suffixes where number = v_number and ends_on is not null and ends_on >= p_starts_on) then
+    raise exception 'The new suffix of % must start after the last one ended.', v_number using errcode = 'check_violation';
+  end if;
+  select * into o from mission_suffixes where number = v_number and ends_on is null for update;
+  if found then
+    if p_starts_on <= o.starts_on then
+      raise exception 'The new suffix of % must start after the current one (from %).', v_number, o.starts_on using errcode = 'check_violation';
+    end if;
+    update mission_suffixes set ends_on = p_starts_on - 1, updated_at = now(), updated_by = v_by where id = o.id;
+  end if;
+  insert into mission_suffixes (number, suffix, month, starts_on, reason, created_by, updated_by)
+  values (v_number, v_new, date_trunc('month', p_starts_on)::date, p_starts_on, nullif(btrim(coalesce(p_reason, '')), ''), v_by, v_by);
+  return v_new;
+end;
+$fn$;
+
+/* The monthly routine. p_items: [{"number": "BANGN.26.0007", "plan": "continue"}, {"number": "...", "plan": "close", "finish": "2026-11-30"}].
+   A mission that continues gets its next suffix from the 1st of p_month (a mission that opens later in the month, from its
+   first day), unless it already has the suffix of that month. A mission that closes at month end is closed on its last
+   working day, with every board and shift, and its suffix ends that day. All or nothing.
+   Returns {"started": n, "closed": m}. */
+create or replace function public.start_monthly_suffixes(p_month date, p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  it jsonb;
+  v_month date;
+  v_number text;
+  v_plan text;
+  v_finish date;
+  v_first date;
+  v_start date;
+  v_started int := 0;
+  v_closed int := 0;
+  o mission_suffixes%rowtype;
+  r record;
+begin
+  if not (select public.can('missionadmin', 'edit')) then
+    raise exception 'Your role cannot start suffixes.' using errcode = 'insufficient_privilege';
+  end if;
+  if p_month is null then
+    raise exception 'Choose the month.' using errcode = 'check_violation';
+  end if;
+  v_month := date_trunc('month', p_month)::date;
+  for it in select * from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) loop
+    v_number := btrim(coalesce(it ->> 'number', ''));
+    v_plan := coalesce(nullif(it ->> 'plan', ''), 'continue');
+    if v_plan not in ('continue', 'close') then
+      raise exception 'The plan of % is Continue or Close at month end.', v_number using errcode = 'check_violation';
+    end if;
+    if not exists (select 1 from mission_register where number = v_number and status = 'open') then
+      raise exception 'Mission % is not open on the Missions list.', v_number using errcode = 'no_data_found';
+    end if;
+    if v_plan = 'close' then
+      v_finish := nullif(it ->> 'finish', '')::date;
+      if v_finish is null then
+        raise exception 'Choose the last working day of %.', v_number using errcode = 'check_violation';
+      end if;
+      for r in select id from mission_register where number = v_number and status = 'open' loop
+        perform public.close_mission(r.id, v_finish, 'Closed at month end from the monthly suffix');
+      end loop;
+      v_closed := v_closed + 1;
+    else
+      select * into o from mission_suffixes where number = v_number and ends_on is null;
+      if found and o.month >= v_month then continue; end if;
+      select min(opened_on) into v_first from mission_register where number = v_number;
+      v_start := greatest(v_month, coalesce(v_first, v_month));
+      if date_trunc('month', v_start)::date <> v_month then continue; end if;
+      perform public.start_mission_suffix(v_number, v_start, null, null);
+      v_started := v_started + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('started', v_started, 'closed', v_closed);
+end;
+$fn$;
+
+grant execute on function public.next_mission_suffix(text)                       to authenticated;
+grant execute on function public.start_mission_suffix(text, date, text, text)    to authenticated;
+grant execute on function public.start_monthly_suffixes(date, jsonb)             to authenticated;
+
+-- ===== Mission suffix: 4. Keeping the periods in step =====
+
+/* A mission closed on every board and shift ends the suffix in force on its last working day (and marks it "close");
+   reopened, the suffix its closing ended continues. */
+create or replace function public.mission_suffix_follow_status()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $fn$
+begin
+  if new.status = 'closed' then
+    if not exists (select 1 from mission_register where number = new.number and status = 'open') then
+      update mission_suffixes
+         set ends_on = greatest(starts_on, coalesce(new.closed_on, current_date)), plan = 'close', updated_at = now()
+       where number = new.number and ends_on is null;
+    end if;
+  elsif new.status = 'open' then
+    if not exists (select 1 from mission_suffixes where number = new.number and ends_on is null) then
+      update mission_suffixes set ends_on = null, plan = 'continue', updated_at = now()
+       where id = (select id from mission_suffixes where number = new.number order by suffix collate "C" desc limit 1)
+         and plan = 'close';
+    end if;
+  end if;
+  return null;
+end;
+$fn$;
+
+drop trigger if exists mission_suffix_follow_status on mission_register;
+create trigger mission_suffix_follow_status
+  after update of status on mission_register
+  for each row when (old.status is distinct from new.status)
+  execute function public.mission_suffix_follow_status();
+
+/* A number that changes (renumber_missions, replace_mission_number and merge_mission_number all write a history row):
+   - the new year's number (the YY part changes): the old number's suffix ends the day before the new number starts, and
+     the new number starts again at AA;
+   - a corrected or merged number (the same year): the suffixes follow the number. Merged into a mission that has suffixes of
+     its own, those win and the old number's are dropped. */
+create or replace function public.mission_suffix_follow_number()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $fn$
+begin
+  if split_part(new.old_number, '.', 2) is distinct from split_part(new.new_number, '.', 2) then
+    update mission_suffixes
+       set ends_on = greatest(starts_on, new.valid_from - 1), updated_at = now()
+     where number = new.old_number and ends_on is null;
+  elsif exists (select 1 from mission_suffixes where number = new.new_number) then
+    delete from mission_suffixes where number = new.old_number;
+  else
+    update mission_suffixes set number = new.new_number, updated_at = now() where number = new.old_number;
+  end if;
+  return null;
+end;
+$fn$;
+
+drop trigger if exists mission_suffix_follow_number on mission_number_history;
+create trigger mission_suffix_follow_number
+  after insert on mission_number_history
+  for each row execute function public.mission_suffix_follow_number();
+
+-- ===== Required fields: 1. The list =====
+
+create table if not exists mission_required_fields (
+  field       text primary key check (field ~ '^[A-Za-z]{2,40}$'),
+  created_at  timestamptz not null default now(),
+  created_by  text
+);
+
+-- ===== Required fields: 2. The permission =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missionrequired','edit'),    ('manager','missionrequired','edit'),
+  ('siteadmin','missionrequired','view'), ('engineer','missionrequired','view'), ('viewer','missionrequired','view')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Required fields: 3. Row Level Security and Realtime =====
+
+alter table mission_required_fields enable row level security;
+drop policy if exists "mission_required_fields read" on mission_required_fields;
+create policy "mission_required_fields read" on mission_required_fields
+  for select using ((select public.is_active()));
+drop policy if exists "mission_required_fields insert" on mission_required_fields;
+create policy "mission_required_fields insert" on mission_required_fields
+  for insert with check ((select public.can('missionrequired', 'edit')));
+drop policy if exists "mission_required_fields delete" on mission_required_fields;
+create policy "mission_required_fields delete" on mission_required_fields
+  for delete using ((select public.can('missionrequired', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_required_fields;
 exception when duplicate_object then null;
 end $$;
 
@@ -3107,7 +3618,7 @@ $fn$;
 revoke all on function public.app_schema_has(text[]) from public, anon;
 grant execute on function public.app_schema_has(text[]) to authenticated;
 
--- ===== Split days: a person on two missions in one day (migration-2026-12-10-split-day.sql) =====
+-- ===== Split days: a person on two missions in one day (migration-2026-12-13-split-day.sql) =====
 -- assignments.part is 'day', 'am' or 'pm'; the key is (employee_id, plan_date, part) and assignments_part_check keeps a
 -- whole day apart from a half. deployment_history keeps one row per part. A split day is one crew card of kind 'split'
 -- with a morning and an afternoon part. See the migration for the whole story.

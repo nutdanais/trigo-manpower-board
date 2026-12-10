@@ -3,7 +3,7 @@
 // over and Reset Board write exactly the rows the old _copyPlanForward wrote;
 // the preview is exactly what a carry into an empty day produces; and
 // findLatestWeekdayMissionDate only ever reads confirmed missions.
-// The old code knows nothing of split days (migration-2026-12-10), so the
+// The old code knows nothing of split days (migration-2026-12-13), so the
 // parity runs on a database without them; tests/split-day.test.js covers a
 // carry of halves.
 const test = require("node:test");

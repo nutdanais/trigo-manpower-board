@@ -298,6 +298,8 @@
       <button type="button" class="settings-tab" data-tab="areas" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-area"></use></svg><span>Service areas</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="boards" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-board"></use></svg><span>Boards</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="hostexp" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-site"></use></svg><span>Host experience</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="missionlists" data-area="missionlists" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg><span>Mission lists</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="missionrequired" data-area="missionrequired" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>Required fields</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="missionnum" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg><span>Mission numbers</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="crew" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg><span>Crew link</span><span class="st-n"></span></button>
       <div class="settings-group" data-group="admin">Administration</div>
@@ -429,6 +431,19 @@
            crew.html). Shared by everyone (app_settings); built by renderCrewSettingsPane, saved by Save changes. -->
       <div class="settings-pane" data-pane="crew">
         <div class="sv-wrap" id="crew-settings"></div>
+      </div>
+
+      <!-- Mission lists: the choices behind a mission's System, Sub-system, Mission type and Type of operation
+           (table mission_lists, migration-2026-12-09). Unlike the other sections a change is saved at once; built by
+           renderMissionListsPane. -->
+      <div class="settings-pane" data-pane="missionlists">
+        <div class="sv-wrap" id="missionlists-pane"></div>
+      </div>
+
+      <!-- Required fields: which details an Engineer must fill in when opening a new mission (migration-2026-12-12). A tick is
+           saved at once; the New mission form asks for the ticked ones (renderMissionRequired in app.js). -->
+      <div class="settings-pane" data-pane="missionrequired">
+        <div class="sv-wrap" id="missionrequired-pane"></div>
       </div>
 
       <!-- Mission numbers: how many characters the site code at the start of a mission number has (BANGN: 5).
@@ -677,6 +692,7 @@
           <button type="button" id="btn-missions-cols" class="btn" aria-haspopup="true" aria-expanded="false" title="Choose which columns the table shows"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg> Columns<span id="missions-cols-count" class="fcount hidden"></span></button>
           <div id="missions-cols-pop" class="tb-pop hidden" aria-label="Columns"></div>
         </div>
+        <button type="button" class="btn hidden" id="btn-missions-suffix" title="The monthly suffix: start the next suffix of every open mission, choose Continue or Close at month end, and tick each one once it is created in Etraq"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> Monthly suffix<span id="missions-suffix-count" class="fcount hidden"></span></button>
         <button type="button" class="btn hidden" id="btn-missions-newyear" title="Enter the new-year numbers Etraq gave the missions still running on last year's number"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> New-year numbers<span id="missions-newyear-count" class="fcount hidden"></span></button>
       </div>
       <div id="filters">
@@ -969,6 +985,11 @@
             <th class="num" data-sort="avgCrew" data-col="avgCrew" title="The average number of people on the mission each working day, over the last 4 weeks. Days it was hidden or not on the board do not count.">Avg crew</th>
             <th data-sort="ppe" data-col="ppe" title="The protective equipment the mission asks for, from its latest day on the board.">PPE</th>
             <th data-sort="remark" data-col="remark" title="The mission's remark, from its latest day on the board.">Remark</th>
+            <th data-sort="customerCode" data-col="customerCode" title="The customer code from Etraq: six digits, or P and nine digits.">Customer code</th>
+            <th data-sort="parts" data-col="parts" title="The part numbers of the mission (the first one, and how many more).">Part numbers</th>
+            <th data-sort="operation" data-col="operation" title="What is done on the parts: Sort, Rework, Sort &amp; Rework or Other.">Type of operation</th>
+            <th data-col="suffix" title="The Etraq suffix in force (.AA, .AB ...). The board and the crew keep the yearly number.">Suffix</th>
+            <th data-col="monthPlan" title="Continue or Close at month end, for the suffix in force.">Continue / Close at month end</th>
             <th class="ml-actions-h" data-col="actions" data-keep aria-label="Actions"></th>
           </tr>
         </thead>
@@ -1108,11 +1129,16 @@
           <label>End <input name="endTime" type="time" value="17:00"></label>
         </div>
       </div>
+      <!-- the job details the team made required for a new mission (Settings -> Required fields); filled by renderMissionRequired -->
+      <div id="mission-jd-group" class="hidden">
+        <div class="form-group">Job details</div>
+        <div class="rp-grid" id="mission-jd-fields"></div>
+      </div>
       <div class="form-group">Notes</div>
       <div class="rp-grid">
-        <label class="rp-full">PPE (required equipment) <span class="opt">optional</span> <input name="ppe" placeholder="e.g. Safety shoes, helmet, glasses"></label>
+        <label class="rp-full">PPE (required equipment) <span class="opt">optional</span> <span class="req hidden" aria-hidden="true" data-req="ppe">*</span> <input name="ppe" placeholder="e.g. Safety shoes, helmet, glasses"></label>
         <div id="mission-ppe-chips" class="ppe-chips rp-full" role="group" aria-label="Common PPE: tap to add or remove"></div>
-        <label class="rp-full">Remark <span class="opt">optional</span> <textarea name="remark" rows="2" placeholder="e.g. Gate 3, ask for Khun Somchai"></textarea></label>
+        <label class="rp-full">Remark <span class="opt">optional</span> <span class="req hidden" aria-hidden="true" data-req="remark">*</span> <textarea name="remark" rows="2" placeholder="e.g. Gate 3, ask for Khun Somchai"></textarea></label>
       </div>
       </div>
       <!-- pinned at the bottom of the panel: the destructive action on the left as red text, Cancel and Save on the right -->
@@ -1872,6 +1898,36 @@
     </div>
   </div>
 
+  <!-- The monthly suffix (cloud.startMonthlySuffixes, migration-2026-12-11): the routine for the Admin team -->
+  <div class="modal hidden" id="modal-suffix" role="dialog" aria-modal="true" aria-labelledby="suffix-title">
+    <h3><span id="suffix-title">Monthly suffix</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <p class="import-note" id="suffix-intro">Every open mission gets the next suffix for the month. For each mission choose Continue or Close at month end, start the suffixes, then tick each one once it is created in Etraq. The board and the crew keep the yearly number.</p>
+    <div class="sx-tools">
+      <label class="sx-field"><span>Month</span><input type="month" id="suffix-month" class="jd-in"></label>
+      <label class="sx-field"><span>Board</span><select id="suffix-board" class="jd-in"></select></label>
+    </div>
+    <div id="suffix-newyear" class="import-note hidden" role="status"></div>
+    <div class="table-wrap">
+      <table id="suffix-table">
+        <thead><tr><th>Mission</th><th>Customer</th><th>Now</th><th>Next suffix</th><th>This month</th></tr></thead>
+        <tbody id="suffix-body"></tbody>
+      </table>
+    </div>
+    <p class="import-note" id="suffix-summary" role="status"></p>
+    <h4 class="sx-sub">Not in Etraq yet</h4>
+    <div class="table-wrap">
+      <table id="suffix-etraq-table">
+        <thead><tr><th>Suffix</th><th>Month</th><th>Customer</th><th>Created in Etraq</th></tr></thead>
+        <tbody id="suffix-etraq-body"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="btn-suffix-copy">Copy list for Etraq</button>
+      <button type="button" class="btn" data-close>Close</button>
+      <button type="button" class="btn btn-primary" id="btn-suffix-start" disabled>Start suffixes</button>
+    </div>
+  </div>
+
   <!-- Fix number: a wrong or temporary mission number corrected on every day (cloud.replaceMissionNumber,
        migration-2026-11-11). From a card's flag, a Missions row and the mission panel. -->
   <div class="modal hidden" id="modal-fix-number" role="dialog" aria-modal="true" aria-labelledby="fix-number-title">
@@ -1959,7 +2015,7 @@
     </div>
   </div>
 
-  <!-- Split day (migration-2026-12-10): one person's morning and afternoon, each a mission, a leave or free, with its hours -->
+  <!-- Split day (migration-2026-12-13): one person's morning and afternoon, each a mission, a leave or free, with its hours -->
   <div class="modal hidden" id="modal-split" role="dialog" aria-modal="true" aria-labelledby="split-title">
     <h3><span id="split-title">Split day</span><small id="split-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <p class="sg-why">A morning and an afternoon in different places. The person counts once as assigned, and their phone shows one ticket in two parts. Night missions are not split.</p>

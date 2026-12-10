@@ -1,4 +1,4 @@
-/* Split days on the board (migration-2026-12-10, design/split-day-options.html: route A, board designs 2 and 3),
+/* Split days on the board (migration-2026-12-13, design/split-day-options.html: route A, board designs 2 and 3),
    in the browser-only demo (/?demo), whose sample data has one Non-Rayong person on a morning and an afternoon
    mission. Checks that
      - the person shows on both missions, with an AM and a PM mark and each half's hours, and the crew counts read

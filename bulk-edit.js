@@ -104,6 +104,154 @@
     { key: "newNumber", label: "New number (next year)", aliases: ["new number (next year)", "new number", "new-year number"], width: 22 },
   ];
 
+  /* The job details of a mission (migration-2026-12-09), once per mission. They are only in the file when the database has them
+     (ctx.details): see missionColumns(). A cell with several lines (parts, paces, contacts) has one entry per line. */
+  const MISSION_DETAIL_COLUMNS = [
+    { key: "customerCode",     label: "Customer code",          aliases: ["customer code", "customer code (from etraq)", "etraq code"], width: 16 },
+    { key: "prescriber",       label: "Prescriber",             aliases: ["prescriber"], width: 22 },
+    { key: "parts",            label: "Part numbers",           aliases: ["part numbers", "part number", "part no", "parts", "part name"], width: 34 },
+    { key: "description",      label: "Problem / activity",     aliases: ["problem / activity", "problem/activity description", "problem activity", "description"], width: 44 },
+    { key: "system",           label: "System",                 aliases: ["system"], width: 18 },
+    { key: "subSystem",        label: "Sub-system",             aliases: ["sub-system", "sub system", "subsystem"], width: 20 },
+    { key: "missionType",      label: "Mission type",           aliases: ["mission type"], width: 34 },
+    { key: "operation",        label: "Type of operation",      aliases: ["type of operation", "types of operation", "operation"], width: 18 },
+    { key: "breakpoint",       label: "Breakpoint",             aliases: ["breakpoint"], width: 16 },
+    { key: "agreedPace",       label: "Agreed pace",            aliases: ["agreed pace", "sorting speed (agreed pace)", "sorting speed agreed"], width: 22 },
+    { key: "wishedPace",       label: "Wished pace",            aliases: ["wished pace", "sorting speed (wished pace)", "sorting speed wished"], width: 22 },
+    { key: "customerContacts", label: "Customer contact",       aliases: ["customer contact", "customer contacts"], width: 34 },
+    { key: "wiStatus",         label: "Work Instruction",       aliases: ["work instruction", "work instruction (status)", "work instruction status", "wi status"], width: 16 },
+  ];
+  const WI_STATUSES = ["Uploaded", "Waiting", "N/A"];
+  /* The admin and invoicing details (migration-2026-12-10), once per mission, only for a role that may change them (ctx.admin).
+     The rates are read and written through ctx.moneyFor(number) and the rates table. The management fee and the transport have a right
+     of their own (Mission fee and transport, ctx.fees): an Engineer may read them, and a role may be given the right to change them. */
+  const MISSION_ADMIN_COLUMNS = [
+    { key: "dataEntry",     label: "DATA ENTRY",                         aliases: ["data entry", "data entry (status)"], width: 14 },
+    { key: "moStatus",      label: "MO / PO / QT status",                aliases: ["mo / po / qt status", "mo/po/qt status", "mo/po/qt (status)", "mo status"], width: 28 },
+    { key: "financeDocs",   label: "Documents sent to finance",          aliases: ["documents sent to finance", "document sent to finance"], width: 28 },
+    { key: "financeRemark", label: "Finance remark",                     aliases: ["finance remark"], width: 28 },
+    { key: "invoicingType", label: "Invoicing type",                     aliases: ["invoicing type"], width: 18 },
+    { key: "invoiceTiming", label: "Invoice timing",                     aliases: ["invoice timing"], width: 28 },
+    { key: "rateProfile",   label: "Rate profile in ETRAQ",              aliases: ["rate profile in etraq", "rate profile"], width: 24 },
+    { key: "riskAnalysis",  label: "Risk analysis",                      aliases: ["risk analysis"], width: 30 },
+    { key: "customerRates", label: "Rate for customer",                  aliases: ["rate for customer", "rate for customer (rate/hour)", "customer rate", "customer rates"], width: 34 },
+    { key: "pieceRates",    label: "Rate/Piece",                         aliases: ["rate/piece", "rate / piece", "rate/price", "piece rate"], width: 30 },
+  ];
+  const MISSION_FEE_COLUMNS = [
+    { key: "managementFee", label: "Management fee",                     aliases: ["management fee", "management fee / day"], width: 24 },
+    { key: "transport",     label: "Transportation and additional cost", aliases: ["transportation and additional cost", "transport"], width: 34 },
+  ];
+  const ADMIN_MONEY = ["customerRates", "pieceRates"];
+  const FIN_DOCS = ["MO signed", "PO", "QT", "Cost estimate"];
+  const INVOICING_TYPES = ["Hourly", "Piece price", "Credit hours", "Not to be invoiced"];
+  const DATA_ENTRIES = ["IN USED", "UNUSED"];
+  const RATE_CURRENCIES = ["THB", "USD", "EUR", "CNY", "RMB"];
+  const RATE_UNIT_WORDS = { hour: "hour", hr: "hour", h: "hour", hourly: "hour", day: "day", piece: "piece", pcs: "piece", pc: "piece", month: "month", fixed: "fixed" };
+  const missionColumns = (withDetails, withAdmin, withFees) => (!withDetails ? MISSION_COLUMNS : [...MISSION_COLUMNS, ...MISSION_DETAIL_COLUMNS, ...(withAdmin ? MISSION_ADMIN_COLUMNS : []), ...(withFees ? MISSION_FEE_COLUMNS : [])]);
+
+  /* cell text <-> value, one pair for each details column that is more than a word */
+  const cellLines = (v) => String(plain(v) instanceof Date ? "" : plain(v)).split(/\r?\n|;/).map((x) => x.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+  const partsText = (parts) => (parts || []).map((p) => [p.no, p.name, p.note].some(Boolean) ? [p.no || "", p.name || "", p.note || ""].join(" | ").replace(/( \| )+$/, "") : "").filter(Boolean).join("\n");
+  function parseParts(raw) {
+    const out = [];
+    for (const line of cellLines(raw)) {
+      const bits = line.includes("|") ? line.split("|").map((x) => x.trim()) : [line.split(" ")[0], line.split(" ").slice(1).join(" ")];
+      const p = { no: bits[0] || "", name: bits[1] || "", note: bits.slice(2).join(" ").trim() };
+      if (p.no.length > 60 || p.name.length > 200 || p.note.length > 200) return { error: `Part numbers: "${line.slice(0, 40)}…" is too long` };
+      if (p.no || p.name) out.push(p);
+    }
+    if (out.length > 100) return { error: "Part numbers: more than 100 parts" };
+    return { value: out };
+  }
+  const paceText = (list) => (list || []).map((p) => (p.for ? p.for + ": " : "") + (typeof p.pace === "number" ? String(p.pace) : p.pace)).join("\n");
+  function parsePace(raw, what) {
+    const out = [];
+    for (const line of cellLines(raw)) {
+      const at = line.lastIndexOf(":");
+      const forPart = at >= 0 ? line.slice(0, at).trim() : "";
+      const text = (at >= 0 ? line.slice(at + 1) : line).trim().replace(/,/g, "").replace(/\s*(pcs|pieces)?\s*\/?\s*(hr|h|hour)?$/i, "");
+      if (/^n\/?a$/i.test(text)) { out.push({ for: forPart, pace: "N/A" }); continue; }
+      const n = Number(text);
+      if (text === "" || !Number.isFinite(n) || n < 0) return { error: `${what}: "${line.slice(0, 40)}" is not a number of pieces per hour or N/A (for one part: "Part number: 250")` };
+      out.push({ for: forPart, pace: n });
+    }
+    return { value: out };
+  }
+  const contactsText = (list) => (list || []).map((c) => (c.name && c.email ? `${c.name} <${c.email}>` : c.name || c.email || "")).filter(Boolean).join("\n");
+  function parseContacts(raw) {
+    const out = [];
+    for (const line of cellLines(raw)) {
+      const m = /^(.*?)\s*<([^<>]*)>\s*$/.exec(line);
+      let name = m ? m[1].trim() : line, email = m ? m[2].trim() : "";
+      if (!m && /@/.test(line)) { const parts = line.split(/[,\s]+/).filter(Boolean); email = parts.find((x) => x.includes("@")) || ""; name = parts.filter((x) => x !== email).join(" "); }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: `Customer contact: "${email}" is not an email address` };
+      if (name.length > 120 || email.length > 160) return { error: "Customer contact: a name or email is too long" };
+      if (name || email) out.push({ name, email });
+    }
+    if (out.length > 20) return { error: "Customer contact: more than 20 contacts" };
+    return { value: out };
+  }
+  const breakpointText = (b) => (!b ? "" : b.tbc ? "TBC" : b.qty == null ? "" : (Number(b.qty).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 6 }) + (b.unit ? " " + b.unit : "")));
+  function parseBreakpoint(raw) {
+    const t = str(raw);
+    if (!t) return { value: { qty: null, unit: "", tbc: false } };
+    if (/^tbc$/i.test(t)) return { value: { qty: null, unit: "", tbc: true } };
+    const m = /^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(.*)$/.exec(t);
+    if (!m) return { error: `Breakpoint: "${t.slice(0, 40)}" is not a quantity with its unit (5000 pcs) or TBC` };
+    if (m[2].length > 30) return { error: "Breakpoint: the unit is longer than 30 characters" };
+    return { value: { qty: Number(m[1].replace(/,/g, "")), unit: m[2].trim(), tbc: false } };
+  }
+  function parseWiStatus(raw) {
+    const t = lower(str(raw));
+    if (!t) return { value: null };
+    // "Received" is what the workbook says today; it is Uploaded here
+    if (["uploaded", "received", "done", "ok"].includes(t)) return { value: "Uploaded" };
+    if (["waiting", "wait", "pending"].includes(t)) return { value: "Waiting" };
+    if (["n/a", "na", "none", "not applicable"].includes(t)) return { value: "N/A" };
+    return { error: `Work Instruction "${str(raw)}" must be Uploaded, Waiting or N/A` };
+  }
+  /* a rate line is "Inspector: 210 THB/hour"; the currency defaults to THB and the unit to the column's own (hour, piece) */
+  const ratesText = (list) => (list || []).map((r) => `${r.label ? r.label + ": " : ""}${r.amount}${r.currency ? " " + r.currency : ""}${r.unit ? "/" + r.unit : ""}`).join("\n");
+  function parseRates(raw, what, defUnit) {
+    const out = [];
+    for (const line of cellLines(raw)) {
+      const at = line.lastIndexOf(":");
+      const label = at >= 0 ? line.slice(0, at).trim() : "";
+      const rest = (at >= 0 ? line.slice(at + 1) : line).trim();
+      const m = /^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:((?!per\b)[A-Za-z]{3})\b)?\s*(?:\/|per\s+)?\s*([A-Za-z]+)?$/i.exec(rest);
+      if (!m) return { error: `${what}: "${line.slice(0, 40)}" is not an amount (for example "Inspector: 210 THB/hour")` };
+      const currency = (m[2] || "THB").toUpperCase();
+      if (!RATE_CURRENCIES.includes(currency)) return { error: `${what}: "${currency}" is not a currency (${RATE_CURRENCIES.join(", ")})` };
+      const unit = m[3] ? RATE_UNIT_WORDS[m[3].toLowerCase()] : defUnit;
+      if (!unit) return { error: `${what}: "${m[3]}" is not a unit (hour, day, piece, month or fixed)` };
+      if (label.length > 120) return { error: `${what}: a label is longer than 120 characters` };
+      out.push({ label, amount: Number(m[1].replace(/,/g, "")), currency, unit });
+    }
+    if (out.length > 50) return { error: `${what}: more than 50 lines` };
+    return { value: out };
+  }
+  const adminOf = (r, ctx) => {
+    const m = (ctx && ctx.moneyFor && ctx.moneyFor(r.number)) || {};
+    return {
+      dataEntry: r.dataEntry || "", moStatus: r.moStatus || "", financeDocs: r.financeDocs || [], financeRemark: r.financeRemark || "",
+      invoicingType: r.invoicingType || "", invoiceTiming: r.invoiceTiming || "", rateProfile: r.rateProfile || "", riskAnalysis: r.riskAnalysis || "",
+      customerRates: m.customerRates || [], pieceRates: m.pieceRates || [],
+    };
+  };
+  const feesOf = (r, ctx) => {
+    const m = (ctx && ctx.moneyFor && ctx.moneyFor(r.number)) || {};
+    return { managementFee: m.managementFee || "", transport: m.transport || "" };
+  };
+  const ADMIN_TEXT = { financeDocs: (l) => (l || []).join("\n"), customerRates: ratesText, pieceRates: ratesText };
+  const ADMIN_LABEL = Object.fromEntries([...MISSION_ADMIN_COLUMNS, ...MISSION_FEE_COLUMNS].map((c) => [c.key, c.label]));
+  const detailsOf = (r) => ({
+    customerCode: r.customerCode || "", prescriber: r.prescriber || "", description: r.description || "", parts: r.parts || [],
+    system: r.system || "", subSystem: r.subSystem || "", missionType: r.missionType || "", operation: r.operation || "",
+    breakpoint: r.breakpoint || { qty: null, unit: "", tbc: false }, agreedPace: r.agreedPace || [], wishedPace: r.wishedPace || [],
+    customerContacts: r.customerContacts || [], wiStatus: r.wiStatus || "Waiting",
+  });
+  const DETAIL_TEXT = { parts: partsText, agreedPace: paceText, wishedPace: paceText, customerContacts: contactsText, breakpoint: breakpointText };
+
   /* Find the header row (a banner or a few blank lines above it is fine) and
      read every row under it. rows2d: arrays of cell values. */
   function readTable(rows2d, columns, opts = {}) {
@@ -590,6 +738,7 @@
     const claimed = new Map();
     const newKeys = new Map();
     const renumbers = new Map();   // old number -> { new, rowNumber }
+    const detailsByNumber = new Map();   // number -> the job details a row gave it
     for (const rec of table.records) {
       const c = rec.cells;
       const row = { rowNumber: rec.rowNumber, kind: "", id: null, name: "", changes: [], patch: {}, create: null,
@@ -651,6 +800,101 @@
       if (has("status")) { const r = parseMissionStatus(c.status); if (r.error) err(r.error); else status = r.value; }
       if (has("closedOn")) { const r = parseDate(c.closedOn); if (r.error) err("Finish date: " + r.error); else { closedOn = r.value; note(r); } }
       const newNumberRaw = has("newNumber") ? str(c.newNumber) : "";
+      // the job details: once per mission, so they are read into one object, and checked against the lists in Settings
+      const details = {};
+      if (ctx.details) {
+        const lists = ctx.lists || {};
+        const was = cur ? detailsOf(cur) : null;
+        const oneOf = (key, label, list, value) => {
+          if (!value) return "";
+          const hit = (list || []).find((x) => lower(x) === lower(value));
+          if (hit) return hit;
+          if (was && was[key] && lower(was[key]) === lower(value)) return was[key];   // what it already has is never refused
+          err(`${label} "${value}" is not in the list (Settings → Mission lists)`);
+          return value;
+        };
+        if (has("customerCode")) {
+          const v = str(c.customerCode).toUpperCase().replace(/\s+/g, "");
+          if (v && !/^([0-9]{6}|P[0-9]{9})$/.test(v)) err(`Customer code "${v}" is 6 digits, or P and 9 digits`); else details.customerCode = v;
+        }
+        if (has("prescriber")) { const r = limitText(norm(str(c.prescriber)), 200, "Prescriber"); if (r.error) err(r.error); else details.prescriber = r.value; }
+        if (has("description")) { const v = String(plain(c.description) instanceof Date ? "" : plain(c.description)).replace(/\r\n/g, "\n").trim(); if (v.length > 4000) err("Problem / activity is longer than 4000 characters"); else details.description = v; }
+        if (has("parts")) { const r = parseParts(c.parts); if (r.error) err(r.error); else details.parts = r.value; }
+        if (has("system")) details.system = oneOf("system", "System", lists.system, norm(str(c.system)));
+        if (has("subSystem")) {
+          const v = norm(str(c.subSystem));
+          const sys = has("system") ? details.system : (cur ? cur.system : "");
+          if (v) {
+            const subs = (lists.subsystem || []).filter((x) => !sys || lower(x.parent) === lower(sys));
+            const hit = subs.find((x) => lower(x.value) === lower(v));
+            if (hit) details.subSystem = hit.value;
+            else if (was && lower(was.subSystem) === lower(v) && lower(was.system) === lower(sys)) details.subSystem = was.subSystem;
+            else err(`Sub-system "${v}" is not in the list${sys ? ` for ${sys}` : ""} (Settings → Mission lists)`);
+          } else details.subSystem = "";
+        }
+        if (has("missionType")) details.missionType = oneOf("missionType", "Mission type", lists.mission_type, norm(str(c.missionType)));
+        if (has("operation")) details.operation = oneOf("operation", "Type of operation", lists.operation, norm(str(c.operation)));
+        if (has("breakpoint")) { const r = parseBreakpoint(c.breakpoint); if (r.error) err(r.error); else details.breakpoint = r.value; }
+        if (has("agreedPace")) { const r = parsePace(c.agreedPace, "Agreed pace"); if (r.error) err(r.error); else details.agreedPace = r.value; }
+        if (has("wishedPace")) { const r = parsePace(c.wishedPace, "Wished pace"); if (r.error) err(r.error); else details.wishedPace = r.value; }
+        if (has("customerContacts")) { const r = parseContacts(c.customerContacts); if (r.error) err(r.error); else details.customerContacts = r.value; }
+        if (has("wiStatus")) { const r = parseWiStatus(c.wiStatus); if (r.error) err(r.error); else if (r.value) details.wiStatus = r.value; }
+      }
+      // the admin and invoicing details: once per mission too, for the roles that may change them (ctx.admin)
+      const admin = {};
+      if (ctx.admin && ctx.details) {
+        const lists = ctx.lists || {};
+        const txt = (key, label, max) => { if (!has(key)) return; const r = limitText(norm(str(c[key])), max, label); if (r.error) err(r.error); else admin[key] = r.value; };
+        const listed = (key, label, list) => {
+          if (!has(key)) return;
+          const v = norm(str(c[key]));
+          if (!v) { admin[key] = ""; return; }
+          // a list nobody has filled in yet (the rate profiles start empty) takes what is typed
+          const hit = (list || []).find((x) => lower(x) === lower(v));
+          if (hit) admin[key] = hit; else if (!(list || []).length) admin[key] = v; else err(`${label} "${v}" is not in the list (Settings → Mission lists)`);
+        };
+        if (has("dataEntry")) {
+          const v = lower(str(c.dataEntry));
+          if (!v) admin.dataEntry = ""; else if (/^in\s*use(d)?$/.test(v)) admin.dataEntry = "IN USED"; else if (/^un\s*used?$/.test(v)) admin.dataEntry = "UNUSED";
+          else err(`DATA ENTRY "${str(c.dataEntry)}" must be IN USED or UNUSED`);
+        }
+        txt("moStatus", "MO / PO / QT status", 300);
+        if (has("financeDocs")) {
+          const docs = [];
+          for (const part of cellLines(c.financeDocs).flatMap((l) => l.split(","))) {
+            const t = norm(part);
+            if (!t) continue;
+            const hit = FIN_DOCS.find((d) => lower(d) === lower(t));
+            if (!hit) { err(`Documents sent to finance: "${t}" is not one of ${FIN_DOCS.join(", ")}`); break; }
+            if (!docs.includes(hit)) docs.push(hit);
+          }
+          admin.financeDocs = docs;
+        }
+        txt("financeRemark", "Finance remark", 2000);
+        if (has("invoicingType")) {
+          const v = norm(str(c.invoicingType));
+          const hit = INVOICING_TYPES.find((x) => lower(x) === lower(v));
+          if (!v) admin.invoicingType = ""; else if (hit) admin.invoicingType = hit; else err(`Invoicing type "${v}" must be ${INVOICING_TYPES.join(", ")}`);
+        }
+        listed("invoiceTiming", "Invoice timing", lists.invoice_timing);
+        listed("rateProfile", "Rate profile in ETRAQ", lists.rate_profile);
+        txt("riskAnalysis", "Risk analysis", 2000);
+        if (has("customerRates")) { const r = parseRates(c.customerRates, "Rate for customer", "hour"); if (r.error) err(r.error); else admin.customerRates = r.value; }
+        if (has("pieceRates")) { const r = parseRates(c.pieceRates, "Rate/Piece", "piece"); if (r.error) err(r.error); else admin.pieceRates = r.value; }
+      }
+      // the management fee and the transport: the Mission fee and transport right (ctx.fees)
+      const fees = {};
+      if (ctx.fees && ctx.details) {
+        const ftxt = (key, label, max) => { if (!has(key)) return; const r = limitText(norm(str(c[key])), max, label); if (r.error) err(r.error); else fees[key] = r.value; };
+        ftxt("managementFee", "Management fee", 300);
+        ftxt("transport", "Transportation and additional cost", 2000);
+      }
+      // the details are once per mission: the Day and the Night row of one mission, or the same mission on two boards, must agree
+      if (Object.keys(details).length || Object.keys(admin).length) {
+        const sig = JSON.stringify({ details, admin }), seen = detailsByNumber.get(number);
+        if (seen && seen.sig !== sig) err(`Row ${seen.rowNumber} gives ${number} other job details — they are the same for every shift and board of a mission`);
+        else if (!seen) detailsByNumber.set(number, { sig, rowNumber: rec.rowNumber });
+      }
       if (row.errors.length) { row.kind = "error"; continue; }
 
       if (cur) {
@@ -665,6 +909,44 @@
           const t = text[f] || ((v) => v || "");
           row.changes.push({ field: f, label: label[f], from: t(was[f]), to: t(next[f]) });
           row.patch[f] = next[f];
+        }
+        // the job details: what differs from the mission as it is (they are the same on every row of the mission)
+        if (ctx.details && Object.keys(details).length) {
+          const wasD = detailsOf(cur);
+          const label = { customerCode: "Customer code", prescriber: "Prescriber", description: "Problem / activity", parts: "Part numbers", system: "System", subSystem: "Sub-system",
+            missionType: "Mission type", operation: "Type of operation", breakpoint: "Breakpoint", agreedPace: "Agreed pace", wishedPace: "Wished pace", customerContacts: "Customer contact", wiStatus: "Work Instruction" };
+          const show = (k, v) => (DETAIL_TEXT[k] ? DETAIL_TEXT[k](v) : v || "").replace(/\n/g, " · ");
+          const d = {};
+          for (const k of Object.keys(details)) {
+            if (JSON.stringify(details[k]) === JSON.stringify(wasD[k])) continue;
+            d[k] = details[k];
+            row.changes.push({ field: k, label: label[k], from: show(k, wasD[k]), to: show(k, details[k]) });
+          }
+          if (Object.keys(d).length) row.patch.details = d;
+        }
+        // the admin and invoicing details: the plain fields go to the register rows, the money to the rates table
+        if (ctx.admin && Object.keys(admin).length) {
+          const wasA = adminOf(cur, ctx);
+          const show = (k, v) => (ADMIN_TEXT[k] ? ADMIN_TEXT[k](v) : v || "").replace(/\n/g, " · ");
+          const pa = {}, pm = {};
+          for (const k of Object.keys(admin)) {
+            // a cell has its line breaks collapsed (norm), so a note typed with them in the panel is not a change when the file comes back
+            if (JSON.stringify(admin[k]) === JSON.stringify(wasA[k]) || (typeof admin[k] === "string" && admin[k] === norm(wasA[k]))) continue;
+            (ADMIN_MONEY.includes(k) ? pm : pa)[k] = admin[k];
+            row.changes.push({ field: k, label: ADMIN_LABEL[k], from: show(k, wasA[k]), to: show(k, admin[k]) });
+          }
+          if (Object.keys(pa).length) row.patch.admin = pa;
+          if (Object.keys(pm).length) row.patch.money = pm;
+        }
+        if (ctx.fees && Object.keys(fees).length) {
+          const wasF = feesOf(cur, ctx);
+          const pf = {};
+          for (const k of Object.keys(fees)) {
+            if (fees[k] === norm(wasF[k])) continue;
+            pf[k] = fees[k];
+            row.changes.push({ field: k, label: ADMIN_LABEL[k], from: (wasF[k] || "").replace(/\n/g, " · "), to: fees[k] });
+          }
+          if (Object.keys(pf).length) row.patch.fees = pf;
         }
         // status: Closed with a Finish date closes; Open reopens
         if (status === "closed" && cur.status !== "closed") {
@@ -713,6 +995,22 @@
         row.name = number + " · " + SHIFT_LABEL[sh.value] + " · " + b.name;
         row.create = { boardId: b.id, number, shift: sh.value, customer: next.customer, host: next.host, engineerId: next.engineerId || null,
                        startTime: next.startTime || "", endTime: next.endTime || "", openedOn: next.openedOn || "" };
+        if (ctx.details && Object.keys(details).length) {
+          row.create.details = details;
+          row.changes.push(...Object.keys(details).filter((k) => DETAIL_TEXT[k] ? DETAIL_TEXT[k](details[k]) : details[k] && details[k] !== "Waiting").map((k) => ({ field: k, label: k, from: "", to: (DETAIL_TEXT[k] ? DETAIL_TEXT[k](details[k]) : details[k]).replace(/\n/g, " · ") })));
+        }
+        if (ctx.admin && Object.keys(admin).length) {
+          const pa = {}, pm = {};
+          for (const k of Object.keys(admin)) (ADMIN_MONEY.includes(k) ? pm : pa)[k] = admin[k];
+          if (Object.keys(pa).length) row.create.admin = pa;
+          if (Object.keys(pm).length) row.create.money = pm;
+          const show = (k, v) => (ADMIN_TEXT[k] ? ADMIN_TEXT[k](v) : v || "").replace(/\n/g, " · ");
+          row.changes.push(...Object.keys(admin).filter((k) => show(k, admin[k])).map((k) => ({ field: k, label: ADMIN_LABEL[k], from: "", to: show(k, admin[k]) })));
+        }
+        if (ctx.fees && Object.keys(fees).length) {
+          row.create.fees = fees;
+          row.changes.push(...Object.keys(fees).filter((k) => fees[k]).map((k) => ({ field: k, label: ADMIN_LABEL[k], from: "", to: fees[k].replace(/\n/g, " · ") })));
+        }
         row.kind = "create";
       }
     }
@@ -750,8 +1048,11 @@
       host: r.host || "", engineer: engLabel(r.engineerId), startTime: r.startTime || "", endTime: r.endTime || "",
       openedOn: dateOut(r.openedOn), status: r.status === "closed" ? "Closed" : "Open", closedOn: dateOut(r.closedOn),
       lastYear: (ctx.previousNumber && ctx.previousNumber(r.number)) || "", newNumber: "",
+      ...(ctx.details ? Object.fromEntries(Object.entries(detailsOf(r)).map(([k, v]) => [k, DETAIL_TEXT[k] ? DETAIL_TEXT[k](v) : v])) : {}),
+      ...(ctx.details && ctx.admin ? Object.fromEntries(Object.entries(adminOf(r, ctx)).map(([k, v]) => [k, ADMIN_TEXT[k] ? ADMIN_TEXT[k](v) : v])) : {}),
+      ...(ctx.details && ctx.fees ? feesOf(r, ctx) : {}),
     }));
-    return { cols: MISSION_COLUMNS, rows };
+    return { cols: missionColumns(ctx.details, ctx.admin, ctx.fees), rows };
   }
   
   const NAVY = "FF003A66", GREEN = "FFA8C855", GREY = "FFE6EAEE", GREY_TXT = "FF7A8794", INK = "FF13222F";
@@ -774,7 +1075,10 @@
       ? { contract: ["Permanent", "On-call"], oncallTerms: ["Daily", "Monthly"], position: posLabels, area: (ctx.areas || []).map((a) => a.name), board: (ctx.boards || []).map((b) => b.name), status: ["Active", "Inactive"] }
       : isMis
         ? { board: (ctx.boards || []).map((b) => b.name), shift: ["Day", "Night"], status: ["Open", "Closed"],
-            host: (ctx.hosts || []).slice().sort((a, b) => a.localeCompare(b)), engineer: (ctx.engineers || []).map((e) => e.label).sort((a, b) => a.localeCompare(b)) }
+            host: (ctx.hosts || []).slice().sort((a, b) => a.localeCompare(b)), engineer: (ctx.engineers || []).map((e) => e.label).sort((a, b) => a.localeCompare(b)),
+            ...(ctx.details ? { system: (ctx.lists || {}).system || [], subSystem: [...new Set(((ctx.lists || {}).subsystem || []).map((x) => x.value))],
+              missionType: (ctx.lists || {}).mission_type || [], operation: (ctx.lists || {}).operation || [], wiStatus: WI_STATUSES } : {}),
+            ...(ctx.details && ctx.admin ? { dataEntry: DATA_ENTRIES, invoicingType: INVOICING_TYPES, invoiceTiming: (ctx.lists || {}).invoice_timing || [], rateProfile: (ctx.lists || {}).rate_profile || [] } : {}) }
         : { status: ["Active", "Archived"], area: (ctx.areas || []).map((a) => a.name) };
     const listRef = {};
     let lc = 1;
@@ -857,6 +1161,21 @@
       "• Status Closed + a Finish date (the last working day) closes a mission: the days after lose it and carry over no longer brings it. Status Open reopens a closed mission (Site Admin, Manager, Admin).",
       "• New number (next year): the number Etraq gives a running mission for the new year. It applies from 1 January of that year on every board and shift of the mission; earlier days keep the old number. Site Admin, Manager and Admin only.",
       "• Last year's number is for reference only and is never read back.",
+      ...(ctx.details ? [
+        "• JOB DETAILS (Customer code to Work Instruction) are the same for the whole mission: its Day and Night rows and every board. Two rows of one mission must give the same details.",
+        "• Customer code: 6 digits, or P and 9 digits. System, Sub-system, Mission type and Type of operation must be in the lists (Settings → Mission lists); a Sub-system must belong to the System.",
+        "• Several lines in one cell (Alt+Enter) for Part numbers, the paces and Customer contact. Part numbers: 'number | name' (a note after a second |). Paces: pieces per hour, or 'Part number: 250', or N/A.",
+        "• Breakpoint: a quantity with its unit (5000 pcs) or TBC. Customer contact: 'Name <email>'. Work Instruction: Uploaded, Waiting or N/A ('Received' is read as Uploaded; an empty cell leaves it).",
+      ] : []),
+      ...(ctx.details && ctx.admin ? [
+        "• ADMIN AND INVOICING (DATA ENTRY to Rate/Piece) are also the same for the whole mission. They are in this file only for the roles that may change them (Mission admin and rates).",
+        "• DATA ENTRY: IN USED or UNUSED. Invoicing type: Hourly, Piece price, Credit hours or Not to be invoiced. Invoice timing must be in the list (Settings → Mission lists); so must the Rate profile once that list has values.",
+        "• Documents sent to finance: MO signed, PO, QT, Cost estimate (one per line, or separated by commas). An empty cell clears it.",
+        "• Rate for customer and Rate/Piece: one line per rate, 'Inspector: 210 THB/hour'. The currency is THB, USD, EUR, CNY or RMB (THB if left out); the unit is hour, day, piece, month or fixed. For a piece rate: '82111-0K020: 1.8 THB/piece'.",
+      ] : []),
+      ...(ctx.details && ctx.fees ? [
+        "• Management fee and Transportation and additional cost are also the same for the whole mission. They are in this file only for the roles that may change them (Mission fee and transport). Free text; an empty cell clears it.",
+      ] : []),
       "• Rows you delete from the file are NOT deleted or closed in the app.",
     ] : [
       "BULK EDIT — HOSTS",
@@ -883,7 +1202,7 @@
   }
 
   const api = {
-    EMP_COLUMNS, HOST_COLUMNS, MISSION_COLUMNS, plain, readTable, rowsFromWorksheet, rowsFromWorkbook,
+    EMP_COLUMNS, HOST_COLUMNS, MISSION_COLUMNS, MISSION_DETAIL_COLUMNS, MISSION_ADMIN_COLUMNS, MISSION_FEE_COLUMNS, missionColumns, parseRates, ratesText, parseParts, partsText, parsePace, paceText, parseContacts, contactsText, parseBreakpoint, breakpointText, parseWiStatus, plain, readTable, rowsFromWorksheet, rowsFromWorkbook,
     parseDate, parsePhone, parseTime, planEmployees, planHosts, planMissions, employeeTable, hostTable, missionTable, buildTemplateWorkbook,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

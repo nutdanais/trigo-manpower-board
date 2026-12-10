@@ -1,5 +1,5 @@
 // node --test tests/*.test.js
-// Split days (migration-2026-12-10): one person on a morning and an afternoon through the real cloud.js and the
+// Split days (migration-2026-12-13): one person on a morning and an afternoon through the real cloud.js and the
 // fake database. Saving a split, folding it back into a whole day, a half-day leave, the plan the board reads
 // (members on both missions, which half each is), Carry over keeping the halves, the Host record per part,
 // Overview counting the person once, and the crew card in two parts. Fixtures are fake names.
@@ -65,7 +65,7 @@ test("setAssignment: a split with the same place twice is a whole day, and two e
 
 test("setAssignment: a split on a database without the migration is refused with what to run; a whole day still works", async () => {
   const { cloud, db } = await ready(setup({ splitDay: false }));
-  await assert.rejects(cloud.setAssignment("w", D1, { split: { am: { missionId: "mA" }, pm: { missionId: "mB" } } }), /migration-2026-12-10/);
+  await assert.rejects(cloud.setAssignment("w", D1, { split: { am: { missionId: "mA" }, pm: { missionId: "mB" } } }), /migration-2026-12-13/);
   await cloud.setAssignment("w", D1, { missionId: "mB" });
   assert.deepEqual(db.t("assignments").filter((a) => a.employee_id === "w").map((a) => a.mission_id), ["mB"]);
 });

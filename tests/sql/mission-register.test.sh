@@ -24,7 +24,7 @@ eq "select to_regclass('public.mission_register') is not null" t "schema.sql add
 
 # ---------- an older database: no register yet, days already planned ----------
 q "drop trigger sync_mission_register on missions; drop trigger skip_closed_mission on missions; drop trigger forget_unused_mission on missions;
-   drop table mission_register; drop table mission_number_history;
+   drop table if exists mission_notes; drop table if exists mission_fees; drop table if exists mission_rates; drop table mission_register; drop table mission_number_history;
    alter table role_permissions disable trigger guard_admin_permissions;
    delete from role_permissions where role_key = 'siteadmin' or area in ('missions', 'missionadmin'); delete from roles where key = 'siteadmin';
    alter table role_permissions enable trigger guard_admin_permissions;" >/dev/null

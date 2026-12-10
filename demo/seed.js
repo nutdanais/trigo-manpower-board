@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -349,6 +349,14 @@ function seed(db) {
       if ((area === "ov.history" || area === "ov.byEngineer") && (as === "engineer" || as === "viewer")) level = "none";
       if (area === "missions") level = role === "viewer" ? "view" : "edit";
       if (area === "missionadmin") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
+      // Settings -> Mission lists (migration-2026-12-09): Admin and Manager change them, everyone else reads
+      if (area === "missionlists") level = ["admin", "manager"].includes(role) ? "edit" : "view";
+      // Mission admin and rates (migration-2026-12-10): the money and the notes are for Admin, Manager and Site Admin
+      if (area === "missioncommercial") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
+      // Mission fee and transport (migration-2026-12-10): the same, and an Engineer may read them
+      if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
+      // Mission required fields (migration-2026-12-12): Admin and Manager choose them, everyone else reads
+      if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -417,9 +425,78 @@ function seed(db) {
   if (closed) Object.assign(closed, { status: "closed", closed_on: ended[ended.length - 1], closed_by: PROFILES[3].email, closed_at: new Date().toISOString(), close_note: "Contract ended" });
   // ...and the Etraq number of the Alpha Industry job, which ran on a temporary number until three days ago ("New number · was …" on its card for two weeks)
   const renumbered = MISSIONS.b1.find((m) => m[7] && m[7].renumbered);
+  // Mission details (migration-2026-12-09): the lists behind System, Sub-system, Mission type and Type of operation, and a few
+  // missions with their job details filled in, the others left as a new mission is (Work Instruction: Waiting)
+  if (db.missionDetails) {
+    const L = [];
+    const add = (kind, value, parent = "") => L.push({ kind, value, parent, sort: L.filter((x) => x.kind === kind).length + 1, active: true, updated_by: ME.email });
+    for (const v of ["Engine", "Transmission", "Brakes", "Electrical", "Body & trim"]) add("system", v);
+    for (const [p, v] of [["Engine", "Cylinder head"], ["Engine", "Crankshaft"], ["Engine", "Fuel injection"], ["Transmission", "Gearbox"], ["Transmission", "Clutch"],
+      ["Brakes", "Disc"], ["Brakes", "Caliper"], ["Electrical", "Wiring harness"], ["Electrical", "Sensor"], ["Body & trim", "Seat belt"], ["Body & trim", "Bumper"]]) add("subsystem", v, p);
+    add("mission_type", "INSPECTION - corrective sorting & basic rework / containment");
+    add("mission_type", "INSPECTION - final audit");
+    add("mission_type", "REWORK - repair at customer site");
+    for (const v of ["Sort", "Rework", "Sort & Rework", "Other"]) add("operation", v);
+    // Mission admin (migration-2026-12-10): the two standard remarks for the invoice timing; the management fee and rate profile
+    // lists start empty (the team types or pastes them in Settings)
+    if (db.missionAdmin) {
+      add("invoice_timing", "URGENT INV CASE");
+      add("invoice_timing", "INV process follow customer schedule");
+      add("management_fee", "Fee A: 1,500 THB / day");
+      add("management_fee", "Fee B: 2,200 THB / day");
+      add("rate_profile", "Standard inspector");
+      add("rate_profile", "Senior inspector");
+    }
+    db.seed("mission_lists", L);
+    const detail = (board, num, d) => { const r = db.t("mission_register").find((x) => x.board_id === board && x.number === num); if (r) Object.assign(r, d); };
+    detail("b1", N("BANGN", "0090"), { customer_code: "100234", prescriber: "Somsak P.", description: "Seat belt buckle spring missing on a batch delivered 3 weeks ago.",
+      parts: [{ no: "73210-0K010", name: "Buckle assembly", note: "" }], system: "Body & trim", sub_system: "Seat belt", operation: "Sort",
+      breakpoint_qty: 5000, breakpoint_unit: "pcs", agreed_pace: [{ for: "", pace: 300 }], wi_status: "Uploaded", customer_contacts: [{ name: "Somsak P.", email: "somsak@kayaba.example" }] });
+    detail("b1", N("AMATA", "0020"), { customer_code: "P000012345", description: "Cable insulation cracks seen at final test.",
+      parts: [{ no: "82111-0K020", name: "Cable assembly", note: "" }, { no: "82111-0K021", name: "Cable assembly, long", note: "" }], system: "Electrical", sub_system: "Wiring harness", operation: "Sort & Rework",
+      breakpoint_tbc: true, agreed_pace: [{ for: "82111-0K020", pace: 250 }, { for: "82111-0K021", pace: 180 }], wished_pace: [{ for: "", pace: 400 }], wi_status: "Waiting" });
+    detail("b2", N("RYGTH", "0108"), { customer_code: "100771", prescriber: "Nattaya K.", description: "Gear teeth burr after machining.", parts: [{ no: "23100-5A000", name: "Output gear", note: "" }],
+      system: "Transmission", sub_system: "Gearbox", operation: "Rework", breakpoint_qty: 1200, breakpoint_unit: "pcs", wi_status: "N/A",
+      customer_contacts: [{ name: "Nattaya K.", email: "" }] });
+    // Mission admin (migration-2026-12-10): two missions with their invoicing details and rates, the rest as a new mission is
+    if (db.missionAdmin) {
+      detail("b1", N("BANGN", "0090"), { data_entry: "IN USED", mo_status: "MO signed, PO to follow", finance_docs: ["MO signed", "QT"], finance_remark: "PO expected by 15 Dec",
+        invoicing_type: "Hourly", rate_profile: "Standard inspector", invoice_timing: "INV process follow customer schedule" });
+      detail("b1", N("AMATA", "0020"), { data_entry: "IN USED", invoicing_type: "Piece price", rate_profile: "Senior inspector", invoice_timing: "URGENT INV CASE" });
+      const money = (board, num, m) => {
+        for (const r of db.t("mission_register").filter((x) => x.board_id === board && x.number === num)) {
+          const { management_fee, transport, ...rates } = m;
+          db.seed("mission_rates", [{ register_id: r.id, customer_rates: [], piece_rates: [], updated_by: ME.email, ...rates }]);
+          if (management_fee || transport) db.seed("mission_fees", [{ register_id: r.id, management_fee: management_fee || null, transport: transport || null, updated_by: ME.email }]);
+        }
+      };
+      money("b1", N("BANGN", "0090"), { customer_rates: [{ label: "Inspector", amount: 210, currency: "THB", unit: "hour" }, { label: "Leader", amount: 260, currency: "THB", unit: "hour" }],
+        management_fee: "Fee A: 1,500 THB / day", transport: "Taxi 300 THB per trip" });
+      money("b1", N("AMATA", "0020"), { piece_rates: [{ label: "82111-0K020", amount: 1.8, currency: "THB", unit: "piece" }, { label: "82111-0K021", amount: 2.4, currency: "THB", unit: "piece" }] });
+      const first = db.t("mission_register").find((x) => x.board_id === "b1" && x.number === N("BANGN", "0090"));
+      if (first) db.seed("mission_notes", [{ register_id: first.id, body: "Invoice for November sent to the customer's finance team.", created_by: ME.email, created_at: "2026-12-01T09:30:00.000Z" }]);
+    }
+    // The monthly suffix (migration-2026-12-11): a few long-running missions with their suffixes. The month before has one in
+    // force, so the Monthly suffix screen has something to start; the other open missions are still on their first (AA)
+    if (db.missionSuffix) {
+      const monthStart = (back) => { const d = new Date(TODAY.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 10); };
+      const dayBefore = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+      const ticked = { etraq_created: true, etraq_marked_by: ME.email, etraq_marked_at: TODAY + "T08:00:00.000Z" };
+      const periods = (num, list) => list.forEach(([suffix, from, to, extra]) => db.seed("mission_suffixes", [{
+        number: num, suffix, month: monthStart(from), starts_on: monthStart(from), ends_on: to == null ? null : dayBefore(monthStart(to)),
+        plan: "continue", ...ticked, created_by: ME.email, updated_by: ME.email, ...extra }]));
+      periods(N("AMATA", "0020"), [["AA", 3, 2], ["AB", 2, 1], ["AC", 1, null]]);
+      periods(N("BANGN", "0030"), [["AA", 2, 1], ["AB", 1, null, { etraq_created: false, etraq_marked_by: null, etraq_marked_at: null }]]);
+      periods(N("BANGN", "0007"), [["AA", 1, null, { plan: "close" }]]);
+      periods(N("BANGN", "0083"), [["AA", 0, null, { etraq_created: false, etraq_marked_by: null, etraq_marked_at: null }]]);
+      if (closed && closed.closed_on) periods(N("BANGN", "0090"), [["AA", 4, 3], ["AB", 3, null, { plan: "close", ends_on: closed.closed_on }]]);
+    }
+    const hh = db.t("hosts").find((h) => h.name === "Map Ta Phut Steel");
+    if (hh) hh.contacts = [{ name: "Khun Prasert", email: "prasert@mtp-steel.example" }];
+  }
   db.seed("mission_number_history", [{ id: "mnh-1", old_number: fill(renumbered[7].renumbered), new_number: mnum(renumbered), valid_from: TODAY.slice(0, 4) + "-01-01",
     entered_by: "ploy.s@trigo-group.com", entered_at: new Date(Date.now() - 3 * 86400e3).toISOString() }]);
-  // split days (migration-2026-12-10): from today on, one Non-Rayong person works a morning on one day mission and the
+  // split days (migration-2026-12-13): from today on, one Non-Rayong person works a morning on one day mission and the
   // afternoon on the next (the board shows the person on both, "AM" and "PM"), and one Rayong person has a morning
   // on their mission and the afternoon on Annual Leave
   if (db.splitDay !== false) {

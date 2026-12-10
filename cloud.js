@@ -63,6 +63,41 @@ async function fetchAllPages(buildQuery) {
   }
 }
 
+/* The job details are lists of small records kept as jsonb. Whatever comes back (or goes in) is tidied the same way:
+   only the known keys, trimmed text, and nothing for a row that is empty. */
+const _t = (v) => String(v == null ? "" : v).trim();
+function cleanParts(v) {
+  return (Array.isArray(v) ? v : []).map((p) => ({ no: _t(p && p.no), name: _t(p && p.name), note: _t(p && p.note) })).filter((p) => p.no || p.name || p.note);
+}
+function cleanContacts(v) {
+  return (Array.isArray(v) ? v : []).map((c) => ({ name: _t(c && c.name), email: _t(c && c.email) })).filter((c) => c.name || c.email);
+}
+function cleanStrings(v) {
+  return [...new Set((Array.isArray(v) ? v : []).map(_t).filter(Boolean))];
+}
+/* a rate line: what it is for, an amount, a currency and the unit it is counted in (per hour, per piece ...) */
+const RATE_UNITS = ["hour", "day", "piece", "month", "fixed"];
+const RATE_CURRENCIES = ["THB", "USD", "EUR", "CNY", "RMB"];
+function cleanRates(v) {
+  return (Array.isArray(v) ? v : []).map((r) => {
+    const raw = _t(r && r.amount).replace(/,/g, "");
+    const n = Number(raw);
+    return {
+      label: _t(r && r.label), amount: raw !== "" && Number.isFinite(n) && n >= 0 ? n : raw,
+      currency: _t(r && r.currency).toUpperCase(), unit: _t(r && r.unit).toLowerCase(),
+    };
+  }).filter((r) => r.label || r.amount !== "");
+}
+/* a pace is pieces per hour, or the word N/A; `for` says which part (empty = the whole job) */
+function cleanPace(v) {
+  return (Array.isArray(v) ? v : []).map((p) => {
+    const raw = _t(p && p.pace);
+    const n = Number(raw.replace(/,/g, ""));
+    const pace = /^n\/?a$/i.test(raw) ? "N/A" : raw !== "" && Number.isFinite(n) && n >= 0 ? n : raw;
+    return { for: _t(p && p.for), pace };
+  }).filter((p) => p.for || p.pace !== "");
+}
+
 /* What each optional feature needs in the database: tables, and "table.column" for a column a
    later migration added. A feature is on when all of its names are there (cloud._loadFeatures). */
 const FEATURE_NEEDS = {
@@ -86,13 +121,21 @@ const FEATURE_NEEDS = {
   // a mission at several hosts (migration-2026-11-19): the hosts list on the register, the "Confirm host" flag on a day's
   // card, and the day's key with the host in it (one mission at two hosts on one day = two cards)
   missionHosts: ["mission_register", "mission_number_history", "mission_register.hosts", "missions.host_unconfirmed"],
+  // the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09)
+  missionDetails: ["mission_register", "mission_register.customer_code", "mission_register.wi_status", "mission_lists", "hosts.contacts"],
+  // the admin and invoicing details of a mission: the rates and the notes are kept apart, for the roles that may see money,
+  // and the management fee and transport in a table of their own with a right of its own (migration-2026-12-10)
+  missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_fees", "mission_notes"],
+  missionSuffix: ["mission_register", "mission_suffixes", "mission_suffixes.suffix"],
+  // the fields an Engineer must fill in when opening a new mission, chosen in Settings (migration-2026-12-12)
+  missionRequired: ["mission_required_fields"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
   ready: ["plan_day_ready"],
   // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
   crew: ["crew_sends", "boards.crew_link"],
-  // split days (migration-2026-12-10): a morning and an afternoon on a date, each a mission or a leave
+  // split days (migration-2026-12-13): a morning and an afternoon on a date, each a mission or a leave
   splitDay: ["assignments.part", "deployment_history.part"],
 };
 
@@ -142,6 +185,11 @@ const APP_SETTINGS = {
   crew_oc_remark:     { prop: "crewOcRemark",     min: 0, max: 1,   label: "Remark on on-call cards" },
 };
 
+/* the fields the Settings -> Required fields list can make required when an Engineer opens a new mission. The names are the
+   app's own and are what mission_required_fields.field stores; app.js says where each one is on the form. */
+const REQUIRED_FIELD_KEYS = ["ppe", "remark", "customerCode", "prescriber", "customerContacts", "description", "partNumber", "partName",
+  "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace"];
+
 const cloud = {
   data: { areas: [], engineers: [], employees: [], boards: [], plans: {}, overrides: [], locks: [], hosts: [],
           /* who is signed in, what the roles are, and the role x area matrix.
@@ -171,6 +219,8 @@ const cloud = {
              (see loadMissionRegister), and every new-year number entered */
           register: [],
           numberHistory: [],
+          /* the lists behind the job details' dropdowns (migration-2026-12-09, Settings -> Mission lists) */
+          missionLists: [],
           /* employee_loans (migration-2026-10-20): [{id, employeeId, toBoardId,
              startDate, endDate, note, createdBy}] — see boardOn below */
           loans: [],
@@ -400,7 +450,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -706,6 +756,8 @@ const cloud = {
         areaId: h.area_id || "", archived: !!h.archived, note: h.note || "",
         // the pin on the Map (migration-2026-12-01-host-pins.sql): null until read from the link or placed
         lat: h.lat == null ? null : Number(h.lat), lng: h.lng == null ? null : Number(h.lng), pinSource: h.pin_source || null,
+        // the host's contacts, shared by every mission there (migration-2026-12-09): [{ name, email }]
+        contacts: cleanContacts(h.contacts),
       }));
       // false on a database that has not run the pins migration (select * returns no lat column)
       this.data.hostPinsReady = !(data || []).length || "lat" in data[0];
@@ -803,7 +855,7 @@ const cloud = {
     return plan;
   },
 
-  /* One assignment row onto a plan being built. A half (part 'am' / 'pm', migration-2026-12-10) puts the person
+  /* One assignment row onto a plan being built. A half (part 'am' / 'pm', migration-2026-12-13) puts the person
      on its mission's members (or its leave tab) like a whole day, and also into plan.halves[empId], which says what
      each half is; a person with both halves on one mission is listed there once. */
   _placeRow(plan, missionMap, a) {
@@ -960,7 +1012,7 @@ const cloud = {
     return out;
   },
 
-  /* the half a source row is, carried as it is (migration-2026-12-10); nothing for a whole day, so a carry
+  /* the half a source row is, carried as it is (migration-2026-12-13); nothing for a whole day, so a carry
      without split days is the same, row for row, as before them */
   _carryPart(a) {
     if (a.part !== "am" && a.part !== "pm") return {};
@@ -1130,11 +1182,11 @@ const cloud = {
 
   /* Where someone is on a date: null (Standby), { missionId } or { zone } for the whole day, or
      { split: { am, pm, ... } } for a morning and an afternoon (see normalizeDay at the top of this file). A split
-     needs migration-2026-12-10; a whole day replaces any halves the person had, and a split replaces a whole day. */
+     needs migration-2026-12-13; a whole day replaces any halves the person had, and a split replaces a whole day. */
   async setAssignment(employeeId, date, target) {
     target = normalizeDay(target);
     const split = !!(this.data.features && this.data.features.splitDay);
-    if (target && target.split && !split) throw new Error("Split day needs supabase/migration-2026-12-10-split-day.sql to be run first.");
+    if (target && target.split && !split) throw new Error("Split day needs supabase/migration-2026-12-13-split-day.sql to be run first.");
     const mine = () => sb.from("assignments").delete().eq("employee_id", employeeId).eq("plan_date", date);
     if (!target) {
       const { error } = await mine();
@@ -1969,7 +2021,7 @@ const cloud = {
       const bucket = result[m.board_id] && result[m.board_id][m.plan_date];
       if (bucket) bucket.missions++;
     }
-    // A split day (migration-2026-12-10) is two rows for one person and date: the person still counts once, as on a
+    // A split day (migration-2026-12-13) is two rows for one person and date: the person still counts once, as on a
     // mission if either half is on a (non-hidden) mission, else as on leave. Mission rows go first so they win.
     const counted = new Set();
     const onMission = (a) => !!a.mission_id && !missionHidden.has(a.mission_id);
@@ -2118,7 +2170,7 @@ const cloud = {
         if (a.zone === "exchange") r.exchangeDates.add(a.plan_date);
       }
     }
-    // a split day (migration-2026-12-10) with a leave half and a mission half is a day worked, as Overview counts it
+    // a split day (migration-2026-12-13) with a leave half and a mission half is a day worked, as Overview counts it
     for (const r of Object.values(people)) {
       for (const d of r.workedDates) if (r.leaveDates.delete(d)) { r.leaveZone.delete(d); r.exchangeDates.delete(d); }
     }
@@ -2997,6 +3049,21 @@ const cloud = {
       source: r.source || "board", updatedAt: r.updated_at || null,
       // when the mission was first registered: a temporary number's three days count from here
       createdAt: r.created_at || null,
+      // the job details (migration-2026-12-09): once per mission, the same on every row with the number
+      ...(r.wi_status === undefined ? {} : {
+        customerCode: r.customer_code || "", prescriber: r.prescriber || "", description: r.description || "",
+        parts: cleanParts(r.parts), system: r.system || "", subSystem: r.sub_system || "", missionType: r.mission_type || "",
+        operation: r.operation || "",
+        breakpoint: { qty: r.breakpoint_qty == null ? null : Number(r.breakpoint_qty), unit: r.breakpoint_unit || "", tbc: !!r.breakpoint_tbc },
+        agreedPace: cleanPace(r.agreed_pace), wishedPace: cleanPace(r.wished_pace),
+        customerContacts: cleanContacts(r.customer_contacts), wiStatus: r.wi_status || "Waiting",
+      }),
+      // the admin and invoicing details (migration-2026-12-10); the money itself is in mission_rates
+      ...(r.invoicing_type === undefined ? {} : {
+        dataEntry: r.data_entry || "", moStatus: r.mo_status || "", financeDocs: cleanStrings(r.finance_docs), financeRemark: r.finance_remark || "",
+        invoicingType: r.invoicing_type || "", rateProfile: r.rate_profile || "", riskAnalysis: r.risk_analysis || "",
+        invoiceTiming: r.invoice_timing || "",
+      }),
     };
   },
   /* ---------- shared settings (migration-2026-11-09b) ----------
@@ -3150,6 +3217,333 @@ const cloud = {
     this.data.register = (reg || []).map((r) => this._registerFromRow(r));
     this.data.numberHistory = (hist.data || []).map((h) => ({ oldNumber: h.old_number, newNumber: h.new_number, validFrom: h.valid_from, enteredBy: h.entered_by || "", enteredAt: h.entered_at }));
   },
+  /* ---------- the job details of a mission, the Mission lists and the host contacts (migration-2026-12-09) ----------
+     The details are once per MISSION (the team's answer of 8 Dec): a save changes every register row with the number, so
+     Day and Night, and a mission on two boards, agree. They need the 'missions' area (Engineer and up, Site Admin). */
+  async loadMissionLists() {
+    if (!(this.data.features && this.data.features.missionDetails)) { this.data.missionLists = []; return; }
+    const { data, error } = await sb.from("mission_lists").select("*").order("kind").order("parent").order("sort").order("value");
+    if (error) throw error;
+    this.data.missionLists = (data || []).map((l) => ({ id: l.id, kind: l.kind, value: l.value, parent: l.parent || "", sort: l.sort || 0, active: l.active !== false }));
+  },
+  /* the values of one list, in order; `parent` narrows the sub-systems to one System; `keep` is a value that is
+     offered even when it has been switched off, so a mission that already has it still shows it */
+  missionListValues(kind, { parent, keep } = {}) {
+    const rows = (this.data.missionLists || []).filter((l) => l.kind === kind && (l.active || l.value === keep) && (parent === undefined || l.parent === parent));
+    return [...new Set(rows.map((l) => l.value))];
+  },
+  /* One save, for every row of the mission. `d` holds only the fields to change, in the app's own names. */
+  async saveMissionDetails(number, d) {
+    if (!(this.data.features && this.data.features.missionDetails)) throw new Error("Saving the job details needs a one-time database update (migration-2026-12-09-mission-details.sql).");
+    const patch = {};
+    const text = (v) => { const t = String(v == null ? "" : v).trim(); return t || null; };
+    if ("customerCode" in d) patch.customer_code = text(d.customerCode) && String(d.customerCode).trim().toUpperCase().replace(/\s+/g, "");
+    if ("prescriber" in d) patch.prescriber = text(d.prescriber);
+    if ("description" in d) patch.description = text(d.description);
+    if ("parts" in d) patch.parts = cleanParts(d.parts);
+    if ("system" in d) patch.system = text(d.system);
+    if ("subSystem" in d) patch.sub_system = text(d.subSystem);
+    if ("missionType" in d) patch.mission_type = text(d.missionType);
+    if ("operation" in d) patch.operation = text(d.operation);
+    if ("breakpoint" in d) {
+      const b = d.breakpoint || {};
+      patch.breakpoint_tbc = !!b.tbc;
+      patch.breakpoint_qty = b.tbc || b.qty === "" || b.qty == null ? null : Number(b.qty);
+      patch.breakpoint_unit = b.tbc ? null : text(b.unit);
+    }
+    if ("agreedPace" in d) patch.agreed_pace = cleanPace(d.agreedPace);
+    if ("wishedPace" in d) patch.wished_pace = cleanPace(d.wishedPace);
+    if ("customerContacts" in d) patch.customer_contacts = cleanContacts(d.customerContacts);
+    if ("wiStatus" in d) patch.wi_status = d.wiStatus || "Waiting";
+    if (!Object.keys(patch).length) return 0;
+    const by = await this._currentEmail();
+    const { data, error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("number", number).select("id");
+    if (error) throw error;
+    // RLS shows a role that may not edit as "0 rows changed", not as an error
+    if (!(data || []).length) throw new Error("Your role cannot change the job details of this mission.");
+    await this.loadMissionRegister();
+    return data.length;
+  },
+  /* The host's contacts: [{ name, email }]. Shared by every mission at the host. */
+  async saveHostContacts(hostName, contacts) {
+    if (!(this.data.features && this.data.features.missionDetails)) throw new Error("Saving host contacts needs a one-time database update (migration-2026-12-09-mission-details.sql).");
+    const { data, error } = await sb.from("hosts").update({ contacts: cleanContacts(contacts), updated_at: new Date().toISOString() }).eq("name", hostName).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error(`${hostName} is not in the Host list, or your role cannot change it.`);
+    await this._loadHosts();
+  },
+  /* ---------- the admin and invoicing details of a mission (migration-2026-12-10) ----------
+     The plain fields (DATA ENTRY, MO status, documents sent to finance, invoicing type, rate profile, risk analysis,
+     invoice timing) are on the register rows like the job details. The rates (customer rates, Rate/Piece) and the notes
+     are in two tables only the roles with the "Mission admin and rates" right can read; the management fee and the
+     transport are in a third that has its own right, "Mission fee and transport" (an Engineer reads it to begin with).
+     For a role without the right the rows come back empty, so this side never has to decide who may see them. */
+  async loadMissionMoney() {
+    this.data.missionRates = {};
+    this.data.missionFees = {};
+    this.data.missionNotes = [];
+    if (!(this.data.features && this.data.features.missionAdmin)) return;
+    const [rates, fees, notes] = await Promise.all([
+      fetchAllPages(() => sb.from("mission_rates").select("*")),
+      fetchAllPages(() => sb.from("mission_fees").select("*")),
+      fetchAllPages(() => sb.from("mission_notes").select("*").order("created_at")),
+    ]);
+    for (const r of rates || []) {
+      this.data.missionRates[r.register_id] = {
+        registerId: r.register_id, customerRates: cleanRates(r.customer_rates), pieceRates: cleanRates(r.piece_rates), updatedAt: r.updated_at || null,
+      };
+    }
+    for (const f of fees || []) {
+      this.data.missionFees[f.register_id] = { registerId: f.register_id, managementFee: f.management_fee || "", transport: f.transport || "", updatedAt: f.updated_at || null };
+    }
+    this.data.missionNotes = (notes || []).map((n) => ({ id: n.id, registerId: n.register_id, body: n.body, createdAt: n.created_at, createdBy: n.created_by || "" }));
+  },
+  /* the register rows of a mission, the most recently changed first */
+  _rowsOfMission(number) {
+    return (this.data.register || []).filter((r) => r.number === number).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  },
+  /* What the screen shows for a mission: the money of its most recently changed row (a save changes all of them) and
+     the notes of every row, oldest first. */
+  missionMoneyFor(number) {
+    const rows = this._rowsOfMission(number);
+    const ids = new Set(rows.map((r) => r.id));
+    const rates = rows.map((r) => (this.data.missionRates || {})[r.id]).find(Boolean) || { customerRates: [], pieceRates: [] };
+    const fees = rows.map((r) => (this.data.missionFees || {})[r.id]).find(Boolean) || { managementFee: "", transport: "" };
+    const notes = (this.data.missionNotes || []).filter((n) => ids.has(n.registerId)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    return { customerRates: rates.customerRates, pieceRates: rates.pieceRates, managementFee: fees.managementFee, transport: fees.transport, notes };
+  },
+  /* the plain admin fields, once per mission: one save for every row with the number */
+  async saveMissionAdmin(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the admin and invoicing details needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    const patch = {};
+    const text = (v) => _t(v) || null;
+    if ("dataEntry" in d) patch.data_entry = text(d.dataEntry);
+    if ("moStatus" in d) patch.mo_status = text(d.moStatus);
+    if ("financeDocs" in d) patch.finance_docs = cleanStrings(d.financeDocs);
+    if ("financeRemark" in d) patch.finance_remark = text(d.financeRemark);
+    if ("invoicingType" in d) patch.invoicing_type = text(d.invoicingType);
+    if ("rateProfile" in d) patch.rate_profile = text(d.rateProfile);
+    if ("riskAnalysis" in d) patch.risk_analysis = text(d.riskAnalysis);
+    if ("invoiceTiming" in d) patch.invoice_timing = text(d.invoiceTiming);
+    if (!Object.keys(patch).length) return 0;
+    const by = await this._currentEmail();
+    const { data, error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("number", number).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the admin and invoicing details of this mission.");
+    await this.loadMissionRegister();
+    return data.length;
+  },
+  /* The rates, once per mission: a rates row for every register row with the number (so a renumber or a merge, which move
+     rows, take it along). `d` holds only the parts to change. */
+  async saveMissionRates(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the rates needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    let rows = this._rowsOfMission(number);
+    if (!rows.length) { await this.loadMissionRegister(); rows = this._rowsOfMission(number); }
+    if (!rows.length) throw new Error(`Mission ${number} is not in the register.`);
+    const current = this.missionMoneyFor(number);
+    const next = {
+      customerRates: "customerRates" in d ? cleanRates(d.customerRates) : current.customerRates,
+      pieceRates: "pieceRates" in d ? cleanRates(d.pieceRates) : current.pieceRates,
+    };
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_rates").upsert(rows.map((r) => ({
+      register_id: r.id, customer_rates: next.customerRates, piece_rates: next.pieceRates, updated_at: now, updated_by: by,
+    })), { onConflict: "register_id" }).select("register_id");
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot change the rates of this mission.");
+      throw error;
+    }
+    if (!(data || []).length) throw new Error("Your role cannot change the rates of this mission.");
+    await this.loadMissionMoney();
+    return data.length;
+  },
+  /* The management fee and the transportation and additional cost, once per mission like the rates, under their own right. */
+  async saveMissionFees(number, d) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Saving the fee and transport needs a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    let rows = this._rowsOfMission(number);
+    if (!rows.length) { await this.loadMissionRegister(); rows = this._rowsOfMission(number); }
+    if (!rows.length) throw new Error(`Mission ${number} is not in the register.`);
+    const current = this.missionMoneyFor(number);
+    const next = {
+      managementFee: "managementFee" in d ? _t(d.managementFee) : current.managementFee,
+      transport: "transport" in d ? _t(d.transport) : current.transport,
+    };
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_fees").upsert(rows.map((r) => ({
+      register_id: r.id, management_fee: next.managementFee || null, transport: next.transport || null, updated_at: now, updated_by: by,
+    })), { onConflict: "register_id" }).select("register_id");
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot change the fee and transport of this mission.");
+      throw error;
+    }
+    if (!(data || []).length) throw new Error("Your role cannot change the fee and transport of this mission.");
+    await this.loadMissionMoney();
+    return data.length;
+  },
+  async addMissionNote(number, body) {
+    if (!(this.data.features && this.data.features.missionAdmin)) throw new Error("Notes need a one-time database update (migration-2026-12-10-mission-admin.sql).");
+    const text = _t(body);
+    if (!text) throw new Error("Write the note first.");
+    const row = this._rowsOfMission(number)[0];
+    if (!row) throw new Error(`Mission ${number} is not in the register.`);
+    const { error } = await sb.from("mission_notes").insert({ register_id: row.id, body: text, created_by: await this._currentEmail() });
+    if (error) {
+      if (/row-level security/i.test(error.message || "")) throw new Error("Your role cannot add notes to this mission.");
+      throw error;
+    }
+    await this.loadMissionMoney();
+  },
+  async deleteMissionNote(id) {
+    const { data, error } = await sb.from("mission_notes").delete().eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot delete this note.");
+    await this.loadMissionMoney();
+  },
+  /* ---------- The fields a new mission must have (migration-2026-12-12-mission-required-fields.sql) ----------
+     One row per required field, in the app's own names (REQUIRED_FIELD_KEYS). Everybody signed in reads the list, because the
+     New mission form asks for what is on it; the "Mission required fields" right (Admin and Manager to begin with) changes it.
+     A name the app does not know is ignored. Without the table nothing is required. */
+  async loadMissionRequired() {
+    this.data.missionRequired = [];
+    if (!(this.data.features && this.data.features.missionRequired)) return;
+    const { data, error } = await sb.from("mission_required_fields").select("field");
+    if (error) throw error;
+    this.data.missionRequired = (data || []).map((r) => r.field).filter((f) => REQUIRED_FIELD_KEYS.includes(f));
+  },
+  /* the required fields, as a list of keys */
+  requiredFields() { return [...(this.data.missionRequired || [])]; },
+  isRequiredField(key) { return (this.data.missionRequired || []).includes(key); },
+  async setRequiredField(key, on) {
+    if (!(this.data.features && this.data.features.missionRequired)) throw new Error("Required fields need a one-time database update (migration-2026-12-12-mission-required-fields.sql).");
+    if (!REQUIRED_FIELD_KEYS.includes(key)) throw new Error("That field cannot be made required.");
+    if (on) {
+      const { error } = await sb.from("mission_required_fields").upsert({ field: key, created_by: await this._currentEmail() }, { onConflict: "field", ignoreDuplicates: true });
+      if (error) throw error;
+    } else {
+      const { error } = await sb.from("mission_required_fields").delete().eq("field", key);
+      if (error) throw error;
+    }
+    await this.loadMissionRequired();
+    // RLS shows a role that may not change the list as "nothing changed", not as an error: say so
+    if (this.isRequiredField(key) !== !!on) throw new Error("Your role cannot change the required fields.");
+  },
+  /* ---------- The monthly suffix (migration-2026-12-11-mission-suffix.sql) ----------
+     One period per suffix of a mission number: the suffix in force is the open one. Everybody signed in reads them; the
+     Admin team (the missionadmin right) starts them. The crew never sees the suffix: the board keeps the yearly number. */
+  async loadMissionSuffixes() {
+    this.data.missionSuffixes = [];
+    if (!(this.data.features && this.data.features.missionSuffix)) return;
+    const rows = await fetchAllPages(() => sb.from("mission_suffixes").select("*").order("number").order("suffix"));
+    this.data.missionSuffixes = (rows || []).map((x) => ({
+      id: x.id, number: x.number, suffix: x.suffix, month: x.month, startsOn: x.starts_on, endsOn: x.ends_on || null,
+      plan: x.plan === "close" ? "close" : "continue", etraqCreated: !!x.etraq_created, etraqMarkedAt: x.etraq_marked_at || null,
+      etraqMarkedBy: x.etraq_marked_by || "", reason: x.reason || "", createdAt: x.created_at || null, createdBy: x.created_by || "",
+    }));
+  },
+  /* the periods of one number, oldest first */
+  suffixesOf(number) {
+    return (this.data.missionSuffixes || []).filter((x) => x.number === number).sort((a, b) => (a.suffix < b.suffix ? -1 : a.suffix > b.suffix ? 1 : 0));
+  },
+  /* the suffix in force (the open period) of a number, or null */
+  currentSuffix(number) {
+    return (this.data.missionSuffixes || []).find((x) => x.number === number && !x.endsOn) || null;
+  },
+  /* the next suffix after the last one of a number: AA when it has none, AB after AA, BA after AZ; null after ZZ */
+  nextSuffixOf(number) {
+    const mine = this.suffixesOf(number);
+    const last = mine.length ? mine[mine.length - 1].suffix : null;
+    if (!last) return "AA";
+    if (last === "ZZ") return null;
+    return last[1] === "Z" ? String.fromCharCode(last.charCodeAt(0) + 1) + "A" : last[0] + String.fromCharCode(last.charCodeAt(1) + 1);
+  },
+  _needSuffix() {
+    if (!(this.data.features && this.data.features.missionSuffix)) throw new Error("The monthly suffix needs a one-time database update (migration-2026-12-11-mission-suffix.sql).");
+  },
+  /* The next suffix of an open mission from `startsOn`; the one in force ends the day before. `suffix` is for the first one of a
+     mission that already has a suffix in Etraq. Returns the suffix. */
+  async startMissionSuffix(number, startsOn, reason, suffix) {
+    this._needSuffix();
+    const { data, error } = await sb.rpc("start_mission_suffix", { p_number: number, p_starts_on: startsOn, p_reason: reason || null, p_suffix: suffix || null });
+    if (error) throw error;
+    await this.loadMissionSuffixes();
+    return data;
+  },
+  /* The monthly routine, all or nothing. items: [{ number, plan: "continue" | "close", finish? }]. Returns { started, closed }. */
+  async startMonthlySuffixes(month, items) {
+    this._needSuffix();
+    const { data, error } = await sb.rpc("start_monthly_suffixes", { p_month: month, p_items: items });
+    if (error) throw error;
+    this._invalidatePlans();
+    await this.loadMissionRegister();
+    await this.loadMissionSuffixes();
+    return { started: (data && data.started) || 0, closed: (data && data.closed) || 0 };
+  },
+  /* Continue or Close at month end, for the suffix in force */
+  async setSuffixPlan(id, plan) {
+    this._needSuffix();
+    const { data, error } = await sb.from("mission_suffixes").update({ plan: plan === "close" ? "close" : "continue", updated_at: new Date().toISOString() }).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change suffixes.");
+    await this.loadMissionSuffixes();
+  },
+  /* the "Created in Etraq" tick */
+  async setSuffixEtraq(id, done) {
+    this._needSuffix();
+    const by = await this._currentEmail();
+    const now = new Date().toISOString();
+    const { data, error } = await sb.from("mission_suffixes")
+      .update({ etraq_created: !!done, etraq_marked_at: done ? now : null, etraq_marked_by: done ? by : null, updated_at: now }).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change suffixes.");
+    await this.loadMissionSuffixes();
+  },
+  /* Add values to a list. `items`: [{ value, parent? }]; a value already there is left alone. Returns how many were added. */
+  async addMissionListItems(kind, items) {
+    const have = new Set((this.data.missionLists || []).filter((l) => l.kind === kind).map((l) => l.parent + "\u0001" + l.value.toLowerCase()));
+    let sort = Math.max(0, ...(this.data.missionLists || []).filter((l) => l.kind === kind).map((l) => l.sort)) + 1;
+    const rows = [];
+    for (const it of items || []) {
+      const value = String(it.value || "").trim().replace(/\s+/g, " ");
+      let parent = kind === "subsystem" ? String(it.parent || "").trim().replace(/\s+/g, " ") : "";
+      // a System typed in other capitals is the System that is there
+      const sys = parent && (this.data.missionLists || []).find((l) => l.kind === "system" && l.value.toLowerCase() === parent.toLowerCase());
+      if (sys) parent = sys.value;
+      if (!value || (kind === "subsystem" && !parent)) continue;
+      const key = parent + "\u0001" + value.toLowerCase();
+      if (have.has(key)) continue;
+      have.add(key);
+      rows.push({ kind, value, parent, sort: sort++, updated_by: await this._currentEmail() });
+    }
+    if (!rows.length) return 0;
+    const { error } = await sb.from("mission_lists").insert(rows);
+    if (error) throw error;
+    await this.loadMissionLists();
+    return rows.length;
+  },
+  async updateMissionListItem(id, patch) {
+    const row = { updated_at: new Date().toISOString(), updated_by: await this._currentEmail() };
+    if (patch.value !== undefined) row.value = String(patch.value).trim().replace(/\s+/g, " ");
+    if (patch.active !== undefined) row.active = !!patch.active;
+    if (patch.sort !== undefined) row.sort = patch.sort;
+    const was = (this.data.missionLists || []).find((l) => l.id === id);
+    const { data, error } = await sb.from("mission_lists").update(row).eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the Mission lists.");
+    // a renamed System takes its sub-systems with it (missions keep the words they were saved with)
+    if (was && was.kind === "system" && row.value && row.value !== was.value) {
+      const { error: e2 } = await sb.from("mission_lists").update({ parent: row.value }).eq("kind", "subsystem").eq("parent", was.value);
+      if (e2) throw e2;
+    }
+    await this.loadMissionLists();
+  },
+  async deleteMissionListItem(id) {
+    const { data, error } = await sb.from("mission_lists").delete().eq("id", id).select("id");
+    if (error) throw error;
+    if (!(data || []).length) throw new Error("Your role cannot change the Mission lists.");
+    await this.loadMissionLists();
+  },
   /* What the Missions tab needs to say how each mission has been staffed lately: for the last
      `spanDays` days up to `today`, every mission row with how many people were on it and whether it
      was hidden, grouped by board + number + shift, and each board's working dates (weekends and
@@ -3289,11 +3683,13 @@ const cloud = {
     if (error) throw error;
     this._invalidatePlans();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // a mission closed on every board and shift ends its suffix
   },
   async reopenMission(id) {
     const { error } = await sb.rpc("reopen_mission", { p_id: id });
     if (error) throw error;
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();
   },
   /* items: [{ old, new }]; every day from validFrom on takes the new number. Returns how many changed. */
   async renumberMissions(items, validFrom) {
@@ -3302,6 +3698,7 @@ const cloud = {
     this._invalidatePlans();
     this._invalidateForecast && this._invalidateForecast();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // the old number's suffix ends; the new number starts again at AA
     return data || 0;
   },
   /* A wrong or temporary mission number corrected on every day: the Missions list rows (all boards,
@@ -3324,6 +3721,7 @@ const cloud = {
     this._invalidatePlans();
     this._invalidateForecast && this._invalidateForecast();
     await this.loadMissionRegister();
+    await this.loadMissionSuffixes();   // a corrected or merged number takes its suffixes along
     return data || 0;
   },
   /* Put register missions on a day, with the details the register holds (no crew). A mission
@@ -3397,13 +3795,35 @@ const cloud = {
       const { error } = await sb.from("mission_register").insert({
         board_id: c.boardId, number: c.number, shift: c.shift, source: "list", status: "open", updated_by: by, ...dbFields(c),
       });
-      if (error) fail(r, error.code === "23505" ? { message: `${c.number} (${c.shift}) is already on that board's Missions list` } : error);
+      if (error) { fail(r, error.code === "23505" ? { message: `${c.number} (${c.shift}) is already on that board's Missions list` } : error); continue; }
+      // the job details are once per mission: written to every row of the number, this new one included
+      if (c.details && Object.keys(c.details).length) {
+        try { await this.saveMissionDetails(c.number, c.details); } catch (e) { fail(r, e); }
+      }
+      // the admin and invoicing details (migration-2026-12-10), and the money, for the roles that may change them
+      if (c.admin) { try { await this.saveMissionAdmin(c.number, c.admin); } catch (e) { fail(r, e); } }
+      if (c.money) { try { await this.saveMissionRates(c.number, c.money); } catch (e) { fail(r, e); } }
+      if (c.fees) { try { await this.saveMissionFees(c.number, c.fees); } catch (e) { fail(r, e); } }
     }
+    const regNumber = (id) => ((this.data.register || []).find((x) => x.id === id) || {}).number;
+    const updatedNumber = (r) => regNumber(r.id);
     for (const r of updates) {
       const patch = dbFields(r.patch);
       if (Object.keys(patch).length) {
         const { error } = await sb.from("mission_register").update({ ...patch, updated_at: new Date().toISOString(), updated_by: by }).eq("id", r.id);
         if (error) { fail(r, error); continue; }
+      }
+      if (r.patch.details) {
+        try { await this.saveMissionDetails(updatedNumber(r), r.patch.details); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.admin) {
+        try { await this.saveMissionAdmin(updatedNumber(r), r.patch.admin); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.money) {
+        try { await this.saveMissionRates(updatedNumber(r), r.patch.money); } catch (e) { fail(r, e); continue; }
+      }
+      if (r.patch.fees) {
+        try { await this.saveMissionFees(updatedNumber(r), r.patch.fees); } catch (e) { fail(r, e); continue; }
       }
       if (r.reopen) { const { error } = await sb.rpc("reopen_mission", { p_id: r.id }); if (error) { fail(r, error); continue; } }
       if (r.close) { const { error } = await sb.rpc("close_mission", { p_id: r.id, p_closed_on: r.close.date, p_note: "Closed by Bulk edit" }); if (error) { fail(r, error); continue; } }
@@ -3471,6 +3891,23 @@ const cloud = {
     if (this.data.features.missions) {
       // the Missions tab, and which missions carry over
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_register" }, async () => { await this.loadMissionRegister(); this.notify({ register: true }); });
+    }
+    if (this.data.features.missionDetails) {
+      // a list changed in Settings: the dropdowns of everyone who has the Job details open follow
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_lists" }, async () => { await this.loadMissionLists(); this.notify({ lists: true }); });
+    }
+    if (this.data.features.missionAdmin) {
+      // rates, fees and notes: only a role that may see them is sent the rows (row level security), the others get nothing
+      const moneyChanged = async () => { await this.loadMissionMoney(); this.notify({ money: true }); };
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
+    }
+    if (this.data.features.missionRequired) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_required_fields" }, async () => { await this.loadMissionRequired(); this.notify({ required: true }); });
+    }
+    if (this.data.features.missionSuffix) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_suffixes" }, async () => { await this.loadMissionSuffixes(); this.notify({ suffixes: true }); });
     }
     if (this.data.features.appSettings) {
       // a changed rule redraws the Host tab, Overview and the report for everybody

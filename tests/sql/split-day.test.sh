@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# migration-2026-12-10 (split days) against a throwaway database built from schema.sql.
+# migration-2026-12-13 (split days) against a throwaway database built from schema.sql.
 # Checks: a re-run changes nothing; old rows read as the whole day; a morning and an afternoon can sit side by side,
 # but a whole day can't sit next to a half (either way round), nor two mornings; a half can be a leave; the Host
 # record takes one row per part; the crew card of a split day has two parts with the default and the set hours;
@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=split_day_test
 export PGOPTIONS='-c client_min_messages=warning'
-MIG=supabase/migration-2026-12-10-split-day.sql
+MIG=supabase/migration-2026-12-13-split-day.sql
 P="psql -v ON_ERROR_STOP=1 -q -X -At"
 fail() { echo "FAIL: $*"; exit 1; }
 ok() { echo "ok - $*"; }

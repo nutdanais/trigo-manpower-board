@@ -230,7 +230,7 @@ a { color: var(--primary); }
 @media (display-mode: standalone) { .cr-install { display: none; } }
 html.standalone .cr-install { display: none; }
 
-/* ---------- a split day (migration-2026-12-10; design/split-day-options.html, phone P1) ----------
+/* ---------- a split day (migration-2026-12-13; design/split-day-options.html, phone P1) ----------
    One ticket, the morning then the afternoon. Each part has a blue (morning) or purple (afternoon) edge and tag, its
    hours, the host in large type, and its own call and map buttons; between them the move to the afternoon's place. */
 .cr-chip.split { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }

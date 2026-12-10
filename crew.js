@@ -96,7 +96,7 @@
   }
   /* when a card's shift ends: a day shift at its end time, a night shift (end before start) the
      next morning; leave, Standby and a withdrawn day at the end of their date */
-  /* a split day (migration-2026-12-10) is timed by its parts on a mission: the first start, the last end */
+  /* a split day (migration-2026-12-13) is timed by its parts on a mission: the first start, the last end */
   function timed(card) {
     if (!card || card.kind !== "split") return card;
     const ms = (card.parts || []).filter((p) => p.kind === "mission" && p.start);

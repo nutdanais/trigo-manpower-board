@@ -283,7 +283,7 @@
       `<text x="27" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${Math.round(f * 100)}%</text></svg>`;
   }
   /* a card's place in a word (the "was" and "now" of a change): its host, Leave or Standby; a split day
-     (migration-2026-12-10) names both halves, "AM Host A · PM Host B" */
+     (migration-2026-12-13) names both halves, "AM Host A · PM Host B" */
   function placeWord(w) {
     if (!w) return "—";
     if (w.kind === "split") return (w.parts || []).map((p) => (p.part === "am" ? "AM " : "PM ") + placeWord(p)).join(" · ");

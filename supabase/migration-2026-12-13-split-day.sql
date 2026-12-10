@@ -1,4 +1,4 @@
--- Migration 2026-12-10: split days, one person on two missions in one day (design/split-day-options.html, route A)
+-- Migration 2026-12-13: split days, one person on two missions in one day (design/split-day-options.html, route A)
 -- Run once in the Supabase SQL Editor (safe to re-run), AFTER the app update that comes with it is deployed: the
 -- crew page of the new app reads the two-part card this file makes, and an older crew page would show a split
 -- day as Standby. Until it has run the app works exactly as before, without Split day. A board page still open on
