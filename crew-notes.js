@@ -87,11 +87,21 @@
   CN.step = function (boardId) {
     const list = notes(boardId);
     if (!list.length) return { cls: "", sub: "None" };
-    const people = list.reduce((n, x) => n + (x.people || []).length, 0);
-    const opened = list.reduce((n, x) => n + (x.people || []).filter((p) => p.opened_at).length, 0);
-    const must = list.filter((x) => x.must_read);
-    const mustN = must.reduce((n, x) => n + (x.people || []).length, 0);
-    const mustOk = must.reduce((n, x) => n + (x.people || []).filter((p) => p.confirmed_at).length, 0);
+    // each person counts once, however many of the day's notes reach them (a note to everyone plus one to their
+    // mission is still one person), so the numbers sit beside Crew opened's "81 of 121" without reading as more people
+    // than the board has. Read: they have opened every note that reaches them. Got it: every must-read one.
+    const who = new Map();   // employee id -> { all, open, must, ok }
+    for (const n of list) for (const p of n.people || []) {
+      const w = who.get(p.employee_id) || { all: 0, open: 0, must: 0, ok: 0 };
+      w.all++; if (p.opened_at) w.open++;
+      if (n.must_read) { w.must++; if (p.confirmed_at) w.ok++; }
+      who.set(p.employee_id, w);
+    }
+    const ws = [...who.values()];
+    const people = ws.length;
+    const opened = ws.filter((w) => w.open === w.all).length;
+    const mustN = ws.filter((w) => w.must).length;
+    const mustOk = ws.filter((w) => w.must && w.ok === w.must).length;
     const sub = `${plural(list.length, "note", "notes")} · ${opened} of ${people} read` + (mustN ? ` · Got it ${mustOk} of ${mustN}` : "");
     return { cls: mustN && mustOk < mustN ? "warn" : people && opened === people ? "done" : "now", sub };
   };

@@ -71,6 +71,11 @@ const english = (sel) => `(() => { const el = document.querySelector(${JSON.stri
       assert.match(t, /Notes/);
       assert.match(t, /(\d+) notes? · \d+ of \d+ read · Got it \d+ of \d+/);
       before = Number(t.match(/(\d+) notes?/)[1]);
+      // each person counts once: a note to everyone plus one to a mission is still one person, so the step never
+      // shows more people than the board has (it read "60 of 123" beside a board of 121)
+      const of = Number(t.match(/\d+ of (\d+) read/)[1]);
+      const total = await page.evaluate(() => boardStats(D().activeBoardId).total);
+      assert.ok(of <= total, `"of ${of}" is at most the board's ${total} people`);
       assert.ok(before >= 3, "the demo's sample notes");
     });
 
