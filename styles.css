@@ -5815,6 +5815,31 @@ body.board-view:not(.exporting) #status-zones .zone-leave.lz-on .zone-empty-hint
 .modal-export .xlsx-lang input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .modal-export .xlsx-lang label:has(input:checked) { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(8, 28, 56, .16); }
 .modal-export .xlsx-lang label:has(input:focus-visible) { outline: 2px solid var(--primary-text); outline-offset: 1px; }
+/* Missions export: its two layouts carry a title and a sentence each, too long
+   for the one-line segmented control above (they ran off the panel's edge and
+   hid "Editable list"). So they stack as option cards with a radio dot, and the
+   text wraps. */
+.modal-export #missions-export-layout {
+  grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0; background: none;
+}
+.modal-export #missions-export-layout label {
+  display: block; height: auto; padding: 10px 12px 10px 38px; white-space: normal; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--r-box); background: var(--panel);
+  color: var(--text); font-weight: 400; line-height: 1.4;
+}
+.modal-export #missions-export-layout label > span { display: block; min-width: 0; overflow-wrap: anywhere; }
+.modal-export #missions-export-layout label small { color: var(--muted); font-size: 12px; }
+.modal-export #missions-export-layout label::before {
+  content: ""; position: absolute; left: 13px; top: 12px; width: 16px; height: 16px; box-sizing: border-box;
+  border: 1.5px solid var(--muted); border-radius: 50%; background: var(--panel);
+}
+.modal-export #missions-export-layout label:hover { border-color: var(--primary-text); }
+.modal-export #missions-export-layout label:has(input:checked) {
+  border-color: var(--primary-text); box-shadow: 0 0 0 1px var(--primary-text);
+}
+.modal-export #missions-export-layout label:has(input:checked)::before {
+  border: 5px solid var(--primary-text);
+}
 .modal-export #xlsx-tools, .modal-export .cap-export-tools { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
 .modal-export #xlsx-cols, .modal-export .cap-export-list { gap: 2px 8px; margin-bottom: 14px; }
 .modal-export .import-row { padding: 7px 8px; border-radius: var(--r); font-size: 13px; }
