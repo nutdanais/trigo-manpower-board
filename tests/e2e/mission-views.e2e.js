@@ -65,6 +65,11 @@ async function step(name, fn) {
       assert.ok(/\d+\/\d+/.test(await page.locator("#mv-sets [data-set='Admin & invoicing']").innerText()), "and how many");
       assert.equal(await page.locator("#mv-sets [data-set='Job details']").getAttribute("aria-pressed"), "false");
       assert.equal(await page.locator("#mv-sets [data-set='*none']").getAttribute("aria-pressed"), "false");
+      await page.locator("#mv-sets [data-set='Fee and transport']").click();
+      assert.match(await page.locator("#mv-sets-note").innerText(), /\d+ switched on/, "says what the pill did");
+      assert.ok(await page.locator("#mv-cols .mv-col.flash").count() >= 1, "the switched rows flash");
+      await page.locator("#mv-sets [data-set='Fee and transport']").click();
+      assert.match(await page.locator("#mv-sets-note").innerText(), /switched off/);
       await page.locator("#mv-cols .mv-col[data-k=system] input").check();
       assert.equal(await page.locator("#mv-sets [data-set='Job details']").getAttribute("aria-pressed"), "mixed", "one column: half");
       await page.locator("#mv-cols .mv-col[data-k=system] input").uncheck();
@@ -96,6 +101,66 @@ async function step(name, fn) {
       assert.equal(await page.locator("#missions-body tr.ml-group").count(), 0);
       const all = (await page.locator("#missions-table thead th:visible").allInnerTexts()).map((h) => h.trim());
       assert.ok(all.some((h) => h.startsWith("Crew")), "Crew is back: " + all.join("|"));
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    await step("columns are reordered by dragging a row's grip (mouse), and ▲ ▼ still work", async () => {
+      const { ctx, page, errors } = await open("?demo");
+      await toMissions(page);
+      await page.click("#missions-views [data-view-new]");
+      await page.locator("#modal-mission-view:not(.hidden)").waitFor();
+      const keys = () => page.locator("#mv-cols .mv-col").evaluateAll((els) => els.map((e) => e.dataset.k));
+      await page.fill("#mv-find", "invoic");
+      const visible = await page.locator("#mv-cols .mv-col:not(.hidden)").allInnerTexts();
+      assert.ok(visible.length >= 1 && visible.length < 15 && visible.every((x) => /invoic/i.test(x)), "find narrows the list: " + visible.join("|"));
+      await page.fill("#mv-find", "");
+      assert.ok((await page.locator("#mv-cols .mv-col:not(.hidden)").count()) > 20);
+      const before = await keys();
+      const from = await page.locator("#mv-cols .mv-col").nth(0).locator(".mv-grip").boundingBox();
+      const to = await page.locator("#mv-cols .mv-col").nth(3).boundingBox();
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 5, to.y + to.height - 2, { steps: 8 });
+      await page.mouse.up();
+      const after = await keys();
+      assert.notDeepEqual(after, before, "the order changed");
+      assert.equal(after.indexOf(before[0]), 3, `the first row is now fourth: ${before.slice(0, 5)} -> ${after.slice(0, 5)}`);
+      assert.deepEqual([...after].sort(), [...before].sort(), "no column lost");
+      // the new order is what the view keeps
+      await page.fill("#mv-name", "Dragged");
+      await page.click("#mv-save");
+      await page.locator("#modal-mission-view").waitFor({ state: "hidden" });
+      const kept = await page.evaluate(() => cloud.missionViews()[0].definition.cols);
+      assert.equal(kept.indexOf(before[0]), 3, "kept: " + kept.slice(0, 6));
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    await step("the Site buttons sit on top of any view: they filter, keep their pick across views, and do not make a view 'changed'", async () => {
+      const { ctx, page, errors } = await open("?demo");
+      await toMissions(page);
+      await page.evaluate(() => cloud.saveMissionView({ name: "Crew", definition: { cols: ["crew", "boardarea"], status: "open" } }));
+      await page.evaluate(() => renderMissionList());
+      const chips = await page.locator("#missions-views .mv-site-chip").allInnerTexts();
+      assert.ok(chips.length >= 3 && /All sites/.test(chips[0]), chips.join("|"));
+      assert.equal(await page.locator("#missions-views .mv-site-chip.on").innerText(), "All sites");
+      const total = await page.locator("#missions-body tr[data-id]").count();
+      await page.locator("#missions-views .mv-site-chip[data-site]:not([data-site=''])").first().click();
+      const code = await page.locator("#missions-views .mv-site-chip.on").getAttribute("data-site");
+      const left = await page.locator("#missions-body tr[data-id]").count();
+      assert.ok(left > 0 && left < total, `${code}: ${left} of ${total}`);
+      assert.match(await page.locator("#missions-views .mv-site-chip.on").innerText(), new RegExp("^" + code));
+      // a view that pins no site leaves the pick as it is, and the pick is not a change to it
+      await page.click("#missions-views [data-view]:not([data-view=''])");
+      assert.equal(await page.locator("#missions-views .mv-site-chip.on").getAttribute("data-site"), code, "the site stays");
+      assert.equal(await page.locator("#missions-views .mv-mod").count(), 0, "not marked changed by the site");
+      assert.equal(await page.locator("#missions-body tr[data-id]").count(), left);
+      await page.click("#missions-views [data-view='']");
+      assert.equal(await page.locator("#missions-views .mv-site-chip.on").getAttribute("data-site"), code, "All missions keeps it too");
+      // the same chip again, or All sites, clears it
+      await page.locator("#missions-views .mv-site-chip.on").click();
+      assert.equal(await page.locator("#missions-body tr[data-id]").count(), total);
       assert.deepEqual(errors, []);
       await ctx.close();
     });

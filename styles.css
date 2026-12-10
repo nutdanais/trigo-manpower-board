@@ -9439,3 +9439,27 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
 #modal-mission-view .mv-set small { opacity: .75; font-size: 11.5px; }
 #modal-mission-view .mv-set.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 #modal-mission-view .mv-set.part { background: var(--hover-tint); border-color: var(--primary-text); font-weight: 600; }
+
+/* drag and drop in the view editor's column list */
+.mv-grip { flex: none; color: var(--muted); cursor: grab; letter-spacing: -2px; user-select: none; touch-action: none; padding: 6px 4px; font-size: 14px; line-height: 1; }
+.mv-col.dragging { background: var(--hover-tint); box-shadow: 0 4px 14px -4px rgba(0, 38, 70, .35); position: relative; z-index: 1; }
+.mv-col.dragging .mv-grip { cursor: grabbing; }
+
+/* a ticked site chip in the view editor reads as selected, not only as a ticked box */
+#modal-mission-view .mv-site:has(input:checked) { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+#modal-mission-view .mv-site:has(input:focus-visible) { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+
+.mv-note { margin: 0; min-height: 1.2em; font-size: 12.5px; color: var(--primary-text); font-weight: 600; }
+.mv-col.flash { animation: mv-flash 1.4s ease-out; }
+@keyframes mv-flash { 0% { background: #d7ecb0; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .mv-col.flash { animation: none; background: #eaf4d3; } }
+
+/* the Site picker beside the view buttons */
+.mv-siterow { padding-top: 0; }
+.mv-lab { flex: none; font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.mv-site-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text-2, var(--text)); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.mv-site-chip small { font-weight: 500; opacity: .7; }
+.mv-site-chip:hover { border-color: var(--primary-text); }
+.mv-site-chip.on { background: var(--hover-tint); border-color: var(--primary); color: var(--primary-text); box-shadow: inset 0 0 0 1px var(--primary); }
+.mv-find { width: 100%; }
+.mv-col.hidden { display: none; }

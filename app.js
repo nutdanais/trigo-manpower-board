@@ -11675,7 +11675,7 @@ function mvApply(def) {
   state.listCols.missions = over;
   st.colOrder = d.cols.slice();
   st.status = d.status; st.group = d.group; st.sort = { key: d.sort.key, dir: d.sort.dir };
-  for (const k of MV_FILTER_KEYS) st.filters[k] = d.filters[k].slice();
+  for (const k of MV_FILTER_KEYS) if (k !== "site" || d.filters.site.length) st.filters[k] = d.filters[k].slice();   // a view that pins no site leaves the Site picker as it is
   st.boardId = D().boards.some(b => b.id === d.boardId) ? d.boardId : "";
   st.folded.clear();
 }
@@ -11686,7 +11686,7 @@ function mvSelect(id) {
     // All missions: the tab as this device keeps it, with no filters
     st.viewId = ""; st.colOrder = null; loadListColumns();
     st.status = "open"; st.group = missionsGroupSaved(); st.sort = { key: "number", dir: 1 }; st.boardId = ""; st.folded.clear();
-    for (const k of MV_FILTER_KEYS) st.filters[k] = [];
+    for (const k of MV_FILTER_KEYS) if (k !== "site") st.filters[k] = [];   // the Site picker stays
   } else {
     const v = cloud.missionViews().find(x => x.id === id);
     if (!v) return;
@@ -11705,12 +11705,19 @@ function mvInit() {
   }
   if (st.viewId && !cloud.missionViews().some(v => v.id === st.viewId)) st.viewId = "";   // it was deleted somewhere else
 }
+/* the tab as it is now, as a definition; the Site is left out when the view pins none (the picker is on top of any view) */
+function mvDefForView(v) {
+  const d = mvCurrentDef();
+  if (!mvNorm(v.definition).filters.site.length) d.filters.site = [];
+  return d;
+}
+const mvChanged = (v) => !mvSame(mvDefForView(v), v.definition);
 function renderMissionViews() {
   const bar = $("#missions-views");
   if (!mvOn()) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
   bar.classList.remove("hidden");
   const st = state.missions, views = cloud.missionViews(), cur = views.find(v => v.id === st.viewId) || null;
-  const dirty = !!cur && !mvSame(mvCurrentDef(), cur.definition);
+  const dirty = !!cur && mvChanged(cur);
   let h = `<div class="mv-row"><button type="button" class="mv-chip${cur ? "" : " on"}" data-view="" aria-pressed="${!cur}">${escapeHtml(mvTr("All missions"))}</button>`;
   for (const v of views) {
     const on = !!cur && cur.id === v.id;
@@ -11720,6 +11727,18 @@ function renderMissionViews() {
       + `</span>`;
   }
   h += `<button type="button" class="mv-chip mv-add" data-view-new>${escapeHtml(mvTr("+ New view"))}</button></div>`;
+  // the Site picker: on top of any view (a view that pins sites sets it; one that pins none leaves it as it is)
+  const codes = [...new Set(missionScopeRows().map(missionSite).filter(Boolean))].sort();
+  for (const c of st.filters.site) if (c !== MISSION_NONE && !codes.includes(c)) codes.push(c);
+  if (codes.length) {
+    const none = !st.filters.site.length, names = new Map(cloud.sites().map(x => [x.code, x.name]));
+    h += `<div class="mv-row mv-siterow" role="group" aria-label="${escapeHtml(mvTr("Site"))}"><span class="mv-lab">${escapeHtml(mvTr("Site"))}</span>`
+      + `<button type="button" class="mv-site-chip${none ? " on" : ""}" data-site="" aria-pressed="${none}">${escapeHtml(mvTr("All sites"))}</button>`
+      + codes.map(c => {
+        const on = st.filters.site.includes(c), n = missionScopeRows().filter(r => missionSite(r) === c).length;
+        return `<button type="button" class="mv-site-chip${on ? " on" : ""}" data-site="${escapeHtml(c)}" aria-pressed="${on}" title="${escapeHtml(names.get(c) || "")}"><span data-no-i18n>${escapeHtml(c)}</span> <small>${n}</small></button>`;
+      }).join("") + `</div>`;
+  }
   if (cur && st.viewMenu) {
     h += `<div class="mv-menu" role="menu"><button type="button" role="menuitem" data-mv="edit">${escapeHtml(mvTr("Edit view…"))}</button>`
       + `<button type="button" role="menuitem" data-mv="default">${escapeHtml(mvTr(cur.isDefault ? "Do not open this first" : "Open this view first"))}</button>`
@@ -11755,10 +11774,12 @@ function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
   const order = [...d.cols, ...mvColOrder().filter(k => keys.includes(k) && !d.cols.includes(k))];
   const others = {};
   for (const k of MV_FILTER_KEYS) if (k !== "site" && d.filters[k].length) others[k] = d.filters[k].slice();
-  mvDraft = { id, order, on: new Set(d.cols), site: d.filters.site.slice(), others, boardId: d.boardId, status: d.status, group: d.group, sortKey: d.sort.key, dir: d.sort.dir };
+  // a view pins a site only when asked to: a new one starts with none, so the Site picker stays on top of it
+  mvDraft = { id, order, on: new Set(d.cols), site: id ? d.filters.site.slice() : [], others, boardId: d.boardId, status: d.status, group: d.group, sortKey: d.sort.key, dir: d.sort.dir };
   const cur = id ? cloud.missionViews().find(v => v.id === id) : null;
   $("#mv-title").textContent = id ? "Edit view" : "New view";
   $("#mv-name").value = name || (cur ? cur.name : "");
+  $("#mv-find").value = ""; $("#mv-sets-note").textContent = "";
   $("#mv-status").value = d.status; $("#mv-group").value = d.group; $("#mv-dir").value = String(d.sort.dir);
   $("#mv-default").checked = !!(cur && cur.isDefault);
   $("#mv-delete").classList.toggle("hidden", !id); $("#mv-delete").textContent = "Delete view";
@@ -11798,12 +11819,18 @@ function renderMissionViewCols() {
     + sets.map(g => pill(g, g, [...usable.values()].filter(c => mvColGroup(c) === g).map(c => c.k))).join("");
   $("#mv-cols").innerHTML = dr.order.filter(k => usable.has(k)).map((k, i, a) => {
     const c = usable.get(k), on = dr.on.has(k);
-    return `<div class="mv-col${on ? " on" : ""}" data-k="${escapeHtml(k)}"><label><input type="checkbox"${on ? " checked" : ""}><span>${escapeHtml(mvTr(c.l))}</span></label>`
+    return `<div class="mv-col${on ? " on" : ""}" data-k="${escapeHtml(k)}"><span class="mv-grip" title="${escapeHtml(mvTr("Drag to reorder"))}" aria-hidden="true">⋮⋮</span><label><input type="checkbox"${on ? " checked" : ""}><span>${escapeHtml(mvTr(c.l))}</span></label>`
       + `<small>${escapeHtml(mvTr(mvColGroup(c)))}</small>`
       + `<button type="button" class="mv-mv" data-move="-1" aria-label="${escapeHtml(mvTr("Move up"))}" title="${escapeHtml(mvTr("Move up"))}"${i === 0 ? " disabled" : ""}>▲</button>`
       + `<button type="button" class="mv-mv" data-move="1" aria-label="${escapeHtml(mvTr("Move down"))}" title="${escapeHtml(mvTr("Move down"))}"${i === a.length - 1 ? " disabled" : ""}>▼</button></div>`;
   }).join("");
   $("#mv-cols-count").textContent = `${dr.order.filter(k => usable.has(k) && dr.on.has(k)).length} / ${usable.size}`;
+  mvApplyFind();
+}
+/* the box above the list narrows it to the columns whose name has the typed text (the order and the ticks are untouched) */
+function mvApplyFind() {
+  const q = $("#mv-find").value.trim().toLowerCase();
+  for (const r of $("#mv-cols").querySelectorAll(".mv-col")) r.classList.toggle("hidden", !!q && !r.textContent.toLowerCase().includes(q));
 }
 /* the editor's choices, as a definition */
 function mvDraftDef() {
@@ -11828,7 +11855,7 @@ async function mvSaveFromEditor(ev) {
 async function mvSaveActive() {
   const cur = cloud.missionViews().find(v => v.id === state.missions.viewId);
   if (!cur) return;
-  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvCurrentDef() });
+  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvDefForView(cur) });
   renderMissionList();
   toast(`Saved the view ${cur.name}.`, "info");
 }
@@ -11838,6 +11865,13 @@ function setupMissionViews() {
     const st = state.missions;
     const pick = e.target.closest("[data-view]");
     if (pick) { mvSelect(pick.dataset.view); return; }
+    const site = e.target.closest("[data-site]");
+    if (site) {
+      const c = site.dataset.site, cur = st.filters.site;
+      st.filters.site = !c || (cur.length === 1 && cur[0] === c) ? [] : [c];   // one site at a time here; the Filters drawer takes several
+      renderMissionList(); renderStats();
+      return;
+    }
     if (e.target.closest("[data-view-new]")) { openMissionViewEditor(); return; }
     if (e.target.closest("[data-view-menu]")) { st.viewMenu = !st.viewMenu; st.viewDeleteArm = false; renderMissionViews(); return; }
     const act = e.target.closest("[data-mv]");
@@ -11868,6 +11902,7 @@ function setupMissionViews() {
     if (state.missions.viewMenu && !e.composedPath().includes(bar)) { state.missions.viewMenu = false; state.missions.viewDeleteArm = false; renderMissionViews(); }
   });
   $("#form-mission-view").onsubmit = mvSaveFromEditor;
+  $("#mv-find").addEventListener("input", mvApplyFind);
   $("#mv-delete").onclick = () => {
     const b = $("#mv-delete");
     if (b.textContent !== "Really delete?") { b.textContent = mvTr("Really delete?"); return; }
@@ -11891,14 +11926,50 @@ function setupMissionViews() {
     const again = $("#mv-cols").querySelector(`.mv-col[data-k="${row.dataset.k}"] [data-move="${b.dataset.move}"]`);
     if (again && !again.disabled) again.focus();
   });
+  // drag and drop: hold a row's grip (mouse, pen or finger) and move it; the list reorders as you go; ▲ ▼ stay for the keyboard
+  const list = $("#mv-cols");
+  let drag = null;
+  list.addEventListener("pointerdown", (e) => {
+    const grip = e.target.closest(".mv-grip"), row = grip && grip.closest(".mv-col");
+    if (!row || e.button > 0) return;
+    e.preventDefault();
+    drag = { row, id: e.pointerId };
+    row.classList.add("dragging");
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* the move events still reach the list */ }
+  });
+  list.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const box = list.getBoundingClientRect();
+    if (e.clientY < box.top + 24) list.scrollTop -= 12; else if (e.clientY > box.bottom - 24) list.scrollTop += 12;   // near an edge, the list scrolls
+    const others = [...list.querySelectorAll(".mv-col")].filter(r => r !== drag.row);
+    const next = others.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (next) { if (drag.row.nextElementSibling !== next) list.insertBefore(drag.row, next); }
+    else if (list.lastElementChild !== drag.row) list.appendChild(drag.row);
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const row = drag.row; drag = null;
+    row.classList.remove("dragging");
+    const keys = [...list.querySelectorAll(".mv-col")].map(r => r.dataset.k);
+    mvDraft.order = [...keys, ...mvDraft.order.filter(k => !keys.includes(k))];
+    renderMissionViewCols();
+  };
+  list.addEventListener("pointerup", endDrag);
+  list.addEventListener("pointercancel", endDrag);
   $("#mv-sets").addEventListener("click", (e) => {
     const b = e.target.closest("[data-set]");
     if (!b) return;
     const usable = mvUsableCols(), set = b.dataset.set;
     const keys = set === "*all" || set === "*none" ? usable.map(c => c.k) : usable.filter(c => mvColGroup(c) === set).map(c => c.k);
     const turnOn = set === "*all" ? true : set === "*none" ? false : !keys.every(k => mvDraft.on.has(k));
+    const changed = keys.filter(k => mvDraft.on.has(k) !== turnOn);
     for (const k of keys) turnOn ? mvDraft.on.add(k) : mvDraft.on.delete(k);
     renderMissionViewCols();
+    // show what the pill did: the rows it switched flash, and the list scrolls to the first of them
+    const rows = changed.map(k => $("#mv-cols").querySelector(`.mv-col[data-k="${k}"]`)).filter(Boolean);
+    for (const r of rows) r.classList.add("flash");
+    if (rows[0]) rows[0].scrollIntoView({ block: "nearest" });
+    $("#mv-sets-note").textContent = changed.length ? `${changed.length} ${turnOn ? "switched on" : "switched off"}` : "";
   });
   $("#mv-sites").addEventListener("change", (e) => {
     const box = e.target.closest("input[type=checkbox]");
