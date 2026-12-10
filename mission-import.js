@@ -10,6 +10,9 @@
      - what it cannot use is listed (a row with no mission number, a value that cannot be read, a host or a Trigo name that
        matches nothing, a skipped month) instead of being guessed.
    Running it twice adds nothing the second time: the plan is made from what the app holds now.
+   One option on top (ctx.mode): "update" also writes a file value over a different value the app has (each one is listed as
+   old -> new, an empty cell never erases anything). A mission is one mission: the import never adds a mission the app already has,
+   on any board (an Engineer puts a mission on as many boards as the plan needs, or none).
 
    No DOM and no database: app.js hands over the data and applies the plan. The same code runs in the browser (after ExcelJS is
    loaded) and in the node tests. Defines MissionImport. */
@@ -19,7 +22,7 @@
   const MN = root.MissionNumber || (typeof require !== "undefined" ? require("./mission-number.js") : null);
   const W = root.MissionWorkbook || (typeof require !== "undefined" ? require("./mission-workbook.js") : null);
 
-  const JD_CODE = /^([0-9]{6}|P[0-9]{9})$/;
+  const JD_CODE = /^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$/;
   const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const squash = (s) => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9ก-๙]/g, "");
   const text = (v) => B.str(v);
@@ -235,7 +238,9 @@
       const problem = (field, message) => out.problems.push({ number, field, message });
       const existingRows = regAll.filter((r) => r.number === number).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
       const main = existingRows[0] || null;
-      const m = { number, kind: main ? "fill" : "create", rowNumbers: rows.map((r) => r.rowNumber), existingId: main ? main.id : null };
+      const update = ctx.mode === "update";
+      const regMain = main;   // the row the plain fields are compared with
+      const m = { number, kind: main ? "fill" : "create", rowNumbers: rows.map((r) => r.rowNumber), existingId: main ? main.id : null, changes: [] };
 
       // ----- who, where, when
       const customer = text(pick("customer"));
@@ -286,18 +291,32 @@
       const finished = !!closedOn || closedWord(statusWord);
       if (!openedOn && periods.length) openedOn = periods[0].month;
       if (finished && !closedOn) closedOn = periods.length ? monthEnd(periods[periods.length - 1].month) : (openedOn || ctx.today || "");
-      m.closed = main ? main.status === "closed" : finished;
+      m.closed = regMain ? regMain.status === "closed" : finished;
       m.finishNote = finished && !fd.value ? "no Finish date in the workbook: the end of its last month was used" : "";
 
       // ----- fill or create the plain fields
       const reg = {};
-      const want = (key, val, current) => { if (!isEmptyVal(val) && (!main || isEmptyVal(current))) reg[key] = val; };
+      const SHOW = { parts: B.partsText, agreedPace: B.paceText, wishedPace: B.paceText, customerContacts: B.contactsText, breakpoint: B.breakpointText,
+        customerRates: B.ratesText, pieceRates: B.ratesText, engineerId: (id) => (eng.find((e) => e.id === id) || {}).label || "", financeDocs: (v) => (v || []).join(", "), hosts: (v) => (v || []).join(", ") };
+      const shown = (key, v) => (SHOW[key] ? SHOW[key](v) : v == null ? "" : String(v)).replace(/\n/g, " · ");
+      const sameVal = (a, b) => JSON.stringify(a == null ? "" : a) === JSON.stringify(b == null ? "" : b) || norm(shown("x", a)) === norm(shown("x", b));
+      /* a value goes in when the app has none, or (update mode) when the app has a different one: that one is listed as old -> new */
+      const accept = (key, val, current, base) => {
+        if (isEmptyVal(val)) return false;
+        if (!base || isEmptyVal(current)) return true;
+        if (update && !(SHOW[key] ? norm(shown(key, val)) === norm(shown(key, current)) : sameVal(val, current))) {
+          m.changes.push({ field: key, from: shown(key, current), to: shown(key, val) });
+          return true;
+        }
+        return false;
+      };
+      const want = (key, val, current) => { if (accept(key, val, current, regMain)) reg[key] = val; };
       want("customer", customer, main && main.customer);
       if (hosts.length) want("host", hosts[0], main && main.host);
       if (hosts.length > 1) want("hosts", hosts, main && main.hosts);
       want("engineerId", engineerId, main && main.engineerId);
       want("openedOn", openedOn, main && main.openedOn);
-      if (!main && m.closed) { reg.status = "closed"; reg.closedOn = closedOn; }
+      if (!regMain && m.closed) { reg.status = "closed"; reg.closedOn = closedOn; }
       m.register = reg;
 
       // ----- the job details
@@ -305,10 +324,10 @@
       const keep = (label, raw) => { if (raw) leftOut.push(`${label} (workbook): ${raw}`); };
       const details = {};
       const dcur = main || {};
-      const dwant = (key, val, current) => { if (!isEmptyVal(val) && (!main || isEmptyVal(current))) details[key] = val; };
+      const dwant = (key, val, current) => { if (accept(key, val, current, main)) details[key] = val; };
       if (have.details) {
         const code = text(pick("customerCode")).toUpperCase().replace(/\s+/g, "");
-        if (code && !JD_CODE.test(code)) { problem("customerCode", `Customer code "${code}" is not 6 digits, or P and 9 digits: kept as a note instead.`); keep("Customer code", code); }
+        if (code && !JD_CODE.test(code)) { problem("customerCode", `Customer code "${code}" is not 6 digits, P and 9 digits, or TH and 6 digits: kept as a note instead.`); keep("Customer code", code); }
         else dwant("customerCode", code, dcur.customerCode);
         const parts = parseParts(pick("partNumber"), pick("partName"));
         if (parts.error) problem("parts", `Part number / name: ${parts.error}: left out.`); else dwant("parts", parts.value, dcur.parts);
@@ -333,14 +352,14 @@
         if (wiRaw) {
           const wi = /^rec[a-z]*ved$/i.test(wiRaw) ? { value: "Uploaded" } : B.parseWiStatus(wiRaw);
           if (wi.error) problem("wiStatus", `${wi.error}: left out.`);
-          else if (wi.value && !main) details.wiStatus = wi.value;
+          else if (wi.value && (!main || (update && wi.value !== dcur.wiStatus))) { if (main) m.changes.push({ field: "wiStatus", from: dcur.wiStatus || "", to: wi.value }); details.wiStatus = wi.value; }
         }
       } else if (rows.some((r) => ["customerCode", "partNumber", "description"].some((k) => text(r.cells[k])))) out.skippedByRights.details = true;
       m.details = details;
 
       // ----- the admin fields, the money, the notes
       const admin = {};
-      const awant = (key, val, current) => { if (!isEmptyVal(val) && (!main || isEmptyVal(current))) admin[key] = val; };
+      const awant = (key, val, current) => { if (accept(key, val, current, main)) admin[key] = val; };
       const notes = [];
       if (have.admin) {
         const de = text(pick("dataEntry"));
@@ -364,7 +383,7 @@
           if (!raw || /^[-\u2013\u2014]+$/.test(raw) || /^n\/?a$/i.test(raw)) continue;   // "-" and N/A mean nothing here
           const pr = B.parseRates(raw, label, unit);
           if (pr.error) { problem(k, `${pr.error}: kept as a note instead.`); notes.push(`${label} (workbook): ${raw}`); }
-          else if (!isEmptyVal(pr.value) && (!main || isEmptyVal(cur[k]))) money[k] = pr.value;
+          else if (accept(k, pr.value, cur[k], main)) money[k] = pr.value;
         }
         const rk = text(pick("remark"));
         if (rk && !/^[-\u2013\u2014]+$/.test(rk)) notes.push(rk);
@@ -377,7 +396,7 @@
         const cur = ctx.moneyOf ? ctx.moneyOf(number) : {};
         for (const k of ["managementFee", "transport"]) {
           const v = text(pick(k));
-          if (v && (!main || isEmptyVal(cur[k]))) fees[k] = v;
+          if (accept(k, v, cur[k], main)) fees[k] = v;
         }
       } else if (rows.some((r) => ["managementFee", "transport"].some((k) => text(r.cells[k])))) out.skippedByRights.fees = true;
       m.money = money;
@@ -423,7 +442,7 @@
 
       const works = Object.keys(reg).length || Object.keys(details).length || Object.keys(admin).length || Object.keys(money).length || Object.keys(fees).length
         || m.note || m.periods.length || m.previous;
-      if (main && !works) m.kind = "same";
+      if (regMain && !works) m.kind = "same";
       out.missions.push(m);
     }
 
@@ -435,6 +454,8 @@
     c.create = out.missions.filter((m) => m.kind === "create").length;
     c.createClosed = out.missions.filter((m) => m.kind === "create" && m.closed).length;
     c.fill = out.missions.filter((m) => m.kind === "fill").length;
+    c.changes = out.missions.reduce((n, m) => n + m.changes.length, 0);
+    c.changed = out.missions.filter((m) => m.changes.length).length;
     c.same = out.missions.filter((m) => m.kind === "same").length;
     c.periods = out.missions.reduce((n, m) => n + m.periods.length, 0);
     c.previous = out.missions.filter((m) => m.previous).length;

@@ -154,7 +154,7 @@ The columns (letters are the workbook's; full evidence per column is in the guid
 
 | Col | Column | Entry | Owner | Notes |
 |---|---|---|---|---|
-| E | Customer code | typed, checked: 6 digits or `P` + 9 digits | Admin | no Customer list (team decision) |
+| E | Customer code | typed, checked: 6 digits, `P` + 9 digits, or `TH` + 6 digits (TH added 10 Dec) | Admin | no Customer list (team decision) |
 | J | Prescriber | typed, defaults to the customer | Engineer | |
 | G | Part number | a list: one part per line, each with an optional note | Engineer | cells held several parts and notes |
 | H | Part name | text beside each part | Engineer | |
@@ -228,8 +228,8 @@ On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields
 |---|---|---|
 | **C1** | The admin and invoicing columns: D, V, AK, AE, AF, AG, AH, AI, AJ, AL, AM (and the Invoice timing dropdown). Migration `supabase/migration-2026-12-10-mission-admin.sql`. | **Built** (PR 182) |
 | **C2** | The monthly suffix: periods under a mission, the monthly routine screen, the January new-year run, columns A and U. Migration `supabase/migration-2026-12-11-mission-suffix.sql`. | **Built** (11 Dec 2026) |
-| C3a | The Export in the workbook's column order | Built (`mission-workbook.js`, the Workbook export button on the Missions toolbar, 10 Dec) |
-| C3b | The one-off workbook import with a preview | Built (`mission-import.js`, the Import workbook button on the Missions toolbar, 10 Dec; run `supabase/migration-2026-12-13-mission-previous-number.sql` to save last year's numbers). Admin and Manager run it; new missions go on the Missions list only, on one board and shift picked in the preview, finished ones as Closed; an existing mission is only filled where empty; the 5 missions that skip a month keep their periods and are warned about. Tested on invented rows: not yet tried on the real workbook |
+| C3a | The Export in the workbook's column order | Built (`mission-workbook.js`, the Missions toolbar's Export button, which asks for the workbook layout or the editable list, 10 Dec) |
+| C3b | The one-off workbook import with a preview | Built, with an Update mode added on 10 Dec (no duplicate-on-another-board option: a mission is one mission) (`mission-import.js`, the Import workbook button on the Missions toolbar, 10 Dec; run `supabase/migration-2026-12-13-mission-previous-number.sql` to save last year's numbers). Admin and Manager run it; new missions go on the Missions list only, on one board and shift picked in the preview, finished ones as Closed; an existing mission is only filled where empty; the 5 missions that skip a month keep their periods and are warned about. Tested on invented rows: not yet tried on the real workbook |
 
 **What C1 chose, where the brief left room** (list these in the PR; change them here first if the team disagrees):
 

@@ -222,3 +222,52 @@ test("a Trigo name that matches no engineer is kept as typed in the mission's no
   assert.equal(hit.register.engineerId, "e1");
   assert.doesNotMatch(hit.note || "", /Trigo responsible/);
 });
+
+const HAVE_ROW = { id: "r1", boardId: "b1", shift: "day", number: "BANGN.26.0007", customer: "Thai Oil Co.", host: "Map Ta Phut", hosts: [], engineerId: "e2", openedOn: "2026-01-02", status: "open",
+  customerCode: "654321", prescriber: "Old QA", description: "Keep me", parts: [], system: "Hull", subSystem: "", missionType: "", operation: "", breakpoint: { qty: null, unit: "", tbc: false },
+  agreedPace: [], wishedPace: [], customerContacts: [], wiStatus: "Waiting", dataEntry: "UNUSED", moStatus: "", financeDocs: [], financeRemark: "", invoicingType: "", rateProfile: "", riskAnalysis: "" };
+
+test("update mode writes a different value over the app's and lists each change as old -> new; an empty cell erases nothing; fill mode still leaves them", async () => {
+  const fill = (await planOf([MISSION], CTX({ register: [HAVE_ROW], history: [{ newNumber: "BANGN.26.0007" }] }))).missions[0];
+  assert.deepEqual(fill.changes, [], "fill mode lists no change");
+  assert.equal("customerCode" in fill.details, false);
+  const NOTE_BLANK = { ...MISSION, description: "" };
+  const plan = await planOf([NOTE_BLANK], CTX({ mode: "update", register: [HAVE_ROW], history: [{ newNumber: "BANGN.26.0007" }] }));
+  const m = plan.missions[0];
+  assert.equal(m.kind, "fill");
+  assert.equal(m.register.customer, "Thai Oil");
+  assert.equal(m.details.customerCode, "123456");
+  assert.equal(m.details.system, "Engine");
+  assert.equal(m.details.prescriber, "Thai Oil QA");
+  assert.equal(m.admin.dataEntry, "IN USED");
+  assert.equal(m.details.wiStatus, "Uploaded");
+  const by = Object.fromEntries(m.changes.map((c) => [c.field, [c.from, c.to]]));
+  assert.deepEqual(by.customerCode, ["654321", "123456"]);
+  assert.deepEqual(by.customer, ["Thai Oil Co.", "Thai Oil"]);
+  assert.deepEqual(by.engineerId, ["NOK P.", "KOMSAN S."], "an engineer is shown by name");
+  assert.equal("description" in m.details, false, "an empty cell never erases what the app has");
+  assert.equal(plan.counts.changed, 1);
+  assert.ok(plan.counts.changes >= 6);
+  // the second run: nothing differs any more
+  const filled = { ...HAVE_ROW, ...m.register, ...m.details, ...m.admin };
+  const again = await planOf([NOTE_BLANK], CTX({ mode: "update", register: [filled], history: [{ newNumber: "BANGN.26.0007" }], suffixes: m.periods.map((p) => ({ number: "BANGN.26.0007", ...p })),
+    notesOf: () => [m.note], moneyOf: () => ({ customerRates: m.money.customerRates, pieceRates: [], managementFee: m.fees.managementFee, transport: m.fees.transport }) }));
+  assert.equal(again.missions[0].changes.length, 0, "an unchanged file lists no change");
+  assert.equal(again.missions[0].kind, "same");
+});
+
+test("a mission that is on another board is never added again: it is one mission, filled or updated where it is", async () => {
+  const plan = await planOf([MISSION], CTX({ register: [{ ...HAVE_ROW }], boardId: "b2", shift: "day", history: [{ newNumber: "BANGN.26.0007" }] }));
+  const m = plan.missions[0];
+  assert.equal(m.kind, "fill", "no duplicate on the chosen board");
+  assert.equal(m.existingId, "r1");
+  assert.equal(plan.counts.create, 0);
+});
+
+test("a TH customer code (TH000774) is taken, a wrong one is kept in the note", async () => {
+  const ok = (await planOf([{ ...MISSION, number: "BANGN.26.0051", previousNumber: "", customerCode: "th000774", notes: [] }])).missions[0];
+  assert.equal(ok.details.customerCode, "TH000774");
+  const bad = await planOf([{ ...MISSION, number: "BANGN.26.0052", previousNumber: "", customerCode: "TH12", notes: [] }]);
+  assert.equal("customerCode" in bad.missions[0].details, false);
+  assert.match(bad.missions[0].note, /Customer code \(workbook\): TH12/);
+});
