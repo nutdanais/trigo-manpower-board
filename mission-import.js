@@ -301,12 +301,14 @@
       m.register = reg;
 
       // ----- the job details
+      const leftOut = [];   // what could not be read is kept as typed, in the note, instead of being lost
+      const keep = (label, raw) => { if (raw) leftOut.push(`${label} (workbook): ${raw}`); };
       const details = {};
       const dcur = main || {};
       const dwant = (key, val, current) => { if (!isEmptyVal(val) && (!main || isEmptyVal(current))) details[key] = val; };
       if (have.details) {
         const code = text(pick("customerCode")).toUpperCase().replace(/\s+/g, "");
-        if (code && !JD_CODE.test(code)) problem("customerCode", `Customer code "${code}" is not 6 digits, or P and 9 digits: left out.`);
+        if (code && !JD_CODE.test(code)) { problem("customerCode", `Customer code "${code}" is not 6 digits, or P and 9 digits: kept as a note instead.`); keep("Customer code", code); }
         else dwant("customerCode", code, dcur.customerCode);
         const parts = parseParts(pick("partNumber"), pick("partName"));
         if (parts.error) problem("parts", `Part number / name: ${parts.error}: left out.`); else dwant("parts", parts.value, dcur.parts);
@@ -320,13 +322,13 @@
           }
         }
         const bp = B.parseBreakpoint(text(pick("breakpoint")));
-        if (bp.error) problem("breakpoint", `${bp.error}: left out.`); else dwant("breakpoint", bp.value, dcur.breakpoint);
+        if (bp.error) { problem("breakpoint", `${bp.error}: kept as a note instead.`); keep("Breakpoint", text(pick("breakpoint"))); } else dwant("breakpoint", bp.value, dcur.breakpoint);
         for (const [k, label] of [["agreedPace", "Agreed pace"], ["wishedPace", "Wished pace"]]) {
           const pc = B.parsePace(text(pick(k)), label);
-          if (pc.error) problem(k, `${pc.error}: left out.`); else dwant(k, pc.value, dcur[k]);
+          if (pc.error) { problem(k, `${pc.error}: kept as a note instead.`); keep(label, text(pick(k))); } else dwant(k, pc.value, dcur[k]);
         }
         const cc = B.parseContacts(text(pick("customerContacts")));
-        if (cc.error) problem("customerContacts", `${cc.error}: left out.`); else dwant("customerContacts", cc.value, dcur.customerContacts);
+        if (cc.error) { problem("customerContacts", `${cc.error}: kept as a note instead.`); keep("Customer contact", text(pick("customerContacts"))); } else dwant("customerContacts", cc.value, dcur.customerContacts);
         const wiRaw = text(pick("wiStatus"));
         if (wiRaw) {
           const wi = /^rec[a-z]*ved$/i.test(wiRaw) ? { value: "Uploaded" } : B.parseWiStatus(wiRaw);
@@ -359,13 +361,14 @@
         const cur = ctx.moneyOf ? ctx.moneyOf(number) : {};
         for (const [k, label, unit] of [["customerRates", "Rate for Customer", "hour"], ["pieceRates", "Rate/Piece", "piece"]]) {
           const raw = text(pick(k));
-          if (!raw) continue;
+          if (!raw || /^[-\u2013\u2014]+$/.test(raw) || /^n\/?a$/i.test(raw)) continue;   // "-" and N/A mean nothing here
           const pr = B.parseRates(raw, label, unit);
           if (pr.error) { problem(k, `${pr.error}: kept as a note instead.`); notes.push(`${label} (workbook): ${raw}`); }
           else if (!isEmptyVal(pr.value) && (!main || isEmptyVal(cur[k]))) money[k] = pr.value;
         }
         const rk = text(pick("remark"));
-        if (rk) notes.push(rk);
+        if (rk && !/^[-\u2013\u2014]+$/.test(rk)) notes.push(rk);
+        for (const x of leftOut) notes.push(x);
         // a Trigo name that matches no engineer cannot be an engineer link: it is kept as typed, in the note
         if (engTyped && !engineerId && !(main && main.engineerId)) notes.push(`Trigo responsible (workbook): ${engTyped}`);
       } else if (rows.some((r) => ["customerRates", "pieceRates", "remark"].some((k) => text(r.cells[k])))) out.skippedByRights.rates = true;
