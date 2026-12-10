@@ -111,7 +111,7 @@ async function step(name, fn) {
       assert.equal(await p.locator("#missions-filter-count").isVisible(), false, "no count while nothing is filtered");
       await p.click("#btn-missions-filter-pop");
       await p.locator("#missions-filter-pop:not(.hidden)").waitFor();
-      assert.equal(await p.locator("#missions-filters .lf-sec").count(), 7, "Service area joins the filters");
+      assert.equal(await p.locator("#missions-filters .lf-sec").count(), 8, "Service area joins the filters");
       // Customer: one ticked customer leaves its rows; the button and the count say so
       await tick("customer", "Cust Ninety");
       await shown(1);
@@ -652,7 +652,7 @@ async function step(name, fn) {
       // Columns: PPE and Customer on, as columns of their own (a column with nothing in it stays out of the way, as on Host)
       await p.click("#btn-missions-cols");
       await p.locator("#missions-cols-pop:not(.hidden)").waitFor();
-      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 19, "every column but Mission and Status can be switched (the job details and the two suffix columns included)");
+      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 29, "every column but Mission and Status can be switched (the job details and the two suffix columns included)");
       assert.equal(await p.locator('#missions-cols-pop input[data-col="ppe"]').isChecked(), false);
       await p.locator('#missions-cols-pop input[data-col="ppe"]').check();
       await p.locator('#missions-cols-pop input[data-col="customer"]').check();
@@ -660,8 +660,9 @@ async function step(name, fn) {
       assert.equal(await p.locator("#missions-body td[data-col=ppe]:visible").count() > 0, true);
       assert.match(await p.locator("#btn-missions-cols").innerText(), /2/, "the button says how many differ from the default");
       assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem("manpower.missionsCols"))), { ppe: true, customer: true }, "kept on this device");
-      // an optional column sorts on its own, with its old key
-      await p.locator('#missions-table th[data-sort="ppe"][data-col="ppe"]').click();
+      // an optional column sorts on its own, with its old key (the Columns menu, which can cover the header, closed first)
+      await p.evaluate(() => closeTopbarMenus());
+      await p.locator('#missions-table th[data-sort="ppe"][data-col="ppe"]').click({ position: { x: 14, y: 12 } });   // on its name, not on its hide button
       await p.waitForFunction(() => document.querySelector('#missions-table th[data-col="ppe"]').classList.contains("sorted"));
       // a default column can be hidden too, except Mission and Status
       await p.evaluate(() => closeTopbarMenus());
