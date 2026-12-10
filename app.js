@@ -1241,6 +1241,8 @@ function render() {
   $("#missions-count").classList.toggle("hidden", !msl);
   $("#btn-missions-bulk").classList.toggle("hidden", !msl || !can("missions", "edit"));
   $("#btn-missions-newyear").classList.toggle("hidden", !msl || !can("missionadmin", "edit") || !newYearWaiting().length);
+  $("#btn-missions-suffix").classList.toggle("hidden", !msl || !sxCanEdit());
+  if (msl && sxCanEdit()) { const due = sxDueCount(); $("#missions-suffix-count").textContent = String(due); $("#missions-suffix-count").classList.toggle("hidden", !due); }
   $("#btn-new-mission").classList.toggle("hidden", !planEdit);
   // a forecast has no hidden missions; it is built from "Start from confirmed",
   // "Add Mission" (only the missions an engineer picks) or by hand
@@ -4076,7 +4078,9 @@ const LIST_COLS = {
       { k: "lastOn", l: "Last on board", opt: 1 }, { k: "avgCrew", l: "Avg crew", opt: 1 }, { k: "ppe", l: "PPE", opt: 1 }, { k: "remark", l: "Remark", opt: 1 },
       // Job details (migration-2026-12-09): only offered once the database has them
       { k: "customerCode", l: "Customer code", opt: 1, needs: "missionDetails" }, { k: "parts", l: "Part numbers", opt: 1, needs: "missionDetails" },
-      { k: "operation", l: "Type of operation", opt: 1, needs: "missionDetails" }],
+      { k: "operation", l: "Type of operation", opt: 1, needs: "missionDetails" },
+      // the monthly suffix (migration-2026-12-11)
+      { k: "suffix", l: "Suffix", opt: 1, needs: "missionSuffix" }, { k: "monthPlan", l: "Continue / Close at month end", opt: 1, needs: "missionSuffix" }],
   },
 };
 /* what an earlier release kept for Missions: the keys of the hidden columns. Those that still exist as a column are
@@ -4298,6 +4302,7 @@ function buildPhoneMoreMenu() {
     if (shown("#btn-emplist-bulk") && isEmployeeList()) item("Bulk edit", "edit", click("#btn-emplist-bulk"));
     if (shown("#btn-hostlist-bulk") && isHostList()) item("Bulk edit", "edit", click("#btn-hostlist-bulk"));
     if (shown("#btn-add-mission-list") && isMissionList()) item("New mission", "plus", click("#btn-add-mission-list"), "tb-item-pri");
+    if (shown("#btn-missions-suffix") && isMissionList()) item("Monthly suffix", "calendar", click("#btn-missions-suffix"), "tb-item-pri");
     if (shown("#btn-missions-newyear") && isMissionList()) item("New-year numbers", "calendar", click("#btn-missions-newyear"), "tb-item-pri");
     if (shown("#btn-missions-bulk") && isMissionList()) item("Bulk edit", "edit", click("#btn-missions-bulk"));
     if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
@@ -11348,6 +11353,8 @@ function renderMissionList() {
       <td data-label="${lbl("Customer code")}" data-col="customerCode" class="ml-code lt-opt">${r.customerCode ? `<span class="mono" data-no-i18n>${escapeHtml(r.customerCode)}</span>` : emptyCell()}</td>
       <td data-label="${lbl("Part numbers")}" data-col="parts" class="ml-text lt-opt">${missionPartsCell(r.parts)}</td>
       <td data-label="${lbl("Type of operation")}" data-col="operation" class="ml-text lt-opt">${r.operation ? `<span data-no-i18n>${escapeHtml(r.operation)}</span>` : emptyCell()}</td>
+      <td data-label="${lbl("Suffix")}" data-col="suffix" class="ml-code lt-opt">${sxCell(r)}</td>
+      <td data-label="${lbl("Continue / Close at month end")}" data-col="monthPlan" class="ml-text lt-opt">${sxPlanCell(r)}</td>
       <td class="ml-actions" data-col="actions">${acts.join("")}</td></tr>`;
   }).join("");
   $("#missions-crew-date").textContent = fmtDayMon(state.date);
@@ -14042,7 +14049,8 @@ function missionTabsDraw() {
   const show = !!state.editingMissionId && mdState.fromDetail;
   const withJob = show && !!mdState.jobTab;   // the Job details tab: only when the mission has a register row with the details columns
   const withAdmin = show && !!mdState.adminTab;   // Admin & invoicing: only for the roles that may see the money (migration-2026-12-10)
-  rpTabs("mission-modal", show ? [["overview", "Overview"], ...(withJob ? [["job", "Job details"]] : []), ...(withAdmin ? [["admin", "Admin & invoicing"]] : []), ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
+  const withSuffix = show && !!mdState.suffixTab;   // Suffix: the Etraq suffix periods (migration-2026-12-11)
+  rpTabs("mission-modal", show ? [["overview", "Overview"], ...(withJob ? [["job", "Job details"]] : []), ...(withAdmin ? [["admin", "Admin & invoicing"]] : []), ...(withSuffix ? [["suffix", "Suffix"]] : []), ["crew", "Crew", mdState.crewN], ["history", "History"], ["details", "Details"]] : null, mdState.tab, missionPickTab);
 }
 /* a tab: Details opens the form (what was typed is kept until Save or Cancel); the others show their pane */
 function missionPickTab(k) {
@@ -14631,6 +14639,256 @@ function openAdminEditor(pane, reg, m) {
   (q("ad-de") || q("ad-mf")).focus();
 }
 
+/* ---------- The monthly suffix (migration-2026-12-11-mission-suffix.sql) ----------
+   Etraq wants a suffix (.AA, .AB ...) for every month a mission is open. The app keeps ONE record for the job and one PERIOD for
+   each suffix. Everybody who sees a mission sees its Suffix tab; the Admin team (the missionadmin right, the one that also enters
+   the new-year numbers) starts the suffixes: every month from the Monthly suffix screen on the Missions tab, or one at a time with
+   "New suffix now". The board, the worksheet and the LINE messages keep the yearly number: the suffix is not for the crew. */
+const sxFeat = () => !!feat().missionSuffix;
+const sxCanEdit = () => sxFeat() && can("missionadmin", "edit");
+const sxDate = (iso) => (iso ? `${+iso.slice(8, 10)} ${MONTHS_SHORT[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}` : "");
+const sxMonthLabel = (iso) => (iso ? `${MONTHS_SHORT[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}` : "");
+const sxFull = (number, suffix) => `${number}.${suffix}`;
+const sxFirstOf = (iso) => iso.slice(0, 8) + "01";
+function sxAddMonths(iso, n) { const d = new Date(sxFirstOf(iso) + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
+function sxLastDayBefore(month) { const d = new Date(month + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
+/* the month the routine is due for: from the 24th the next month, before that this one */
+const sxDueMonth = () => { const t = todayStr(); return +t.slice(8, 10) >= 24 ? sxAddMonths(t, 1) : sxFirstOf(t); };
+const sxPlanLabel = (p) => (p === "close" ? "Close at month end" : "Continue");
+const sxValidSuffix = (v) => /^[A-Z]{2}$/.test(String(v || "").trim().toUpperCase());
+/* the Suffix and the Continue / Close columns of the Missions list: the suffix in force of the row's number */
+const sxCell = (r) => { const c = sxFeat() ? cloud.currentSuffix(r.number) : null; return c ? `<span class="mono" data-no-i18n>${escapeHtml(c.suffix)}</span> <small>${escapeHtml(sxMonthLabel(c.month))}</small>` : emptyCell(); };
+const sxPlanCell = (r) => { const c = sxFeat() ? cloud.currentSuffix(r.number) : null; return c ? escapeHtml(jdTr(sxPlanLabel(c.plan))) : emptyCell(); };
+
+/* the open missions, one entry per number, for the month the routine is for */
+function sxMissionRows(month, boardId) {
+  const by = new Map();
+  for (const r of D().register || []) {
+    if (r.status !== "open") continue;
+    if (boardId && !(D().register || []).some(x => x.number === r.number && x.status === "open" && x.boardId === boardId)) continue;
+    if (!by.has(r.number)) by.set(r.number, []);
+    by.get(r.number).push(r);
+  }
+  const rows = [];
+  for (const [number, rs] of by) {
+    const cur = cloud.currentSuffix(number);
+    const opened = rs.map(r => r.openedOn).filter(Boolean).sort()[0] || "";
+    const start = opened > month ? opened : month;
+    if (start.slice(0, 7) !== month.slice(0, 7)) continue;   // opens in a later month: not due yet
+    rows.push({
+      number, rows: rs, cur, start, started: !!(cur && cur.month >= month), next: cloud.nextSuffixOf(number),
+      customer: rs[0].customer || "", boards: [...new Set(rs.map(r => boardNameOf(r.boardId)))].join(", "),
+      shifts: [...new Set(rs.map(r => (r.shift === "night" ? "Night" : "Day")))].join(" + "),
+    });
+  }
+  return rows.sort((a, b) => a.number.localeCompare(b.number));
+}
+/* the open missions that have no suffix in force: the badge on the Monthly suffix button */
+function sxDueCount() {
+  if (!sxCanEdit()) return 0;
+  return sxMissionRows(sxDueMonth()).filter(r => !r.started).length;
+}
+
+/* ----- the Suffix tab of a mission ----- */
+function suffixRegOf(m) {
+  const r = jobRegOf(m);
+  return r && sxFeat() ? r : null;
+}
+function renderSuffixPane(pane, reg, m) {
+  pane.replaceChildren();
+  const editor = sxCanEdit();
+  const open = reg.status === "open";
+  const periods = cloud.numberChain(reg.number).flatMap(n => cloud.suffixesOf(n));
+  const cur = cloud.currentSuffix(reg.number);
+  const again = () => { mdState.tab = "suffix"; renderMissionDetail(); };
+  const head = document.createElement("div");
+  head.className = "jd-head";
+  head.innerHTML = `<span class="ov-muted">The Etraq suffix: one period for each month the mission is open. The board and the crew keep the yearly number.</span>`;
+  pane.appendChild(head);
+  if (!periods.length) {
+    const none = document.createElement("p");
+    none.className = "ov-muted sx-none";
+    none.textContent = open ? "No suffix yet. The first one is AA, unless Etraq already has one for this mission." : "No suffix was started for this mission.";
+    pane.appendChild(none);
+  } else {
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    wrap.innerHTML = `<table class="sx-table"><thead><tr><th>Suffix</th><th>Month</th><th>From – to</th><th>Plan</th><th>Created in Etraq</th></tr></thead><tbody>${periods.map(p => {
+      const isCur = !p.endsOn && p.number === reg.number;
+      const plan = editor && isCur && open
+        ? `<select class="jd-in sx-plan" data-id="${p.id}" aria-label="${escapeHtml(jdTr("Continue / Close at month end"))}">${["continue", "close"].map(v => `<option value="${v}"${p.plan === v ? " selected" : ""}>${escapeHtml(jdTr(sxPlanLabel(v)))}</option>`).join("")}</select>`
+        : p.plan === "close" ? escapeHtml(jdTr("Closed at month end")) : isCur ? escapeHtml(jdTr("Continue")) : emptyCell();
+      const etraq = editor
+        ? `<input type="checkbox" class="sx-etraq" data-id="${p.id}" aria-label="${escapeHtml(jdTr("Created in Etraq"))}"${p.etraqCreated ? " checked" : ""}>`
+        : p.etraqCreated ? "✓" : emptyCell();
+      return `<tr${isCur ? ' class="sx-now"' : ""}>
+        <td data-label="${escapeHtml(jdTr("Suffix"))}"><b class="mono sx-full" data-no-i18n>${escapeHtml(sxFull(p.number, p.suffix))}</b>${p.reason ? `<small class="sx-reason" data-no-i18n>${escapeHtml(p.reason)}</small>` : ""}</td>
+        <td data-label="${escapeHtml(jdTr("Month"))}">${escapeHtml(sxMonthLabel(p.month))}</td>
+        <td data-label="${escapeHtml(jdTr("From – to"))}">${escapeHtml(sxDate(p.startsOn))} – ${p.endsOn ? escapeHtml(sxDate(p.endsOn)) : escapeHtml(jdTr("now"))}</td>
+        <td data-label="${escapeHtml(jdTr("Plan"))}">${plan}</td>
+        <td data-label="${escapeHtml(jdTr("Created in Etraq"))}" class="sx-etraq-cell">${etraq}</td></tr>`;
+    }).join("")}</tbody></table>`;
+    pane.appendChild(wrap);
+    for (const s of wrap.querySelectorAll(".sx-plan")) s.onchange = () => safely(async () => { await cloud.setSuffixPlan(s.dataset.id, s.value); toast(s.value === "close" ? "Marked to close at month end." : "Marked to continue.", "info"); again(); });
+    for (const c of wrap.querySelectorAll(".sx-etraq")) c.onchange = () => safely(async () => { await cloud.setSuffixEtraq(c.dataset.id, c.checked); again(); });
+  }
+  if (!editor || !open) return;
+  const first = !cur && !periods.length;
+  const today = todayStr();
+  const btn = rpButton("btn-sx-new", first ? "Start the first suffix" : "New suffix now", "plus", () => { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) form.querySelector("#sx-date").focus(); }, "btn");
+  const bar = document.createElement("div");
+  bar.className = "jd-head sx-bar";
+  bar.appendChild(btn);
+  pane.appendChild(bar);
+  const form = document.createElement("form");
+  form.className = "jd-form sx-new hidden";
+  form.noValidate = true;
+  form.innerHTML = `<div class="jd-grid">`
+    + (first ? `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Suffix"))} <small class="ov-muted">${escapeHtml(jdTr("leave empty for AA, or type the one Etraq already has"))}</small></label><input class="jd-in" id="sx-first" maxlength="2" autocomplete="off" placeholder="AA"></div>` : "")
+    + `<div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Starts on"))}</label><input type="date" class="jd-in" id="sx-date" value="${today}"></div>`
+    + `<div class="jd-field wide"><label class="jd-lbl">${escapeHtml(jdTr("Reason"))} <small class="ov-muted">${escapeHtml(jdTr("optional, for example a new PO"))}</small></label><input class="jd-in" id="sx-reason" autocomplete="off"></div></div>`
+    + `<div class="jd-foot"><span class="jd-msg" id="sx-msg" role="status"></span><span class="toolbar-spacer"></span>`
+    + `<button type="button" class="btn" id="btn-sx-cancel">${escapeHtml(jdTr("Cancel"))}</button><button type="submit" class="btn btn-primary" id="btn-sx-save">${escapeHtml(jdTr("Start suffix"))}</button></div>`;
+  pane.appendChild(form);
+  form.querySelector("#btn-sx-cancel").onclick = () => form.classList.add("hidden");
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const msg = form.querySelector("#sx-msg");
+    const date = form.querySelector("#sx-date").value;
+    const typed = first ? form.querySelector("#sx-first").value.trim().toUpperCase() : "";
+    if (!date) { msg.textContent = jdTr("Choose the date the new suffix starts."); return; }
+    if (typed && !sxValidSuffix(typed)) { msg.textContent = jdTr("A suffix is two capital letters, like AA."); return; }
+    const save = form.querySelector("#btn-sx-save");
+    save.disabled = true;
+    safely(async () => {
+      try {
+        const s = await cloud.startMissionSuffix(reg.number, date, form.querySelector("#sx-reason").value, typed);
+        toast(`${sxFull(reg.number, s)} started.`, "info");
+      } catch (e) { save.disabled = false; msg.textContent = (e && e.message) || "Could not start the suffix."; throw e; }
+      again();
+    });
+  };
+}
+
+/* ----- the Monthly suffix screen ----- */
+const sxState = { month: "", board: "", plans: {}, finish: {}, first: {} };
+function sxCopy(text, done) {
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    if (ok) done(); else toast("Couldn't reach the clipboard on this device.", "warn");
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+function openSuffixModal() {
+  if (!sxCanEdit()) { toast("Your role cannot start suffixes.", "info"); return; }
+  if (!sxState.month) sxState.month = sxDueMonth();
+  const sel = $("#suffix-board");
+  sel.innerHTML = `<option value="">${escapeHtml(jdTr("All boards"))}</option>` + D().boards.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join("");
+  sel.value = sxState.board;
+  $("#suffix-month").value = sxState.month.slice(0, 7);
+  sxState.plans = {}; sxState.finish = {}; sxState.first = {};
+  renderSuffixModal();
+  openModal("#modal-suffix");
+}
+/* what each mission will do when the suffixes are started */
+function sxDecisions() {
+  const month = sxState.month;
+  return sxMissionRows(month, sxState.board).map(r => {
+    const plan = sxState.plans[r.number] || (r.cur ? r.cur.plan : "continue");
+    const finish = sxState.finish[r.number] || sxLastDayBefore(month);
+    const typed = (sxState.first[r.number] || "").trim().toUpperCase();
+    const bad = !r.started && (plan === "close" ? !finish : (typed && !sxValidSuffix(typed)) || (!typed && !r.next));
+    return { ...r, plan, finish, typed, bad };
+  });
+}
+function renderSuffixModal() {
+  const month = sxState.month;
+  $("#suffix-title").textContent = `Monthly suffix · ${sxMonthLabel(month)}`;
+  const waiting = newYearWaiting();
+  const ny = $("#suffix-newyear");
+  ny.classList.toggle("hidden", !waiting.length);
+  ny.innerHTML = waiting.length
+    ? `${escapeHtml(plural(waiting.length, "mission still has", "missions still have"))} last year's number. Enter the new-year numbers first: a mission on its new number starts again at AA. <button type="button" class="btn btn-small" id="btn-sx-newyear">Enter new-year numbers</button>` : "";
+  if (waiting.length) $("#btn-sx-newyear").onclick = () => { closeModal(); openNewYearModal(); };
+  const rows = sxDecisions();
+  $("#suffix-body").innerHTML = rows.map(r => {
+    const now = r.cur ? `<b class="mono" data-no-i18n>${escapeHtml(r.cur.suffix)}</b> <small>${escapeHtml(sxMonthLabel(r.cur.month))}</small>` : emptyCell();
+    let next = "", ctl = emptyCell();
+    if (r.started) next = `<span class="ml-tag ml-wait">Started</span> <b class="mono" data-no-i18n>${escapeHtml(r.cur.suffix)}</b>`;
+    else {
+      next = r.plan === "close" ? emptyCell()
+        : r.next ? `<b class="mono" data-no-i18n>${escapeHtml(sxFull(r.number, r.typed && !r.cur ? r.typed : r.next))}</b>`
+          + (!r.cur ? ` <input class="jd-in sx-first" data-number="${escapeHtml(r.number)}" maxlength="2" autocomplete="off" placeholder="AA" value="${escapeHtml(r.typed)}" title="${escapeHtml(jdTr("The suffix Etraq already has for this mission, if any"))}" aria-label="${escapeHtml(jdTr("Suffix Etraq already has"))}">` : "")
+        : `<span class="ny-err">${escapeHtml(jdTr("No suffix after ZZ"))}</span>`;
+      ctl = `<select class="jd-in sx-plan" data-number="${escapeHtml(r.number)}" aria-label="${escapeHtml(jdTr("Continue / Close at month end"))}">${["continue", "close"].map(v => `<option value="${v}"${r.plan === v ? " selected" : ""}>${escapeHtml(jdTr(sxPlanLabel(v)))}</option>`).join("")}</select>`
+        + (r.plan === "close" ? ` <input type="date" class="jd-in sx-finish" data-number="${escapeHtml(r.number)}" value="${r.finish}" title="${escapeHtml(jdTr("The last working day"))}" aria-label="${escapeHtml(jdTr("The last working day"))}">` : "");
+    }
+    return `<tr data-number="${escapeHtml(r.number)}"${r.started ? ' class="sx-done"' : ""}>
+      <td><b class="ml-num" data-no-i18n>${escapeHtml(r.number)}</b><small class="ml-was" data-no-i18n>${escapeHtml(r.boards)} · ${escapeHtml(jdTr(r.shifts))}</small></td>
+      <td data-no-i18n>${escapeHtml(r.customer || "—")}</td><td>${now}</td><td>${next}</td><td>${ctl}</td></tr>`;
+  }).join("") || `<tr><td colspan="5">${escapeHtml(jdTr("No open mission is due for this month."))}</td></tr>`;
+  for (const s of $$("#suffix-body .sx-plan")) s.onchange = () => { sxState.plans[s.dataset.number] = s.value; renderSuffixModal(); };
+  for (const d of $$("#suffix-body .sx-finish")) d.onchange = () => { sxState.finish[d.dataset.number] = d.value; renderSuffixModal(); };
+  for (const i of $$("#suffix-body .sx-first")) i.oninput = () => { sxState.first[i.dataset.number] = i.value; sxUpdateSummary(); };
+  sxUpdateSummary();
+  // the periods not ticked "Created in Etraq" yet, for the missions still open
+  const open = new Set((D().register || []).filter(r => r.status === "open").map(r => r.number));
+  const todo = (D().missionSuffixes || []).filter(p => !p.etraqCreated && open.has(p.number)).sort((a, b) => a.number.localeCompare(b.number) || a.suffix.localeCompare(b.suffix));
+  const cust = (n) => ((D().register || []).find(r => r.number === n) || {}).customer || "";
+  $("#suffix-etraq-body").innerHTML = todo.map(p => `<tr><td><b class="mono" data-no-i18n>${escapeHtml(sxFull(p.number, p.suffix))}</b></td>
+    <td>${escapeHtml(sxMonthLabel(p.month))}</td><td data-no-i18n>${escapeHtml(cust(p.number) || "—")}</td>
+    <td><input type="checkbox" class="sx-etraq" data-id="${p.id}" aria-label="${escapeHtml(jdTr("Created in Etraq"))}"></td></tr>`).join("")
+    || `<tr><td colspan="4">${escapeHtml(jdTr("Every suffix is created in Etraq."))}</td></tr>`;
+  for (const c of $$("#suffix-etraq-body .sx-etraq")) c.onchange = () => safely(async () => { await cloud.setSuffixEtraq(c.dataset.id, c.checked); renderSuffixModal(); });
+}
+function sxUpdateSummary() {
+  const rows = sxDecisions();
+  const todo = rows.filter(r => !r.started);
+  const start = todo.filter(r => r.plan !== "close").length, close = todo.filter(r => r.plan === "close").length;
+  const bad = todo.filter(r => r.bad).length;
+  const done = rows.length - todo.length;
+  $("#suffix-summary").textContent = bad ? `${plural(bad, "mission needs", "missions need")} fixing before the suffixes can start.`
+    : !todo.length ? (rows.length ? `Every open mission already has its ${sxMonthLabel(sxState.month)} suffix.` : "")
+    : `${plural(start, "suffix", "suffixes")} to start · ${plural(close, "mission", "missions")} to close${done ? ` · ${done} already started` : ""}`;   // no closing full stop: a broader Thai pattern would take the whole line
+  const btn = $("#btn-suffix-start");
+  btn.disabled = !todo.length || !!bad;
+  btn.textContent = todo.length && !bad ? `Start ${sxMonthLabel(sxState.month)} suffixes` : "Start suffixes";
+}
+function sxStart() {
+  const month = sxState.month;
+  const todo = sxDecisions().filter(r => !r.started);
+  if (!todo.length || todo.some(r => r.bad)) return;
+  const typed = todo.filter(r => r.plan !== "close" && !r.cur && r.typed);
+  const items = todo.filter(r => !typed.includes(r)).map(r => (r.plan === "close" ? { number: r.number, plan: "close", finish: r.finish } : { number: r.number, plan: "continue" }));
+  safely(async () => {
+    // a mission that already has a suffix in Etraq starts from the one typed, one by one; the rest in one go (all or nothing)
+    for (const r of typed) await cloud.startMissionSuffix(r.number, r.start, null, r.typed);
+    const res = await cloud.startMonthlySuffixes(month, items);
+    const n = res.started + typed.length;
+    toast(`${plural(n, "suffix", "suffixes")} started${res.closed ? `, ${plural(res.closed, "mission", "missions")} closed` : ""}. Tick each one once it is created in Etraq.`, "info");
+    await refreshAndRender();
+    renderSuffixModal();
+  });
+}
+function sxCopyList() {
+  const lines = sxDecisions().filter(r => !r.started && r.plan !== "close" && (r.typed || r.next)).map(r => sxFull(r.number, r.typed && !r.cur ? r.typed : r.next));
+  if (!lines.length) { toast("Nothing to start.", "info"); return; }
+  sxCopy(lines.join("\n"), () => toast(`${plural(lines.length, "number", "numbers")} copied. Paste them into Etraq.`, "info"));
+}
+function bindSuffixModal() {
+  $("#btn-missions-suffix").onclick = openSuffixModal;
+  $("#suffix-month").onchange = (e) => { const v = e.target.value; if (!/^\d{4}-\d{2}$/.test(v)) return; sxState.month = v + "-01"; sxState.plans = {}; sxState.finish = {}; renderSuffixModal(); };
+  $("#suffix-board").onchange = (e) => { sxState.board = e.target.value; renderSuffixModal(); };
+  $("#btn-suffix-start").onclick = sxStart;
+  $("#btn-suffix-copy").onclick = sxCopyList;
+}
+
 /* ---------- Settings -> Mission lists (migration-2026-12-09) ----------
    The choices behind a mission's System, Sub-system, Mission type and Type of operation. Unlike the other Settings
    sections a change here is saved at once (add, rename, switch off, delete): a list is edited a value at a time, and
@@ -15015,13 +15273,16 @@ async function renderMissionDetail() {
   mdState.jobTab = !!jobReg;
   const adminReg = adminRegOf(m);
   mdState.adminTab = !!adminReg;
-  const tabKeys = ["overview", ...(jobReg ? ["job"] : []), ...(adminReg ? ["admin"] : []), "crew", "history", "details"];
+  const suffixReg = suffixRegOf(m);
+  mdState.suffixTab = !!suffixReg;
+  const tabKeys = ["overview", ...(jobReg ? ["job"] : []), ...(adminReg ? ["admin"] : []), ...(suffixReg ? ["suffix"] : []), "crew", "history", "details"];
   if (!tabKeys.includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
   mdState.crewN = crew.length;
   missionTabsDraw();
   const panes = rpPanes(body, tabKeys, mdState.tab);
   if (jobReg) renderJobDetailsPane(panes.job, jobReg, m);
   if (adminReg) renderAdminPane(panes.admin, adminReg, m);
+  if (suffixReg) renderSuffixPane(panes.suffix, suffixReg, m);
   panes.details.append(...fields);
   const hostRow = m.host && state.hostlist.dir ? hostRowByName(m.host) : null;
   const hostExp = hostRow ? hostExpOf(hostRow).experienced.length : null;
@@ -23625,6 +23886,7 @@ function wireApp() {
   $("#missions-board").addEventListener("change", (e) => { state.missions.boardId = e.target.value; render(); });
   $("#missions-status").addEventListener("change", (e) => { state.missions.status = e.target.value; render(); });
   $("#btn-missions-newyear").onclick = openNewYearModal;
+  bindSuffixModal();
   $("#btn-missions-bulk").onclick = () => openBulkModal("missions");
   $("#missions-table thead").addEventListener("click", (e) => {
     const th = e.target.closest("th[data-sort]");

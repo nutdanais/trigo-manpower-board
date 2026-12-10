@@ -204,7 +204,7 @@ Suggested design (defaults; list them under "Choices made"):
 | AJ | Rate profile in Etraq | dropdown | |
 | AL | Risk analysis | default "Yes: 1 audit per shift per day" | same in 338 / 338 |
 | AM | Remark | a notes log per mission; "URGENT INV CASE" / "INV process follow customer schedule" become an Invoice timing dropdown | |
-| A, U + the suffix | Month, Continue / Close at month end, the monthly suffix | **the suffix comes in the next phase** (answer 2). Assumed to be this batch: see section 6, still open | |
+| A, U + the suffix | Month, Continue / Close at month end, the monthly suffix | **the suffix comes in the next phase** (answer 2); confirmed as Phase 3 and **built as C2** | |
 
 Design constraints:
 
@@ -220,14 +220,14 @@ Design constraints:
 
 **Done when**: built from the answers in section 6 (the suffix part waits for the confirmation there).
 
-### Batch C is cut in three; C1 is built
+### Batch C is cut in three; C1 and C2 are built
 
 On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields** (this PR). The other two parts follow in their own PRs.
 
 | Part | What | Status |
 |---|---|---|
-| **C1** | The admin and invoicing columns: D, V, AK, AE, AF, AG, AH, AI, AJ, AL, AM (and the Invoice timing dropdown). Migration `supabase/migration-2026-12-10-mission-admin.sql`. | **Built** |
-| C2 | The monthly suffix: periods under a mission, the monthly routine screen, the January new-year run, columns A and U | Not started. The user confirmed (10 Dec) that the suffix belongs to Phase 3 / Batch C. |
+| **C1** | The admin and invoicing columns: D, V, AK, AE, AF, AG, AH, AI, AJ, AL, AM (and the Invoice timing dropdown). Migration `supabase/migration-2026-12-10-mission-admin.sql`. | **Built** (PR 182) |
+| **C2** | The monthly suffix: periods under a mission, the monthly routine screen, the January new-year run, columns A and U. Migration `supabase/migration-2026-12-11-mission-suffix.sql`. | **Built** (11 Dec 2026) |
 | C3 | The one-off workbook import with a preview, and the Export in the workbook's column order | Not started |
 
 **What C1 chose, where the brief left room** (list these in the PR; change them here first if the team disagrees):
@@ -239,6 +239,18 @@ On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields
 - **Lists**: Invoice timing starts with URGENT INV CASE and INV process follow customer schedule. **Management fee and Rate profile start empty**: the category sheet's values are not known here, so the team types or pastes them in Settings → Mission lists (Management fee is offered as suggestions while typing; Rate profile is a dropdown, and a Bulk edit cell takes any text while its list is empty).
 - **Bulk edit** has the admin columns, including the rates, only for a role that may change them, and the fee and transport columns only for a role with the Mission fee and transport edit right. Rates are lines such as `Inspector: 210 THB/hour`.
 - **Not in C1**: the new columns on the Missions tab list, the suffix (C2) and the import and export (C3).
+
+
+**What C2 chose, where the brief left room** (answers of 11 Dec 2026: scope "Core routine"; a new suffix "normally by month, but the admin can create one in the middle of the month"; "every open month"; the crew sees the yearly number; list these in the PR):
+
+- **The suffix is the Admin team's, not the crew's.** The board, the worksheet and LINE keep the yearly number (BANGN.26.0007). The full number with the suffix (BANGN.26.0007.AC) is shown only on the Suffix tab, the Monthly suffix screen and the copy list for Etraq.
+- **Periods in `mission_suffixes`**, keyed by mission **number** (a mission is one number across boards and shifts): suffix (AA to ZZ, AZ then BA), month, from and to (the open one has no end; one open period per number), **plan** (Continue or Close at month end, column U) and the **Created in Etraq** tick with who and when. Everybody signed in reads them; the area **`missionadmin`** ("Mission admin and rates"), the right that already enters the new-year numbers, starts and changes them (Admin, Manager, Site Admin; an Engineer or Viewer reads only).
+- **Normally by month, and by hand when needed.** The **Monthly suffix** screen lists every open mission for the due month (from the 24th, the next month): Continue gives the next suffix; Close asks for the last working day and closes the mission on every board and shift (the same `close_mission`). It starts everything **in one go, all or nothing**, and a second run adds nothing. A mission that opens later in the month starts on its first day; one that opens in a later month is not due yet. **New suffix now** (the mission's Suffix tab) starts the next suffix on a chosen date, ends the one in force the day before, and keeps an optional reason (for example a new PO). A mission that already has a suffix in Etraq types its first one.
+- **Every open month, no skipping** (the user's answer). The workbook has 5 missions that skip a month and then continue; **C3 must decide what the import does with those gaps** (the periods are kept as they are in the workbook, but the app expects one for each open month from then on).
+- **Values stay once per mission.** The Admin changing a value (rate, breakpoint, MO/PO/QT status …) **for one suffix only** is not built ("core routine"); the table has no per-suffix values to fill in. Say so before the team relies on it.
+- **Kept in step by the database**: closing a mission ends its suffix (the plan becomes Close); reopening reopens it; a new-year number ends the old suffix the day before and the new number starts again at AA; a corrected or merged number moves its periods, or drops the old one if the surviving number has its own.
+- **On the Missions list**: optional **Suffix** and **Continue / Close at month end** columns (switch them on in the column menu).
+- **Not in C2**: the one-off workbook import and the Export in the workbook's column order (C3).
 
 ---
 

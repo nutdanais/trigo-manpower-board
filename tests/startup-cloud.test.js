@@ -53,7 +53,7 @@ function recording(db, { delayMs = 3 } = {}) {
 }
 
 const ALL_ON = { stamps: true, forecast: true, capacity: true, mergeLog: true, loans: true, highlight: true, lead: true, exitReason: true,
-  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, appSettings: true, ready: true, crew: true };
+  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, appSettings: true, ready: true, crew: true };
 
 test("features: one app_schema_has call answers every feature", async () => {
   const db = new FakeDb();
@@ -88,6 +88,7 @@ test("features: a migration not run turns off its feature, the same way by both 
     assert.equal(f.crew, false, label + ": no crew tables");
     assert.equal(f.missionDetails, false, label + ": no mission_lists, no mission_register.customer_code");
     assert.equal(f.missionAdmin, false, label + ": no mission_rates, no mission_register.invoicing_type");
+    assert.equal(f.missionSuffix, false, label + ": no mission_suffixes");
     assert.equal(f.mergeLog, false, label + ": no forecast_merge_decisions");
     assert.equal(f.forecast, true, label + ": forward planning is there");
     assert.equal(f.missions, true, label + ": the Missions tab is there");

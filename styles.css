@@ -9093,6 +9093,27 @@ textarea.jd-in { resize: vertical; }
   .jd-bp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .jd-bp .jd-chk { grid-column: 1 / -1; }
 }
+/* the monthly suffix: the Suffix tab of a mission and the Monthly suffix screen (migration-2026-12-11) */
+.sx-table, #suffix-table, #suffix-etraq-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sx-table th, .sx-table td, #suffix-table th, #suffix-table td, #suffix-etraq-table th, #suffix-etraq-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.sx-table th, #suffix-table th, #suffix-etraq-table th { font-size: 12px; color: var(--muted); font-weight: 700; }
+.sx-table tr.sx-now td { background: var(--panel-2, rgba(0, 0, 0, 0.03)); }
+.sx-full { white-space: nowrap; }
+.sx-reason { display: block; color: var(--muted); font-size: 11.5px; }
+.sx-etraq-cell, .sx-etraq { text-align: center; }
+.sx-none { margin: 8px 0; }
+.sx-bar { justify-content: flex-start; margin-top: 12px; }
+.sx-new { margin-top: 10px; }
+.sx-tools { display: flex; flex-wrap: wrap; gap: 12px 16px; margin: 4px 0 10px; }
+.sx-field { display: grid; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.sx-field .jd-in { min-width: 160px; font-weight: 400; color: var(--text); }
+.sx-sub { margin: 14px 0 6px; font-size: 14px; }
+#suffix-table tr.sx-done td { opacity: 0.6; }
+.sx-first { width: 54px; margin-left: 6px; text-transform: uppercase; }
+.sx-plan { min-width: 150px; }
+.sx-finish { margin-left: 6px; }
+#suffix-etraq-body .sx-etraq { width: 18px; height: 18px; }
+@media (max-width: 640px) { .sx-field, .sx-field .jd-in { width: 100%; } .sx-plan { min-width: 0; } }
 .ml-card h2 small { font-weight: 500; margin-left: 4px; }
 .ml-items { display: grid; gap: 4px; margin-top: 10px; }
 .ml-parent { margin: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: var(--muted); }

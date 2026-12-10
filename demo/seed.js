@@ -474,6 +474,21 @@ function seed(db) {
       const first = db.t("mission_register").find((x) => x.board_id === "b1" && x.number === N("BANGN", "0090"));
       if (first) db.seed("mission_notes", [{ register_id: first.id, body: "Invoice for November sent to the customer's finance team.", created_by: ME.email, created_at: "2026-12-01T09:30:00.000Z" }]);
     }
+    // The monthly suffix (migration-2026-12-11): a few long-running missions with their suffixes. The month before has one in
+    // force, so the Monthly suffix screen has something to start; the other open missions are still on their first (AA)
+    if (db.missionSuffix) {
+      const monthStart = (back) => { const d = new Date(TODAY.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 10); };
+      const dayBefore = (iso) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+      const ticked = { etraq_created: true, etraq_marked_by: ME.email, etraq_marked_at: TODAY + "T08:00:00.000Z" };
+      const periods = (num, list) => list.forEach(([suffix, from, to, extra]) => db.seed("mission_suffixes", [{
+        number: num, suffix, month: monthStart(from), starts_on: monthStart(from), ends_on: to == null ? null : dayBefore(monthStart(to)),
+        plan: "continue", ...ticked, created_by: ME.email, updated_by: ME.email, ...extra }]));
+      periods(N("AMATA", "0020"), [["AA", 3, 2], ["AB", 2, 1], ["AC", 1, null]]);
+      periods(N("BANGN", "0030"), [["AA", 2, 1], ["AB", 1, null, { etraq_created: false, etraq_marked_by: null, etraq_marked_at: null }]]);
+      periods(N("BANGN", "0007"), [["AA", 1, null, { plan: "close" }]]);
+      periods(N("BANGN", "0083"), [["AA", 0, null, { etraq_created: false, etraq_marked_by: null, etraq_marked_at: null }]]);
+      if (closed && closed.closed_on) periods(N("BANGN", "0090"), [["AA", 4, 3], ["AB", 3, null, { plan: "close", ends_on: closed.closed_on }]]);
+    }
     const hh = db.t("hosts").find((h) => h.name === "Map Ta Phut Steel");
     if (hh) hh.contacts = [{ name: "Khun Prasert", email: "prasert@mtp-steel.example" }];
   }
