@@ -222,3 +222,11 @@ test("a Trigo name that matches no engineer is kept as typed in the mission's no
   assert.equal(hit.register.engineerId, "e1");
   assert.doesNotMatch(hit.note || "", /Trigo responsible/);
 });
+
+test("a TH customer code (TH000774) is taken, a wrong one is kept in the note", async () => {
+  const ok = (await planOf([{ ...MISSION, number: "BANGN.26.0051", previousNumber: "", customerCode: "th000774", notes: [] }])).missions[0];
+  assert.equal(ok.details.customerCode, "TH000774");
+  const bad = await planOf([{ ...MISSION, number: "BANGN.26.0052", previousNumber: "", customerCode: "TH12", notes: [] }]);
+  assert.equal("customerCode" in bad.missions[0].details, false);
+  assert.match(bad.missions[0].note, /Customer code \(workbook\): TH12/);
+});

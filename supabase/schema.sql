@@ -2256,7 +2256,7 @@ alter table mission_register add column if not exists wi_status         text    
 
 alter table mission_register drop constraint if exists mission_register_customer_code_check;
 alter table mission_register add constraint mission_register_customer_code_check
-  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9})$');
+  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$');
 alter table mission_register drop constraint if exists mission_register_wi_status_check;
 alter table mission_register add constraint mission_register_wi_status_check
   check (wi_status in ('Uploaded', 'Waiting', 'N/A'));
