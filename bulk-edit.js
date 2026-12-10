@@ -815,7 +815,7 @@
         };
         if (has("customerCode")) {
           const v = str(c.customerCode).toUpperCase().replace(/\s+/g, "");
-          if (v && !/^([0-9]{6}|P[0-9]{9})$/.test(v)) err(`Customer code "${v}" is 6 digits, or P and 9 digits`); else details.customerCode = v;
+          if (v && !/^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$/.test(v)) err(`Customer code "${v}" is 6 digits, P and 9 digits, or TH and 6 digits`); else details.customerCode = v;
         }
         if (has("prescriber")) { const r = limitText(norm(str(c.prescriber)), 200, "Prescriber"); if (r.error) err(r.error); else details.prescriber = r.value; }
         if (has("description")) { const v = String(plain(c.description) instanceof Date ? "" : plain(c.description)).replace(/\r\n/g, "\n").trim(); if (v.length > 4000) err("Problem / activity is longer than 4000 characters"); else details.description = v; }
@@ -1163,7 +1163,7 @@
       "• Last year's number is for reference only and is never read back.",
       ...(ctx.details ? [
         "• JOB DETAILS (Customer code to Work Instruction) are the same for the whole mission: its Day and Night rows and every board. Two rows of one mission must give the same details.",
-        "• Customer code: 6 digits, or P and 9 digits. System, Sub-system, Mission type and Type of operation must be in the lists (Settings → Mission lists); a Sub-system must belong to the System.",
+        "• Customer code: 6 digits, P and 9 digits, or TH and 6 digits. System, Sub-system, Mission type and Type of operation must be in the lists (Settings → Mission lists); a Sub-system must belong to the System.",
         "• Several lines in one cell (Alt+Enter) for Part numbers, the paces and Customer contact. Part numbers: 'number | name' (a note after a second |). Paces: pieces per hour, or 'Part number: 250', or N/A.",
         "• Breakpoint: a quantity with its unit (5000 pcs) or TBC. Customer contact: 'Name <email>'. Work Instruction: Uploaded, Waiting or N/A ('Received' is read as Uploaded; an empty cell leaves it).",
       ] : []),

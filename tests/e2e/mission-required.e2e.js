@@ -200,7 +200,7 @@ async function step(name, fn) {
 
     await step("in Thai, the Required fields section and the form's job details leave no English behind", async () => {
       await A.evaluate(() => I18N.setLang("th"));
-      const english = (txt) => (txt.replace(/BANGN\.[0-9.]+|Board (One|Two)|Cust [A-Za-z ]+|PPE|Breakpoint|TRIGO|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
+      const english = (txt) => (txt.replace(/BANGN\.[0-9.]+|Board (One|Two)|Cust [A-Za-z ]+|PPE|TH|Breakpoint|TRIGO|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
       const shownIn = (sel) => A.evaluate((q) => {
         const el = document.querySelector(q).cloneNode(true);
         el.querySelectorAll("[data-no-i18n]").forEach((x) => x.remove());

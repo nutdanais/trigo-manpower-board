@@ -8,7 +8,7 @@
 --
 --   * mission_register gets one column (or list) per job detail. They are once per MISSION, not per day: the app saves a
 --     change on every register row with the same number, so Day and Night, and a mission on two boards, agree.
---       customer_code     Etraq customer code: 6 digits, or P and 9 digits                       (col E)
+--       customer_code     Etraq customer code: 6 digits, P and 9 digits, or TH and 6 digits                      (col E)
 --       prescriber        who asked for the job (the customer, unless it is someone else)       (col J)
 --       parts             [{no, name, note}]  one part per row                                   (cols G, H)
 --       description       the problem / activity, long text                                      (col I)
@@ -49,7 +49,7 @@ alter table mission_register add column if not exists wi_status         text    
 
 alter table mission_register drop constraint if exists mission_register_customer_code_check;
 alter table mission_register add constraint mission_register_customer_code_check
-  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9})$');
+  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$');
 alter table mission_register drop constraint if exists mission_register_wi_status_check;
 alter table mission_register add constraint mission_register_wi_status_check
   check (wi_status in ('Uploaded', 'Waiting', 'N/A'));

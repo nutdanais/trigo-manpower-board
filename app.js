@@ -14726,7 +14726,7 @@ const JD_UNITS = ["pcs", "kg", "hours", "boxes", "sets"];
 const JD_WI_TH = { Uploaded: "อัปโหลดแล้ว", Waiting: "รอดำเนินการ", "N/A": "ไม่เกี่ยวข้อง" };
 const jdWiLabel = (v) => (window.I18N && I18N.lang() === "th" && JD_WI_TH[v]) || v;
 const JD_WI = ["Uploaded", "Waiting", "N/A"];
-const JD_CODE = /^([0-9]{6}|P[0-9]{9})$/;
+const JD_CODE = /^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$/;
 const jdTr = (t) => (window.I18N ? I18N.t(t) : t);
 /* the register row a mission's Job details are read from and saved to; null on a forecast day or before the migration */
 function jobRegOf(m) {
@@ -14835,7 +14835,7 @@ function openJobDetailsEditor(pane, reg, m) {
   const bp = reg.breakpoint || { qty: null, unit: "", tbc: false };
   f.innerHTML = `<h4 class="rp-gh">${escapeHtml(jdTr("Customer"))}</h4>`
     + `<div class="jd-grid">`
-    + field("Customer code", `<input class="jd-in" id="jd-code" autocomplete="off" maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, or P and 9 digits"))}" value="${escapeHtml(reg.customerCode)}"><small class="jd-err" id="jd-code-err"></small>`)
+    + field("Customer code", `<input class="jd-in" id="jd-code" autocomplete="off" maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, P and 9 digits, or TH and 6 digits"))}" value="${escapeHtml(reg.customerCode)}"><small class="jd-err" id="jd-code-err"></small>`)
     + field("Prescriber", `<input class="jd-in" id="jd-presc" autocomplete="off" placeholder="${escapeHtml(m.customer || jdTr("The customer"))}" value="${escapeHtml(reg.prescriber)}">`)
     + `</div><div class="jd-field"><label class="jd-lbl">${escapeHtml(jdTr("Customer contact"))}</label><div id="jd-cc"></div></div>`
     + `<h4 class="rp-gh">${escapeHtml(jdTr("Job"))}</h4>`
@@ -14884,7 +14884,7 @@ function openJobDetailsEditor(pane, reg, m) {
     const bad = (id, msg) => { q(id).textContent = jdTr(msg); return true; };
     let invalid = false;
     const code = q("jd-code").value.trim().toUpperCase().replace(/\s+/g, "");
-    if (code && !JD_CODE.test(code)) invalid = bad("jd-code-err", "The customer code is 6 digits, or P and 9 digits.");
+    if (code && !JD_CODE.test(code)) invalid = bad("jd-code-err", "The customer code is 6 digits, P and 9 digits, or TH and 6 digits.");
     const isTbc = q("jd-btbc").checked;
     const qtyText = q("jd-bq").value.trim().replace(/,/g, "");
     if (!isTbc && qtyText && !(Number.isFinite(Number(qtyText)) && Number(qtyText) >= 0)) invalid = bad("jd-bp-err", "The breakpoint quantity is a number.");
@@ -15627,8 +15627,8 @@ function renderMissionRequired(missionId, opts = {}) {
   };
   for (const key of keys) {
     if (key === "customerCode") {
-      const s = text(key, "Customer code", R.customerCode, ` maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, or P and 9 digits"))}"`);
-      s.err = () => { const c = s.el.value.trim().toUpperCase().replace(/\s+/g, ""); return c && !JD_CODE.test(c) ? "The customer code is 6 digits, or P and 9 digits." : ""; };
+      const s = text(key, "Customer code", R.customerCode, ` maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, P and 9 digits, or TH and 6 digits"))}"`);
+      s.err = () => { const c = s.el.value.trim().toUpperCase().replace(/\s+/g, ""); return c && !JD_CODE.test(c) ? "The customer code is 6 digits, P and 9 digits, or TH and 6 digits." : ""; };
       s.put = (o) => { o.customerCode = s.el.value.trim().toUpperCase().replace(/\s+/g, ""); };
     } else if (key === "prescriber") text(key, "Prescriber", R.prescriber);
     else if (key === "description") area(key, "Problem / activity", R.description);

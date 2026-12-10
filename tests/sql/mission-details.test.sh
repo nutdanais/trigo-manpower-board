@@ -57,9 +57,15 @@ eq "select string_agg(role_key || '=' || level, ',' order by role_key) from role
 # ---------- the rules on the values ----------
 R="select id from mission_register where shift = 'day'"
 upd() { q "update mission_register set $1 where id = ($R)"; }
-for code in 123456 P123456789; do upd "customer_code = '$code'" >/dev/null; ok "customer code $code is accepted"; done
-for code in 12345 1234567 P12345 p123456789 ABC123 "123 456"; do refused "update mission_register set customer_code = '$code' where id = ($R)" "customer code '$code' is refused"; done
+for code in 123456 P123456789 TH000774; do upd "customer_code = '$code'" >/dev/null; ok "customer code $code is accepted"; done
+for code in 12345 1234567 P12345 p123456789 ABC123 TH12345 TH1234567 th000774 "123 456"; do refused "update mission_register set customer_code = '$code' where id = ($R)" "customer code '$code' is refused"; done
 upd "customer_code = null" >/dev/null; ok "a mission may have no customer code"
+# the migration that added TH codes widens an older check, and a re-run changes nothing
+q "alter table mission_register drop constraint mission_register_customer_code_check; alter table mission_register add constraint mission_register_customer_code_check check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9})\$')"
+refused "update mission_register set customer_code = 'TH000774' where id = ($R)" "an older database refuses a TH code"
+for i in 1 2; do $P -d $DB -f supabase/migration-2026-12-15-customer-code-th.sql; done
+upd "customer_code = 'TH000774'" >/dev/null; ok "after the migration (run twice) TH000774 is accepted"
+upd "customer_code = null" >/dev/null
 for s in Uploaded Waiting N/A; do upd "wi_status = '$s'" >/dev/null; ok "Work Instruction status $s is accepted"; done
 refused "update mission_register set wi_status = 'Received' where id = ($R)" "the old workbook word Received is refused"
 refused "update mission_register set wi_status = null where id = ($R)" "a Work Instruction status is never empty"

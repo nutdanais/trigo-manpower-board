@@ -78,7 +78,7 @@ test("a value must be in the lists, a sub-system in its system, and a bad code i
   const q = plan(["System", "Sub-system"], [["Engine", "Disc"]]);
   assert.match(q.rows[0].errors[0], /Sub-system "Disc" is not in the list for Engine/);
   const r = plan(["Customer code"], [["12345"]]);
-  assert.match(r.rows[0].errors[0], /6 digits, or P and 9 digits/);
+  assert.match(r.rows[0].errors[0], /6 digits, P and 9 digits, or TH and 6 digits/);
   assert.equal(plan(["Customer code"], [["p000012345"]]).rows[0].kind, "update", "a capital P is added");
 });
 
