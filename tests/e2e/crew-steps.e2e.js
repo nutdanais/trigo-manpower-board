@@ -70,9 +70,9 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
     const { ctx, page, errors } = await open("?demo");
     const next = await page.evaluate(() => window.DemoSeed.NEXT);
 
-    await step("Non-Rayong's day shows the four steps in place of the Planned line; with the link off, Rayong keeps the Planned line", async () => {
+    await step("Non-Rayong's day shows the steps (four, and Notes) in place of the Planned line; with the link off, Rayong keeps the Planned line", async () => {
       assert.equal(await page.evaluate(() => state.date), next);
-      assert.equal(await page.locator("#crew-steps .cs-st").count(), 4);
+      assert.equal(await page.locator("#crew-steps .cs-st").count(), 5, "Plan, Send, Crew opened, Changes, and Notes (crew-notes.e2e.js)");
       assert.equal(await page.locator("#ready-bar").count(), 0, "no Planned line beside the steps");
       assert.match(await stepText(page, "send"), /Sent|\d{2}:\d{2}/);
       await shot(page, "1-steps", "#toolbar-row2");
@@ -410,8 +410,12 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
 
     await step("a Viewer sees the steps with no buttons", async () => {
       const v = await open("?demo&role=viewer");
-      assert.equal(await v.page.locator("#crew-steps .cs-st").count(), 4);
+      assert.equal(await v.page.locator("#crew-steps .cs-st").count(), 5);
       assert.equal(await v.page.locator("#crew-steps [data-cs-act]").count(), 0);
+      // the notes and who read them, but no New note and no Edit
+      await v.page.click('#crew-steps [data-cs="notes"]');
+      await v.page.waitForSelector("#crew-steps .cs-pop .cn-item");
+      assert.equal(await v.page.locator('#crew-steps [data-cn="new"], #crew-steps [data-cn="edit"]').count(), 0);
       await v.ctx.close();
     });
     console.log("all crew steps checks passed");
