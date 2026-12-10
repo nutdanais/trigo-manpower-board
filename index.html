@@ -130,6 +130,7 @@
 <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
 <symbol id="i-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-appmark"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
 </defs></svg>
 
@@ -1955,6 +1956,29 @@
       <span class="sg-count" id="take-held-count"></span>
       <button type="button" class="btn" data-close>Cancel</button>
       <button type="button" class="btn btn-primary" id="btn-take-held-yes">Take</button>
+    </div>
+  </div>
+
+  <!-- Split day (migration-2026-12-10): one person's morning and afternoon, each a mission, a leave or free, with its hours -->
+  <div class="modal hidden" id="modal-split" role="dialog" aria-modal="true" aria-labelledby="split-title">
+    <h3><span id="split-title">Split day</span><small id="split-sub" class="h3-sub"></small><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <p class="sg-why">A morning and an afternoon in different places. The person counts once as assigned, and their phone shows one ticket in two parts. Night missions are not split.</p>
+    <div class="split-rows">
+      <div class="split-row split-am">
+        <span class="split-tag">Morning</span>
+        <select id="split-am" aria-label="Morning"></select>
+        <span class="split-hours"><input type="time" id="split-am-start" aria-label="Morning starts"><span>–</span><input type="time" id="split-am-end" aria-label="Morning ends"></span>
+      </div>
+      <div class="split-row split-pm">
+        <span class="split-tag">Afternoon</span>
+        <select id="split-pm" aria-label="Afternoon"></select>
+        <span class="split-hours"><input type="time" id="split-pm-start" aria-label="Afternoon starts"><span>–</span><input type="time" id="split-pm-end" aria-label="Afternoon ends"></span>
+      </div>
+    </div>
+    <p class="import-note" id="split-note"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-split-save">Save</button>
     </div>
   </div>
 

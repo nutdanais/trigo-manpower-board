@@ -115,6 +115,9 @@
     const everyone = new Set([...bPlace.keys(), ...pPlace.keys()]);
     const addItemByKey = new Map(items.filter((i) => i.type === "add").map((i) => [i.key, i]));
     for (const empId of everyone) {
+      // a split day (migration-2026-12-10) on either side is left as it is: a move or leave item places a whole
+      // day, and applying one would quietly turn the morning and afternoon into one place
+      if ((base.halves && base.halves[empId]) || (proposed.halves && proposed.halves[empId])) continue;
       const from = bPlace.get(empId) || STANDBY;
       const to = pPlace.get(empId) || STANDBY;
       if (samePlace(from, to)) continue;

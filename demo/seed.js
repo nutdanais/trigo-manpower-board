@@ -419,6 +419,36 @@ function seed(db) {
   const renumbered = MISSIONS.b1.find((m) => m[7] && m[7].renumbered);
   db.seed("mission_number_history", [{ id: "mnh-1", old_number: fill(renumbered[7].renumbered), new_number: mnum(renumbered), valid_from: TODAY.slice(0, 4) + "-01-01",
     entered_by: "ploy.s@trigo-group.com", entered_at: new Date(Date.now() - 3 * 86400e3).toISOString() }]);
+  // split days (migration-2026-12-10): from today on, one Non-Rayong person works a morning on one day mission and the
+  // afternoon on the next (the board shows the person on both, "AM" and "PM"), and one Rayong person has a morning
+  // on their mission and the afternoon on Annual Leave
+  if (db.splitDay !== false) {
+    for (const date of [...new Set([TODAY, NEXT])].filter((x) => days.includes(x))) {
+      const dayMs = (board) => missions.filter((m) => m.board_id === board && m.plan_date === date && m.shift === "day" && !m.hidden
+        && assignments.some((a) => a.mission_id === m.id));
+      const crewOf = (m) => assignments.filter((a) => a.mission_id === m.id);
+      const permRow = (m) => crewOf(m).reverse().find((a) => (emps.find((e) => e.id === a.employee_id) || {}).contract === "permanent" && a.employee_id !== m.lead_employee_id);
+      const hist = (a) => history.find((h) => h.employee_id === a.employee_id && h.plan_date === date);
+      const b1 = dayMs("b1");
+      const m0 = b1.find((m) => crewOf(m).length >= 2 && permRow(m));
+      const m1 = b1.find((m) => m !== m0);
+      const a = m0 && m1 && permRow(m0);
+      if (a) {
+        a.part = "am";
+        assignments.push({ employee_id: a.employee_id, plan_date: date, mission_id: m1.id, zone: null, part: "pm" });
+        const h = hist(a);
+        if (h) { h.part = "am"; history.push({ ...h, id: h.id + "-pm", part: "pm", mission_number: m1.number, host: m1.host, customer: m1.customer }); }
+      }
+      const r0 = dayMs("b2").find((m) => crewOf(m).length >= 3);
+      const b = r0 && permRow(r0);
+      if (b) {
+        b.part = "am";
+        assignments.push({ employee_id: b.employee_id, plan_date: date, mission_id: null, zone: "annual", part: "pm" });
+        const h = hist(b);
+        if (h) h.part = "am";
+      }
+    }
+  }
   db.seed("assignments", assignments);
   db.seed("deployment_history", history);
   db.seed("employee_loans", [{ id: "loan-1", employee_id: LOANED, to_board_id: "b1", start_date: TODAY, end_date: addDays(NEXT, 2), note: "Extra on-call cover at Laem Chabang", created_by: ME.email }]);
