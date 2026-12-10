@@ -13,6 +13,7 @@ DB=safeupdate_delete_where_test
 export PGOPTIONS='-c client_min_messages=warning'
 MIG=supabase/migration-2026-11-17-mission-number-delete-where.sql
 MIG2=supabase/migration-2026-11-18-mission-number-reuse.sql   # replace_mission_number as schema.sql has it now
+MIG3=supabase/migration-2026-12-13-mission-number-long-site-code.sql   # the later change to the site code pattern in both
 P="psql -v ON_ERROR_STOP=1 -q -X -At"
 fail() { echo "FAIL: $*"; exit 1; }
 ok() { echo "ok - $*"; }
@@ -56,6 +57,7 @@ ok "the migration runs twice"
 eq "$BARE_FN" "" "after the migration neither function has a bare DELETE"
 $P -d $DB -f $MIG2 >/dev/null
 eq "$BARE_FN" "" "and none after the later migration that changes replace_mission_number"
+$P -d $DB -f $MIG3 >/dev/null
 eq "$FN" "$SCHEMA_FN" "the migrations leave both functions exactly as schema.sql defines them"
 
 # --- a number can still be fixed
