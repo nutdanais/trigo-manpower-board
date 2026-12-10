@@ -3945,6 +3945,9 @@ button.rm-cell:active { transform: scale(.97); }
 td.rm-changed { background: var(--warn-surface); box-shadow: inset 0 0 0 1px var(--warn-line); }
 td.rm-changed .rm-cell { box-shadow: 0 0 0 2px var(--warn-surface), 0 0 0 3.5px #d98a1a; }
 .rm-note { margin-top: 18px; }
+#rm-roletabs { display: none; }
+.rm-roletabs .ic { width: 12px; height: 12px; margin-left: 4px; color: var(--muted); }
+
 .rm-stale { color: var(--warn-text); font-size: 11.5px; }
 /* Review permission changes: a box per role, a row per area (Before → After) */
 #perm-review-body { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
@@ -8336,6 +8339,28 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .sv-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sv-acct select { max-width: 200px; }
 .sv-table .sv-del { white-space: nowrap; }
+.sv-num-word { display: none; }
+/* Engineers on a phone: no sideways scroll. Each engineer is a two-line row: colour, name over phone and account,
+   open missions on the right (design/settings-review.html). */
+@media (max-width: 640px) {
+  #settings-engineers .sv-table { min-width: 0; display: block; }
+  #settings-engineers .sv-table thead { display: none; }
+  #settings-engineers .sv-table tbody { display: block; }
+  #settings-engineers tr.sv-trow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "sw name num" "sw phone act" "sw acct act"; gap: 2px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); }
+  #settings-engineers tbody tr.sv-trow:first-child { border-top: 0; }
+  #settings-engineers tr.sv-trow > td { display: block; padding: 0; border: 0; width: auto; min-width: 0; }
+  #settings-engineers tr.sv-trow > td:nth-child(1) { grid-area: sw; align-self: start; padding-top: 2px; }
+  #settings-engineers tr.sv-trow > td:nth-child(2) { grid-area: name; }
+  #settings-engineers tr.sv-trow > td:nth-child(3) { grid-area: phone; font-size: 12.5px; color: var(--muted); }
+  #settings-engineers tr.sv-trow > td:nth-child(4) { grid-area: acct; }
+  #settings-engineers tr.sv-trow > td:nth-child(5) { grid-area: num; font-size: 12.5px; color: var(--muted); }
+  #settings-engineers tr.sv-trow > td:nth-child(6) { grid-area: act; justify-self: end; }
+  #settings-engineers tr.sv-trow > td:nth-child(6):empty { display: none; }
+  #settings-engineers .sv-num-word { display: inline; }
+  #settings-engineers .sv-tname { padding-left: 0; }
+  #settings-engineers .sv-inline { width: 100%; }
+  #settings-engineers .sv-acct select { max-width: 100%; }
+}
 .sv-move td { background: var(--danger-tint); border-top: 0; }
 .sv-move-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .sv-move-in .grow { flex: 1; }
@@ -9116,10 +9141,44 @@ textarea.jd-in { resize: vertical; }
 .sx-finish { margin-left: 6px; }
 #suffix-etraq-body .sx-etraq { width: 18px; height: 18px; }
 @media (max-width: 640px) { .sx-field, .sx-field .jd-in { width: 100%; } .sx-plan { min-width: 0; } }
-/* Settings -> Required fields */
-.rq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
-.rq-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; min-height: 36px; cursor: pointer; }
-.rq-row input { width: 18px; height: 18px; flex: none; }
+/* Settings rows (design/settings-review-desktop.html): one line per setting, the label and its help on the left and
+   the value on the right. Host experience, Mission numbers and Crew link use .sv-set; Required fields uses .rq-row. */
+.sv-card.sv-sets { padding: 0; overflow: hidden; }
+.sv-sets > h2, .rq-head { margin: 0; padding: 14px 18px 10px; }
+.sv-set { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 12px 18px; border-top: 1px solid var(--sv-line, #eceff3); }
+.sv-sets > .sv-set:first-child { border-top: 0; }
+.sv-set-text { flex: 1 1 auto; min-width: 0; }
+.sv-set-text .sv-field-label { margin: 0; font-size: 13.5px; line-height: 1.35; }
+.sv-sets .sv-set-text .import-note { margin: 3px 0 0; max-width: 72ch; }
+.sv-set-text .import-note:empty { display: none; }
+.sv-set-ctl { flex: none; display: flex; align-items: center; gap: 10px; }
+.sv-set-ctl input[type="number"] {
+  width: 84px; min-height: 36px; padding: 6px 10px; text-align: right; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font-size: 13px; font-family: inherit;
+}
+.sv-set-ctl input[type="number"][aria-invalid="true"] { border-color: var(--danger-line); }
+.sv-set-ctl input[type="number"]:disabled { background: var(--hover-tint); color: var(--muted); }
+.sv-set-ctl .sv-unit { margin: 0; min-width: 62px; }
+.sv-defslot { min-width: 74px; text-align: right; }
+.sv-def { font-size: 12px; color: var(--muted); }
+.sv-reset { padding: 4px 2px; border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sv-reset:hover { text-decoration: underline; }
+.sv-sets .sv-sets-foot { margin: 0; padding: 10px 18px 14px; border-top: 1px solid var(--sv-line, #eceff3); }
+/* Settings -> Required fields: two cards side by side on a computer, a switch per field */
+.rq-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; align-items: start; margin-bottom: 14px; }
+.rq-cards > .sv-card { margin: 0; }
+.rq-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rq-of { font-size: 12.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rq-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border-top: 1px solid var(--sv-line, #eceff3); cursor: pointer; transition: background-color .16s; }
+.rq-row:hover { background: rgba(0, 58, 102, .03); }
+.rq-name { flex: 1 1 auto; min-width: 0; }
+.rq-on .rq-word { color: var(--primary-text); font-weight: 600; }
+@media (max-width: 640px) {
+  .sv-set:not(.rq-row) { flex-wrap: wrap; gap: 8px 12px; }
+  .sv-set:not(.rq-row) .sv-set-text { flex-basis: 100%; }
+  .sv-set:not(.rq-row) .sv-set-ctl { margin-left: auto; }
+  .sv-sets > h2, .rq-head, .sv-set, .rq-row, .sv-sets .sv-sets-foot { padding-left: 14px; padding-right: 14px; }
+}
 #mission-jd-fields .jd-field { margin-bottom: 8px; }
 .ml-paste { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
 .ml-paste.hidden { display: none; }
@@ -9295,3 +9354,14 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
 /* the mission card's tag: notes to this crew today */
 .m-note-tag { display: inline-flex; gap: 3px; align-items: center; background: #fff6c7; border: 1px solid #ecd77a; color: #4a3900; border-radius: 999px; padding: 0 7px 0 5px; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 18px; cursor: pointer; }
 .m-note-tag .ic { width: 12px; height: 12px; }
+
+/* Roles on a phone: one role at a time from the tabs, so nothing is off-screen (design/settings-review.html) */
+@media (max-width: 640px) {
+  #rm-roletabs { display: flex; }
+  #roles-matrix thead { display: none; }
+  #roles-matrix td[data-role]:not(.rm-pick) { display: none; }
+  #roles-matrix td.rm-pick { width: 96px; padding-right: 12px; }
+  #roles-matrix td.rm-pick .rm-cell { min-width: 72px; }
+  #roles-matrix .rm-area { min-width: 0; }
+  #roles-matrix .rm-area small { display: block; }
+}

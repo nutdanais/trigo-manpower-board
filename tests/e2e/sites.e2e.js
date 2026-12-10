@@ -160,11 +160,10 @@ async function step(name, fn) {
       assert.equal(await A.evaluate(() => MissionNumber.check("NEWST.26.0001").ok), false, "and its numbers are refused again");
     });
 
-    await step("Settings → Mission numbers says the list decides now", async () => {
-      await tab(A, "missionnum").click();
-      assert.equal(await A.locator("#missionnum-length").isDisabled(), true);
-      assert.match(await A.locator("#missionnum-note").innerText(), /come from Settings → Sites/);
-      assert.equal((await A.evaluate(() => svHomeMeta("missionnum"))).sub, "Site codes come from Sites");
+    await step("Settings → Mission numbers leaves the rail while there are sites: the list decides now", async () => {
+      assert.equal(await tab(A, "missionnum").isVisible(), false, "nothing to set there while there is a site");
+      assert.match(await A.locator("#sites-pane .sv-how").textContent(), /Mission numbers is not shown/);
+      assert.equal(await A.evaluate(() => { goSettingsTab("missionnum"); return state.settingsTab; }) === "missionnum", false, "and it cannot be opened");
     });
 
     await step("the New mission form picks the site first and starts the number with it", async () => {

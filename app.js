@@ -481,6 +481,7 @@ const state = {
   settingsSave: { phase: "clean" },   // clean | dirty | saving | saved | error, per the open section
   settingsDraft: { account: {}, engineers: {}, areas: {}, boards: {}, hostexp: {}, missionnum: {}, crew: {}, roles: {} },   // staged edits, by section
   rolesDiffOnly: false,       // Roles & permissions: only the areas where the roles differ
+  rolesPhoneRole: null,       // Roles & permissions on a phone: the one role shown
   svOpen: { engineers: null, areas: null, boards: null },   // the row open for editing in each Settings list
   cardNames: cardNamesSaved(),   // names on the board's employee cards: "th" | "en" | "both"
   selectedHosts: new Set(),   // the Host List's ticked rows (host names): the bulk bar's Archive / Make active
@@ -15230,12 +15231,19 @@ function renderRequiredPane() {
   if (!box) return;
   const canEdit = can("missionrequired", "edit");
   const n = cloud.requiredFields().length;
-  box.innerHTML = `<p class="settings-hint">${escapeHtml(jdTr("Tick the details an Engineer has to fill in when opening a new mission. The New mission form then asks for them and cannot be saved until they are filled in."))}</p>`
+  box.innerHTML = ``
     + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How required fields work"))}</summary>`
-    + `<p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></details>`
-    + REQ_FIELDS.filter(g => !g.needs || feat()[g.needs]).map(g => `<section class="sv-card rq-card"><h2>${escapeHtml(jdTr(g.title))}</h2><div class="rq-list">`
-      + g.fields.map(f => `<label class="rq-row"><input type="checkbox" class="rq-chk" data-key="${f.key}"${cloud.isRequiredField(f.key) ? " checked" : ""}${canEdit ? "" : " disabled"}> <span>${escapeHtml(jdTr(f.label))}</span></label>`).join("")
-      + `</div></section>`).join("")
+    + `<p class="import-note">${escapeHtml(jdTr("The New mission form asks for every detail that is switched on, and cannot be saved until they are filled in."))}</p><p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></details>`
+    + `<div class="rq-cards">` + REQ_FIELDS.filter(g => !g.needs || feat()[g.needs]).map(g => {
+      const on = g.fields.filter(f => cloud.isRequiredField(f.key)).length;
+      return `<section class="sv-card ml-card rq-card"><h2 class="rq-head"><span>${escapeHtml(jdTr(g.title))}</span><span class="rq-of">${escapeHtml(jdTr(`${on} of ${g.fields.length}`))}</span></h2><div class="rq-list">`
+        + g.fields.map(f => {
+          const req = cloud.isRequiredField(f.key);
+          return `<label class="rq-row${req ? " rq-on" : ""}"><span class="rq-name">${escapeHtml(jdTr(f.label))}</span>`
+            + `<span class="ml-on-text rq-word">${escapeHtml(jdTr(req ? "Required" : "Optional"))}</span>`
+            + `<input type="checkbox" role="switch" class="rq-chk sv-switch" data-key="${f.key}" aria-label="${escapeHtml(jdTr(f.label))}: ${escapeHtml(jdTr("Required"))}"${req ? " checked" : ""}${canEdit ? "" : " disabled"}></label>`;
+        }).join("") + `</div></section>`;
+    }).join("") + `</div>`
     + `<p class="settings-count">${escapeHtml(jdTr(n ? (n === 1 ? "1 field required" : `${n} fields required`) : "Nothing is required yet"))}</p>`
     + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Mission required fields right changes it."))}</p>`);
 }
@@ -15308,6 +15316,7 @@ function renderSitesPane() {
   box.innerHTML = `<p class="settings-hint">${escapeHtml(jdTr("Add a site here, with its full name, before an engineer starts a mission number with its code (BANGN in BANGN.26.0001)."))}</p>`
     + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How sites work"))}</summary>`
     + `<p class="import-note">${escapeHtml(jdTr("A code is 2 to 10 capital letters or digits, starting with a letter. The code cannot be changed, because it is inside the mission numbers; the full name can. With no site in the list any site code in the right form works; from the first site on, only the sites in this list do. A site that missions use cannot be deleted."))}</p>`
+    + `<p class="import-note">${escapeHtml(jdTr("While there is a site, Settings → Mission numbers is not shown: its shortest-code setting is not used. If every site is deleted, it comes back."))}</p>`
     + `<p class="import-note">${escapeHtml(jdTr("A site is marked to check when it has no full name, or when only one mission number starts with it: a code used once is often a typo of another site's code."))}</p></details>`
     + (sites.length ? `<div class="ml-tabs site-filter" role="group" aria-label="${escapeHtml(jdTr("Show"))}">`
       + `<button type="button" class="ml-tab site-all${sitesOnlyLook ? "" : " on"}" aria-pressed="${!sitesOnlyLook}">${escapeHtml(jdTr("All"))}<i>${sites.length}</i></button>`
@@ -16550,7 +16559,7 @@ const SETTINGS_SECTIONS = {
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
-  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A tick is saved at once." },
+  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
   sites:     { label: "Sites",               group: "Board setup",    hint: "The sites a mission number may start with, each with its full name. A change is saved at once." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
@@ -16574,6 +16583,8 @@ function settingsTabAllowed(btn) {
   if (btn.dataset.tab === "sites" && !feat().sites) return false;
   // Required fields exist once migration-2026-12-12 has run
   if (btn.dataset.tab === "missionrequired" && !feat().missionRequired) return false;
+  // Mission numbers has nothing to set once there are sites: the Sites list decides which codes a number may start with
+  if (btn.dataset.tab === "missionnum" && MissionNumber.sitesOn) return false;
   if (area === "users-edit") return can("users", "edit");
   return can(area, "edit") || (area === "users" && can("users"));
 }
@@ -17527,7 +17538,9 @@ function renderEngineerRows() {
       acct.appendChild(link);
     }
     svCell(tr, acct);
-    svCell(tr, String(rec ? open.filter(m => m.engineerId === rec.id).length : 0), "sv-c-num tnum");
+    const nOpen = rec ? open.filter(m => m.engineerId === rec.id).length : 0;
+    // on a phone the row is two lines and the number needs its word (the column heading is hidden)
+    svCell(tr, `${nOpen}<span class="sv-num-word"> ${escapeHtml(jdTr(nOpen === 1 ? "open mission" : "open missions"))}</span>`, "sv-c-num tnum");
     // An Engineer-by-role is here because of the role: taking them off is a role change under Users
     const removable = r.kind !== "account" || (rec && r.profile.roleKey !== "engineer");
     if (removable) {
@@ -23381,10 +23394,10 @@ function userLockReason(u) {
    active experienced people make a host at risk. Two numbers, each a draft (the box's own text, not a number),
    each written by Save changes as its own op. ----- */
 const HOSTEXP_FIELDS = {
-  days: { input: "#hostexp-days", note: "#hostexp-note", draft: "days", min: () => HOST_EXPERIENCED_DAYS_MIN, max: () => HOST_EXPERIENCED_DAYS_MAX, saved: () => hostExperiencedDays(),
+  days: { input: "#hostexp-days", note: "#hostexp-note", draft: "days", min: () => HOST_EXPERIENCED_DAYS_MIN, max: () => HOST_EXPERIENCED_DAYS_MAX, saved: () => hostExperiencedDays(), def: HOST_EXPERIENCED_DAYS_DEFAULT,
     label: "Days to count as experienced", save: (n) => cloud.saveHostExperiencedDays(n), errorName: "Days",
     ok: (n) => `Someone is tagged experienced at a host once they have worked ${n} or more ${n === 1 ? "day" : "days"} there.` },
-  risk: { input: "#hostexp-risk", note: "#hostexp-risk-note", draft: "risk", min: () => HOST_AT_RISK_MAX_MIN, max: () => HOST_AT_RISK_MAX_MAX, saved: () => hostAtRiskMax(),
+  risk: { input: "#hostexp-risk", note: "#hostexp-risk-note", draft: "risk", min: () => HOST_AT_RISK_MAX_MIN, max: () => HOST_AT_RISK_MAX_MAX, saved: () => hostAtRiskMax(), def: HOST_AT_RISK_MAX_DEFAULT,
     label: "People for a host to be at risk", save: (n) => cloud.saveHostAtRiskMax(n), errorName: "The number of people",
     ok: (n) => n === 0
       ? "A host is at risk only when nobody active is experienced there. A host no one has experience at yet is not flagged."
@@ -23397,6 +23410,18 @@ function parseWholeNumber(raw, min, max) {
   if (!/^\d{1,3}$/.test(t)) return null;
   const n = Number(t);
   return n >= min && n <= max ? n : null;
+}
+/* A settings row's "Default" tag, or "Reset to N" when the box holds another value (Host experience, Mission numbers,
+   Crew link). `reset` puts the default into the box as a draft, like typing it. */
+function svDefSlot(slot, n, def, reset) {
+  if (!slot) return;
+  const want = n === undefined ? "" : n === def ? "def" : `reset:${def}`;
+  if (slot.dataset.v === want) return;
+  slot.dataset.v = want;
+  slot.innerHTML = n === undefined ? "" : n === def ? `<span class="sv-def">${escapeHtml(jdTr("Default"))}</span>`
+    : `<button type="button" class="sv-reset">${escapeHtml(jdTr(`Reset to ${def}`))}</button>`;
+  const b = slot.querySelector(".sv-reset");
+  if (b) b.onclick = reset;
 }
 function renderHostExpPane() {
   if (!$("#hostexp-days")) return;
@@ -23411,6 +23436,13 @@ function renderHostExpPane() {
     const n = parseWholeNumber(shown, f.min(), f.max());
     input.setAttribute("aria-invalid", n === null ? "true" : "false");
     $(f.note).textContent = n === null ? `Enter a whole number from ${f.min()} to ${f.max()}.` : f.ok(n);
+    $(f.note).classList.toggle("settings-error", n === null);
+    svDefSlot($(`${f.input}-def`), ready ? n : undefined, f.def, () => {
+      input.value = String(f.def);
+      sdSet("hostexp", f.draft, input.value, f.label, () => String(f.saved()));
+      renderHostExpPane();
+      input.focus();
+    });
   }
 }
 function wireHostExpPane() {
@@ -23431,13 +23463,13 @@ function wireHostExpPane() {
    Save changes as its own op, like Host experience. ----- */
 const CREW_SETTING_NUMS = [
   { key: "crew_tries_browser", prop: "crewTriesBrowser", def: 5, min: 1, max: 20, unit: "tries", short: "Wrong tries from one browser",
-    label: "Wrong tries from one browser before it is locked" },
+    label: "Wrong tries from one browser", help: "Then that browser is locked." },
   { key: "crew_tries_id", prop: "crewTriesId", def: 10, min: 1, max: 50, unit: "tries", short: "Wrong tries for one ID",
-    label: "Wrong tries for one TRIGO ID or mobile number, from any browser, before it is locked" },
+    label: "Wrong tries for one TRIGO ID or mobile number", help: "From any browser. Then that ID or number is locked." },
   { key: "crew_lock_minutes", prop: "crewLockMinutes", def: 15, min: 1, max: 240, unit: "minutes", short: "Minutes locked",
-    label: "How long a lock lasts" },
+    label: "How long a lock lasts", help: "" },
   { key: "crew_session_days", prop: "crewSessionDays", def: 30, min: 1, max: 365, unit: "days", short: "Days a phone stays signed in",
-    label: "How long a phone stays signed in after it was last used" },
+    label: "Days a phone stays signed in after it was last used", help: "Each time the person opens their mission the days start again. Clear phone on a Profile, deactivating someone, or a PIN change that signs every phone out ends it sooner." },
 ];
 const CREW_SETTING_OC = [
   { key: "crew_oc_customer", prop: "crewOcCustomer", def: 0, short: "Customer on on-call cards", label: "Customer" },
@@ -23451,18 +23483,19 @@ function renderCrewSettingsPane() {
   if (!box) return;
   const ready = !!feat().appSettings && !!feat().crew;
   if (box.dataset.built !== "1") {
-    const num = (f) => `<div class="sv-field"><label class="sv-field-label" for="crewset-${f.key}">${f.label}</label>` +
-      `<div><input id="crewset-${f.key}" type="number" inputmode="numeric" min="${f.min}" max="${f.max}" step="1" autocomplete="off" aria-describedby="crewset-${f.key}-note"><span class="sv-unit">${f.unit}</span></div>` +
-      `<p class="import-note" id="crewset-${f.key}-note"></p></div>`;
+    const num = (f) => `<div class="sv-set"><div class="sv-set-text"><label class="sv-field-label" for="crewset-${f.key}">${f.label}</label>` +
+      (f.help ? `<p class="import-note">${f.help}</p>` : "") + `<p class="import-note settings-error" id="crewset-${f.key}-note"></p></div>` +
+      `<div class="sv-set-ctl"><span class="sv-defslot" id="crewset-${f.key}-def"></span><input id="crewset-${f.key}" type="number" inputmode="numeric" min="${f.min}" max="${f.max}" step="1" autocomplete="off" aria-describedby="crewset-${f.key}-note"><span class="sv-unit">${f.unit}</span></div></div>`;
     box.innerHTML =
-      `<p class="settings-hint">One value for every board that uses the crew link. The try limit and the days apply straight away; what on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.</p>` +
-      `<section class="sv-card"><h2>Signing in</h2><div class="sv-fields sv-fields-1">${CREW_SETTING_NUMS.slice(0, 3).map(num).join("")}</div>` +
-        `<p class="import-note">The message never says whether the ID or the PIN was wrong. A right sign-in starts the browser's count again.</p></section>` +
-      `<section class="sv-card"><h2>Staying signed in</h2><div class="sv-fields sv-fields-1">${num(CREW_SETTING_NUMS[3])}</div>` +
-        `<p class="import-note">Each time the person opens their mission the days start again. Clear phone on a Profile, deactivating someone, or a PIN change that signs every phone out ends it sooner.</p></section>` +
-      `<section class="sv-card"><h2>What on-call staff see on their card</h2><div class="rq-list">` +
-        CREW_SETTING_OC.map((f) => `<label class="rq-row"><input type="checkbox" id="crewset-${f.key}"> <span>${f.label}</span></label>`).join("") + `</div>` +
-        `<p class="import-note">Always shown: the day, shift and hours, the host with its map, PPE, the Leader, the crew count and the engineer to call. Permanent staff always see everything.</p></section>` +
+      `<p class="settings-hint">One value for every board that uses the crew link.</p>` +
+      `<details class="sv-details sv-how"><summary>How the crew link settings work</summary>` +
+        `<p class="import-note">The try limits and the days apply straight away. What on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.</p>` +
+        `<p class="import-note">A wrong sign-in never says whether the ID or the PIN was wrong. A right sign-in starts the browser's count again.</p></details>` +
+      `<section class="sv-card sv-sets"><h2>Signing in</h2>${CREW_SETTING_NUMS.slice(0, 3).map(num).join("")}</section>` +
+      `<section class="sv-card sv-sets"><h2>Staying signed in</h2>${num(CREW_SETTING_NUMS[3])}</section>` +
+      `<section class="sv-card sv-sets"><h2>What on-call staff see on their card</h2>` +
+        CREW_SETTING_OC.map((f) => `<label class="sv-set rq-row"><span class="rq-name">${f.label}</span><input type="checkbox" role="switch" class="sv-switch" id="crewset-${f.key}"></label>`).join("") +
+        `<p class="import-note sv-sets-foot">Always shown: the day, shift and hours, the host with its map, PPE, the Leader, the crew count and the engineer to call. Permanent staff always see everything.</p></section>` +
       `<p class="import-note settings-error hidden" id="crewset-migrate">The database needs a one-time update before these can be changed: run supabase/migration-2026-12-02b-crew-link.sql in the Supabase SQL Editor. Until then the defaults are used.</p>`;
     for (const f of CREW_SETTING_NUMS) {
       const input = $(`#crewset-${f.key}`);
@@ -23483,7 +23516,13 @@ function renderCrewSettingsPane() {
     input.disabled = !ready || !can("settings", "edit");
     const n = parseWholeNumber(shown, f.min, f.max);
     input.setAttribute("aria-invalid", n === null ? "true" : "false");
-    $(`#crewset-${f.key}-note`).textContent = n === null ? `Enter a whole number from ${f.min} to ${f.max}.` : `${f.def === n ? "The default. " : ""}From ${f.min} to ${f.max}.`;
+    $(`#crewset-${f.key}-note`).textContent = n === null ? `Enter a whole number from ${f.min} to ${f.max}.` : "";
+    svDefSlot($(`#crewset-${f.key}-def`), input.disabled ? undefined : n, f.def, () => {
+      input.value = String(f.def);
+      sdSet("crew", f.key, input.value, f.short, () => String(crewSettingVal(f)));
+      renderCrewSettingsPane();
+      input.focus();
+    });
   }
   for (const f of CREW_SETTING_OC) {
     const input = $(`#crewset-${f.key}`);
@@ -23515,6 +23554,7 @@ function renderMissionNumPane() {
   const bySites = MissionNumber.sitesOn;   // once there are sites the list decides, not this value
   input.disabled = !ready || bySites;
   if (bySites) {
+    svDefSlot($("#missionnum-length-def"), undefined);
     $(f.note).textContent = "Site codes now come from Settings → Sites, so this value is not used while there is a site.";
     $("#missionnum-effect").textContent = "";
     input.setAttribute("aria-invalid", "false");
@@ -23525,6 +23565,13 @@ function renderMissionNumPane() {
   const site = "BANGN12345".slice(0, n || 5);
   $(f.note).textContent = n === null ? `Enter a whole number from ${f.min()} to ${f.max()}.`
     : `A mission number looks like ${site}.26.0007, and a temporary one like ${site}.26.TMP001.`;
+  $(f.note).classList.toggle("settings-error", n === null);
+  svDefSlot($("#missionnum-length-def"), ready ? n : undefined, MissionNumber.PREFIX_DEFAULT, () => {
+    input.value = String(MissionNumber.PREFIX_DEFAULT);
+    sdSet("missionnum", f.draft, input.value, f.label, () => String(f.saved()));
+    renderMissionNumPane();
+    input.focus();
+  });
   // what a change would do to the missions already on the boards
   const effect = $("#missionnum-effect");
   const now = missionsOn() ? wrongNumbersAtLength(f.saved()) : 0, then = n !== null && missionsOn() ? wrongNumbersAtLength(n) : now;
@@ -24102,6 +24149,15 @@ function renderRolesPane() {
   const shown = (role, item, viewOnly) => sdVal("roles", role.key + "|" + item.key, permShown(role.key, item, viewOnly));
   const differs = (item, viewOnly) => new Set(roles.map(r => shown(r, item, viewOnly))).size > 1;
 
+  // a phone shows one role at a time, picked from tabs; the first role that can be changed to begin with
+  if (!roles.some(r => r.key === state.rolesPhoneRole)) state.rolesPhoneRole = (roles.find(r => !r.protected) || roles[0]).key;
+  const pick = state.rolesPhoneRole;
+  const tabs = $("#rm-roletabs");
+  if (tabs) {
+    tabs.innerHTML = roles.map(r => `<button type="button" class="ml-tab${r.key === pick ? " on" : ""}" data-role="${escapeHtml(r.key)}" aria-pressed="${r.key === pick}">${escapeHtml(r.label)}${r.protected ? icon("lock") : ""}</button>`).join("");
+    tabs.onclick = (e) => { const b = e.target.closest(".ml-tab[data-role]"); if (b) { state.rolesPhoneRole = b.dataset.role; renderRolesPane(); } };
+  }
+
   const diffOnly = !!state.rolesDiffOnly;
   const btn = $("#rm-diff");
   btn.setAttribute("aria-pressed", String(diffOnly));
@@ -24114,7 +24170,7 @@ function renderRolesPane() {
   const hr = document.createElement("tr");
   hr.innerHTML = `<th scope="col" class="rm-area-h">Area</th>` + roles.map(r => {
     const c = rolePermCounts(r);
-    return `<th scope="col" class="rm-role-h" data-role="${escapeHtml(r.key)}"><b>${escapeHtml(r.label)}${r.protected ? icon("lock") : ""}</b>` +
+    return `<th scope="col" class="rm-role-h${r.key === pick ? " rm-pick" : ""}" data-role="${escapeHtml(r.key)}"><b>${escapeHtml(r.label)}${r.protected ? icon("lock") : ""}</b>` +
       `<small>${D().users ? `<span>${people(r.key)} ${people(r.key) === 1 ? "person" : "people"}</span><br>` : ""}<span>${c.edit} edit</span> · <span>${c.view} view</span></small></th>`;
   }).join("");
   head.appendChild(hr);
@@ -24132,6 +24188,7 @@ function renderRolesPane() {
         const key = role.key + "|" + item.key;
         const td = document.createElement("td");
         td.dataset.role = role.key;
+        if (role.key === pick) td.classList.add("rm-pick");
         const saved = permShown(role.key, item, viewOnly);
         const levels = permLevels(item, viewOnly);
         const paint = (b) => {

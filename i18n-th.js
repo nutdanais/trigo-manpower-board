@@ -4907,3 +4907,29 @@ I18N.add({}, {
   "{num} are used by one mission only": "{num} ไซต์มีมิชชั่นเดียว",
   "{num} sites": "{num} ไซต์",
 });
+
+/* Settings on a computer (design/settings-review-desktop.html): rows with the value on the right, Required fields switches,
+   Crew link's How, Engineers and Roles on a phone */
+I18N.add({
+  "Which details an Engineer must fill in when opening a new mission. A change is saved at once.": "รายละเอียดที่วิศวกรต้องกรอกเมื่อเปิดมิชชั่นใหม่ ทุกการเปลี่ยนแปลงบันทึกทันที",
+  "The New mission form asks for every detail that is switched on, and cannot be saved until they are filled in.": "ฟอร์มมิชชั่นใหม่จะถามทุกรายละเอียดที่เปิดไว้ และบันทึกไม่ได้จนกว่าจะกรอกครบ",
+  "Required": "บังคับ",
+  "Optional": "ไม่บังคับ",
+  "Default": "ค่าเริ่มต้น",
+  "At risk with this many or fewer experienced people": "เสี่ยงเมื่อมีผู้ชำนาญเท่านี้คนหรือน้อยกว่า",
+  "While there is a site, Settings → Mission numbers is not shown: its shortest-code setting is not used. If every site is deleted, it comes back.": "ขณะที่มีไซต์ จะไม่แสดง การตั้งค่า → เลขมิชชั่น เพราะไม่ได้ใช้ค่ารหัสไซต์ที่สั้นที่สุด ถ้าลบไซต์ทั้งหมด หน้านี้จะกลับมา",
+  "One value for every board that uses the crew link.": "ใช้ค่าเดียวกันทุกบอร์ดที่ใช้ลิงก์ทีมงาน",
+  "How the crew link settings work": "การตั้งค่าลิงก์ทีมงานทำงานอย่างไร",
+  "The try limits and the days apply straight away. What on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.": "จำนวนครั้งและจำนวนวันมีผลทันที สิ่งที่พนักงาน On-call เห็นจะมีผลตั้งแต่การส่งให้ทีมงานครั้งถัดไป เพราะทีมงานเห็นสำเนาที่ส่งไปแล้ว",
+  "A wrong sign-in never says whether the ID or the PIN was wrong. A right sign-in starts the browser's count again.": "เมื่อเข้าสู่ระบบผิด ข้อความจะไม่บอกว่ารหัสหรือ PIN ผิด การเข้าสู่ระบบสำเร็จจะเริ่มนับใหม่สำหรับเบราว์เซอร์นั้น",
+  "Wrong tries from one browser": "จำนวนครั้งที่ใส่ผิดจากเบราว์เซอร์เดียว",
+  "Then that browser is locked.": "จากนั้นเบราว์เซอร์นั้นจะถูกล็อก",
+  "Wrong tries for one TRIGO ID or mobile number": "จำนวนครั้งที่ใส่ผิดสำหรับรหัส TRIGO หรือเบอร์มือถือเดียว",
+  "From any browser. Then that ID or number is locked.": "จากทุกเบราว์เซอร์ จากนั้นรหัสหรือเบอร์นั้นจะถูกล็อก",
+  "Days a phone stays signed in after it was last used": "จำนวนวันที่โทรศัพท์ยังเข้าสู่ระบบอยู่หลังใช้ครั้งล่าสุด",
+  "open mission": "มิชชั่นที่เปิดอยู่",
+  "open missions": "มิชชั่นที่เปิดอยู่",
+});
+I18N.add({}, {
+  "Reset to {num}": "กลับเป็น {num}",
+});
