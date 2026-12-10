@@ -2220,6 +2220,106 @@ begin
 exception when duplicate_object then null;
 end $$;
 
+-- ===== The job details of a mission, the Mission lists and the host contacts =====
+-- (migration-2026-12-09-mission-details.sql: the columns, the lists and who may change them are explained there)
+
+-- ===== Mission details: 1. The job details on the register =====
+
+alter table mission_register add column if not exists customer_code     text;
+alter table mission_register add column if not exists prescriber        text;
+alter table mission_register add column if not exists parts             jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists description       text;
+alter table mission_register add column if not exists system            text;
+alter table mission_register add column if not exists sub_system        text;
+alter table mission_register add column if not exists mission_type      text    default 'INSPECTION - corrective sorting & basic rework / containment';
+alter table mission_register add column if not exists operation         text;
+alter table mission_register add column if not exists breakpoint_qty    numeric;
+alter table mission_register add column if not exists breakpoint_unit   text;
+alter table mission_register add column if not exists breakpoint_tbc    boolean not null default false;
+alter table mission_register add column if not exists agreed_pace       jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists wished_pace       jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists customer_contacts jsonb   not null default '[]'::jsonb;
+alter table mission_register add column if not exists wi_status         text    not null default 'Waiting';
+
+alter table mission_register drop constraint if exists mission_register_customer_code_check;
+alter table mission_register add constraint mission_register_customer_code_check
+  check (customer_code is null or customer_code ~ '^([0-9]{6}|P[0-9]{9})$');
+alter table mission_register drop constraint if exists mission_register_wi_status_check;
+alter table mission_register add constraint mission_register_wi_status_check
+  check (wi_status in ('Uploaded', 'Waiting', 'N/A'));
+alter table mission_register drop constraint if exists mission_register_breakpoint_check;
+alter table mission_register add constraint mission_register_breakpoint_check
+  check (breakpoint_qty is null or breakpoint_qty >= 0);
+-- the three lists are lists, whatever the client sends
+alter table mission_register drop constraint if exists mission_register_lists_check;
+alter table mission_register add constraint mission_register_lists_check
+  check (jsonb_typeof(parts) = 'array' and jsonb_typeof(agreed_pace) = 'array'
+     and jsonb_typeof(wished_pace) = 'array' and jsonb_typeof(customer_contacts) = 'array');
+
+-- ===== Mission details: 2. The host contacts =====
+
+alter table hosts add column if not exists contacts jsonb not null default '[]'::jsonb;
+alter table hosts drop constraint if exists hosts_contacts_check;
+alter table hosts add constraint hosts_contacts_check check (jsonb_typeof(contacts) = 'array');
+
+-- ===== Mission details: 3. The Mission lists =====
+
+create table if not exists mission_lists (
+  id         uuid primary key default gen_random_uuid(),
+  kind       text not null check (kind in ('system', 'subsystem', 'mission_type', 'operation')),
+  value      text not null check (btrim(value) <> ''),
+  -- a sub-system belongs to a System (the value of a 'system' row); empty for every other kind
+  parent     text not null default '',
+  sort       int  not null default 0,
+  -- a value that is no longer offered but stays on the missions that already have it
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by text,
+  unique (kind, parent, value),
+  check ((kind = 'subsystem') or parent = '')
+);
+
+insert into mission_lists (kind, value, sort) values
+  ('mission_type', 'INSPECTION - corrective sorting & basic rework / containment', 1),
+  ('operation', 'Sort', 1),
+  ('operation', 'Rework', 2),
+  ('operation', 'Sort & Rework', 3),
+  ('operation', 'Other', 4)
+on conflict (kind, parent, value) do nothing;
+
+-- ===== Mission details: 4. The permission: who changes the lists =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missionlists','edit'),   ('manager','missionlists','edit'),
+  ('engineer','missionlists','view'), ('siteadmin','missionlists','view'), ('viewer','missionlists','view')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Mission details: 5. Row Level Security and Realtime =====
+
+alter table mission_lists enable row level security;
+drop policy if exists "mission_lists read" on mission_lists;
+create policy "mission_lists read" on mission_lists
+  for select using ((select public.is_active()));
+drop policy if exists "mission_lists insert" on mission_lists;
+create policy "mission_lists insert" on mission_lists
+  for insert with check ((select public.can('missionlists', 'edit')));
+drop policy if exists "mission_lists update" on mission_lists;
+create policy "mission_lists update" on mission_lists
+  for update using ((select public.can('missionlists', 'edit'))) with check ((select public.can('missionlists', 'edit')));
+drop policy if exists "mission_lists delete" on mission_lists;
+create policy "mission_lists delete" on mission_lists
+  for delete using ((select public.can('missionlists', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_lists;
+exception when duplicate_object then null;
+end $$;
+
 -- ===== Seed data (matches the current app defaults) =====
 -- Only seeds each table the first time it's empty, so re-running never duplicates rows.
 

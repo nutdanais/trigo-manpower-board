@@ -652,7 +652,7 @@ async function step(name, fn) {
       // Columns: PPE and Customer on, as columns of their own (a column with nothing in it stays out of the way, as on Host)
       await p.click("#btn-missions-cols");
       await p.locator("#missions-cols-pop:not(.hidden)").waitFor();
-      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 14, "every column but Mission and Status can be switched");
+      assert.equal(await p.locator('#missions-cols-pop input[data-col]').count(), 17, "every column but Mission and Status can be switched (the three job details columns included)");
       assert.equal(await p.locator('#missions-cols-pop input[data-col="ppe"]').isChecked(), false);
       await p.locator('#missions-cols-pop input[data-col="ppe"]').check();
       await p.locator('#missions-cols-pop input[data-col="customer"]').check();

@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-03s">
+<link rel="stylesheet" href="styles.css?v=2026-12-09a">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-03s"></script>
+<script src="version.js?v=2026-12-09a"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -297,6 +297,7 @@
       <button type="button" class="settings-tab" data-tab="areas" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-area"></use></svg><span>Service areas</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="boards" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-board"></use></svg><span>Boards</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="hostexp" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-site"></use></svg><span>Host experience</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="missionlists" data-area="missionlists" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg><span>Mission lists</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="missionnum" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg><span>Mission numbers</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="crew" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg><span>Crew link</span><span class="st-n"></span></button>
       <div class="settings-group" data-group="admin">Administration</div>
@@ -428,6 +429,13 @@
            crew.html). Shared by everyone (app_settings); built by renderCrewSettingsPane, saved by Save changes. -->
       <div class="settings-pane" data-pane="crew">
         <div class="sv-wrap" id="crew-settings"></div>
+      </div>
+
+      <!-- Mission lists: the choices behind a mission's System, Sub-system, Mission type and Type of operation
+           (table mission_lists, migration-2026-12-09). Unlike the other sections a change is saved at once; built by
+           renderMissionListsPane. -->
+      <div class="settings-pane" data-pane="missionlists">
+        <div class="sv-wrap" id="missionlists-pane"></div>
       </div>
 
       <!-- Mission numbers: how many characters the site code at the start of a mission number has (BANGN: 5).
@@ -968,6 +976,9 @@
             <th class="num" data-sort="avgCrew" data-col="avgCrew" title="The average number of people on the mission each working day, over the last 4 weeks. Days it was hidden or not on the board do not count.">Avg crew</th>
             <th data-sort="ppe" data-col="ppe" title="The protective equipment the mission asks for, from its latest day on the board.">PPE</th>
             <th data-sort="remark" data-col="remark" title="The mission's remark, from its latest day on the board.">Remark</th>
+            <th data-sort="customerCode" data-col="customerCode" title="The customer code from Etraq: six digits, or P and nine digits.">Customer code</th>
+            <th data-sort="parts" data-col="parts" title="The part numbers of the mission (the first one, and how many more).">Part numbers</th>
+            <th data-sort="operation" data-col="operation" title="What is done on the parts: Sort, Rework, Sort &amp; Rework or Other.">Type of operation</th>
             <th class="ml-actions-h" data-col="actions" data-keep aria-label="Actions"></th>
           </tr>
         </thead>
@@ -1993,25 +2004,25 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-03s"></script>
-<script src="planning.js?v=2026-12-03s"></script>
-<script src="employee-id.js?v=2026-12-03s"></script>
-<script src="mission-number.js?v=2026-12-03s"></script>
-<script src="mission-activity.js?v=2026-12-03s"></script>
-<script src="host-pin.js?v=2026-12-03s"></script>
-<script src="area-map.js?v=2026-12-03s"></script>
-<script src="host-map.js?v=2026-12-03s"></script>
+<script src="i18n.js?v=2026-12-09a"></script>
+<script src="planning.js?v=2026-12-09a"></script>
+<script src="employee-id.js?v=2026-12-09a"></script>
+<script src="mission-number.js?v=2026-12-09a"></script>
+<script src="mission-activity.js?v=2026-12-09a"></script>
+<script src="host-pin.js?v=2026-12-09a"></script>
+<script src="area-map.js?v=2026-12-09a"></script>
+<script src="host-map.js?v=2026-12-09a"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-03s"></script>
-<script src="cloud.js?v=2026-12-03s"></script>
-<script src="charts.js?v=2026-12-03s"></script>
-<script src="xlsx-export.js?v=2026-12-03s"></script>
-<script src="orgchart-pptx.js?v=2026-12-03s"></script>
-<script src="bulk-edit.js?v=2026-12-03s"></script>
-<script src="app.js?v=2026-12-03s"></script>
-<script src="report.js?v=2026-12-03s"></script>
-<script src="present.js?v=2026-12-03s"></script>
-<script src="crew-planner.js?v=2026-12-03s"></script>
+<script src="demo/demo-gate.js?v=2026-12-09a"></script>
+<script src="cloud.js?v=2026-12-09a"></script>
+<script src="charts.js?v=2026-12-09a"></script>
+<script src="xlsx-export.js?v=2026-12-09a"></script>
+<script src="orgchart-pptx.js?v=2026-12-09a"></script>
+<script src="bulk-edit.js?v=2026-12-09a"></script>
+<script src="app.js?v=2026-12-09a"></script>
+<script src="report.js?v=2026-12-09a"></script>
+<script src="present.js?v=2026-12-09a"></script>
+<script src="crew-planner.js?v=2026-12-09a"></script>
 </body>
 </html>
