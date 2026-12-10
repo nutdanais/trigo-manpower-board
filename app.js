@@ -11167,7 +11167,7 @@ function renderWorkbookImport() {
       plan.problems.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + (plan.problems.length > 30 ? `<li>…+${plan.problems.length - 30}</li>` : "") + "</ul></div>";
   }
   if (plan.bad.length) {
-    html += `<div class="bulk-problems">${jdTr("Rows skipped: ")}<b>${plan.bad.length}</b><ul data-no-i18n>` +
+    html += `<div class="bulk-problems">${jdTr("Rows skipped: ")}<b>${plan.bad.length}</b><ul>` +
       plan.bad.slice(0, 30).map((x) => `<li>Row ${x.rowNumber}: ${escapeHtml(x.message)}</li>`).join("") + (plan.bad.length > 30 ? `<li>…+${plan.bad.length - 30}</li>` : "") + "</ul></div>";
   }
   el.innerHTML = html;

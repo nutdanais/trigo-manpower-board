@@ -177,12 +177,15 @@ async function step(name, fn) {
         while ((n = walker.nextNode())) {
           const el = n.parentElement;
           if (!el || el.closest("[data-no-i18n]") || /^(SCRIPT|STYLE|OPTION)$/.test(el.tagName)) continue;
-          const t = n.textContent.replace(/\s+/g, " ").trim();
+          // the skipped row quotes the cell as typed (NOT-A-NUMBER) and the example number: data, not interface
+          const t = n.textContent.replace(/\s+/g, " ").trim().replace(/NOT-A-NUMBER|[A-Z]{2,10}\.\d{2}\.\d{4}/g, "");
           if (/[A-Za-z]{4,}/.test(t) && !/\.xlsx$/.test(t)) out.push(t);
         }
         return out;
       });
       assert.deepEqual(left, [], "English left in the Thai dialog");
+      assert.match(await A.locator("#wbi-preview .bulk-problems li").last().innerText(), /^แถว \d+: NOT-A-NUMBER ไม่ใช่หมายเลขมิชชั่นในรูปแบบ /, "the skipped row reads in Thai");
+      assert.match(await A.locator("#wbi-preview .stat-chip").first().innerText(), /^มิชชั่นใหม่:/, "the New missions chip in Thai");
       await A.evaluate(() => I18N.setLang("en"));
     });
 

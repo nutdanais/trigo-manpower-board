@@ -4721,7 +4721,13 @@ I18N.add({
   "That file is larger than 10 MB.": "ไฟล์นี้ใหญ่กว่า 10 MB",
   "That file could not be opened as an Excel workbook.": "เปิดไฟล์นี้เป็นสมุดงาน Excel ไม่ได้",
   "The sheet has no column called Mission No. (Current year). Choose the admins' mission workbook, or a file made by Workbook export.": "ในชีตไม่มีคอลัมน์ชื่อ Mission No. (Current year) เลือกสมุดงานมิชชั่นของทีมธุรการ หรือไฟล์ที่สร้างจาก ส่งออกตามสมุดงาน",
+  "New missions: ": "มิชชั่นใหม่: ",
+  "No mission number.": "ไม่มีหมายเลขมิชชั่น",
 }, {
+  /* Import workbook: the rows it skips (mission-import.js) */
+  "{a} is not a mission number in the form {b} (a temporary number is left out).": "{a} ไม่ใช่หมายเลขมิชชั่นในรูปแบบ {b} (ไม่นำเข้าหมายเลขชั่วคราว)",
+  "{a} is not a mission number in the form {b}.": "{a} ไม่ใช่หมายเลขมิชชั่นในรูปแบบ {b}",
+  "{a}: the site {b} is not in Settings → Sites. Add it there first, then import again.": "{a}: ไซต์ {b} ไม่อยู่ใน ตั้งค่า → สถานที่ เพิ่มที่นั่นก่อน แล้วนำเข้าอีกครั้ง",
   "{num} field required": "ต้องกรอก {num} ช่อง",
   "{num} fields required": "ต้องกรอก {num} ช่อง",
   "{a} is now required.": "{a} เป็นช่องที่ต้องกรอกแล้ว",
