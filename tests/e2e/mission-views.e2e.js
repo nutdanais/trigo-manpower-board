@@ -61,6 +61,13 @@ async function step(name, fn) {
       await page.fill("#mv-name", "Invoicing BANGN");
       await page.click("#mv-sets [data-set='*none']");
       await page.click("#mv-sets [data-set='Admin & invoicing']");
+      assert.equal(await page.locator("#mv-sets [data-set='Admin & invoicing']").getAttribute("aria-pressed"), "true", "the pill shows it is on");
+      assert.ok(/\d+\/\d+/.test(await page.locator("#mv-sets [data-set='Admin & invoicing']").innerText()), "and how many");
+      assert.equal(await page.locator("#mv-sets [data-set='Job details']").getAttribute("aria-pressed"), "false");
+      assert.equal(await page.locator("#mv-sets [data-set='*none']").getAttribute("aria-pressed"), "false");
+      await page.locator("#mv-cols .mv-col[data-k=system] input").check();
+      assert.equal(await page.locator("#mv-sets [data-set='Job details']").getAttribute("aria-pressed"), "mixed", "one column: half");
+      await page.locator("#mv-cols .mv-col[data-k=system] input").uncheck();
       const ticked = await page.locator("#mv-cols .mv-col.on").count();
       assert.ok(ticked >= 5, "admin columns ticked: " + ticked);
       // move Invoicing type to the top of the list

@@ -11783,8 +11783,19 @@ function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
 function renderMissionViewCols() {
   const dr = mvDraft, usable = new Map(mvUsableCols().map(c => [c.k, c]));
   const sets = ["Job details", "Admin & invoicing", "Fee and transport"].filter(g => [...usable.values()].some(c => mvColGroup(c) === g));
-  $("#mv-sets").innerHTML = `<button type="button" class="mv-set" data-set="*all">${escapeHtml(mvTr("All"))}</button><button type="button" class="mv-set" data-set="*none">${escapeHtml(mvTr("None"))}</button>`
-    + sets.map(g => `<button type="button" class="mv-set" data-set="${escapeHtml(g)}">${escapeHtml(mvTr(g))}</button>`).join("");
+  // each pill says whether its columns are all ticked (filled, with a tick), some (half, with a dash) or none, and how many
+  const pill = (set, label, keys) => {
+    const n = keys.filter(k => dr.on.has(k)).length;
+    const st = keys.length && n === keys.length ? "all" : n ? "some" : "none";
+    const count = set.startsWith("*") ? "" : ` <small>${n}/${keys.length}</small>`;
+    return `<button type="button" class="mv-set ${st === "all" ? "on" : st === "some" ? "part" : ""}" data-set="${escapeHtml(set)}" aria-pressed="${st === "all" ? "true" : st === "some" ? "mixed" : "false"}">`
+      + `<span class="mv-set-ic" aria-hidden="true">${st === "all" ? "✓" : st === "some" ? "–" : ""}</span>${escapeHtml(mvTr(label))}${count}</button>`;
+  };
+  const allKeys = [...usable.keys()];
+  const noneOn = allKeys.every(k => !dr.on.has(k));
+  $("#mv-sets").innerHTML = `<button type="button" class="mv-set${allKeys.length && allKeys.every(k => dr.on.has(k)) ? " on" : ""}" data-set="*all" aria-pressed="${allKeys.every(k => dr.on.has(k))}"><span class="mv-set-ic" aria-hidden="true">${allKeys.length && allKeys.every(k => dr.on.has(k)) ? "✓" : ""}</span>${escapeHtml(mvTr("All"))}</button>`
+    + `<button type="button" class="mv-set${noneOn ? " on" : ""}" data-set="*none" aria-pressed="${noneOn}"><span class="mv-set-ic" aria-hidden="true">${noneOn ? "✓" : ""}</span>${escapeHtml(mvTr("None"))}</button>`
+    + sets.map(g => pill(g, g, [...usable.values()].filter(c => mvColGroup(c) === g).map(c => c.k))).join("");
   $("#mv-cols").innerHTML = dr.order.filter(k => usable.has(k)).map((k, i, a) => {
     const c = usable.get(k), on = dr.on.has(k);
     return `<div class="mv-col${on ? " on" : ""}" data-k="${escapeHtml(k)}"><label><input type="checkbox"${on ? " checked" : ""}><span>${escapeHtml(mvTr(c.l))}</span></label>`

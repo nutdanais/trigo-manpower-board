@@ -9432,3 +9432,10 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
   /* a card lists the fields of the saved view on screen (without one it lists every field, as before) */
   #missions-table.mv-on td.lt-col-off, #missions-table.mv-on td.col-off { display: none !important; }
 }
+
+/* the set pills in the view editor: filled with a tick when all their columns are on, half with a dash when some are */
+#modal-mission-view .mv-set { display: inline-flex; align-items: center; gap: 6px; }
+#modal-mission-view .mv-set-ic { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; }
+#modal-mission-view .mv-set small { opacity: .75; font-size: 11.5px; }
+#modal-mission-view .mv-set.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+#modal-mission-view .mv-set.part { background: var(--hover-tint); border-color: var(--primary-text); font-weight: 600; }
