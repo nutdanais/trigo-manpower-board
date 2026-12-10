@@ -123,3 +123,20 @@ test("the new missions need a board and a shift", async () => {
   assert.equal(out.created, 0);
   assert.match(out.failed[0].message, /Choose the board and the shift/);
 });
+
+test("straight onto the board: the new open missions go on the chosen day with no crew; a closed one and the list-only choice do not", async () => {
+  const env = setup(); await load(env);
+  const plan = await planFor(env, [MISSION("BANGN.26.0031"), MISSION("BANGN.26.0032", { status: "closed", closedOn: "2026-02-20" })]);
+  const out = await env.cloud.applyWorkbookImport(plan, { boardId: "b1", shift: "day", onBoardDate: "2026-12-11" });
+  assert.equal(out.created, 2);
+  assert.equal(out.onBoard, 1, "only the open one goes on the day");
+  const days = env.db.t("missions").filter((m) => m.plan_date === "2026-12-11");
+  assert.deepEqual(plain(days.map((m) => [m.number, m.board_id, m.shift, m.host])), [["BANGN.26.0031", "b1", "day", "Rayong"]]);
+  assert.equal(env.db.t("assignments").length, 0, "no crew");
+  // the list-only choice puts nothing on a day
+  const env2 = setup(); await load(env2);
+  const plan2 = await planFor(env2, [MISSION("BANGN.26.0033")]);
+  const out2 = await env2.cloud.applyWorkbookImport(plan2, { boardId: "b1", shift: "day" });
+  assert.equal(out2.onBoard, undefined);
+  assert.equal(env2.db.t("missions").length, 0);
+});

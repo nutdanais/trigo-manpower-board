@@ -3870,7 +3870,7 @@ const cloud = {
      the Missions LIST of `boardId` on `shift` (source "list": on no day, ready for an Engineer to bring onto the board); the
      ones already there are only filled. Each mission is saved on its own, so one that fails is listed and the rest still go in;
      running it again fills what is missing and adds nothing twice. Returns { created, filled, periods, previous, notes, failed[] }. */
-  async applyWorkbookImport(plan, { boardId, shift }) {
+  async applyWorkbookImport(plan, { boardId, shift, onBoardDate = "" }) {
     const missions = ((plan && plan.missions) || []).filter((m) => m.kind === "create" || m.kind === "fill");
     const out = { created: 0, filled: 0, periods: 0, previous: 0, notes: 0, failed: [], previousUnavailable: false };
     const by = await this._currentEmail();
@@ -3932,6 +3932,18 @@ const cloud = {
     await this.loadMissionRegister();
     await this.loadMissionSuffixes();
     await this.loadMissionMoney();
+    // "straight onto the board": every new mission that came in open goes on the chosen day, with no crew (the same as Add to board)
+    if (onBoardDate && boardId) {
+      const numbers = new Set(missions.filter((m) => m.kind === "create" && !(m.register && m.register.status === "closed") && !out.failed.some((f) => f.number === m.number)).map((m) => m.number));
+      const rows = (this.data.register || []).filter((r) => r.boardId === boardId && r.shift === shift && r.status === "open" && numbers.has(r.number));
+      out.onBoard = 0;
+      if (rows.length) {
+        try {
+          const res = await this.addMissionsFromRegister(boardId, onBoardDate, rows.map((r) => r.id), {});
+          out.onBoard = res.added;
+        } catch (e) { out.onBoardError = (e && e.message) || String(e); }
+      }
+    }
     return out;
   },
   async applyMissionImport(plan, { createNew = false } = {}) {
