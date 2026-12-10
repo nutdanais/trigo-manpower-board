@@ -782,7 +782,6 @@
       <button type="button" class="btn hidden" id="btn-hostlist-bulk" title="Edit many hosts in a spreadsheet: download a template, change it, upload it back"><svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg> Bulk edit</button>
       <span id="missions-count" class="hidden"></span>
       <button type="button" class="btn hidden" id="btn-missions-import" title="Bring the admins' mission workbook into the app: new missions go on the Missions list, missions already there are only filled in, and you read a preview before anything is saved"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Import workbook</button>
-      <button type="button" class="btn hidden" id="btn-missions-workbook" title="Download the missions in the admins' workbook column order, one row per suffix, to compare with the workbook and Etraq"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg> Workbook export</button>
       <button type="button" class="btn hidden" id="btn-missions-bulk" title="Edit many missions in a spreadsheet: download a template, change it, upload it back"><svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg> Bulk edit</button>
       <select id="card-names" class="hidden" data-seg data-no-i18n aria-label="Names on the cards" title="Which name the employee cards show. The app shows the Thai name by default.">
         <option value="th">ไทย</option>
@@ -1652,6 +1651,23 @@
     <div class="modal-actions">
       <button type="button" class="btn" data-close>Cancel</button>
       <button type="button" class="btn btn-primary" id="btn-cap-export-go">Export</button>
+    </div>
+  </div>
+
+  <!-- Export on the Missions tab: one button, two layouts -->
+  <div class="modal modal-side modal-export hidden" id="modal-missions-export" role="dialog" aria-modal="true" aria-labelledby="missions-export-title">
+    <h3><span id="missions-export-title">Export missions to Excel</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <div class="modal-body">
+    <p class="import-note" id="missions-export-summary"></p>
+    <div class="xlsx-lang export-type" id="missions-export-layout" role="radiogroup" aria-label="Layout">
+      <b>Which file?</b>
+      <label id="missions-export-opt-workbook"><input type="radio" name="missions-export-layout" value="workbook"> <span><b>Admins' workbook layout</b><br><small>The workbook's columns in its order, one row per suffix, with a Read me sheet. To compare with the workbook and Etraq.</small></span></label>
+      <label><input type="radio" name="missions-export-layout" value="edit"> <span><b>Editable list</b><br><small>One row per mission, board and shift, with its ID. Edit it and upload it back with Bulk edit.</small></span></label>
+    </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-missions-export-go">Export</button>
     </div>
   </div>
 
