@@ -9114,6 +9114,11 @@ textarea.jd-in { resize: vertical; }
 .sx-finish { margin-left: 6px; }
 #suffix-etraq-body .sx-etraq { width: 18px; height: 18px; }
 @media (max-width: 640px) { .sx-field, .sx-field .jd-in { width: 100%; } .sx-plan { min-width: 0; } }
+/* Settings -> Required fields */
+.rq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.rq-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; min-height: 36px; cursor: pointer; }
+.rq-row input { width: 18px; height: 18px; flex: none; }
+#mission-jd-fields .jd-field { margin-bottom: 8px; }
 .ml-card h2 small { font-weight: 500; margin-left: 4px; }
 .ml-items { display: grid; gap: 4px; margin-top: 10px; }
 .ml-parent { margin: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: var(--muted); }

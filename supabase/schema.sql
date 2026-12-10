@@ -2694,6 +2694,43 @@ create trigger mission_suffix_follow_number
   after insert on mission_number_history
   for each row execute function public.mission_suffix_follow_number();
 
+-- ===== Required fields: 1. The list =====
+
+create table if not exists mission_required_fields (
+  field       text primary key check (field ~ '^[A-Za-z]{2,40}$'),
+  created_at  timestamptz not null default now(),
+  created_by  text
+);
+
+-- ===== Required fields: 2. The permission =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missionrequired','edit'),    ('manager','missionrequired','edit'),
+  ('siteadmin','missionrequired','view'), ('engineer','missionrequired','view'), ('viewer','missionrequired','view')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Required fields: 3. Row Level Security and Realtime =====
+
+alter table mission_required_fields enable row level security;
+drop policy if exists "mission_required_fields read" on mission_required_fields;
+create policy "mission_required_fields read" on mission_required_fields
+  for select using ((select public.is_active()));
+drop policy if exists "mission_required_fields insert" on mission_required_fields;
+create policy "mission_required_fields insert" on mission_required_fields
+  for insert with check ((select public.can('missionrequired', 'edit')));
+drop policy if exists "mission_required_fields delete" on mission_required_fields;
+create policy "mission_required_fields delete" on mission_required_fields
+  for delete using ((select public.can('missionrequired', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_required_fields;
+exception when duplicate_object then null;
+end $$;
+
 -- ===== Seed data (matches the current app defaults) =====
 -- Only seeds each table the first time it's empty, so re-running never duplicates rows.
 

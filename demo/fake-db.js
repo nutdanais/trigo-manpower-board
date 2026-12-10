@@ -41,10 +41,11 @@ const UNIQUE = {
   mission_rates: ["register_id"],
   mission_fees: ["register_id"],
   mission_suffixes: ["number", "suffix"],
+  mission_required_fields: ["field"],
   app_settings: ["key"],
   plan_day_ready: ["board_id", "plan_date", "engineer_id"],
 };
-const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees"]);
+const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees", "mission_required_fields"]);
 const FORWARD_TABLES = new Set(["plan_day_stamps", "capacity_demand", "forecast_missions", "forecast_assignments", "forecast_hold_events"]);
 const DEFAULTS = {
   missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", hidden: false, ppe: null, remark: null, engineer_id: null }),
@@ -124,6 +125,9 @@ class FakeDb {
     // migration-2026-12-11 (the monthly suffix: mission_suffixes, start_mission_suffix, start_monthly_suffixes);
     // { missionSuffix: false } is a database without it
     this.missionSuffix = this.missionAdmin && opts.missionSuffix !== false;
+    // migration-2026-12-12 (the fields a new mission must have: mission_required_fields, the missionrequired permission);
+    // { missionRequired: false } is a database without it
+    this.missionRequired = this.missionDetails && opts.missionRequired !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -154,6 +158,7 @@ class FakeDb {
       || (!this.missionDetails && table === "mission_lists")
       || (!this.missionAdmin && (table === "mission_rates" || table === "mission_fees" || table === "mission_notes"))
       || (!this.missionSuffix && table === "mission_suffixes")
+      || (!this.missionRequired && table === "mission_required_fields")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table));
@@ -249,6 +254,11 @@ class FakeDb {
           if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: `new row violates row-level security policy for table "${q.table}"` } };
           return { data: q.returning ? [] : null, error: null };
         }
+      }
+      if (q.table === "mission_required_fields" && q.op !== "select" && !this._can(user, "missionrequired", "edit")) {
+        // row level security (migration-2026-12-12): everybody signed in reads the list, the right changes it
+        if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "mission_required_fields"' } };
+        return { data: q.returning ? [] : null, error: null };
       }
       if (q.table === "mission_suffixes" && q.op !== "select" && !this._can(user, "missionadmin", "edit")) {
         // row level security (migration-2026-12-11): everybody signed in reads the periods, the Admin team changes them
@@ -427,6 +437,10 @@ class FakeDb {
       for (const [k, v] of Object.entries(table === "mission_rates" ? { customer_rates: [], piece_rates: [], updated_by: null } : { management_fee: null, transport: null, updated_by: null })) if (!(k in row)) row[k] = v;
       if (!row.updated_at) row.updated_at = this.now();
       if (!this.t("mission_register").some((r) => r.id === row.register_id)) { const e = new Error('insert or update on table "' + table + '" violates foreign key constraint "' + table + '_register_id_fkey"'); e.code = "23503"; throw e; }
+    }
+    if (this.missionRequired && table === "mission_required_fields") {
+      if (!/^[A-Za-z]{2,40}$/.test(row.field || "")) { const e = new Error('new row for relation "mission_required_fields" violates check constraint "mission_required_fields_field_check"'); e.code = "23514"; throw e; }
+      if (!row.created_at) row.created_at = this.now();
     }
     if (this.missionSuffix && table === "mission_suffixes") {
       const bad = (c) => { const e = new Error(`new row for relation "mission_suffixes" violates check constraint "mission_suffixes_${c}"`); e.code = "23514"; throw e; };
