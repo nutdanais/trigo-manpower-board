@@ -3,6 +3,9 @@
 // over and Reset Board write exactly the rows the old _copyPlanForward wrote;
 // the preview is exactly what a carry into an empty day produces; and
 // findLatestWeekdayMissionDate only ever reads confirmed missions.
+// The old code knows nothing of split days (migration-2026-12-13), so the
+// parity runs on a database without them; tests/split-day.test.js covers a
+// carry of halves.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCloud, FakeDb } = require("./fake/load-cloud");
@@ -52,8 +55,8 @@ function snapshot(db) {
 }
 
 async function runBoth(scenario) {
-  const a = loadCloud({ db: new FakeDb() });
-  const b = loadCloud({ db: new FakeDb() });
+  const a = loadCloud({ db: new FakeDb({ splitDay: false }) });
+  const b = loadCloud({ db: new FakeDb({ splitDay: false }) });
   for (const x of [a, b]) {
     seed(x.db, scenario);
     await x.cloud._loadEmployees();
@@ -83,8 +86,8 @@ test("parity: a day that already has missions keeps them and only gets people", 
 });
 
 test("parity: Reset Board on a non-empty day gives the same result as the old code, and stamps the carry", async () => {
-  const a = loadCloud({ db: new FakeDb() });
-  const b = loadCloud({ db: new FakeDb() });
+  const a = loadCloud({ db: new FakeDb({ splitDay: false }) });
+  const b = loadCloud({ db: new FakeDb({ splitDay: false }) });
   for (const x of [a, b]) {
     seed(x.db, { destMissions: [{ id: "d9", board_id: B1, plan_date: DEST, number: "777", host: "X", customer: "X", shift: "day" }] });
     x.db.seed("assignments", [{ employee_id: "e6", plan_date: DEST, mission_id: "d9", zone: null }]);
@@ -103,7 +106,7 @@ test("parity: Reset Board on a non-empty day gives the same result as the old co
 });
 
 test("the carry preview is exactly what a real carry into an empty day produces", async () => {
-  const x = loadCloud({ db: new FakeDb() });
+  const x = loadCloud({ db: new FakeDb({ splitDay: false }) });
   seed(x.db);
   await x.cloud._loadEmployees(); await x.cloud._loadBoards(); await x.cloud._loadFeatures();
   const writesBefore = JSON.stringify(x.db.tables);
@@ -119,7 +122,7 @@ test("the carry preview is exactly what a real carry into an empty day produces"
 });
 
 test("findLatestWeekdayMissionDate never returns a forecast date", async () => {
-  const x = loadCloud({ db: new FakeDb() });
+  const x = loadCloud({ db: new FakeDb({ splitDay: false }) });
   seed(x.db);
   x.db.seed("forecast_missions", [
     { board_id: B1, plan_date: "2026-09-29", number: "F1", host: "H", customer: "C", shift: "day" },
@@ -130,7 +133,7 @@ test("findLatestWeekdayMissionDate never returns a forecast date", async () => {
 });
 
 test("the stamp trigger: carrying into a day does not make its SOURCE look edited, a later source edit does", async () => {
-  const x = loadCloud({ db: new FakeDb() });
+  const x = loadCloud({ db: new FakeDb({ splitDay: false }) });
   seed(x.db);
   await x.cloud._loadEmployees(); await x.cloud._loadBoards(); await x.cloud._loadFeatures();
   await x.cloud.resetBoardFromLastWorkingDay(B1, DEST);

@@ -84,7 +84,7 @@ q "delete from employees where id = '$E2'" >/dev/null
 eq "$LEAD" none "deleting the head's employee record clears it"
 
 q "insert into assignments (employee_id, plan_date, mission_id) values ('$E1', '$D' , '$M1')
-   on conflict (employee_id, plan_date) do update set mission_id = excluded.mission_id;
+   on conflict (employee_id, plan_date, part) do update set mission_id = excluded.mission_id;
    update missions set lead_employee_id = '$E1' where id = '$M1'" >/dev/null
 q "delete from missions where id = '$M1'" >/dev/null
 eq "select count(*) from missions where id = '$M1'" 0 "a mission with a head can be deleted (its crew goes with it)"

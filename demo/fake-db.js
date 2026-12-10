@@ -131,6 +131,9 @@ class FakeDb {
     // migration-2026-12-12 (the fields a new mission must have: mission_required_fields, the missionrequired permission);
     // { missionRequired: false } is a database without it
     this.missionRequired = this.missionDetails && opts.missionRequired !== false;
+    // migration-2026-12-13 (assignments.part / start_time / end_time, deployment_history.part, the two-part crew card);
+    // { splitDay: false } is a database without it
+    this.splitDay = opts.splitDay !== false;
     // migration-2026-12-14 (sites: the sites a mission number may start with, the sites permission, the trigger that checks a
     // number's site); { sites: false } is a database without it
     this.sites = opts.sites !== false;
@@ -206,7 +209,9 @@ class FakeDb {
       : q.table === "mission_register" && (!this.missionHosts || !this.missionDetails || !this.missionAdmin) ? [].concat(this.missionHosts ? [] : ["hosts"], this.missionDetails ? [] : DETAIL_COLS, this.missionAdmin ? [] : ADMIN_COLS)
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
       : q.table === "hosts" && (!this.hostPins || !this.missionDetails) ? [].concat(this.hostPins ? [] : ["lat", "lng", "pin_source"], this.missionDetails ? [] : ["contacts"])
-      : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"] : [];
+      : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]
+      : q.table === "assignments" && !this.splitDay ? ["part", "start_time", "end_time"]
+      : q.table === "deployment_history" && !this.splitDay ? ["part"] : [];
     if (!cols.length) return null;
     const col = cols.find((c) =>
       (typeof q.select === "string" && q.select.split(",").map((x) => x.trim()).includes(c))
@@ -412,6 +417,7 @@ class FakeDb {
 
   /* the unique key of a table; a day's card (and a forecast card) is board + date + number + shift + HOST once migration-2026-11-19 has run */
   _uniqueCols(table) {
+    if (this.splitDay && (table === "assignments" || table === "deployment_history")) return ["employee_id", "plan_date", "part"];
     const cols = UNIQUE[table];
     return cols && (table === "missions" || table === "forecast_missions") && this.missionHosts ? [...cols, "host"] : cols;
   }
@@ -499,6 +505,11 @@ class FakeDb {
         const e = new Error(`new row for relation "${table}" violates check constraint`); e.code = "23514"; throw e;
       }
     }
+    if (this.splitDay && (table === "assignments" || table === "deployment_history")) {
+      if (row.part == null) row.part = "day";
+      if (table === "assignments") { if (!("start_time" in row)) row.start_time = null; if (!("end_time" in row)) row.end_time = null; }
+      this._checkPart(table, row);
+    }
     if (this._findConflict(table, row)) {
       const e = new Error(`duplicate key value violates unique constraint "${table}_key"`); e.code = "23505"; throw e;
     }
@@ -557,7 +568,7 @@ class FakeDb {
     const conflictCols = q.onConflict ? q.onConflict.split(",").map((s) => s.trim()) : null;
     // Postgres refuses an ON CONFLICT target that no unique constraint matches (42P10): the app has to name the key the
     // database has (with the host once migration-2026-11-19 has run, without it before)
-    if (isUpsert && conflictCols && (q.table === "missions" || q.table === "forecast_missions")) {
+    if (isUpsert && conflictCols && (q.table === "missions" || q.table === "forecast_missions" || q.table === "assignments" || q.table === "deployment_history")) {
       const want = this._uniqueCols(q.table);
       if (want.length !== conflictCols.length || !want.every((c) => conflictCols.includes(c))) {
         return { data: null, error: { code: "42P10", message: "there is no unique or exclusion constraint matching the ON CONFLICT specification" } };
@@ -570,6 +581,9 @@ class FakeDb {
         if (q.ignoreDuplicates) continue;
         const old = clone(existing);
         Object.assign(existing, this._caps(q.table, clone(v)));
+        if (this.splitDay && (q.table === "assignments" || q.table === "deployment_history")) {
+          try { this._checkPart(q.table, existing); } catch (e) { Object.assign(existing, old); for (const k of Object.keys(existing)) if (!(k in old)) delete existing[k]; throw e; }
+        }
         if (TIMESTAMPS.has(q.table) && existing.updated_at !== undefined && !("updated_at" in v)) existing.updated_at = this.now();
         this._afterWrite(q.table, "UPDATE", existing, old, user);
         written.push(existing);
@@ -587,6 +601,22 @@ class FakeDb {
     }
     if (!q.returning) return { data: null, error: null };
     return this._finish(written, { ...q, filters: [], order: null, range: null, limit: null });
+  }
+
+  /* assignments_part_kind, assignments_part_hours and assignments_part_check (migration-2026-12-13): a part is day,
+     am or pm; a whole day has no hours of its own; and a whole day can't sit next to a half for one person and date */
+  _checkPart(table, row) {
+    if (!["day", "am", "pm"].includes(row.part)) {
+      const e = new Error(`new row for relation "${table}" violates check constraint "${table}_part_kind"`); e.code = "23514"; throw e;
+    }
+    if (table !== "assignments") return;
+    if (row.part === "day" && (row.start_time != null || row.end_time != null)) {
+      const e = new Error('new row for relation "assignments" violates check constraint "assignments_part_hours"'); e.code = "23514"; throw e;
+    }
+    if (this.t("assignments").some((a) => a !== row && a.id !== row.id && a.employee_id === row.employee_id && a.plan_date === row.plan_date
+        && (a.part === "day") !== (row.part === "day"))) {
+      const e = new Error("A whole day and a half day can't be on the same date for one person (assignments_part_check)"); e.code = "23505"; throw e;
+    }
   }
 
   /* employee_loans_no_overlap (migration-2026-10-27): no two loans of one
@@ -678,8 +708,10 @@ class FakeDb {
   _afterWrite(table, op, row, old, user) {
     this._emit(table, op, row, old);
     // assignments_clear_mission_lead (migration-2026-11-16): the head left the mission
+    // ...unless another part of their day is still on it (migration-2026-12-13)
     if (table === "assignments" && this.lead && old && old.mission_id
-        && (op === "DELETE" || row.mission_id !== old.mission_id || row.plan_date !== old.plan_date)) {
+        && (op === "DELETE" || row.mission_id !== old.mission_id || row.plan_date !== old.plan_date)
+        && !this.t("assignments").some((x) => x !== row && x.id !== old.id && x.employee_id === old.employee_id && x.plan_date === old.plan_date && x.mission_id === old.mission_id)) {
       for (const m of this.t("missions").filter((x) => x.id === old.mission_id && x.lead_employee_id === old.employee_id)) {
         const before = clone(m);
         m.lead_employee_id = null;
@@ -1177,35 +1209,48 @@ class FakeDb {
       if (!pin || pin.epoch !== p.epoch || !e || !onRoster(e, today())) return null;
       return e.id;
     };
+    /* the card one assignment row gives (crew_part_card): a mission, a leave, or nothing; a half takes its own hours,
+       else the mission's start to 12:00 (morning) or 13:00 to its end (afternoon) */
+    const partCard = (r, a, date) => {
+      const m = a && a.mission_id ? this.t("missions").find((x) => x.id === a.mission_id) : null;
+      if (m) {
+        const h = this.t("hosts").find((x) => x.name === m.host) || {};
+        const en = this.t("engineers").find((x) => x.id === m.engineer_id);
+        const pr = en && en.profile_id ? this.t("profiles").find((x) => x.id === en.profile_id) : null;
+        const le = m.lead_employee_id ? this.t("employees").find((x) => x.id === m.lead_employee_id) : null;
+        const crewIds = [...new Set(this.t("assignments").filter((x) => x.mission_id === m.id && x.plan_date === date).map((x) => x.employee_id))];
+        const oc = r.contract === "oncall";
+        // what an on-call card shows: Settings -> Crew link (customer and crew names off, number and remark on, to begin with)
+        const ocHide = (key, def) => oc && setting(key, def, 0, 1) === 0;
+        const ms = hm(m.start_time), me = hm(m.end_time);
+        const start = hm(a.start_time) || (a.part === "pm" ? (ms > "13:00" ? ms : "13:00") : ms);
+        const end = hm(a.end_time) || (a.part === "am" ? (me < "12:00" ? me : "12:00") : me);
+        return { kind: "mission", date, contract: r.contract, number: ocHide("crew_oc_number", 1) ? null : m.number, host: m.host, location: h.location || null, map_url: h.map_url || null,
+          customer: ocHide("crew_oc_customer", 0) ? null : m.customer, shift: m.shift, start, end,
+          ppe: [h.note, m.ppe].map((x) => (x || "").trim()).filter(Boolean).join(" + ") || null, remark: ocHide("crew_oc_remark", 1) ? null : (m.remark || "").trim() || null,
+          engineer: en ? { name: (pr && (pr.display_name || "").trim()) || en.name, phone: (pr && (pr.phone || "").trim()) || (en.phone || "").trim() || null } : null,
+          leader: le ? { th: le.name_th, en: nameEn(le) } : null,
+          crew: ocHide("crew_oc_crew", 0) ? null : crewIds.filter((id) => id !== r.id).map((id) => this.t("employees").find((e) => e.id === id)).filter(Boolean)
+            .sort((x, y) => x.name_th.localeCompare(y.name_th)).map((o) => ({ th: o.name_th, en: nameEn(o) })),
+          crew_count: crewIds.length };
+      }
+      if (a && a.zone) return { kind: "leave", date, contract: r.contract, zone: a.zone };
+      return { kind: "none", date, contract: r.contract };
+    };
     const build = (board, date) => this.t("employees")
       .filter((e) => effBoard(e, date) === board && (!e.added_on || e.added_on <= date) && onRoster(e, date))
       .map((r) => {
-        const a = this.t("assignments").find((x) => x.employee_id === r.id && x.plan_date === date);
-        const m = a && a.mission_id ? this.t("missions").find((x) => x.id === a.mission_id) : null;
-        let card;
-        if (m) {
-          const h = this.t("hosts").find((x) => x.name === m.host) || {};
-          const en = this.t("engineers").find((x) => x.id === m.engineer_id);
-          const pr = en && en.profile_id ? this.t("profiles").find((x) => x.id === en.profile_id) : null;
-          const le = m.lead_employee_id ? this.t("employees").find((x) => x.id === m.lead_employee_id) : null;
-          const crewRows = this.t("assignments").filter((x) => x.mission_id === m.id && x.plan_date === date);
-          const oc = r.contract === "oncall";
-          // what an on-call card shows: Settings -> Crew link (customer and crew names off, number and remark on, to begin with)
-          const ocHide = (key, def) => oc && setting(key, def, 0, 1) === 0;
-          card = { kind: "mission", date, contract: r.contract, number: ocHide("crew_oc_number", 1) ? null : m.number, host: m.host, location: h.location || null, map_url: h.map_url || null,
-            customer: ocHide("crew_oc_customer", 0) ? null : m.customer, shift: m.shift, start: hm(m.start_time), end: hm(m.end_time),
-            ppe: [h.note, m.ppe].map((s) => (s || "").trim()).filter(Boolean).join(" + ") || null, remark: ocHide("crew_oc_remark", 1) ? null : (m.remark || "").trim() || null,
-            engineer: en ? { name: (pr && (pr.display_name || "").trim()) || en.name, phone: (pr && (pr.phone || "").trim()) || (en.phone || "").trim() || null } : null,
-            leader: le ? { th: le.name_th, en: nameEn(le) } : null,
-            crew: ocHide("crew_oc_crew", 0) ? null : crewRows.filter((x) => x.employee_id !== r.id).map((x) => this.t("employees").find((e) => e.id === x.employee_id)).filter(Boolean)
-              .sort((x, y) => x.name_th.localeCompare(y.name_th)).map((o) => ({ th: o.name_th, en: nameEn(o) })),
-            crew_count: crewRows.length };
-        } else if (a && a.zone) card = { kind: "leave", date, contract: r.contract, zone: a.zone };
-        else card = { kind: "none", date, contract: r.contract };
+        const rows = this.t("assignments").filter((x) => x.employee_id === r.id && x.plan_date === date);
+        const half = (k) => rows.find((x) => x.part === k) || null;
+        const card = half("am") || half("pm")
+          ? { kind: "split", date, contract: r.contract, parts: ["am", "pm"].map((k) => ({ ...partCard(r, half(k), date), part: k })) }
+          : partCard(r, rows.find((x) => !x.part || x.part === "day") || null, date);
         return { employee_id: r.id, card };
       });
-    const major = (c) => JSON.stringify(c ? [c.kind, c.zone, c.number, c.host, c.shift, c.start, c.end, c.leader, c.ppe] : null);
-    const was = (c) => (c ? { kind: c.kind, zone: c.zone || null, host: c.host || null, number: c.number || null, shift: c.shift || null, start: c.start || null, end: c.end || null } : null);
+    const majorOf = (c) => (c.kind === "split" ? ["split", c.parts.map(majorOf)] : [c.kind, c.zone, c.number, c.host, c.shift, c.start, c.end, c.leader, c.ppe]);
+    const major = (c) => JSON.stringify(c ? majorOf(c) : null);
+    const was = (c) => (!c ? null : c.kind === "split" ? { kind: "split", parts: c.parts.map((p) => ({ ...was(p), part: p.part })) }
+      : { kind: c.kind, zone: c.zone || null, host: c.host || null, number: c.number || null, shift: c.shift || null, start: c.start || null, end: c.end || null });
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const cannot = (empId, board) => {
       const e = this.t("employees").find((x) => x.id === empId);
@@ -1327,7 +1372,7 @@ class FakeDb {
       const old = new Map(last ? this.t("crew_cards").filter((c) => c.send_id === last.id).map((c) => [c.employee_id, c.card]) : []);
       const count = (k) => now.filter((n) => n.card.kind === k).length;
       return { last_seq: last ? last.seq : null, last_sent_at: last ? last.sent_at : null, withdrawn: !!(last && last.withdrawn_at), pin_set: !!pinOf(a.p_board),
-        counts: { total: now.length, mission: count("mission"), leave: count("leave"), none: count("none") },
+        counts: { total: now.length, mission: count("mission") + count("split"), leave: count("leave"), none: count("none") },
         cannot: now.map((n) => ({ employee_id: n.employee_id, why: cannot(n.employee_id, a.p_board) })).filter((x) => x.why),
         changes: !last ? [] : now.filter((n) => !same(old.get(n.employee_id) || null, n.card)).map((n) => {
           const o = old.get(n.employee_id) || null;

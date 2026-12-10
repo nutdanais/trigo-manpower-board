@@ -468,6 +468,7 @@ const state = {
   sort: "number",                // default: sort by mission number on every board
   unlockedDates: new Set(),   // past/today dates the user confirmed they want to edit
   editingMissionId: null,
+  selParts: new Map(),        // empId -> "am" | "pm": a picked half card moves only that half (split days)
   selectedEmps: new Set(),    // multi-select of employee ids (Ctrl-click); drag/click assigns the whole set
   empSearch: "",              // name filter for the floating available panel
   poolAreas: new Set(),       // service-area filter for the floating panel; empty = all
@@ -2422,7 +2423,8 @@ function empCard(emp, opts = {}) {
   // contract type is the card's identity now (white = permanent, grey dashed = on-call);
   // service area is carried by the area code text, not colour
   card.className = "emp-card" + (emp.contract === "oncall" ? " oncall" : "")
-    + (state.selectedEmps.has(emp.id) ? " selected" : "") + (opts.lead ? " lead" : "");
+    + (state.selectedEmps.has(emp.id) && (!state.selParts.get(emp.id) || state.selParts.get(emp.id) === (opts.half || opts.free)) ? " selected" : "")
+    + (opts.lead ? " lead" : "");
   // Not draggable on touch: Android Chrome starts a native drag from a long
   // press on a draggable element, which is the same gesture that now opens the
   // context menu — the two would race for it. Nothing is lost, because HTML5
@@ -2464,6 +2466,30 @@ function empCard(emp, opts = {}) {
     badge.innerHTML = icon("crown");
     card.prepend(badge);
     card.title += " • Leader";
+  }
+  // a split day (migration-2026-12-13): this card is one half of the person's day — on a mission or a leave
+  // tab (opts.half) or, in the pool, the half that is still free (opts.free). A blue morning or purple afternoon
+  // mark; dragging or picking this card moves only its half (design/split-day-options.html, board design 2).
+  const part = opts.half || opts.free;
+  if (part) {
+    card.dataset.part = part;
+    card.classList.add("half-" + part);
+    if (opts.free) card.classList.add("half-free");
+    const hm = document.createElement("span");
+    hm.className = "emp-half";
+    hm.textContent = opts.free ? (part === "am" ? "AM free" : "PM free") : part === "am" ? "AM" : "PM";
+    if (opts.halfTime) {
+      const t = document.createElement("span");
+      t.className = "emp-half-time";
+      t.dataset.noI18n = "";
+      t.textContent = opts.halfTime;
+      hm.appendChild(t);
+    }
+    card.appendChild(hm);
+    // " · " between the pieces: the Thai translates a tooltip piece by piece
+    card.title += opts.free
+      ? ` · ${part === "am" ? "Free in the morning" : "Free in the afternoon"} · drop on a mission to fill that half`
+      : ` · ${part === "am" ? "Morning" : "Afternoon"} only${opts.halfTime ? " " + opts.halfTime : ""} · drag to move this half · right-click → Split day…`;
   }
   // Find crew: this person's days at the host the people panel is sorted by
   if (opts.hostDays != null) {
@@ -2509,13 +2535,21 @@ function empCard(emp, opts = {}) {
     // touch has no Ctrl key, so a plain tap toggles (builds a multi-selection);
     // on desktop a plain click replaces, Ctrl/Cmd-click adds, and a plain click
     // on a card that is already selected takes it back out of the selection
-    if (ev.ctrlKey || ev.metaKey || IS_TOUCH || state.selectedEmps.has(emp.id)) toggleSelect(emp.id);
+    const was = state.selectedEmps.has(emp.id);
+    const samePart = (state.selParts.get(emp.id) || null) === (part || null);
+    // the person's other half card, while they are picked: switch to this half, don't unpick
+    if (was && !samePart) { if (part) state.selParts.set(emp.id, part); else state.selParts.delete(emp.id); markSelectedCards(); return; }
+    if (ev.ctrlKey || ev.metaKey || IS_TOUCH || was) toggleSelect(emp.id);
     else selectOnly(emp.id);
+    if (state.selectedEmps.has(emp.id) && part) state.selParts.set(emp.id, part); else state.selParts.delete(emp.id);
+    markSelectedCards();
   });
   card.addEventListener("dragstart", (ev) => {
     if (isReadOnly()) { ev.preventDefault(); guardEdit(() => {}); return; }
     // dragging an unselected card acts on just that card; a selected one drags the whole selection
     if (!state.selectedEmps.has(emp.id)) selectOnly(emp.id);
+    // the dragged card says which half: a half card moves its half, a whole card the whole day
+    if (part) state.selParts.set(emp.id, part); else state.selParts.delete(emp.id);
     const ids = [...state.selectedEmps];
     ev.dataTransfer.setData("text/plain", JSON.stringify(ids));
     ev.dataTransfer.effectAllowed = "move";
@@ -2523,8 +2557,8 @@ function empCard(emp, opts = {}) {
   });
   card.addEventListener("dragend", () => { for (const c of $$(".emp-card.dragging")) c.classList.remove("dragging"); });
   card.addEventListener("dblclick", () => openEmployeeModal(emp.id));
-  card.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openEmpMenu(emp, ev.clientX, ev.clientY); });
-  attachLongPress(card, (x, y) => openEmpMenu(emp, x, y));
+  card.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openEmpMenu(emp, ev.clientX, ev.clientY, opts.missionId); });
+  attachLongPress(card, (x, y) => openEmpMenu(emp, x, y, opts.missionId));
   return card;
 }
 
@@ -2551,7 +2585,10 @@ function updateSelectionUI() {
   }
 }
 function markSelectedCards() {
-  for (const c of $$(".emp-card")) c.classList.toggle("selected", state.selectedEmps.has(c.dataset.empId));
+  for (const c of $$(".emp-card")) {
+    const id = c.dataset.empId, part = state.selParts.get(id);
+    c.classList.toggle("selected", state.selectedEmps.has(id) && (!part || c.dataset.part === part));
+  }
   // keep the Manpower List table's checkboxes/rows in sync too, in case selection
   // changed from a card context menu while the list happens to be showing
   for (const tr of $$("#emplist-body tr")) {
@@ -2572,6 +2609,7 @@ function selectOnly(id) {
   markSelectedCards();
 }
 function clearSelection() {
+  if (state.selParts) state.selParts.clear();
   if (!state.selectedEmps.size) return;
   state.selectedEmps = new Set();
   markSelectedCards();
@@ -2596,7 +2634,7 @@ function hideContextMenu() { $("#context-menu").classList.add("hidden"); }
 /* Right-click (mouse) and long-press (finger) open the same menu on the same
    terms: pressing an unselected card acts on that card alone, pressing one
    that's part of a selection acts on the whole selection. */
-function openEmpMenu(emp, x, y) {
+function openEmpMenu(emp, x, y, fromMissionId = null) {
   // a lent-out card (this board's person, on another board today) is never
   // selected: a selection is something to place on this board
   if (!isNonBoardView() && !worksOn(emp, D().activeBoardId)) {
@@ -2605,7 +2643,7 @@ function openEmpMenu(emp, x, y) {
     return;
   }
   if (!state.selectedEmps.has(emp.id)) selectOnly(emp.id);
-  showContextMenu(emp, x, y);
+  showContextMenu(emp, x, y, fromMissionId);
 }
 
 /* ---------- long-press = right-click (touch) ----------
@@ -2665,10 +2703,11 @@ function attachLongPress(el, open) {
    acting on so a submenu can re-render without recomputing the selection. */
 let ctxMenu = null;   // { emp, ids, many, x, y }
 
-function showContextMenu(emp, x, y) {
+function showContextMenu(emp, x, y, fromMissionId = null) {
   // acts on the whole selection when >1 is selected, else just this employee
   const ids = state.selectedEmps.size > 1 && state.selectedEmps.has(emp.id) ? [...state.selectedEmps] : [emp.id];
-  ctxMenu = { emp, ids, many: ids.length > 1, x, y };
+  // fromMissionId: the mission card it was opened on (Make Leader for a split person, whose day has two missions)
+  ctxMenu = { emp, ids, many: ids.length > 1, x, y, fromMissionId };
   renderCtxMenu("root");
 }
 
@@ -2815,8 +2854,10 @@ function renderEmpCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep }) 
     }
     // the head of the crew: one person on a mission of the confirmed board, for a
     // role that may edit the board, once the database has the column (migration-2026-11-16)
-    const leadMission = current && current.missionId && !isForecastView() && feat().lead && can("board", "edit")
-      ? plan.missions.find(x => x.id === current.missionId) : null;
+    // a split person can lead either of their missions: the one whose card the menu was opened on
+    const leadMid = current && (current.missionId || (current.split && ctxMenu.fromMissionId));
+    const leadMission = leadMid && !isForecastView() && feat().lead && can("board", "edit")
+      ? plan.missions.find(x => x.id === leadMid) : null;
     if (leadMission) {
       const head = missionLeadId(leadMission);
       if (head === emp.id) {
@@ -2838,6 +2879,10 @@ function renderEmpCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep }) 
     }
     if (missions.length) addSub("Assign to mission", "missions", "plus");
     if (leaveZones.length) addSub("Leave", "leave", "leave");
+    // a morning and an afternoon (migration-2026-12-13): one person on a confirmed board day; Capacity is whole days
+    if (placeable && !many && !isForecastView()) {
+      if (feat().splitDay) addItem("Split day…", () => guardEdit(() => openSplitDay(emp)), null, "split");
+    }
     if (placeable && (many || current)) {
       addItem(many ? "Return to standby / pool" : `Return to ${emp.contract === "oncall" ? "Available On-call" : "Standby"}`,
         () => guardEdit(() => assignEmployeesTo(ids, null)), null, "return");
@@ -3021,9 +3066,11 @@ function renderZones() {
     const emps = plan.zones[z]
       .map(empId => D().employees.find(e => e.id === empId))
       .filter(e => e && worksOn(e, D().activeBoardId) && onRoster(e));
-    for (const emp of sortEmployeesDisplay(emps)) body.appendChild(empCard(emp));
-    // headcount in the label, like a mission card's — it also goes out in the JPG export
-    body.closest(".zone").querySelector(".zone-count").textContent = emps.length;
+    const zh = plan.zoneHalf || {};
+    for (const emp of sortEmployeesDisplay(emps)) body.appendChild(empCard(emp, zh[emp.id] ? { half: zh[emp.id] } : {}));
+    // headcount in the label, like a mission card's — it also goes out in the JPG export; a half-day leave is a half
+    const halves = emps.filter(e => zh[e.id]).length;
+    body.closest(".zone").querySelector(".zone-count").textContent = halves ? `${emps.length - halves} + ${halves} half` : emps.length;
     // an empty leave zone collapses to a thin one-line drop target instead of
     // a fixed-height card — most days only 1-2 of the 5 types are ever used,
     // so the other 3-4 were costing ~175px of screen space for nothing.
@@ -3104,6 +3151,32 @@ function wireLeaveTabs() {
   strip.addEventListener("drop", (ev) => { stop(); const t = ev.target.closest(".lv-tab"); if (t) setLeaveTab(t.dataset.lv); });
 }
 
+/* people on a split day with one half free (nothing placed for it), on the active board */
+function freeHalves() {
+  const plan = getPlan(), out = [];
+  for (const [id, h] of Object.entries(plan.halves || {})) {
+    const part = !h.am ? "am" : !h.pm ? "pm" : null;
+    if (!part) continue;
+    const emp = D().employees.find(e => e.id === id);
+    if (emp && worksOn(emp, D().activeBoardId) && onRoster(emp)) out.push({ emp, part });
+  }
+  return sortEmployeesDisplay(out.map(x => x.emp)).map(e => out.find(x => x.emp === e));
+}
+/* the hours of one half on a mission, "08:00–12:00", for its card */
+function halfTimeOf(plan, empId, part, m) {
+  const h = plan.halves && plan.halves[empId];
+  if (!h) return "";
+  const [a, b] = halfHours(part, m, h[part + "Start"], h[part + "End"]);
+  return `${a}–${b}`;
+}
+/* a mission's headcount: whole days, then the halves ("5 + 1 half"); a split person is one of the crew either way */
+function missionCountHtml(m, memberEmps) {
+  const halfOf = m.halfOf || {};
+  const halves = memberEmps.filter(e => halfOf[e.id]).length;
+  if (!halves) return `<span class="m-count">${memberEmps.length}</span>`;
+  return `<span class="m-count m-count-split" title="${memberEmps.length - halves} for the whole day, ${halves} for half the day">${memberEmps.length - halves} + ${halves} half</span>`;
+}
+
 /* which employees on the active board are unassigned right now (Map for reuse) */
 function unassignedEmployees() {
   const plan = getPlan();
@@ -3173,6 +3246,13 @@ function renderFloatPool() {
     if (q && !emp.name.toLowerCase().includes(q)) continue;
     if (state.poolAreas.size && !state.poolAreas.has(emp.areaId)) continue;
     (isOncall ? oncallBody : standbyBody).appendChild(empCard(emp, lens ? { hostDays: lens.days[emp.id] || 0, hostKm: kmOf.get(emp.id) } : {}));
+  }
+  // a split day with one half free (migration-2026-12-13): the person stays counted as assigned, and a "PM free"
+  // card here can be dropped on a mission to fill that half
+  for (const { emp, part } of freeHalves()) {
+    if (q && !emp.name.toLowerCase().includes(q)) continue;
+    if (state.poolAreas.size && !state.poolAreas.has(emp.areaId)) continue;
+    (emp.contract === "oncall" ? oncallBody : standbyBody).appendChild(empCard(emp, { free: part }));
   }
   $("#standby-count").textContent = standbyN;
   $("#oncall-count").textContent = oncallN;
@@ -3391,7 +3471,7 @@ function renderMissions() {
         <span class="m-sep">|</span>
         <span class="m-eng">${eng ? escapeHtml(eng.name) : "?"}</span>
         ${eng && eng.phone ? telLink(eng.phone) : ""}
-        <span class="m-count">${memberEmps.length}</span>
+        ${missionCountHtml(m, memberEmps)}
         ${noteTag}
       </div>
       ${ppeLine}`;
@@ -3435,7 +3515,14 @@ function renderMissions() {
     const leadId = missionLeadId(m);
     const crewSorted = sortEmployeesDisplay(memberEmps);
     if (leadId) crewSorted.sort((x, y) => (y.id === leadId) - (x.id === leadId));
-    for (const emp of crewSorted) empRow.appendChild(empCard(emp, emp.id === leadId ? { lead: true } : {}));
+    const halfOf = m.halfOf || {};
+    for (const emp of crewSorted) {
+      const part = halfOf[emp.id];
+      const o = { missionId: m.id };
+      if (emp.id === leadId) o.lead = true;
+      if (part) { o.half = part; o.halfTime = halfTimeOf(getPlan(), emp.id, part, m); }
+      empRow.appendChild(empCard(emp, o));
+    }
     body.appendChild(empRow);
     const crewEdit = fcView ? can("forecast", "edit") : can("board", "edit");
     // a crew with nobody experienced at this host (Settings → Host experience), while someone else is: Find crew shows who
@@ -3517,7 +3604,9 @@ function boardStats(boardId) {
   const placed = new Set();
   for (const m of visibleMissions) for (const e of m.members) if (ids.has(e)) placed.add(e);
   const assigned = placed.size;
-  const zoneCount = (z) => plan.zones[z].filter(e => ids.has(e)).length;
+  // a split day with a mission half and a leave half counts as assigned only (it is not half a leave day)
+  const onMission = new Set(placed);
+  const zoneCount = (z) => plan.zones[z].filter(e => ids.has(e) && !onMission.has(e)).length;
   for (const z of ZONES) for (const e of plan.zones[z]) if (ids.has(e)) placed.add(e);
   const zones = Object.fromEntries(ZONES.map(z => [z, zoneCount(z)]));
   const leave = LEAVE_ZONES.reduce((sum, z) => sum + zones[z], 0);
@@ -3550,8 +3639,9 @@ function boardStats(boardId) {
     unstaffed: visibleMissions.filter(m => !m.members.some(e => ids.has(e))).length,
     // headcount of people working each shift, not mission-slot count — consistent
     // with every other chip in the stats row (Assigned/Leave/Standby are all headcounts)
-    dayMissions: visibleMissions.filter(m => m.shift !== "night")
-      .reduce((sum, m) => sum + m.members.filter(e => ids.has(e)).length, 0),
+    // a split day is two day missions and one person
+    dayMissions: new Set(visibleMissions.filter(m => m.shift !== "night")
+      .flatMap(m => m.members.filter(e => ids.has(e)))).size,
     nightMissions: visibleMissions.filter(m => m.shift === "night")
       .reduce((sum, m) => sum + m.members.filter(e => ids.has(e)).length, 0),
     permanent: emps.filter(e => e.contract === "permanent").length,
@@ -3641,6 +3731,7 @@ function renderStats() {
   }
   if (isOrgChart()) {
     let missions = 0, crew = 0, emptyMissions = 0; const engs = new Set();
+    const deployed = new Set();   // a split day's person is on two missions and counts once
     const scope = ovScopeBoards();
     for (const b of scope) {
       const plan = (D().plans[b.id] || {})[state.date];
@@ -3649,10 +3740,11 @@ function renderStats() {
         if (m.hidden) continue;
         missions++;
         if (m.engineerId) engs.add(m.engineerId);
-        crew += m.members.length;
+        for (const id of m.members) deployed.add(b.id + "|" + id);
         if (!m.members.length) emptyMissions++;
       }
     }
+    crew = deployed.size;
     bar.appendChild(statChip("Boards", scope.length));
     bar.appendChild(statChip("Engineers", engs.size));
     bar.appendChild(statChip("Missions", missions));
@@ -12113,11 +12205,23 @@ function empDayStatus(e) {
   if (!onRoster(e)) return { kind: "off", label: "Off the roster", boardId: null };
   const boardId = planBoardOf(e);
   const plan = planOn(boardId);
+  const h = plan.halves && plan.halves[e.id];
+  if (h) return { ...splitDayStatus(plan, h, e), boardId };
   const m = plan.missions.find(x => !x.hidden && x.members.includes(e.id));
   if (m) return { kind: "busy", label: `On ${m.number}`, number: m.number, boardId, missionId: m.id };
   const z = Object.keys(plan.zones).find(k => plan.zones[k].includes(e.id));
   if (z) return { kind: "leave", label: ZONE_LABELS[z] || z, boardId };
   return { kind: "free", label: e.contract === "oncall" ? "On-call, free" : "Standby", boardId };
+}
+/* a split day in words: "AM 2401-A · PM Annual leave"; busy when either half is a mission */
+function splitDayStatus(plan, h, e) {
+  const word = (p) => !p ? (e.contract === "oncall" ? "free" : "Standby")
+    : p.missionId ? ((plan.missions.find(x => x.id === p.missionId) || {}).number || "?") : (ZONE_LABELS[p.zone] || p.zone);
+  const m = [h.am, h.pm].map(p => p && p.missionId && plan.missions.find(x => x.id === p.missionId && !x.hidden)).find(Boolean);
+  const label = `AM ${word(h.am)} · PM ${word(h.pm)}`;
+  if (m) return { kind: "busy", label, number: m.number, missionId: m.id, split: true };
+  if (h.am || h.pm) return { kind: "leave", label, split: true };
+  return { kind: "free", label: e.contract === "oncall" ? "On-call, free" : "Standby" };
 }
 /* days per person at each of `hosts` (the names as the missions spell them), read once per host; `fresh` reads again.
    Resolves true when something new arrived. A failed read is forgotten, so the next call tries again. */
@@ -12976,6 +13080,9 @@ function deleteHostRecord() {
 /* where is this employee assigned right now on the current plan?
    returns the payload shape setAssignment expects: {missionId} | {zone} | null */
 function currentAssignmentOfIn(plan, empId) {
+  // a split day (migration-2026-12-13): both halves and their own hours, so Undo puts the same split back
+  const h = plan.halves && plan.halves[empId];
+  if (h) return { split: { ...h } };
   for (const m of plan.missions) if (m.members.includes(empId)) return { missionId: m.id };
   for (const z of ZONES) if (plan.zones[z].includes(empId)) return { zone: z };
   return null;
@@ -12984,10 +13091,24 @@ function currentAssignmentOf(empId) {
   return currentAssignmentOfIn(getPlan(), empId);
 }
 function samePayload(a, b) {
+  a = normalizeDay(a); b = normalizeDay(b);
   if (!a && !b) return true;
   if (!a || !b) return false;
+  if (a.split || b.split) return JSON.stringify(a) === JSON.stringify(b);
   return a.missionId === b.missionId && a.zone === b.zone;
 }
+/* Where a person goes when one half of their day is placed (a half card dragged, or a half card picked and a
+   target clicked): the other half stays as it was, with its own hours; the moved half takes its new place's. */
+function halfMove(prior, part, payload) {
+  const p = normalizeDay(prior);
+  const h = p && p.split ? { ...p.split } : { am: p, pm: p, amStart: null, amEnd: null, pmStart: null, pmEnd: null };
+  h[part] = payload && (payload.missionId || payload.zone) ? payload : null;
+  h[part + "Start"] = null;
+  h[part + "End"] = null;
+  return normalizeDay({ split: h });
+}
+/* the half a picked card stands for (a half card on a mission, or a "PM free" card in the pool), else null */
+function pickedPart(empId) { return (state.selParts && state.selParts.get(empId)) || null; }
 function dropTargetToPayload(target) {
   if (target.startsWith("mission:")) return { missionId: target.slice(8) };
   if (target.startsWith("zone:")) return { zone: target.slice(5) };
@@ -12998,16 +13119,26 @@ function dropTargetToPayload(target) {
 function assignEmployeesTo(empIds, payload) {
   const forecast = isForecastView();
   const entries = [];
+  const plan0 = getPlan();
+  const night = (p) => p && p.missionId && (plan0.missions.find(m => m.id === p.missionId) || {}).shift === "night";
+  let refusedNight = 0;
   for (const id of empIds) {
     const prior = currentAssignmentOf(id);
-    if (samePayload(prior, payload)) continue;   // no-op, skip
-    entries.push({ empId: id, prior });
+    // a half card moves only its half (split days, migration-2026-12-13); a Capacity forecast is planned in whole days
+    const part = !forecast && feat().splitDay && payload && !payload.split ? pickedPart(id) : null;
+    let next = part ? halfMove(prior, part, payload) : payload;
+    if (!forecast && !part && !payload && prior && prior.split && pickedPart(id)) next = halfMove(prior, pickedPart(id), null);
+    // night missions are not split: a night shift is the whole of somebody's day
+    if (next && next.split && (night(next.split.am) || night(next.split.pm))) { refusedNight++; continue; }
+    if (samePayload(prior, next)) continue;   // no-op, skip
+    entries.push({ empId: id, prior, next });
   }
+  if (refusedNight) toast(`A night mission is the whole day: ${refusedNight === 1 ? "1 person was" : `${refusedNight} people were`} not split onto it.`, "error");
   if (!entries.length) { clearSelection(); return; }
   const run = () => safely(async () => {
     for (const e of entries) {
-      if (forecast) await cloud.setForecastAssignment(e.empId, state.date, payload);
-      else await cloud.setAssignment(e.empId, state.date, payload);
+      if (forecast) await cloud.setForecastAssignment(e.empId, state.date, e.next);
+      else await cloud.setAssignment(e.empId, state.date, e.next);
     }
     state.undoStack.push({ date: state.date, forecast, entries });
     if (state.undoStack.length > 25) state.undoStack.shift();
@@ -13028,19 +13159,93 @@ function assignEmployeesTo(empIds, payload) {
       gone = { missionId: left[0].prior.missionId, n: left.length, name: (D().employees.find(x => x.id === left[0].empId) || {}).name || "1 person" };
     }
   }
-  if (!forecast) { run(); return; }
+  // the save, so a caller can wait for it (the board is redrawn when it settles)
+  if (!forecast) return run();
   /* D3: taking someone out of ANOTHER engineer's forecast is allowed, but not
      silently — say whose hold it is first; the database records the loss and
      flags their mission until they acknowledge it. */
   const plan = getPlan();
   const taken = entries.filter(e => e.prior && isOthersHold(plan.holds && plan.holds[e.empId]));
-  if (!taken.length) { run(); return; }
+  if (!taken.length) return run();
   openTakeHeld(taken, entries.length - taken.length, payload, (keep) => {
     // the people left unticked stay where they were: only the ticked held people and the unheld ones move
     const drop = new Set(taken.filter(e => !keep.has(e.empId)).map(e => e.empId));
     for (let i = entries.length - 1; i >= 0; i--) if (drop.has(entries[i].empId)) entries.splice(i, 1);
     if (entries.length) run(); else clearSelection();
   });
+}
+
+/* Split day (design/split-day-options.html, board design 3): one person's morning and afternoon, each a day
+   mission of this board, a leave or free (Standby), with hours that default to the mission's start to 12:00 and
+   13:00 to its end. Only hours that differ from that default are stored, so a mission that moves its start time
+   moves its halves too. Saved through assignEmployeesTo, so Undo puts back what was there. */
+function openSplitDay(emp) {
+  const plan = getPlan();
+  const cur = normalizeDay(currentAssignmentOf(emp.id));
+  const h = cur && cur.split ? cur.split : { am: cur, pm: cur, amStart: null, amEnd: null, pmStart: null, pmEnd: null };
+  const missions = plan.missions.filter(m => !m.hidden && m.shift !== "night");
+  const val = (p) => !p ? "" : p.missionId ? "m:" + p.missionId : "z:" + p.zone;
+  const toPlace = (v) => !v ? null : v.startsWith("m:") ? { missionId: v.slice(2) } : { zone: v.slice(2) };
+  const missionOf = (v) => v && v.startsWith("m:") ? missions.find(m => m.id === v.slice(2)) : null;
+  const options = `<option value="">Free (${emp.contract === "oncall" ? "Available On-call" : "Standby"})</option>`
+    + (missions.length ? `<optgroup label="Missions">${missions.map(m => `<option value="m:${escapeHtml(m.id)}" data-no-i18n>${escapeHtml(m.number)} · ${escapeHtml(m.host || "")}</option>`).join("")}</optgroup>` : "")
+    + `<optgroup label="Leave">${LEAVE_ZONES.map(z => `<option value="z:${z}">${escapeHtml(ZONE_LABELS[z])}</option>`).join("")}</optgroup>`;
+  $("#split-sub").textContent = `${emp.name} · ${fmtDow(state.date)} ${fmtDate(state.date)}`;
+  const rows = {};
+  for (const part of ["am", "pm"]) {
+    const sel = $(`#split-${part}`), st = $(`#split-${part}-start`), en = $(`#split-${part}-end`);
+    sel.innerHTML = options;
+    // a night mission (or a hidden one) the person is on can't be offered as a half: the row starts free
+    sel.value = val(h[part]);
+    if (sel.selectedIndex < 0) sel.value = "";
+    rows[part] = { sel, st, en };
+    const fill = (keep) => {
+      const m = missionOf(sel.value);
+      const [ds, de] = halfHours(part, m, null, null);
+      st.disabled = en.disabled = !m;
+      st.closest(".split-hours").classList.toggle("off", !m);
+      st.value = m ? (keep && h[part + "Start"]) || ds : "";
+      en.value = m ? (keep && h[part + "End"]) || de : "";
+    };
+    fill(true);
+    sel.onchange = () => { fill(false); check(); };
+    st.oninput = en.oninput = check;
+  }
+  const save = $("#btn-split-save"), note = $("#split-note");
+  function read() {
+    const out = {};
+    for (const part of ["am", "pm"]) {
+      const { sel, st, en } = rows[part];
+      const m = missionOf(sel.value);
+      const [ds, de] = halfHours(part, m, null, null);
+      out[part] = toPlace(sel.value);
+      out[part + "Start"] = m && st.value && st.value !== ds ? st.value : null;
+      out[part + "End"] = m && en.value && en.value !== de ? en.value : null;
+    }
+    return out;
+  }
+  function check() {
+    const r = read();
+    let why = "";
+    for (const part of ["am", "pm"]) {
+      const { st, en } = rows[part];
+      if (!st.disabled && st.value && en.value && st.value >= en.value) why = `The ${part === "am" ? "morning" : "afternoon"} ends before it starts.`;
+    }
+    if (!why && !rows.am.st.disabled && !rows.pm.st.disabled && rows.am.en.value > rows.pm.st.value) why = "The morning runs into the afternoon.";
+    const whole = samePlace(r.am, r.pm);
+    note.textContent = why || (whole ? (r.am ? "The same place twice is a whole day there." : "Both halves free: the person goes back to Standby.") : "");
+    note.classList.toggle("settings-error", !!why);
+    save.disabled = !!why;
+  }
+  check();
+  _confirmCancel = null;
+  openModal("#modal-split");
+  save.onclick = () => {
+    const payload = normalizeDay({ split: read() });
+    closeModal();
+    state.selParts.clear();
+    assignEmployeesTo([emp.id], payload);
+  };
 }
 
 /* Take held people (forecast): one row per person held in another engineer's forecast, all ticked; untick who stays.
@@ -24695,7 +24900,7 @@ function wireUpdateCheck() {
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
 // a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map;
 // 2026-12c: the area card, the period day by day, areas at one base, Engineers over a period; 2026-12d: the crew link)
-const WHATS_NEW = { id: "2026-12g", url: "design/december-2026-updates/index.html" };
+const WHATS_NEW = { id: "2026-12h", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;

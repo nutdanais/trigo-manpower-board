@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split day options</title>
+<meta name="claude:search" content="A design proposal for putting one person on two missions in one day on a manpower planning board, such as one site in the morning and another in the afternoon. It compares four ways to store the plan, four ways to make and show a split on the board, and three phone card layouts, with mockups, a comparison table and the open decisions.">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a design proposal for the planners, read before a decision
+   IDEA the board itself: the mockups use the app's own mission cards, person cards and crew tickets
+   PICTURE one person's day drawn as a timeline: morning at one host, afternoon at another
+   COLOUR the app's light palette (styles.css): blue-grey ground, TRIGO navy, green, day gold, night indigo
+   TYPE Geist + Noto Sans Thai, as in the app
+   LAYOUT one reading column; options as blocks of mockups plus facts; a table and decisions close it */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #5c6878;
+  --primary: #003a66; --navy: #062a44; --tint: #eef3fb; --green: #97c21d; --green-ink: #16300a; --green-d: #5f7f10;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #8a4f00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --oncall: #a2430f; --oncall-bg: #fdeee6; --neutral-bg: #e3e8ee;
+  --day-bg: #fff3cc; --day-fg: #7a5b00; --day-bd: #f0d77e; --night-bg: #e4e5f7; --night-fg: #31357d;
+  --am: #0f6fb0; --am-bg: #e3f0fa; --pm: #8a4fc4; --pm-bg: #f1e8fb;
+  --font: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html { scroll-padding-top: 64px; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 44px; }
+h1 { font-size: clamp(30px, 4vw, 40px); letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; }
+h2 { font-size: 23px; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.3; }
+p, li { max-width: 74ch; }
+ul, ol { padding-left: 20px; display: grid; gap: 4px; }
+a { color: var(--primary); }
+code { font-size: 13px; background: var(--neutral-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.part { display: grid; gap: 18px; }
+.part > header { display: grid; gap: 6px; }
+
+.topbar { position: sticky; top: 0; z-index: 5; background: rgba(238,241,244,.95); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1120px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.toc a:hover { background: var(--tint); }
+.seg { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.seg span.b { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; padding: 7px 14px; min-height: 36px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+
+/* hero */
+.hero { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+.hero .lede { font-size: 17px; color: var(--muted); margin-top: 10px; }
+.rec { background: var(--panel); border: 1px solid var(--border); border-left: 0; border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; box-shadow: inset 4px 0 0 var(--green); }
+.rec b.h { font-size: 15px; }
+.rec ol { gap: 6px; }
+.day { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+.day .who { display: flex; gap: 10px; align-items: center; }
+.av { width: 38px; height: 38px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.day .who b { display: block; font-size: 16px; }
+.track { position: relative; height: 150px; margin-top: 4px; }
+.hours { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.blk { position: absolute; top: 18px; bottom: 26px; border-radius: 10px; padding: 10px 12px; display: grid; align-content: start; gap: 2px; overflow: hidden; }
+.blk small { font-size: 12.5px; font-weight: 700; letter-spacing: .2px; }
+.blk b { font-size: 15px; line-height: 1.25; }
+.blk span { font-size: 13px; }
+.blk.am { background: var(--am-bg); color: #0b3d63; border: 1.5px solid #9cc7e8; }
+.blk.pm { background: var(--pm-bg); color: #47206e; border: 1.5px solid #cbb0ea; }
+.gap { position: absolute; top: 18px; bottom: 26px; border-left: 2px dashed #b9c2cd; border-right: 2px dashed #b9c2cd; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(92,104,120,.08) 6px 12px); }
+.track .tick { position: absolute; bottom: 0; font-size: 12px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+.day .foot { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+
+/* generic */
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.opt-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.letter { width: 30px; height: 30px; border-radius: 8px; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.pill { font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.pill.rec { background: var(--ok-bg); color: var(--ok); box-shadow: none; border: 0; display: inline-block; }
+.pill.s { background: var(--neutral-bg); color: #374151; }
+.pill.m { background: var(--warn-bg); color: var(--warn); }
+.pill.l { background: var(--bad-bg); color: var(--bad); }
+.pc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 14px; }
+.pc ul { padding-left: 18px; }
+.pc .plus b { color: var(--ok); }
+.pc .minus b { color: var(--bad); }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre { background: #0f2233; color: #e4edf5; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; overflow-x: auto; }
+.mini { display: grid; gap: 4px; }
+.mini .row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.mini .bar { position: relative; height: 22px; background: var(--line); border-radius: 6px; }
+.mini .bar i { position: absolute; top: 0; bottom: 0; border-radius: 6px; font-style: normal; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; white-space: nowrap; overflow: hidden; }
+.mini .a { background: #9cc7e8; color: #0b3d63; }
+.mini .p { background: #cbb0ea; color: #47206e; }
+.mini .g { background: #c9d2dc; color: #374151; }
+
+/* comparison table */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: #f7f9fb; }
+tr:last-child td { border-bottom: 0; }
+td.y { color: var(--ok); font-weight: 600; }
+td.n { color: var(--bad); font-weight: 600; }
+td.w { color: var(--warn); font-weight: 600; }
+tr.best td:first-child { box-shadow: inset 4px 0 0 var(--green); }
+
+/* mockups: the board */
+.mocks { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mock { display: grid; gap: 8px; flex: 1 1 320px; max-width: 520px; }
+.mock.tall .mc { margin-bottom: 92px; }
+.cap { font-size: 13px; color: var(--muted); }
+.mc { border: 1px solid var(--border); border-top: 5px solid var(--eng, #2f7dd1); border-radius: 8px; background: var(--panel); overflow: visible; position: relative; }
+.mc .mh { padding: 7px 9px; background: color-mix(in srgb, var(--eng, #2f7dd1) 15%, #fff); border-bottom: 1px solid var(--border); font-size: 12px; }
+.mc .l1 { display: flex; gap: 7px; align-items: baseline; flex-wrap: wrap; }
+.mc .no { font-weight: 700; font-size: 14px; }
+.mc .host { font-weight: 700; font-size: 14px; }
+.mc .meta { color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.chip { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 0 8px; background: var(--day-bg); color: var(--day-fg); border: 1px solid var(--day-bd); white-space: nowrap; }
+.mc .mb { padding: 7px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ec { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: #fff; font-size: 12px; line-height: 1.3; position: relative; }
+.ec b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ec small { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ec.oc { border-style: dashed; background: var(--oncall-bg); }
+.ec.half { padding-left: 24px; }
+.ec .hp { position: absolute; left: 3px; top: 4px; width: 17px; height: 17px; }
+.ec.am { border-color: #9cc7e8; background: var(--am-bg); }
+.ec.pm { border-color: #cbb0ea; background: var(--pm-bg); }
+.ec.ghost { opacity: .55; border-style: dashed; background: #f6f7f9; }
+.ec .to { display: block; font-size: 11px; font-weight: 600; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec.sel { outline: 2px solid var(--primary); }
+.mc .cnt { font-size: 11.5px; color: var(--muted); padding: 0 9px 7px; }
+.pop { position: absolute; z-index: 2; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(6,42,68,.18); padding: 6px; display: grid; gap: 2px; width: 260px; font-size: 13px; }
+.pop .t { font-size: 12px; color: var(--muted); padding: 4px 8px; }
+.pop button { font: inherit; text-align: left; border: 0; background: none; border-radius: 7px; padding: 8px; display: flex; gap: 8px; align-items: center; cursor: default; color: var(--text); }
+.pop button:first-of-type { background: var(--tint); }
+.pop .k { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+.dlg { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(6,42,68,.14); padding: 14px; display: grid; gap: 10px; font-size: 13.5px; }
+.dlg h4 { font-size: 16px; }
+.dlg .ctx { color: var(--muted); font-size: 13px; margin-top: -6px; }
+.dlg .fr { display: grid; grid-template-columns: 92px minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
+.dlg .sel { border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; background: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg .tm { border: 1px solid var(--border); border-radius: 7px; padding: 7px 6px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.btn { font: inherit; font-weight: 600; border-radius: 8px; padding: 7px 14px; border: 1px solid var(--border); background: #fff; color: var(--primary); }
+.btn.pri { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* mockups: the phone */
+.phones { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.ph { width: 300px; max-width: 100%; display: grid; gap: 8px; }
+.scr { background: var(--bg); border: 8px solid #1d2733; border-radius: 30px; overflow: hidden; }
+.scr .hd { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 700; }
+.scr .hd .lg { margin-left: auto; font-size: 11.5px; font-weight: 600; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; padding: 1px 7px; color: #d6e1ec; }
+.mk { display: grid; grid-template-columns: 6px 6px; gap: 2px; background: #a8c855; padding: 2px; border-radius: 4px; }
+.mk i { width: 6px; height: 6px; background: #004983; border-radius: 1px; }
+.mk i:nth-child(2) { background: #fff; }
+.scr .bd { padding: 10px; display: grid; gap: 10px; font-size: 13.5px; }
+.tk { background: #fff; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.tk .top { padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tk .dw { font-weight: 700; font-size: 15px; }
+.tk .dt { text-align: right; line-height: 1.15; }
+.tk .dt small { display: block; font-size: 11.5px; color: var(--muted); }
+.tk .dt b { font-size: 16px; }
+.perf { border-top: 2px dashed var(--line); margin: 0 10px; }
+.part1 { padding: 10px 12px; display: grid; gap: 4px; }
+.part1 .tag { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; width: max-content; }
+.tag.am { background: var(--am-bg); color: var(--am); }
+.tag.pm { background: var(--pm-bg); color: var(--pm); }
+.part1 .tm { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.part1 .hs { font-size: 17px; font-weight: 700; line-height: 1.25; }
+.part1 .sub { font-size: 12.5px; color: var(--muted); }
+.part1 .acts { display: flex; gap: 6px; margin-top: 4px; }
+.sbtn { font-size: 12.5px; font-weight: 600; border: 1.5px solid var(--border); border-radius: 8px; padding: 5px 9px; color: var(--primary); background: #fff; white-space: nowrap; }
+.move { margin: 0 12px; padding: 7px 10px; border-radius: 8px; background: var(--neutral-bg); font-size: 12.5px; color: #374151; display: flex; gap: 6px; align-items: center; }
+.dock { display: grid; gap: 6px; }
+.cbtn { border-radius: 10px; padding: 10px; background: var(--green); color: var(--green-ink); font-weight: 700; text-align: center; font-size: 14px; }
+.cbtn.sec { background: #fff; color: var(--primary); border: 1.5px solid var(--border); font-weight: 600; }
+.route { padding: 10px 12px; display: grid; gap: 0; }
+.stop { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
+.stop .rail { display: grid; justify-items: center; grid-template-rows: 14px 1fr; }
+.stop .dot { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--am); background: #fff; }
+.stop.pm .dot { border-color: var(--pm); }
+.stop .ln { width: 3px; background: linear-gradient(var(--am), var(--pm)); margin: 2px 0; border-radius: 2px; }
+.stop:last-child .ln { visibility: hidden; }
+.stop .body { padding-bottom: 12px; display: grid; gap: 1px; }
+.stop .body .tm { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stop .body .hs { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.stop .body .sub { font-size: 12.5px; color: var(--muted); }
+.stop.now .body .tm { color: var(--am); }
+.days { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.days span { background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 6px 8px; text-align: center; font-weight: 700; font-size: 13.5px; line-height: 1.2; }
+.days span small { display: block; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+.days span.on { border-color: var(--primary); background: var(--tint); color: var(--primary); }
+.rows { padding: 4px 12px 10px; display: grid; gap: 6px; font-size: 13px; }
+.rows div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+.rows dt { color: var(--muted); }
+.rows dd { font-weight: 600; }
+
+/* decisions */
+.dec { counter-reset: d; display: grid; gap: 10px; }
+.dec .q { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
+.dec .q b { font-size: 15px; }
+.dec .q .a { font-size: 14px; color: var(--muted); }
+.dec .q .a strong { color: var(--ok); }
+
+@media (max-width: 860px) {
+  .hero, .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .pc { grid-template-columns: minmax(0, 1fr); }
+  .dlg .fr { grid-template-columns: 74px minmax(0, 1fr); }
+  .dlg .fr .tm { grid-column: 2; }
+  table { font-size: 13px; }
+  th, td { padding: 7px 6px; }
+  .track { height: 170px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blk { transition: transform .2s; }
+  .blk:hover { transform: translateY(-2px); }
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in">
+  <nav class="toc" aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#today">What stops it today</a><a href="#routes">Data routes</a><a href="#board">Board designs</a><a href="#phone">Phone designs</a><a href="#rules">How it counts</a><a href="#decide">Decisions</a>
+  </nav>
+  <div class="seg">Mockup language <span class="b"><button type="button" data-lang="th" aria-pressed="true">ไทย</button><button type="button" data-lang="en" aria-pressed="false">English</button></span></div>
+</div></div>
+
+<main class="wrap">
+  <section class="part" id="summary">
+    <div class="hero">
+      <div>
+        <h1>Two missions in one day: half days first</h1>
+        <p class="lede">A person can work at one host in the morning and another in the afternoon. My recommendation: store each half day as its own assignment, ask the planner about it when they drop a card, and show both halves on one ticket on the crew phone.</p>
+        <div class="rec" style="margin-top:18px">
+          <b class="h">Recommended path</b>
+          <ol>
+            <li><b>Data route A, half-day slots.</b> Each assignment row gets a <em>part</em>: whole day, morning or afternoon. Half-day leave comes free.</li>
+            <li><b>Board designs 1 + 2.</b> When you drop someone who already has a mission, the board asks <em>whole day or half</em>. The person's card then shows in both missions with a morning or afternoon mark. Right-click → <em>Split day…</em> (design 3) does the same on a phone.</li>
+            <li><b>Phone design 1.</b> One ticket for the day with two parts, morning then afternoon, with the move between them.</li>
+          </ol>
+          <span class="small muted">Route A can grow into exact times later (route C) without a second migration of the data.</span>
+        </div>
+      </div>
+      <div class="day" aria-label="Example: one person's split day">
+        <div class="who"><span class="av">ส</span><div><b data-t="name1"></b><span class="small muted" data-t="heroSub"></span></div></div>
+        <div class="track" id="track"></div>
+        <div class="foot"><span data-t="heroFoot1"></span><span data-t="heroFoot2"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" id="today">
+    <header><h2>What stops it today</h2><p class="muted">The rule <em>one place per person per day</em> is built into the database and into the code that reads it.</p></header>
+    <div class="grid2">
+      <div class="card">
+        <h3>In the database</h3>
+        <ul>
+          <li><code>assignments</code> has <code>unique (employee_id, plan_date)</code>: one mission <em>or</em> one leave per person per day.</li>
+          <li><code>deployment_history</code> (the Host record) is also one row per person per day.</li>
+          <li><code>forecast_assignments</code> (Capacity) has the same rule.</li>
+          <li><code>crew_build</code> makes <em>one</em> crew card per person per send, with one host, one set of times and one engineer.</li>
+          <li>The Leader trigger checks that the Leader is on the mission that day. It still works with half days.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>In the app</h3>
+        <ul>
+          <li><code>cloud.js</code> saves assignments with <code>onConflict: "employee_id,plan_date"</code> in three places, so a second mission replaces the first.</li>
+          <li>The board, the counts, Carry over, Duplicate, Merge and the plan diff all expect one card per person.</li>
+          <li>Overview, the Manpower list days, the Host record, Excel, the JPG, the org chart and Present count people from the same rows.</li>
+          <li>The demo (<code>demo/fake-db.js</code>) copies the same rule and would need to change with it.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" id="routes">
+    <header><h2>Four ways to store a split day</h2><p class="muted">This decides what the database allows. The board and phone designs below work with any route except where a route says otherwise.</p></header>
+    <div class="grid2" id="routeCards"></div>
+    <div class="scroll"><table id="cmp"></table></div>
+  </section>
+
+  <section class="part" id="board">
+    <header><h2>Board: making and seeing a split</h2><p class="muted">Example: Wichai is on AMATA.26.0004 for the day. The engineer also needs him at KWC in the afternoon.</p></header>
+    <div id="boardOpts" style="display:grid;gap:28px"></div>
+  </section>
+
+  <section class="part" id="phone">
+    <header><h2>Phone: the crew's ticket for a split day</h2><p class="muted">Today the crew page shows one ticket per day (<code>crew.js</code>). With a split day, the card has two parts. For this crew, the important facts are when to move and where to go next.</p></header>
+    <div class="phones" id="phoneOpts"></div>
+  </section>
+
+  <section class="part" id="rules">
+    <header><h2>How a split day counts (route A)</h2><p class="muted">Rules I suggest. Each one can be changed. They keep the existing numbers truthful.</p></header>
+    <div class="scroll"><table>
+      <thead><tr><th>Where</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td>Headcount, Assigned, Utilization</td><td>The person counts <b>once</b> as assigned. A split never raises Assigned above the headcount.</td></tr>
+        <tr><td>A mission's crew count</td><td>Whole people plus halves: <b>5 + 1 half</b>, read as 5.5 person-days in Capacity and Boards &amp; areas.</td></tr>
+        <tr><td>Standby and the attention card</td><td>A person with only a morning, and nothing in the afternoon, shows as <b>half free</b>: an amber "PM free" chip in the Standby pool.</td></tr>
+        <tr><td>Half-day leave</td><td>A <em>part</em> can also hold a leave: morning annual leave, afternoon mission. It counts as half a leave day in People and the Manpower list.</td></tr>
+        <tr><td>Leader</td><td>Anyone on the mission that day, whole day or half, can be its Leader.</td></tr>
+        <tr><td>Host record</td><td>One row per part, marked ½. Experience counts a half day as a visit.</td></tr>
+        <tr><td>Carry over, Duplicate, Merge</td><td>Copy the parts as they are. A carried split keeps both halves.</td></tr>
+        <tr><td>Times</td><td>The morning runs from the mission's start to the split time (12:00 to begin with), and the afternoon from 13:00 to the mission's end. One setting per board under Settings → Boards.</td></tr>
+        <tr><td>Night shift</td><td>Version 1 has no split for night missions. A person can still do a morning on a day mission and then a night mission, because those already don't overlap.</td></tr>
+        <tr><td>Crew link</td><td>Moving a half, or changing its host or times, is a <b>major</b> change (Got it). The diff shows which half changed.</td></tr>
+        <tr><td>Capacity (forecast)</td><td>Phase 2. Forecast days stay whole-day until the board side has been used for a while.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="part" id="decide">
+    <header><h2>What I need you to decide</h2><p class="muted">My suggestion is in green. A short reply such as "A, 1+2+3, P1, yes to half-day leave" is enough to start.</p></header>
+    <div class="dec">
+      <div class="q"><b>1. Which data route?</b><span class="a">A half-day slots, B mission hours, C exact times, or D a main mission plus an extra one. <strong>Suggested: A.</strong></span></div>
+      <div class="q"><b>2. Is morning/afternoon enough, or do you need three or more parts in a day?</b><span class="a">Three or more parts needs route C. <strong>Suggested: two halves.</strong></span></div>
+      <div class="q"><b>3. Where does the day split?</b><span class="a">One fixed time per board, or a time set on each split. <strong>Suggested: 12:00 / 13:00 per board, and the split dialog can change it for one day.</strong></span></div>
+      <div class="q"><b>4. Should half-day leave come in the same change?</b><span class="a">It costs little with route A and is often asked for. <strong>Suggested: yes.</strong></span></div>
+      <div class="q"><b>5. Which board designs?</b><span class="a">1 the drop asks, 2 half marks in both missions, 3 the Split day dialog, 4 a main card with a ghost. <strong>Suggested: 1 + 2 + 3.</strong></span></div>
+      <div class="q"><b>6. Which phone ticket?</b><span class="a">P1 one ticket in two parts, P2 a route of stops, P3 tabs. <strong>Suggested: P1.</strong></span></div>
+      <div class="q"><b>7. Can on-call staff be split too?</b><span class="a">The rules are the same. On-call pay is per day (or per month), so a half day still counts as a day paid. <strong>Suggested: yes, with the pay rule unchanged.</strong></span></div>
+    </div>
+    <p class="small muted">Names, hosts and numbers in the mockups are invented sample data, like the demo's.</p>
+  </section>
+</main>
+
+<script>
+{
+  const T = {
+    th: {
+      name1: "วิชัย แก้วมณี", heroSub: "พรุ่งนี้ · ประจำ", heroFoot1: "ช่วงเช้า 4 ชม. · ช่วงบ่าย 4 ชม.", heroFoot2: "ย้ายที่ช่วงพักเที่ยง",
+      am: "ช่วงเช้า", pm: "ช่วงบ่าย", whole: "ทั้งวัน", tomorrow: "พรุ่งนี้", thu: "พฤหัสบดี", date: "11 ธ.ค.",
+      lunch: "พักเที่ยง · เดินทาง", two: "2 งานวันนี้", move: "12:00–13:00 ย้ายไป KWC คลองส่งน้ำ (6)",
+      map: "แผนที่", call: "โทร", callK: "โทรหา กฤษ", callN: "โทรหา นภา", openMap: "เปิดแผนที่",
+      crew: "ทีมงาน", leader: "หัวหน้าทีม", engineer: "วิศวกร", people: (n) => n + " คน", remark: "หมายเหตุ",
+      popT: "วิชัย มีงานที่ AMATA.26.0004 แล้ว", popMove: "ย้ายมาที่นี่ทั้งวัน", popAm: "เช้าที่นี่ · บ่ายที่ AMATA", popPm: "เช้าที่ AMATA · บ่ายที่นี่",
+      dlgT: "แบ่งวัน", dlgCtx: "วิชัย แก้วมณี · พฤหัสบดี 11 ธ.ค.", cancel: "ยกเลิก", save: "แบ่งวัน",
+      cnt: "5 + ครึ่งวัน 1", cnt2: "3 + ครึ่งวัน 1", ghostTo: "บ่าย → KWC", ghostFrom: "เช้าจาก AMATA",
+      then: "จากนั้น", now: "ตอนนี้", next: "ถัดไป",
+    },
+    en: {
+      name1: "Wichai Kaewmanee", heroSub: "Tomorrow · Permanent", heroFoot1: "Morning 4 h · Afternoon 4 h", heroFoot2: "Moves over the lunch break",
+      am: "Morning", pm: "Afternoon", whole: "Whole day", tomorrow: "Tomorrow", thu: "Thu", date: "11 Dec",
+      lunch: "Lunch · travel", two: "2 jobs today", move: "12:00–13:00 move to KWC คลองส่งน้ำ (6)",
+      map: "Map", call: "Call", callK: "Call Krit", callN: "Call Napa", openMap: "Open map",
+      crew: "Crew", leader: "Leader", engineer: "Engineer", people: (n) => n + (n === 1 ? " person" : " people"), remark: "Remark",
+      popT: "Wichai is already on AMATA.26.0004", popMove: "Move here for the whole day", popAm: "Morning here · afternoon at AMATA", popPm: "Morning at AMATA · afternoon here",
+      dlgT: "Split day", dlgCtx: "Wichai Kaewmanee · Thu 11 Dec", cancel: "Cancel", save: "Split day",
+      cnt: "5 + 1 half", cnt2: "3 + 1 half", ghostTo: "PM → KWC", ghostFrom: "AM from AMATA",
+      then: "Then", now: "Now", next: "Next",
+    },
+  };
+  const NAMES = [["สมชาย ใจดี", "Somchai Jaidee"], ["ประเสริฐ ทองดี", "Prasert Thongdee"], ["อนุชา ศรีสุข", "Anucha Srisuk"], ["ธนากร พรหมมา", "Thanakorn Promma"], ["สุริยา บุญมา", "Suriya Boonma"], ["มานพ ดวงแก้ว", "Manop Duangkaew"], ["ปิยะ สุขใจ", "Piya Sukjai"]];
+  const W1 = ["วิชัย แก้วมณี", "Wichai Kaewmanee"];
+  let lang = "th";
+  const L = () => T[lang];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nm = (p) => (lang === "en" ? p[1] : p[0]);
+  const half = (k) => `<svg class="hp" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#fff" stroke="${k === "am" ? "#0f6fb0" : "#8a4fc4"}" stroke-width="2"/><path d="${k === "am" ? "M10 2a8 8 0 0 0 0 16z" : "M10 2a8 8 0 0 1 0 16z"}" fill="${k === "am" ? "#0f6fb0" : "#8a4fc4"}"/></svg>`;
+
+  /* ---------- hero timeline ---------- */
+  function drawTrack() {
+    const l = L(), el = document.getElementById("track");
+    const x = (h) => ((h - 8) / 9) * 100;
+    el.innerHTML =
+      `<div class="blk am" style="left:0;width:${x(12)}%"><small>${esc(l.am)} · 08:00–12:00</small><b>Office AMATA(9)</b><span>AMATA.26.0004</span></div>` +
+      `<div class="gap" style="left:${x(12)}%;width:${x(13) - x(12)}%" title="${esc(l.lunch)}"></div>` +
+      `<div class="blk pm" style="left:${x(13)}%;width:${100 - x(13)}%"><small>${esc(l.pm)} · 13:00–17:00</small><b>KWC คลองส่งน้ำ (6)</b><span>BANGN.26.0030</span></div>` +
+      [8, 10, 12, 13, 15, 17].map((h) => `<span class="tick" style="left:${x(h)}%">${String(h).padStart(2, "0")}:00</span>`).join("");
+  }
+
+  /* ---------- data routes ---------- */
+  const ROUTES = [
+    { k: "A", t: "Half-day slots", size: ["m", "Medium"], rec: true,
+      how: "Every assignment row gets a part: whole day, morning or afternoon. A person can have one whole day, or a morning and an afternoon. Each part is a mission or a leave.",
+      bars: [["a", 0, 44, "AM · A"], ["p", 56, 44, "PM · B"]],
+      sql: "alter table assignments add column part text not null default 'day'\n  check (part in ('day', 'am', 'pm'));\nalter table assignments drop constraint assignments_employee_id_plan_date_key;\ncreate unique index on assignments (employee_id, plan_date, part);\n-- trigger: a 'day' row refuses an 'am'/'pm' row on the same date, and back",
+      plus: ["Matches how the work is described: morning and afternoon", "Counting is simple: each half is 0.5", "Half-day leave comes free", "Old rows read as whole day, nothing to convert"],
+      minus: ["Only two parts in a day", "The split time is a rule, not the real hour each person moves"] },
+    { k: "B", t: "By mission hours", size: ["m", "Medium"],
+      how: "Missions already have start and end times. A person can be on two missions whose hours don't overlap, for example 08:00–12:00 and 13:00–17:00. The engineer sets the hours on the missions.",
+      bars: [["a", 0, 44, "A 08–12"], ["p", 56, 44, "B 13–17"]],
+      sql: "alter table assignments drop constraint assignments_employee_id_plan_date_key;\ncreate unique index on assignments (employee_id, plan_date, mission_id);\n-- trigger: refuse a row whose mission's hours overlap another of the person's\n-- missions that day; a leave still has to be alone on its day",
+      plus: ["No new idea to learn: the times on the cards are the truth", "Any number of missions, if the hours fit", "The crew phone already shows start and end"],
+      minus: ["Changing a mission's hours changes them for the whole crew, so the rest of the crew may need a second mission card", "Hours-based counting (0.44 of a day) is harder to read", "No half-day leave"] },
+    { k: "C", t: "Exact times per person", size: ["l", "Large"],
+      how: "Each assignment row has its own start and end time inside the mission's hours. A person can have any number of time blocks, which must not overlap. Leave can be by the hour.",
+      bars: [["a", 0, 33, "A 08–11"], ["g", 33, 6, ""], ["p", 39, 28, "B 11:30–14"], ["a", 72, 28, "C 14:30–17"]],
+      sql: "alter table assignments add column start_time time, add column end_time time;\nalter table assignments drop constraint assignments_employee_id_plan_date_key;\nalter table assignments add constraint assignments_no_overlap exclude using gist\n  (employee_id with =, tsrange(plan_date + start_time, plan_date + end_time) with &&);",
+      plus: ["Fits any day: three sites, a two-hour job", "Exact hours for reports and pay"],
+      minus: ["Every drag needs times, so the board gets slower to plan", "Cards need room for times", "Most code paths change, so the most risk to what works today"] },
+    { k: "D", t: "A main mission plus an extra one", size: ["s", "Small"],
+      how: "The assignment stays as it is: the main mission. A new small table adds an extra mission with a note, for example \"afternoon\". Counts and history only look at the main mission.",
+      bars: [["a", 0, 100, "Main · A (whole day)"]],
+      extra: "Extra: B, \"afternoon\"",
+      sql: "create table assignment_extras (\n  employee_id uuid references employees(id) on delete cascade,\n  plan_date date, mission_id uuid references missions(id) on delete cascade,\n  note text, primary key (employee_id, plan_date, mission_id));",
+      plus: ["Quickest to build; nothing that works today changes", "The main mission stays the record"],
+      minus: ["The second mission is a second-class citizen: not in counts, Capacity or the Host record unless each one is taught about it", "No real time split, so the crew reads a note instead of a plan", "Hard to grow later; the work done here would not be kept"] },
+  ];
+  function routeCards() {
+    document.getElementById("routeCards").innerHTML = ROUTES.map((r) => `
+      <article class="card">
+        <div class="opt-head"><span class="letter">${r.k}</span><h3>${esc(r.t)}</h3><span class="pill ${r.size[0]}">${r.size[1]} effort</span>${r.rec ? '<span class="pill rec">Recommended</span>' : ""}</div>
+        <p>${esc(r.how)}</p>
+        <div class="mini" aria-label="Example day">
+          <div class="row"><span>08:00–17:00</span><span class="bar">${r.bars.map((b) => `<i class="${b[0]}" style="left:${b[1]}%;width:${b[2]}%">${esc(b[3])}</i>`).join("")}</span></div>
+          ${r.extra ? `<div class="row"><span></span><span class="small" style="color:var(--primary);font-weight:600">${esc(r.extra)}</span></div>` : ""}
+        </div>
+        <pre><code>${esc(r.sql)}</code></pre>
+        <div class="pc"><div class="plus"><b>Good</b><ul>${r.plus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="minus"><b>Watch</b><ul>${r.minus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      </article>`).join("");
+    const rows = [
+      ["Morning A, afternoon B", ["y", "Yes"], ["y", "Yes, if hours are set"], ["y", "Yes"], ["w", "As a note"]],
+      ["Three or more jobs a day", ["n", "No"], ["y", "Yes"], ["y", "Yes"], ["w", "As notes"]],
+      ["Half-day leave", ["y", "Yes"], ["n", "No"], ["y", "By the hour"], ["n", "No"]],
+      ["Speed of planning on the board", ["y", "One extra choice"], ["w", "Edit hours first"], ["n", "Times on each drop"], ["y", "Unchanged"]],
+      ["Counts stay simple", ["y", "0.5 per half"], ["w", "By hours"], ["w", "By hours"], ["w", "Extra is ignored"]],
+      ["Crew phone shows the real plan", ["y", "Yes"], ["y", "Yes"], ["y", "Yes"], ["n", "Only a note"]],
+      ["Risk to what works today", ["w", "Medium"], ["w", "Medium"], ["n", "High"], ["y", "Low"]],
+      ["Can grow later", ["y", "Into C"], ["w", "Partly"], ["y", "Already full"], ["n", "Rebuild"]],
+    ];
+    document.getElementById("cmp").innerHTML = `<thead><tr><th></th><th>A Half days</th><th>B Mission hours</th><th>C Exact times</th><th>D Main + extra</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${esc(r[0])}</td>${r.slice(1).map((c) => `<td class="${c[0]}">${esc(c[1])}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  }
+
+  /* ---------- board mockups ---------- */
+  const ec = (p, cls = "", extra = "") => `<div class="ec ${cls}">${cls.includes("am") ? half("am") : cls.includes("pm") ? half("pm") : ""}<b>${esc(nm(p).split(" ")[0])}</b><small>${esc(lang === "en" ? p[0].split(" ")[0] : p[1].split(" ")[0])}</small>${extra}</div>`;
+  const mc = (o) => `<div class="mc" style="--eng:${o.eng}"><div class="mh"><div class="l1"><span class="no">${o.no}</span><span class="host">${esc(o.host)}</span></div>
+      <div class="meta"><span class="chip">${o.time}</span><span>${esc(o.cust)}</span><span>${esc(o.engN)}</span></div></div>
+      <div class="mb">${o.body}</div>${o.cnt ? `<div class="cnt">${esc(o.cnt)}</div>` : ""}${o.after || ""}</div>`;
+  const A = { eng: "#2f7dd1", no: "AMATA.26.0004", host: "Office AMATA(9)", time: "08:00–17:00", cust: "Amata Facility", engN: "กฤษ / Krit" };
+  const B = { eng: "#2aa876", no: "BANGN.26.0030", host: "KWC คลองส่งน้ำ (6)", time: "08:00–17:00", cust: "KWC", engN: "นภา / Napa" };
+  function boardOpts() {
+    const l = L();
+    const crewA = NAMES.slice(0, 5).map((p) => ec(p)).join("");
+    const crewB = NAMES.slice(4, 7).map((p) => ec(p)).join("");
+    const opts = [
+      { n: 1, t: "The drop asks: whole day or half", rec: true,
+        txt: "Drag a person who already has a mission onto a second mission, and a small menu asks what you meant. Moving the whole day is first, so a plain move keeps working with one extra click, or Enter. Holding Shift while dropping skips the menu and splits.",
+        mocks: [[mc({ ...B, body: crewB + ec(W1, "sel"), after: `<div class="pop" style="right:8px;top:86px"><div class="t">${esc(l.popT)}</div><button type="button">${esc(l.popMove)}<span class="k">Enter</span></button><button type="button">${half("am").replace('class="hp"', 'width="16" height="16"')}${esc(l.popAm)}</button><button type="button">${half("pm").replace('class="hp"', 'width="16" height="16"')}${esc(l.popPm)}<span class="k">Shift</span></button></div>` }), "Dropping Wichai on BANGN.26.0030. The menu opens where the card was dropped."]],
+        plus: ["Planners keep dragging, as they do today", "No new button on the board"], minus: ["One extra click on every move of a person who already has a mission", "On a phone the menu needs a long press (design 3 covers it)"] },
+      { n: 2, t: "Half marks: the card shows in both missions", rec: true,
+        txt: "After a split, the person's card is in both missions, tinted blue for the morning and purple for the afternoon, with a half-circle mark. The crew count reads 5 + 1 half. Hover or tap the card to see where the other half is; double-click opens the profile as today.",
+        mocks: [[mc({ ...A, body: crewA + ec(W1, "half am"), cnt: l.cnt }), "AMATA.26.0004: Wichai's morning."], [mc({ ...B, body: crewB + ec(W1, "half pm"), cnt: l.cnt2 }), "BANGN.26.0030: Wichai's afternoon."]],
+        plus: ["Each mission shows its true crew for each half", "The JPG export and Present show it with no extra work"], minus: ["The same name appears twice on the board, so the board's counts must count people, not cards"] },
+      { n: 3, t: "Split day… from the card's menu", rec: true,
+        txt: "Right-click (on a phone, hold) the person's card → Split day…. A small dialog has a row each for the morning and the afternoon: a mission, a leave, or nothing (half free). The times start at the board's split time and can be changed for this day.",
+        mocks: [[`<div class="dlg"><h4>${esc(l.dlgT)}</h4><div class="ctx">${esc(l.dlgCtx)}</div>
+            <div class="fr"><b>${esc(l.am)}</b><span class="sel">AMATA.26.0004 · Office AMATA(9)</span><span class="tm">08:00–12:00</span></div>
+            <div class="fr"><b>${esc(l.pm)}</b><span class="sel">BANGN.26.0030 · KWC คลองส่งน้ำ (6)</span><span class="tm">13:00–17:00</span></div>
+            <div class="acts"><span class="btn">${esc(l.cancel)}</span><span class="btn pri">${esc(l.save)}</span></div></div>`, "The same dialog undoes a split: set both rows to the same mission."]],
+        plus: ["Works on a phone and with a keyboard", "The place to set times, or a half-day leave"], minus: ["Slower than a drag for a planner at a desk"] },
+      { n: 4, t: "A main card and a ghost", rec: false,
+        txt: "The person stays a normal card in the morning mission, with a line \"PM → KWC\". The afternoon mission shows a faded dashed ghost of them. This fits route D best.",
+        mocks: [[mc({ ...A, body: crewA + ec(W1, "", `<span class="to">${esc(l.ghostTo)}</span>`) }), "Main card with where the afternoon goes."], [mc({ ...B, body: crewB + ec(W1, "ghost", `<span class="to">${esc(l.ghostFrom)}</span>`) }), "The ghost can't be dragged; it moves with the main card."]],
+        plus: ["Clear which mission is 'home' for the day"], minus: ["Says the afternoon matters less, which is often not true", "Two kinds of card to learn"] },
+    ];
+    document.getElementById("boardOpts").innerHTML = opts.map((o) => `
+      <article class="card">
+        <div class="opt-head"><span class="letter">${o.n}</span><h3>${esc(o.t)}</h3>${o.rec ? '<span class="pill rec">Recommended</span>' : ""}</div>
+        <p>${esc(o.txt)}</p>
+        <div class="mocks">${o.mocks.map((m) => `<div class="mock${o.n === 1 ? " tall" : ""}">${m[0]}<span class="cap">${esc(m[1])}</span></div>`).join("")}</div>
+        <div class="pc"><div class="plus"><b>Good</b><ul>${o.plus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="minus"><b>Watch</b><ul>${o.minus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      </article>`).join("");
+  }
+
+  /* ---------- phone mockups ---------- */
+  function phone(body, title, cap, rec) {
+    return `<div class="ph"><div class="scr"><div class="hd"><span class="mk"><i></i><i></i><i></i><i></i></span>${lang === "en" ? "My mission" : "มิชชั่นของฉัน"}<span class="lg">${lang === "en" ? "EN" : "ไทย"}</span></div><div class="bd">${body}</div></div>
+      <b>${esc(title)}${rec ? ' <span class="pill rec">Recommended</span>' : ""}</b><span class="cap">${esc(cap)}</span></div>`;
+  }
+  function phoneOpts() {
+    const l = L();
+    const top = `<div class="top"><span class="dw">${esc(l.tomorrow)}</span><span class="dt"><small>${esc(l.thu)}</small><b>${esc(l.date)}</b></span></div>`;
+    const p1 = `<div class="tk">${top}<div class="perf"></div>
+        <div class="part1"><span class="tag am">${esc(l.am)}</span><span class="tm">08:00 → 12:00</span><span class="hs">Office AMATA(9)</span><span class="sub">AMATA.26.0004 · ${esc(l.leader)} สมชาย</span><div class="acts"><span class="sbtn">${esc(l.callK)}</span><span class="sbtn">${esc(l.map)}</span></div></div>
+        <div class="move">↓ ${esc(l.move)}</div>
+        <div class="part1"><span class="tag pm">${esc(l.pm)}</span><span class="tm">13:00 → 17:00</span><span class="hs">KWC คลองส่งน้ำ (6)</span><span class="sub">BANGN.26.0030 · ${esc(l.crew)} ${esc(l.people(4))}</span><div class="acts"><span class="sbtn">${esc(l.callN)}</span><span class="sbtn">${esc(l.map)}</span></div></div>
+      </div>`;
+    const p2 = `<div class="tk">${top}<div class="perf"></div><div class="route">
+        <div class="stop now"><div class="rail"><span class="dot"></span><span class="ln"></span></div><div class="body"><span class="tm">08:00–12:00 · ${esc(l.am)}</span><span class="hs">Office AMATA(9)</span><span class="sub">AMATA.26.0004 · กฤษ / Krit</span></div></div>
+        <div class="stop pm"><div class="rail"><span class="dot"></span><span class="ln"></span></div><div class="body"><span class="tm">13:00–17:00 · ${esc(l.pm)}</span><span class="hs">KWC คลองส่งน้ำ (6)</span><span class="sub">BANGN.26.0030 · นภา / Napa</span></div></div>
+      </div></div><div class="dock"><span class="cbtn">${esc(l.openMap)} · ${esc(l.now)}: Office AMATA(9)</span></div>`;
+    const p3 = `<div class="days"><span class="on">${esc(l.am)}<small>08:00</small></span><span>${esc(l.pm)}<small>13:00 · KWC</small></span></div>
+      <div class="tk">${top}<div class="perf"></div>
+        <div class="part1"><span class="tm">08:00 → 12:00</span><span class="hs">Office AMATA(9)</span></div>
+        <dl class="rows"><div><dt>${esc(l.leader)}</dt><dd>สมชาย ใจดี</dd></div><div><dt>${esc(l.crew)}</dt><dd>${esc(l.people(6))}</dd></div><div><dt>${esc(l.then)}</dt><dd>13:00 KWC คลองส่งน้ำ (6)</dd></div></dl>
+      </div><div class="dock"><span class="cbtn">${esc(l.callK)}</span><span class="cbtn sec">${esc(l.openMap)}</span></div>`;
+    document.getElementById("phoneOpts").innerHTML =
+      phone(p1, "P1 · One ticket, two parts", "The day's ticket with the morning, the move, then the afternoon. Each part has its own call and map buttons, since the engineers can differ. A change marks only the part that changed.", true) +
+      phone(p2, "P2 · A route of stops", "The day as a line of stops, like a bus route. Compact and clear for two or more stops, and ready for route C. The big button follows the current stop.", false) +
+      phone(p3, "P3 · Tabs, one full ticket each", "Morning and Afternoon as the existing day buttons. Each half is a normal ticket, so the least new code, but the second half is one tap away and easy to miss.", false);
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll("[data-t]")) el.textContent = L()[el.dataset.t];
+    drawTrack(); boardOpts(); phoneOpts();
+  }
+  for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => {
+    lang = b.dataset.lang;
+    for (const x of document.querySelectorAll("[data-lang]")) x.setAttribute("aria-pressed", String(x === b));
+    try { localStorage.setItem("splitday.lang", lang); } catch (e) { /* private window */ }
+    render();
+  });
+  try { const s = localStorage.getItem("splitday.lang"); if (s === "en" || s === "th") { lang = s; for (const x of document.querySelectorAll("[data-lang]")) x.setAttribute("aria-pressed", String(x.dataset.lang === s)); } } catch (e) { /* none */ }
+  routeCards();
+  render();
+}
+</script>
+</body>
+</html>

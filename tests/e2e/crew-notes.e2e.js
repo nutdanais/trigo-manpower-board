@@ -146,20 +146,22 @@ const english = (sel) => `(() => { const el = document.querySelector(${JSON.stri
       await ph.setViewportSize({ width: 390, height: 844 });
       await ph.goto(base + "crew.html?demo");
       await ph.waitForSelector("#cr-id");
+      // the page's own small grey notes (under the sign-in form, on a Leave or Standby card) are not note slips
+      assert.equal(await ph.evaluate(() => getComputedStyle(document.querySelector(".cr-note")).backgroundColor), "rgba(0, 0, 0, 0)");
       const id = (await ph.textContent(".cr-demo")).match(/T\d+/)[0];
       await ph.fill("#cr-id", id);
       await ph.fill("#cr-pin", "4821");
       await ph.click("button[type=submit]");
-      await ph.waitForSelector(".cr-note");
-      const slips = ph.locator(".cr-note");
+      await ph.waitForSelector(".cr-slip");
+      const slips = ph.locator(".cr-slip");
       assert.ok(await slips.count() >= 1);
       assert.match(await slips.first().getAttribute("class"), /\bmust\b/, "the must-read note comes first");
       const all = await ph.innerText("body");
       assert.ok(/โน้ตอีก|Bring the torque wrench/.test(all) || (await ph.locator(".cr-more").count()) > 0, "the note just posted is there, or folded under the rest");
       await shot(ph, "3-phone");
       await ph.click("[data-note-ok]");
-      await ph.waitForSelector(".cr-note.done");
-      assert.match(await ph.innerText(".cr-note.done"), /รับทราบแล้ว \d{2}:\d{2}/);
+      await ph.waitForSelector(".cr-slip.done");
+      assert.match(await ph.innerText(".cr-slip.done"), /รับทราบแล้ว \d{2}:\d{2}/);
       await ph.close();
     });
 

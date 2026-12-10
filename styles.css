@@ -9135,6 +9135,40 @@ textarea.jd-in { resize: vertical; }
 .ml-paste.hidden { display: none; }
 .ml-paste-text { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 9px; border: 1px solid var(--border, var(--line)); border-radius: 6px; background: var(--panel); color: inherit; resize: vertical; }
 .ml-code .mono { font-variant-numeric: tabular-nums; }
+
+/* ---------- split days (migration-2026-12-13, design/split-day-options.html board design 2) ----------
+   A half card: a blue morning or purple afternoon edge and an "AM"/"PM" pill on its lower left, with the half's
+   hours; the person's other half shows on its own mission. A "PM free" card in the pool is dashed and lighter. */
+.emp-card.half-am { border-left: 4px solid #3b82f6; padding-left: 3px; }
+.emp-card.half-pm { border-left: 4px solid #8b5cf6; padding-left: 3px; }
+.emp-card.half-free { opacity: .85; border-style: dashed; }
+.emp-card .emp-half { position: absolute; left: 5px; bottom: -8px; z-index: 1; pointer-events: none; display: inline-flex; gap: 4px; align-items: center; font-size: 10px; font-weight: 700; line-height: 1.5; padding: 0 6px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.emp-card.half-am .emp-half { background: #e0ecff; color: #1d4ed8; box-shadow: 0 0 0 1px #bfd4fb; }
+.emp-card.half-pm .emp-half { background: #ede5ff; color: #6d28d9; box-shadow: 0 0 0 1px #d6c8fb; }
+.emp-card .emp-half-time { font-weight: 600; }
+.mission-emps:has(.emp-half), .fp-body:has(.emp-half), .zone-body:has(.emp-half) { row-gap: 12px; padding-bottom: 6px; }
+.mission-header .m-count.m-count-split { white-space: nowrap; }
+
+/* the Split day dialog */
+#modal-split { max-width: 520px; }
+.split-rows { display: grid; gap: 10px; margin: 12px 0 6px; }
+.split-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
+.split-row .split-hours { grid-column: 2; }
+.split-row.split-am { border-left: 4px solid #3b82f6; }
+.split-row.split-pm { border-left: 4px solid #8b5cf6; }
+.split-tag { font-weight: 700; font-size: 13px; }
+.split-am .split-tag { color: #1d4ed8; }
+.split-pm .split-tag { color: #6d28d9; }
+.split-row select { min-width: 0; width: 100%; }
+.split-hours { display: inline-flex; gap: 4px; align-items: center; }
+.split-hours input { width: 92px; }
+.split-hours.off { opacity: .4; }
+@media (max-width: 560px) {
+  .split-row { grid-template-columns: 1fr; }
+  .split-row .split-hours { grid-column: 1; }
+  .split-hours input { width: auto; flex: 1; }
+}
+
 /* Settings -> Sites: the code, the full name, how many missions use it, Delete */
 .site-item .site-code { flex: 0 0 96px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .site-item .site-n { flex: 0 0 auto; font-size: 12.5px; white-space: nowrap; }

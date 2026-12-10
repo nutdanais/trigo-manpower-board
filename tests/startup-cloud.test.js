@@ -53,7 +53,7 @@ function recording(db, { delayMs = 3 } = {}) {
 }
 
 const ALL_ON = { stamps: true, forecast: true, capacity: true, mergeLog: true, loans: true, highlight: true, lead: true, exitReason: true,
-  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, sites: true, appSettings: true, ready: true, crew: true, crewNotes: true };
+  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, sites: true, appSettings: true, ready: true, crew: true, crewNotes: true, splitDay: true };
 
 test("features: one app_schema_has call answers every feature", async () => {
   const db = new FakeDb();
@@ -77,7 +77,7 @@ test("features: without app_schema_has each table and column is read, all at onc
 
 test("features: a migration not run turns off its feature, the same way by both routes", async () => {
   for (const schemaHas of [true, false]) {
-    const db = new FakeDb({ schemaHas, loans: false, highlight: false, missionHosts: false, missionDetails: false, crew: false, mergeLog: false, sites: false });
+    const db = new FakeDb({ schemaHas, loans: false, highlight: false, missionHosts: false, missionDetails: false, crew: false, mergeLog: false, sites: false, splitDay: false });
     const { cloud } = loadCloud({ db });
     await cloud._loadFeatures();
     const f = cloud.data.features;
@@ -91,6 +91,7 @@ test("features: a migration not run turns off its feature, the same way by both 
     assert.equal(f.missionAdmin, false, label + ": no mission_rates, no mission_register.invoicing_type");
     assert.equal(f.missionSuffix, false, label + ": no mission_suffixes");
     assert.equal(f.missionRequired, false, label + ": no mission_required_fields");
+    assert.equal(f.splitDay, false, label + ": no assignments.part");
     assert.equal(f.sites, false, label + ": no sites");
     assert.equal(f.mergeLog, false, label + ": no forecast_merge_decisions");
     assert.equal(f.forecast, true, label + ": forward planning is there");

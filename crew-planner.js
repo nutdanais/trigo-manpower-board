@@ -289,6 +289,13 @@
       `<circle cx="27" cy="27" r="${r}" fill="none" stroke="${f === 1 ? "var(--cs-ok)" : "var(--cs-warn)"}" stroke-width="6" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 27 27)" stroke-linecap="round"/>` +
       `<text x="27" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${Math.round(f * 100)}%</text></svg>`;
   }
+  /* a card's place in a word (the "was" and "now" of a change): its host, Leave or Standby; a split day
+     (migration-2026-12-13) names both halves, "AM Host A · PM Host B" */
+  function placeWord(w) {
+    if (!w) return "—";
+    if (w.kind === "split") return (w.parts || []).map((p) => (p.part === "am" ? "AM " : "PM ") + placeWord(p)).join(" · ");
+    return w.kind === "mission" ? (w.host || "?") : w.kind === "leave" ? "Leave" : "Standby";
+  }
   function changesPopHtml(m) {
     if (!m.changed.length) return `<p class="cs-note">No changes since the first send. When someone's host, mission, shift, hours, Leader, leave or PPE changes and you send again, they are asked to press Got it, and this shows who did.</p>`;
     const done = m.changed.length - m.unconfirmed.length;
@@ -296,8 +303,9 @@
       `<div class="cs-ringrow">${ring(done, m.changed.length)}<span class="cs-note">Only the people whose plan changed are asked to confirm. Whoever has confirmed needs no call.</span></div>` +
       m.changed.slice().sort((a, b) => (a.confirmed_at ? 1 : 0) - (b.confirmed_at ? 1 : 0)).map((p) => {
         const e = empOf(p.employee_id) || {};
-        const was = p.was ? (p.was.kind === "mission" ? p.was.host : p.was.kind === "leave" ? "Leave" : "Standby") : "—";
-        return `<div class="cs-call"><time>${escapeHtml(p.start || "—")}</time><span>${personLink(p.employee_id)} · <span data-no-i18n>${escapeHtml(was)}</span> → <span data-no-i18n>${escapeHtml(p.host || (p.kind === "leave" ? "Leave" : "Standby"))}</span>` +
+        const was = placeWord(p.was);
+        const now = p.kind === "split" ? "Split day" : p.host || (p.kind === "leave" ? "Leave" : "Standby");
+        return `<div class="cs-call"><time>${escapeHtml(p.start || "—")}</time><span>${personLink(p.employee_id)} · <span data-no-i18n>${escapeHtml(was)}</span> → <span data-no-i18n>${escapeHtml(now)}</span>` +
           `${!p.confirmed_at && p.opened_at ? ` · opened ${hm(p.opened_at)}` : ""}</span>` +
           (p.confirmed_at ? `<span class="cs-ok">${icon("check")} ${hm(p.confirmed_at)}</span>` : e.phone ? telLink(e.phone, "cs-tel") : `<small class="cs-muted">no number</small>`) + `</div>`;
       }).join("");
@@ -470,7 +478,8 @@
       foot = `<button type="button" class="btn" data-crew-close>Cancel</button><button type="button" class="btn btn-primary" id="crew-go" ${pv.pin_set ? "" : "disabled"}>${phoneLike() && navigator.share ? "Send &amp; share" : "Send &amp; copy message"}</button>`;
     } else {
       const majors = (pv.changes || []).filter((x) => x.change === "major"), minors = (pv.changes || []).filter((x) => x.change === "minor");
-      const place = (w) => (!w ? "Not on the plan" : w.kind === "mission" ? `${w.host}<small>${w.number || ""}</small>` : w.kind === "leave" ? "Leave" : "Standby");
+      const place = (w) => (!w ? "Not on the plan" : w.kind === "mission" ? `${escapeHtml(w.host)}<small>${escapeHtml(w.number || "")}</small>`
+        : w.kind === "split" ? escapeHtml(placeWord(w)) : w.kind === "leave" ? "Leave" : "Standby");
       body = (majors.length ? majors.map((x) => `<div class="cs-pair"><span class="cs-who">${personLink(x.employee_id)}${x.opened_at ? ` <small>· opened the old plan at ${hm(x.opened_at)}</small>` : ""}</span>` +
           `<span class="cs-from" data-no-i18n>${place(x.was)}</span>${icon("arrow-right")}<span class="cs-to" data-no-i18n>${place(x.now)}</span></div>`).join("")
         : `<p class="cs-note">No one's host, mission, shift, hours, Leader, leave or PPE changed.</p>`) +

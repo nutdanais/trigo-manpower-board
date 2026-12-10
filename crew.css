@@ -230,20 +230,53 @@ a { color: var(--primary); }
 @media (display-mode: standalone) { .cr-install { display: none; } }
 html.standalone .cr-install { display: none; }
 
+/* ---------- a split day (migration-2026-12-13; design/split-day-options.html, phone P1) ----------
+   One ticket, the morning then the afternoon. Each part has a blue (morning) or purple (afternoon) edge and tag, its
+   hours, the host in large type, and its own call and map buttons; between them the move to the afternoon's place. */
+.cr-chip.split { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+.cr-part { padding: 12px 16px 14px 18px; display: grid; gap: 6px; box-shadow: inset 5px 0 0 #3b82f6; }
+.cr-part.cr-part-pm { box-shadow: inset 5px 0 0 #8b5cf6; }
+.cr-part-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cr-part-tag { display: inline-block; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 1px 9px; }
+.cr-part-tag.am { background: #e0ecff; color: #1d4ed8; }
+.cr-part-tag.pm { background: #ede5ff; color: #6d28d9; }
+.cr-part > .cr-part-tag { justify-self: start; }
+.cr-part-time { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cr-part .cr-host { font-size: 24px; }
+.cr-part-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 15px; }
+.cr-part-facts .cr-no { font-variant-numeric: tabular-nums; }
+.cr-part-remark { font-size: 15px; }
+.cr-part-remark small { color: var(--muted); font-weight: 600; }
+.cr-part-big { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; }
+.cr-part-big.leave { color: var(--leave); }
+.cr-part-big.sb { color: var(--muted); }
+.cr-part-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cr-part-acts .cr-btn.sm { flex: 1 1 140px; min-height: 44px; padding: 8px 12px; font-size: 15px; width: auto; }
+.cr-part-eng { align-self: center; color: var(--muted); font-size: 15px; }
+.cr-part.cr-chg { background: #fff7e6; }
+.cr-part.cr-chg.seen { background: none; }
+.cr-move { display: flex; gap: 10px; align-items: center; margin: 0 16px; padding: 8px 12px; border-radius: 10px; background: var(--tint); color: var(--primary); border: 1px dashed #b9cbe4; }
+.cr-move span { display: grid; }
+.cr-move b { font-size: 15px; overflow-wrap: anywhere; }
+.cr-move small { color: var(--muted); font-size: 14px; }
+.cr-part-acts .cr-btn.map { background: var(--green); color: var(--green-ink); }
+.cr-part-acts .cr-btn.call { background: #fff; color: var(--primary); border: 1.5px solid var(--border); }
+.cr-part-acts .cr-btn.call b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
 /* ===== Crew notes (migration-2026-12-14): a yellow slip above the ticket, the writer and who it is for on top; a
    must-read note is white with a red edge and a Got it button, quiet once pressed ===== */
 .cr-notes { display: grid; gap: 10px; }
-.cr-note { background: #fff6c7; border: 1px solid #ecd77a; border-radius: 14px; padding: 11px 13px; display: grid; gap: 7px; color: #4a3900; box-shadow: 0 1px 0 rgba(74, 57, 0, .08); }
-.cr-note.must { background: #fff; border: 2px solid #e5484d; color: var(--text); }
-.cr-note.must.done { border: 1px solid var(--border); }
+.cr-slip { background: #fff6c7; border: 1px solid #ecd77a; border-radius: 14px; padding: 11px 13px; display: grid; gap: 7px; color: #4a3900; box-shadow: 0 1px 0 rgba(74, 57, 0, .08); }
+.cr-slip.must { background: #fff; border: 2px solid #e5484d; color: var(--text); }
+.cr-slip.must.done { border: 1px solid var(--border); }
 .cr-note-h { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
 .cr-note-h b { font-size: 14.5px; }
 .cr-note-to { opacity: .85; }
 .cr-note-t { margin-left: auto; white-space: nowrap; opacity: .75; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .cr-note-flag { background: #e5484d; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
-.cr-note.done .cr-note-flag { background: var(--muted); }
+.cr-slip.done .cr-note-flag { background: var(--muted); }
 .cr-note-b { margin: 0; font-size: 17px; line-height: 1.45; color: #2b2100; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cr-note.must .cr-note-b { color: var(--text); }
+.cr-slip.must .cr-note-b { color: var(--text); }
 .cr-note-b a { color: var(--primary); font-weight: 600; }
 .cr-note-days { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; opacity: .85; }
 .cr-note-days .ic { width: 15px; height: 15px; }
