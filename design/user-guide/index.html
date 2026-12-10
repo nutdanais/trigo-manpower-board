@@ -147,12 +147,31 @@ footer { color: var(--muted); font-size: 14px; text-align: center; margin-top: 2
 .pdf { font: 600 14px var(--font-display); color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 14px; min-height: 36px; cursor: pointer; }
 section:target { box-shadow: 0 0 0 3px var(--green); }
 /* Save as PDF / print: one language, no contents rail or buttons, each card kept on one page where it fits */
+/* Search: a bar that stays at the top of the guide while you scroll; sections without the words are hidden */
+.gsearch { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 8px; margin: -4px 0 10px; }
+.gsearch-box { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px 4px 12px; box-shadow: 0 1px 3px rgba(16, 24, 40, .06); }
+.gsearch-box:focus-within { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0, 58, 102, .15); }
+.gsearch-box svg { flex: none; color: var(--muted); }
+.gsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 400 17px var(--font-body); color: var(--fg); padding: 8px 0; min-height: 40px; }
+.gsearch input::-webkit-search-cancel-button { display: none; }
+.gsearch-clear { font: 600 14px var(--font-display); color: var(--navy); background: var(--bg); border: 0; border-radius: 8px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.gsearch-clear[hidden] { display: none; }
+.gsearch-status { font-size: 14px; color: var(--muted); margin: 6px 4px 0; }
+.gsearch-status:empty { display: none; }
+/* a jump to a section (contents, a fix's link) stops below the search bar, not under it */
+main.content section, main.content .part { scroll-margin-top: 76px; }
+.gsearch-status a { font-weight: 600; }
+section.s-hide, .part.s-hide, .toc li.s-hide { display: none !important; }
+mark.hit { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
+mark.hit.on { background: #f59e0b; }
 @media print {
   @page { margin: 14mm; }
   body { background: #fff; font-size: 12pt; }
   .band { background: #fff; color: var(--fg); padding: 0 0 8px; border-bottom: 2px solid var(--navy); }
   .brandline, .sub-h1 { color: var(--muted); }
-  .seg, .pdf, .copy, .fix-copy, .toc, .totop, .lightbox { display: none !important; }
+  .seg, .pdf, .copy, .fix-copy, .toc, .totop, .lightbox, .gsearch { display: none !important; }
+  section.s-hide, .part.s-hide { display: block !important; }
+  mark.hit { background: none; }
   .link-row { background: none; border: 0; padding: 0; }
   .link-row a { color: var(--navy); }
   .layout { display: block; padding: 8px 0 0; max-width: none; }
@@ -236,6 +255,16 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
   </nav>
 
   <main class="content">
+
+    <!-- Search the guide in the language shown: a section without the words is hidden, the words are highlighted -->
+    <div class="gsearch" role="search">
+      <label class="gsearch-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="gsearch" autocomplete="off" enterkeyhint="search" data-ph-th="ค้นหาในคู่มือ เช่น PIN ซัฟฟิกซ์ ลืมรหัสผ่าน" data-ph-en="Search the guide, e.g. PIN, suffix, forgot password" aria-label="ค้นหาในคู่มือ / Search the guide">
+        <button type="button" class="gsearch-clear" id="gsearch-clear" hidden><span class="th">ล้าง</span><span class="en">Clear</span></button>
+      </label>
+      <p class="gsearch-status" id="gsearch-status" aria-live="polite"></p>
+    </div>
 
     <p class="part"><span class="th">เริ่มต้น</span><span class="en">Getting started</span></p>
 
@@ -1605,6 +1634,90 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
       try { navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
     });
   });
+
+  // Search: in the language shown, keep the sections whose text holds the words (every word, any order),
+  // highlight them, and fold the contents list to match. Enter (or ↓) goes to the next hit.
+  var sIn = document.getElementById('gsearch'), sClear = document.getElementById('gsearch-clear'), sStat = document.getElementById('gsearch-status');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main.content section'));
+  var parts = Array.prototype.slice.call(document.querySelectorAll('main.content p.part'));
+  var hits = [], hitAt = -1, sTimer = null;
+  function norm(t) { return (t || '').toLowerCase().replace(/\s+/g, ' '); }
+  function unmark() {
+    document.querySelectorAll('mark.hit').forEach(function (m) { var p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+  }
+  function markIn(sec, words, other) {
+    var walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      var el = n.parentElement;
+      if (!n.nodeValue.trim() || !el || el.closest('script, style, button.fix-copy, .' + other)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    } });
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, low = text.toLowerCase(), ranges = [];
+      words.forEach(function (w) { var i = 0; while ((i = low.indexOf(w, i)) !== -1) { ranges.push([i, i + w.length]); i += w.length; } });
+      if (!ranges.length) return;
+      ranges.sort(function (a, b) { return a[0] - b[0]; });
+      var frag = document.createDocumentFragment(), pos = 0;
+      ranges.forEach(function (r) {
+        if (r[0] < pos) return;
+        frag.appendChild(document.createTextNode(text.slice(pos, r[0])));
+        var m = document.createElement('mark'); m.className = 'hit'; m.textContent = text.slice(r[0], r[1]); frag.appendChild(m);
+        pos = r[1];
+      });
+      frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+  function runSearch() {
+    var q = norm(sIn.value).trim(), en = root.classList.contains('ui-en'), other = en ? 'th' : 'en';
+    unmark(); hits = []; hitAt = -1;
+    sClear.hidden = !q;
+    var words = q ? q.split(' ').filter(Boolean) : [], found = 0;
+    sections.forEach(function (sec) {
+      var ok = !words.length || words.every(function (w) { return norm(sec.innerText).indexOf(w) !== -1; });
+      sec.classList.toggle('s-hide', !ok);
+      if (ok && words.length) { found++; markIn(sec, words, other); }
+    });
+    // a part heading shows only while a section after it (up to the next heading) shows
+    parts.forEach(function (p) {
+      var el = p.nextElementSibling, any = false;
+      while (el && !(el.tagName === 'P' && el.classList.contains('part'))) { if (el.tagName === 'SECTION' && !el.classList.contains('s-hide')) any = true; el = el.nextElementSibling; }
+      p.classList.toggle('s-hide', !!words.length && !any);
+    });
+    document.querySelectorAll('.toc li').forEach(function (li) {
+      var a = li.querySelector('a[href^="#"]'), t = a && document.getElementById(a.getAttribute('href').slice(1));
+      li.classList.toggle('s-hide', !!words.length && (a ? !!(t && t.closest('section.s-hide')) : true));
+    });
+    hits = Array.prototype.slice.call(document.querySelectorAll('mark.hit'));
+    if (!words.length) sStat.textContent = '';
+    else if (!found) sStat.innerHTML = en ? 'Nothing found. Try another word, or see <a href="#faq">Common questions</a>.' : 'ไม่พบ ลองคำอื่น หรือดู <a href="#faq">ปัญหาที่พบบ่อย</a>';
+    else sStat.textContent = en ? (found === 1 ? '1 section' : found + ' sections') + ' · Enter for the next match' : 'พบ ' + found + ' หัวข้อ · กด Enter เพื่อไปยังคำถัดไป';
+  }
+  function nextHit(step) {
+    if (!hits.length) return;
+    if (hits[hitAt]) hits[hitAt].classList.remove('on');
+    hitAt = (hitAt + step + hits.length) % hits.length;
+    hits[hitAt].classList.add('on');
+    hits[hitAt].scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function setPh() { sIn.placeholder = sIn.getAttribute(root.classList.contains('ui-en') ? 'data-ph-en' : 'data-ph-th'); }
+  setPh();
+  sIn.addEventListener('input', function () { clearTimeout(sTimer); sTimer = setTimeout(runSearch, 200); });
+  sIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); clearTimeout(sTimer); if (hitAt === -1 && !hits.length) runSearch(); nextHit(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); nextHit(-1); }
+    else if (e.key === 'Escape') { sIn.value = ''; runSearch(); }
+  });
+  sClear.addEventListener('click', function () { sIn.value = ''; runSearch(); sIn.focus(); });
+  // a link inside the results (contents, a fix, "see …") clears the search first, so its target is shown
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || !sIn.value) return;
+    var t = document.getElementById(a.getAttribute('href').slice(1));
+    if (t && (t.classList.contains('s-hide') || t.closest('.s-hide'))) { sIn.value = ''; runSearch(); }
+  }, true);
+  document.querySelectorAll('[data-set-lang]').forEach(function (b) { b.addEventListener('click', function () { setPh(); if (sIn.value) runSearch(); }); });
 
   document.getElementById('copy-btn').addEventListener('click', function () {
     var btn = this, link = document.getElementById('app-link'), url = link.textContent, was = btn.innerHTML;
