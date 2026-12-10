@@ -9135,3 +9135,15 @@ textarea.jd-in { resize: vertical; }
 .ml-paste.hidden { display: none; }
 .ml-paste-text { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 9px; border: 1px solid var(--border, var(--line)); border-radius: 6px; background: var(--panel); color: inherit; resize: vertical; }
 .ml-code .mono { font-variant-numeric: tabular-nums; }
+/* Settings -> Sites: the code, the full name, how many missions use it, Delete */
+.site-item .site-code { flex: 0 0 96px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.site-item .site-n { flex: 0 0 auto; font-size: 12.5px; white-space: nowrap; }
+.site-item .ml-del:disabled { color: var(--muted); cursor: not-allowed; }
+.site-item .site-code { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  /* code, count and Delete on the first line, the full name under them */
+  .site-item { flex-wrap: wrap; row-gap: 2px; }
+  .site-item .site-code { flex: 1 1 auto; }
+  .site-item .site-name { order: 3; flex: 1 1 100%; }
+  .site-card .ml-addrow .ml-new { flex: 1 1 100% !important; }
+}

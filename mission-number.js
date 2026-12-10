@@ -5,6 +5,8 @@
    site code: capital letters or digits, starting with a letter, at least as many as Settings -> Mission
    numbers says (5 until changed: BANGN, AMATA, LCBTH, ESIE1) and at most 10, so a site with a longer code
    (HEVMITH.26.0001) works beside the 5-character ones (setPrefixLength).
+   Once Settings -> Sites has sites (setSites), the site code must also be one of them, whatever its length (2 to 10): a
+   number typed with another site is refused, and a number already saved with one is a wrong number.
    At the turn of the year a running mission gets a new number from Etraq (BANGN.26.0005 ->
    BANGN.27.0001), entered by a Site Admin; until then the board keeps running on last year's number.
 
@@ -23,21 +25,35 @@
   /* The site code's SHORTEST length is a shared setting (app_settings 'mission_prefix_length', 2 to 10, 5 until
      changed); the longest is always PREFIX_MAX. Everything below reads it through these, rebuilt by setPrefixLength. */
   const PREFIX_DEFAULT = 5, PREFIX_MIN = 2, PREFIX_MAX = 10;
-  let LEN, PREFIX, FORMAT, TEMP, WITH_SUFFIX, PREFIX_ONLY, SITE, EXAMPLE, TEMP_EXAMPLE;
+  let LEN = PREFIX_DEFAULT, SITES = null, MINLEN, PREFIX, FORMAT, TEMP, WITH_SUFFIX, PREFIX_ONLY, SITE, EXAMPLE, TEMP_EXAMPLE;
   function setPrefixLength(n) {
     LEN = Number.isInteger(n) && n >= PREFIX_MIN && n <= PREFIX_MAX ? n : PREFIX_DEFAULT;
-    PREFIX = "[A-Z][A-Z0-9]{" + (LEN - 1) + "," + (PREFIX_MAX - 1) + "}";
+    return rebuild();
+  }
+  /* The registered sites (Settings -> Sites): a list of codes, or nothing. With none, the rule is the length alone; with
+     some, the list decides and a code of 2 to 10 characters may be on it. */
+  function setSites(codes) {
+    const list = (Array.isArray(codes) ? codes : []).map((c) => String(c == null ? "" : c).trim().toUpperCase()).filter(Boolean);
+    SITES = list.length ? new Set(list) : null;
+    return rebuild();
+  }
+  function rebuild() {
+    MINLEN = SITES ? PREFIX_MIN : LEN;
+    PREFIX = "[A-Z][A-Z0-9]{" + (MINLEN - 1) + "," + (PREFIX_MAX - 1) + "}";
     FORMAT = new RegExp("^" + PREFIX + "\\.[0-9]{2}\\.[0-9]{4}$");
     TEMP = new RegExp("^(" + PREFIX + ")\\.([0-9]{2})\\.TMP([0-9]{3})$");
     WITH_SUFFIX = new RegExp("^(" + PREFIX + "\\.[0-9]{2}\\.[0-9]{4})\\.[A-Z]{2}$");
     PREFIX_ONLY = new RegExp("^" + PREFIX + "$");
     // an example site code of the shortest length, for messages and placeholders: BANGN at 5, BANG at 4, BANGN1 at 6
-    SITE = "BANGN12345".slice(0, LEN);
+    SITE = SITES ? [...SITES].sort()[0] : "BANGN12345".slice(0, LEN);
     EXAMPLE = SITE + ".26.0007";
     TEMP_EXAMPLE = SITE + ".26.TMP001";
     return LEN;
   }
-  setPrefixLength(PREFIX_DEFAULT);
+  rebuild();
+  const siteAllowed = (code) => !SITES || SITES.has(code);
+  const siteOf = (n) => { const m = n.match(/^([A-Z][A-Z0-9]*)\./); return m ? m[1] : null; };
+  const notASite = (code) => `${code} is not in the Sites list. Pick one of the sites, or add it in Settings → Sites first.`;
   const TEMP_ALERT_AFTER_DAYS = 3;
 
   /* what the person meant: upper case, no spaces */
@@ -49,11 +65,13 @@
   function check(s) {
     const n = tidy(s);
     if (!n) return { ok: false, number: "", error: "Type the mission number." };
-    if (FORMAT.test(n)) return { ok: true, number: n, error: null };
+    if (FORMAT.test(n)) return siteAllowed(siteOf(n)) ? { ok: true, number: n, error: null } : { ok: false, number: n, error: notASite(siteOf(n)) };
     const m = n.match(WITH_SUFFIX);
     if (m) return { ok: false, number: n, error: `Leave the monthly suffix off: type ${m[1]}, not ${n}.` };
     if (TEMP.test(n)) return { ok: false, number: n, error: `${n} is a temporary number. Type the number Etraq gave the mission, like ${EXAMPLE}.` };
-    return { ok: false, number: n, error: `A mission number looks like ${EXAMPLE}: the site code (${LEN} to ${PREFIX_MAX} characters), the year's two digits and four digits.` };
+    return { ok: false, number: n, error: SITES
+      ? `A mission number looks like ${EXAMPLE}: the code of a site in Settings → Sites, the year's two digits and four digits.`
+      : `A mission number looks like ${EXAMPLE}: the site code (${LEN} to ${PREFIX_MAX} characters), the year's two digits and four digits.` };
   }
 
   /* true when `a` is only a mistyped spelling of `b`: the same letters and digits with stray characters around or
@@ -69,16 +87,23 @@
   /* "real": an Etraq number; "temp": a temporary one; "bad": anything else (a typo, extra characters) */
   function kindOf(number) {
     const n = tidy(number);
-    return FORMAT.test(n) ? "real" : TEMP.test(n) ? "temp" : "bad";
+    const kind = FORMAT.test(n) ? "real" : TEMP.test(n) ? "temp" : "bad";
+    // a site that is not in the list makes the number a wrong one (nothing to say while there is no list)
+    return kind !== "bad" && !siteAllowed(siteOf(n)) ? "bad" : kind;
   }
   const isTemp = (number) => TEMP.test(tidy(number));
+  /* the site code of a number in the form whose site is not in the Sites list, else null (what makes it a wrong number once there are sites) */
+  function unlistedSite(number) {
+    const n = tidy(number);
+    return (FORMAT.test(n) || TEMP.test(n)) && !siteAllowed(siteOf(n)) ? siteOf(n) : null;
+  }
 
   /* the site code a person typed for a temporary number: { ok, prefix, error } */
   function checkPrefix(s) {
     const p = tidy(s);
     if (!p) return { ok: false, prefix: "", error: `Type the site code, like ${SITE}.` };
-    if (PREFIX_ONLY.test(p)) return { ok: true, prefix: p, error: null };
-    return { ok: false, prefix: p, error: `The site code is ${LEN} to ${PREFIX_MAX} capital letters or digits, starting with a letter, like ${SITE}.` };
+    if (PREFIX_ONLY.test(p)) return siteAllowed(p) ? { ok: true, prefix: p, error: null } : { ok: false, prefix: p, error: notASite(p) };
+    return { ok: false, prefix: p, error: `The site code is ${MINLEN} to ${PREFIX_MAX} capital letters or digits, starting with a letter, like ${SITE}.` };
   }
   /* the site code of any number that starts with one (BANGN for BANGN.26.0005 and BANGN.26.TMP002) */
   function prefixOf(number) {
@@ -181,12 +206,13 @@
     return !end || end >= String(today).slice(0, 4) + "-01-01";
   }
 
-  const api = { tidy, check, kindOf, sameSpelling, isTemp, checkPrefix, prefixOf, nextTemp, daysSince, tempOverdue, checkReplacement, setPrefixLength,
+  const api = { tidy, check, kindOf, sameSpelling, isTemp, checkPrefix, prefixOf, nextTemp, daysSince, tempOverdue, checkReplacement, setPrefixLength, setSites, unlistedSite,
     PREFIX_DEFAULT, PREFIX_MIN, PREFIX_MAX, TEMP_ALERT_AFTER_DAYS, yearOf, needsNewYearNumber, daysWaiting, ALERT_AFTER_DAYS, validFrom, checkNewYear,
     SHOW_OLD_DAYS, showsOldNumber, runsInYear };
   // follow the setting: read each time, never copied
   Object.defineProperties(api, {
     prefixLength: { get: () => LEN, enumerable: true },
+    sitesOn: { get: () => !!SITES, enumerable: true },
     EXAMPLE: { get: () => EXAMPLE, enumerable: true },
     TEMP_EXAMPLE: { get: () => TEMP_EXAMPLE, enumerable: true },
     SITE_EXAMPLE: { get: () => SITE, enumerable: true },
