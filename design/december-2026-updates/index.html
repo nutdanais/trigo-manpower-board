@@ -315,7 +315,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 
 <div class="wrap">
   <div class="numbers" role="list">
-    <div role="listitem"><b>5</b><span data-th="อัปเดต">updates</span></div>
+    <div role="listitem"><b>6</b><span data-th="อัปเดต">updates</span></div>
     <div role="listitem"><b>4</b><span data-th="ชั้นแผนที่">map layers</span></div>
     <div role="listitem"><b>3</b><span data-th="หน้าต่างรายละเอียดใหม่">panels redesigned</span></div>
     <div role="listitem"><b>3</b><span data-th="รายการเรียงลำดับได้">sortable lists</span></div>
@@ -326,6 +326,7 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 <nav class="jump" aria-label="Sections">
   <div class="wrap">
     <div class="links">
+      <a href="#crew-notes" class="teal" data-th="ใหม่: โน้ตถึงทีมงาน">New: crew notes</a>
       <a href="#crew-link" class="teal" data-th="ใหม่: ลิงก์ทีมงาน">New: crew link</a>
       <a href="#manpower-map-2" data-th="ขาดคนวันไหน">Who is short, and when</a>
       <a href="#manpower-map" data-th="แผนที่กำลังคน">Manpower map</a>
@@ -341,6 +342,61 @@ dialog .close { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px))
 </nav>
 
 <main>
+<section id="crew-notes">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-th="ใหม่: โน้ตถึงทีมงาน บนโทรศัพท์ของแต่ละคน">New: crew notes, on each person's phone</h2>
+      <p data-th="วิศวกรเขียนโน้ตสั้น ๆ ถึงคนเดียว ทีมของมิชชั่น หรือกลุ่มคน แล้วโน้ตจะแสดงบนหน้า มิชชั่นของฉัน เหนือใบงานทันทีที่โพสต์ ไม่ต้องกดส่งใหม่ ส่วน<b>โน้ต</b>ในโปรไฟล์ของพนักงานยังเป็นบันทึกส่วนตัวของวิศวกรเหมือนเดิม และไม่ไปถึงโทรศัพท์">An engineer writes a short note to one person, a mission's crew or a group, and it shows on their <b>My mission</b> page, above the ticket, as soon as it is posted. No need to send the plan again. The <b>Notes</b> in a person's Profile stay the engineers' private record, as before, and never reach the phone.</p>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="สำหรับทีมงาน: โน้ตสีเหลืองเหนือใบงาน">For the crew: yellow slips above the ticket</h3>
+        <ul class="ticks">
+          <li data-th="แต่ละโน้ตบอกว่า<b>ใครเขียน</b> ถึงใคร (ถึงคุณ ทีม AMATA.26.0003 ทุกคนในบอร์ด) และมีปุ่ม<b>โทร</b>หาคนเขียน">Each note says <b>who wrote it</b> and whom it is for (to you, crew AMATA.26.0003, everyone on the board), with a <b>Call</b> button for the writer.</li>
+          <li data-th="โน้ต<b>สำคัญ</b>มีกรอบสีแดงและอยู่บนสุด กด<b>รับทราบ</b>แล้วเป็นสีเทาพร้อมเวลาที่กด">A <b>Must read</b> note has a red frame and comes first. After <b>Got it</b> it turns grey, with the time.</li>
+          <li data-th="แสดงอย่างมาก 2 โน้ต ที่เหลือพับไว้ใต้ <b>โน้ตอีก N รายการ</b> ใบงานจึงไม่ถูกดันลงไป ลิงก์เว็บในโน้ตกดเปิดได้">At most two show; the rest fold under <b>N more notes</b>, so the ticket is not pushed down. Web links in a note can be tapped.</li>
+        </ul>
+      </div>
+      <div class="phone-duo">
+        <button class="shot" type="button" data-cap="On the phone: a must-read note to the whole board with Got it, a personal note from the engineer, and one more folded away." data-cap-th="บนโทรศัพท์: โน้ตสำคัญถึงทั้งบอร์ดพร้อมปุ่มรับทราบ โน้ตส่วนตัวจากวิศวกร และอีกหนึ่งโน้ตที่พับไว้"><img src="img/cn-phone.jpg" alt="" loading="lazy" width="780" height="1688"></button>
+        <button class="shot" type="button" data-cap="After Got it: the must-read note turns grey with the time, and the folded note to the mission's crew is open." data-cap-th="หลังกดรับทราบ: โน้ตสำคัญเป็นสีเทาพร้อมเวลา และเปิดโน้ตถึงทีมของมิชชั่นที่พับไว้"><img src="img/cn-phone-ok.jpg" alt="" loading="lazy" width="780" height="1688"></button>
+      </div>
+    </div>
+    <div class="feature flip">
+      <div class="copy">
+        <h3 data-th="สำหรับวิศวกร: เขียนจากเมนูคลิกขวา">For engineers: write from the right-click menu</h3>
+        <ul class="ticks">
+          <li data-th="คลิกขวาที่คน (หรือหลายคนที่เลือกไว้) → <b>โน้ตถึง …</b> หรือที่มิชชั่น → <b>โน้ตถึงทีม…</b>">Right-click a person (or a selection) → <b>Note to …</b>, or a mission → <b>Note to crew…</b>.</li>
+          <li data-th="ถึง: บุคคล ทีมของมิชชั่น ทีมของวิศวกร ทุกคนที่ลา หรือทุกคนที่สแตนด์บาย ผู้จัดการและแอดมินเขียนถึงทั้งบอร์ด พื้นที่บริการ ตำแหน่ง หรือออนคอลได้ด้วย">To: named people, a mission's crew, an engineer's crews, everyone on leave or on Standby. Managers and Admins can also write to the whole board, a service area, a position or on-call staff.</li>
+          <li data-th="ไม่เกิน 300 ตัวอักษร แสดง 1 ถึง 14 วัน หน้าต่างบอกว่า<b>ถึงกี่คน</b> กลุ่มจะคิดใหม่ทุกวัน คนที่จัดเข้าทีหลังก็ได้รับโน้ต">Up to 300 characters, for 1 to 14 days. The dialog says <b>how many people it reaches</b>; a group is worked out again each day, so people placed later still get it.</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="Writing a note to a mission's crew, marked Must read: it reaches 1 person on Fri 11 Dec." data-cap-th="เขียนโน้ตถึงทีมของมิชชั่น ทำเครื่องหมายสำคัญ: ถึง 1 คนในวันศุกร์ 11 ธ.ค."><img src="img/cn-compose.jpg" alt="" loading="lazy" width="1120" height="1020"></button>
+      </div>
+    </div>
+    <div class="feature">
+      <div class="copy">
+        <h3 data-th="ขั้นที่ 5 บนบอร์ด: โน้ต ใครอ่านแล้ว">Step 5 on the board: Notes, and who has read them</h3>
+        <ul class="ticks">
+          <li data-th="แถบลิงก์ทีมงานมีขั้นที่ 5 <b>โน้ต</b> บอกจำนวนโน้ตของวัน อ่านแล้วกี่คน และรับทราบกี่คน">The crew-link strip has a fifth step, <b>Notes</b>: the day's notes, how many have read them, and how many pressed Got it.</li>
+          <li data-th="แต่ละโน้ตแสดง<b>เปิดดูแล้ว x จาก y</b> และ<b>รับทราบ a จาก b</b> กด<b>รายชื่อ</b>เพื่อดูว่าใครยัง คนเขียนหรือผู้จัดการ<b>แก้ไข</b>หรือ<b>ถอน</b>โน้ตได้">Each note shows <b>Opened x of y</b> and <b>Got it a of b</b>; <b>Names</b> lists who hasn't yet. The writer or a Manager can <b>Edit</b> or <b>Withdraw</b> it.</li>
+          <li data-th="มิชชั่นที่มีโน้ตถึงทีมมีป้ายโน้ตสีเหลืองบนการ์ด และ<b>ข้อความกลุ่ม</b>เพิ่มบรรทัด มีโน้ตใหม่จากวิศวกร">A mission with a note to its crew has a yellow note tag on its card, and the <b>group message</b> adds the line "มีโน้ตใหม่จากวิศวกร".</li>
+        </ul>
+      </div>
+      <div class="stack-shots">
+        <button class="shot" type="button" data-cap="The Notes step: a must-read note to the whole board opened by 60 of 121 with 20 Got it, a note to a mission's crew and a personal note." data-cap-th="ขั้นโน้ต: โน้ตสำคัญถึงทั้งบอร์ด เปิดดูแล้ว 60 จาก 121 รับทราบ 20 คน โน้ตถึงทีมของมิชชั่น และโน้ตส่วนตัว"><img src="img/cn-list.jpg" alt="" loading="lazy" width="2216" height="752"></button>
+      </div>
+    </div>
+    <div class="callouts" style="margin-top: 22px">
+      <div><b data-th="ไม่มีการตอบกลับ">No replies</b><p data-th="ทีมงานอ่านและกดรับทราบได้ ถ้ามีคำถามให้โทรหาคนเขียน">The crew read and press Got it; for a question they call the writer.</p></div>
+      <div><b data-th="แก้คำ ขอรับทราบใหม่">New words, Got it again</b><p data-th="แก้ข้อความของโน้ตสำคัญ ทุกคนต้องกดรับทราบใหม่">Changing the words of a must-read note asks everyone to press Got it again.</p></div>
+      <div><b data-th="เก็บ 90 วัน">Kept 90 days</b><p data-th="โน้ตหายจากโทรศัพท์หลังวันสุดท้าย และลบออกหลังจากนั้น 90 วัน">A note leaves the phone after its last day and is deleted 90 days later.</p></div>
+      <div><b data-th="แต่ละคนเห็นเฉพาะโน้ตของตัวเอง">Only their own notes</b><p data-th="โทรศัพท์ได้รับเฉพาะโน้ตที่ถึงคนนั้น">A phone gets only the notes meant for that person.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="crew-link">
   <div class="wrap">
     <div class="sec-head">

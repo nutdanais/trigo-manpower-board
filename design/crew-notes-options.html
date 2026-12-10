@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew notes options</title>
+<meta name="claude:search" content="A design proposal for letting engineers leave notes for one employee or a group, shown on the crew's phone page with their daily plan. It compares three ways to store notes, two ways to deliver them, three places to write them on the board and three phone layouts, with mockups, an audience table, privacy rules and the open decisions.">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a design proposal for the planners, read before a decision
+   IDEA the note an engineer pins to the crew's ticket, as a yellow slip clipped to it
+   PICTURE the crew phone with a note above tomorrow's ticket, and the engineer's composer beside it
+   COLOUR the app's light palette (styles.css), with a note yellow for the slip and red for must-read
+   TYPE Geist + Noto Sans Thai, as in the app
+   LAYOUT one reading column; options as blocks of mockups plus facts; audience table, rules and decisions close it */
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #5c6878;
+  --primary: #003a66; --navy: #062a44; --tint: #eef3fb; --green: #97c21d; --green-ink: #16300a;
+  --ok: #1f8a4c; --ok-bg: #e6f4ec; --warn: #8a4f00; --warn-bg: #fdf0d9; --bad: #b42318; --bad-bg: #fde8e7;
+  --oncall-bg: #fdeee6; --neutral-bg: #e3e8ee; --day-bg: #fff3cc; --day-fg: #7a5b00; --day-bd: #f0d77e;
+  --note: #fff6c7; --note-bd: #ecd77a; --note-ink: #4a3900;
+  --font: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html { scroll-padding-top: 64px; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 44px; }
+h1 { font-size: clamp(30px, 4vw, 40px); letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; }
+h2 { font-size: 23px; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.3; }
+p, li { max-width: 74ch; }
+ul { padding-left: 20px; display: grid; gap: 4px; }
+ol { padding-left: 20px; display: grid; gap: 6px; }
+a { color: var(--primary); }
+code { font-size: 13px; background: var(--neutral-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre { background: #0f2233; color: #e4edf5; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; overflow-x: auto; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.part { display: grid; gap: 18px; }
+.part > header { display: grid; gap: 6px; }
+
+.topbar { position: sticky; top: 0; z-index: 5; background: rgba(238,241,244,.95); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1120px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.toc a:hover { background: var(--tint); }
+.seg { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.seg span.b { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; padding: 7px 14px; min-height: 36px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+
+.hero { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.hero .lede { font-size: 17px; color: var(--muted); margin-top: 10px; }
+.rec { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; box-shadow: inset 4px 0 0 var(--green); margin-top: 18px; }
+.rec b.h { font-size: 15px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.opt-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.letter { min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; font-size: 14px; }
+.pill { font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.pill.rec { background: var(--ok-bg); color: var(--ok); }
+.pill.s { background: var(--neutral-bg); color: #374151; }
+.pill.m { background: var(--warn-bg); color: var(--warn); }
+.pc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 14px; }
+.pc ul { padding-left: 18px; }
+.pc .plus b { color: var(--ok); }
+.pc .minus b { color: var(--bad); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: #f7f9fb; }
+tr:last-child td { border-bottom: 0; }
+td.y { color: var(--ok); font-weight: 600; }
+td.n { color: var(--bad); font-weight: 600; }
+td.w { color: var(--warn); font-weight: 600; }
+
+/* phone */
+.phones { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.ph { width: 300px; max-width: 100%; display: grid; gap: 8px; }
+.cap { font-size: 13px; color: var(--muted); }
+.scr { background: var(--bg); border: 8px solid #1d2733; border-radius: 30px; overflow: hidden; }
+.scr .hd { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 700; }
+.scr .hd .lg { margin-left: auto; font-size: 11.5px; font-weight: 600; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; padding: 1px 7px; color: #d6e1ec; }
+.scr .hd .bell { position: relative; margin-left: auto; width: 26px; height: 26px; display: grid; place-items: center; }
+.scr .hd .bell + .lg { margin-left: 0; }
+.scr .hd .bell i { position: absolute; top: -2px; right: -4px; background: #e5484d; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 0 5px; line-height: 16px; }
+.mk { display: grid; grid-template-columns: 6px 6px; gap: 2px; background: #a8c855; padding: 2px; border-radius: 4px; }
+.mk i { width: 6px; height: 6px; background: #004983; border-radius: 1px; }
+.mk i:nth-child(2) { background: #fff; }
+.scr .bd { padding: 10px; display: grid; gap: 10px; font-size: 13.5px; }
+.who { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+.who b { color: var(--text); }
+.tk { background: #fff; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.tk .top { padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tk .dw { font-weight: 700; font-size: 15px; }
+.chip { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 0 8px; background: var(--day-bg); color: var(--day-fg); border: 1px solid var(--day-bd); white-space: nowrap; margin-left: 6px; }
+.tk .dt { text-align: right; line-height: 1.15; }
+.tk .dt small { display: block; font-size: 11.5px; color: var(--muted); }
+.tk .dt b { font-size: 16px; }
+.tk .tm { padding: 0 12px 8px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.perf { border-top: 2px dashed var(--line); margin: 0 10px; }
+.tk .wh { padding: 10px 12px 4px; }
+.tk .wh small { font-size: 12px; color: var(--muted); display: block; }
+.tk .wh b { font-size: 18px; line-height: 1.25; display: block; }
+.rows { padding: 6px 12px 10px; display: grid; gap: 6px; font-size: 13px; }
+.rows div { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; }
+.rows dt { color: var(--muted); }
+.rows dd { font-weight: 600; }
+.rows .nrow { background: var(--note); border: 1px solid var(--note-bd); border-radius: 8px; padding: 6px 8px; margin: 2px -4px; color: var(--note-ink); }
+.rows .nrow dt { color: var(--note-ink); font-weight: 700; }
+.cbtn { border-radius: 10px; padding: 10px; background: var(--green); color: var(--green-ink); font-weight: 700; text-align: center; font-size: 14px; }
+.cbtn.navy { background: var(--navy); color: #fff; }
+.note { background: var(--note); border: 1px solid var(--note-bd); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; color: var(--note-ink); position: relative; }
+.note .nh { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.note .nh b { font-size: 13.5px; }
+.note .nh span { margin-left: auto; white-space: nowrap; opacity: .8; }
+.note p { font-size: 15px; line-height: 1.45; color: #2b2100; }
+.note .aud { font-size: 12px; opacity: .85; }
+.note.must { background: #fff; border: 2px solid #e5484d; color: var(--text); }
+.note.must .flag { font-size: 11.5px; font-weight: 700; color: #fff; background: #e5484d; border-radius: 999px; padding: 1px 8px; }
+.note.must p { color: var(--text); }
+.note .ok { font-size: 12.5px; color: var(--ok); font-weight: 600; }
+.inbox { background: #fff; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.inbox .it { padding: 10px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.inbox .it:last-child { border-bottom: 0; }
+.inbox .it .h { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.inbox .it .h b { color: var(--text); font-size: 13.5px; }
+.inbox .it .h .dot { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+.inbox .it .h span:last-child { margin-left: auto; }
+.inbox .it p { font-size: 14px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tabs span { background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 7px; text-align: center; font-weight: 700; font-size: 13.5px; }
+.tabs span.on { border-color: var(--primary); background: var(--tint); color: var(--primary); }
+.tabs span i { font-style: normal; background: #e5484d; color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
+.peek { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; color: var(--primary); font-weight: 600; }
+
+/* board side */
+.mocks { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mock { display: grid; gap: 8px; flex: 1 1 320px; max-width: 540px; }
+.mc { border: 1px solid var(--border); border-top: 5px solid var(--eng, #2f7dd1); border-radius: 8px; background: var(--panel); position: relative; }
+.mc .mh { padding: 7px 9px; background: color-mix(in srgb, var(--eng, #2f7dd1) 15%, #fff); border-bottom: 1px solid var(--border); font-size: 12px; }
+.mc .l1 { display: flex; gap: 7px; align-items: baseline; flex-wrap: wrap; }
+.mc .no, .mc .host { font-weight: 700; font-size: 14px; }
+.mc .meta { color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; align-items: center; }
+.mc .meta .chip { margin-left: 0; }
+.nb { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; font-weight: 700; background: var(--note); border: 1px solid var(--note-bd); color: var(--note-ink); border-radius: 999px; padding: 0 8px; margin-left: auto; white-space: nowrap; }
+.mc .mb { padding: 7px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ec { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: #fff; font-size: 12px; line-height: 1.3; position: relative; }
+.ec b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ec small { display: block; font-size: 11px; color: var(--muted); }
+.ec.sel { outline: 2px solid var(--primary); background: var(--tint); }
+.ec .nd { position: absolute; top: 3px; right: 3px; width: 14px; height: 14px; border-radius: 3px; background: var(--note); border: 1px solid var(--note-bd); }
+.menu { position: absolute; right: 10px; top: 40px; z-index: 2; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(6,42,68,.18); padding: 5px; width: 210px; font-size: 13px; display: grid; }
+.menu span { padding: 7px 9px; border-radius: 6px; }
+.menu span.on { background: var(--tint); font-weight: 600; color: var(--primary); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.selbar { background: var(--navy); color: #fff; border-radius: 10px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.selbar b { margin-right: auto; }
+.selbar span { border: 1px solid rgba(255,255,255,.35); border-radius: 7px; padding: 4px 9px; white-space: nowrap; }
+.selbar span.on { background: var(--green); color: var(--green-ink); border-color: var(--green); font-weight: 700; }
+.dlg { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(6,42,68,.14); padding: 14px; display: grid; gap: 10px; font-size: 13.5px; }
+.dlg h4 { font-size: 16px; }
+.dlg .ctx { color: var(--muted); font-size: 13px; margin-top: -6px; }
+.dlg .ta { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; min-height: 72px; font-size: 14px; }
+.dlg .lim { font-size: 12px; color: var(--muted); text-align: right; margin-top: -6px; }
+.dlg .fr { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: center; }
+.dlg .fr > b { font-size: 13px; color: var(--muted); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips span { border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 12.5px; white-space: nowrap; background: #fff; }
+.chips span.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.tog { display: inline-flex; gap: 6px; align-items: center; }
+.tog i { width: 30px; height: 18px; border-radius: 999px; background: #e5484d; position: relative; }
+.tog i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.btn { font-weight: 600; border-radius: 8px; padding: 7px 14px; border: 1px solid var(--border); background: #fff; color: var(--primary); }
+.btn.pri { background: var(--primary); color: #fff; border-color: var(--primary); }
+.panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13.5px; }
+.panel .ph2 { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.panel .ph2 b { font-size: 15px; margin-right: auto; }
+.panel .nr { padding: 10px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.panel .nr:last-child { border-bottom: 0; }
+.panel .nr .t { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.panel .nr .t .r { margin-left: auto; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.panel .nr p { font-size: 14px; }
+.meter { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+.aud { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--neutral-bg); color: #374151; white-space: nowrap; }
+.aud.must { background: var(--bad-bg); color: var(--bad); }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.steps div { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12px; color: var(--muted); }
+.steps div b { display: block; font-size: 15px; color: var(--text); }
+.steps div.new { border-color: var(--note-bd); background: var(--note); color: var(--note-ink); }
+
+.dec { display: grid; gap: 10px; }
+.dec .q { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
+.dec .q b { font-size: 15px; }
+.dec .q .a { font-size: 14px; color: var(--muted); }
+.dec .q .a strong { color: var(--ok); }
+
+@media (max-width: 900px) { .grid3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .hero, .grid2 { grid-template-columns: minmax(0, 1fr); } .hero .ph { justify-self: center; } }
+@media (max-width: 600px) {
+  .pc { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  table { font-size: 13px; }
+  th, td { padding: 7px 6px; }
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in">
+  <nav class="toc" aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#today">What exists</a><a href="#routes">Data routes</a><a href="#delivery">Delivery</a><a href="#audience">Who it goes to</a><a href="#write">Writing a note</a><a href="#phone">Phone designs</a><a href="#track">Who read it</a><a href="#rules">Rules</a><a href="#decide">Decisions</a>
+  </nav>
+  <div class="seg">Mockup language <span class="b"><button type="button" data-lang="th" aria-pressed="true">ไทย</button><button type="button" data-lang="en" aria-pressed="false">English</button></span></div>
+</div></div>
+
+<main class="wrap">
+  <section class="part" id="summary">
+    <div class="hero">
+      <div>
+        <h1>Notes from the engineer, on the crew's own phone</h1>
+        <p class="lede">An engineer writes a short note to one person, a mission's crew or a wider group. Each person sees the notes meant for them, above their ticket, the next time they open the crew link. A note marked <em>must read</em> asks them to press Got it, and the board shows who has.</p>
+        <div class="rec">
+          <b class="h">Recommended path</b>
+          <ol>
+            <li><b>Data route N3, crew notes with an audience.</b> A new <code>crew_notes</code> table, kept apart from the private profile notes.</li>
+            <li><b>Live delivery.</b> A note shows as soon as it is saved, with no Send again. Editing or withdrawing it also takes effect at once.</li>
+            <li><b>One composer, three ways in.</b> The mission card's menu, a selection of people, and a <em>Crew notes</em> panel for the day.</li>
+            <li><b>Phone design P1.</b> Note slips above the ticket; a must-read note has a red edge and a Got it button.</li>
+          </ol>
+        </div>
+      </div>
+      <div id="heroPhone"></div>
+    </div>
+  </section>
+
+  <section class="part" id="today">
+    <header><h2>What the app already has</h2><p class="muted">There are three kinds of note today. None of them is a message from an engineer to a person or group.</p></header>
+    <div class="grid3">
+      <div class="card"><h3>Profile note</h3><p><code>employee_notes</code>: a running log about the person on the profile's Note tab. Planners only. It is about the person, so it may hold things the person should not read.</p><span class="pill s">Never shown on the phone</span></div>
+      <div class="card"><h3>Mission remark</h3><p><code>missions.remark</code>: one line on the mission card. It already shows on the crew ticket as <em>หมายเหตุ</em>, and a change to it is a quiet (minor) update. It reaches the whole crew, or no one.</p><span class="pill m">Whole crew only</span></div>
+      <div class="card"><h3>Highlight note</h3><p><code>missions.highlight_note</code>: up to 40 characters on the gold tag (New customer, Focus activity…). Board only.</p><span class="pill s">Never shown on the phone</span></div>
+    </div>
+    <p class="small muted">The crew link (<code>crew_sends</code>, <code>crew_cards</code>, <code>crew_views</code>) already has the parts a note needs: a sign-in per person, a card only that person can read, and a record of who opened it and who pressed Got it. There is no push notification. People see the page when they open the link from the group chat.</p>
+  </section>
+
+  <section class="part" id="routes">
+    <header><h2>Three ways to store a note</h2></header>
+    <div id="routeCards" style="display:grid;gap:16px"></div>
+    <div class="scroll"><table id="cmp"></table></div>
+  </section>
+
+  <section class="part" id="delivery">
+    <header><h2>When the crew sees it</h2><p class="muted">The plan only reaches phones when someone presses Send, so the engineer controls when it goes out. A note can follow that rule or skip it.</p></header>
+    <div class="grid2">
+      <article class="card"><div class="opt-head"><span class="letter">D1</span><h3>Live: shows when saved</h3><span class="pill rec">Recommended</span></div>
+        <p>The crew page reads the person's notes each time it opens, next to their sent cards. A note for tomorrow shows even when tomorrow's plan has not been sent yet, under the "not sent yet" banner.</p>
+        <div class="pc"><div class="plus"><b>Good</b><ul><li>Works like a message: write it, and it's there</li><li>Fixing a typo needs no Send again</li><li>Board-wide notes (a safety reminder, a holiday) don't need a plan</li></ul></div><div class="minus"><b>Watch</b><ul><li>A half-written note goes out when saved, so the composer needs a clear Post button</li><li>A note can say something different from the plan on the phone, if the plan changed and wasn't sent</li></ul></div></div></article>
+      <article class="card"><div class="opt-head"><span class="letter">D2</span><h3>With the send</h3></div>
+        <p>Notes for a day go into that day's cards when it is sent, like the remark. A new or changed note makes the card a minor change; a must-read note makes it a major change, with Got it.</p>
+        <div class="pc"><div class="plus"><b>Good</b><ul><li>One moment when everything goes out, already familiar</li><li>The crew card stays a true record of what was sent</li></ul></div><div class="minus"><b>Watch</b><ul><li>A note alone means sending the whole day again</li><li>Nowhere to put a note for a day with no plan</li></ul></div></div></article>
+    </div>
+  </section>
+
+  <section class="part" id="audience">
+    <header><h2>Who a note can go to</h2><p class="muted">A group is worked out each time someone opens their page, so a person moved onto a mission after the note was written still gets it, and a person moved off no longer does. Named people stay fixed.</p></header>
+    <div class="scroll"><table>
+      <thead><tr><th>Audience</th><th>Example</th><th>Worked out from</th><th>Who can choose it</th></tr></thead>
+      <tbody>
+        <tr><td><b>One or more named people</b></td><td>"Wichai, bring your safety-passport card"</td><td>The people picked</td><td>Edit on the Board</td></tr>
+        <tr><td><b>A mission's crew</b></td><td>"Gate 3 is closed; use Gate 5"</td><td>Everyone on the mission that day, whole or half day</td><td>Edit on the Board</td></tr>
+        <tr><td><b>My crews</b></td><td>"Toolbox meeting 07:45 at the office"</td><td>Everyone on the engineer's missions that day</td><td>Edit on the Board</td></tr>
+        <tr><td><b>The whole board</b></td><td>"No work on 31 Dec; enjoy the new year"</td><td>Everyone on the board's roster that day, loans in</td><td>Manager and Admin (suggested)</td></tr>
+        <tr><td><b>A service area, position or contract</b></td><td>"On-call staff: send your bank book photo"</td><td>The person's details on the day</td><td>Manager and Admin (suggested)</td></tr>
+        <tr><td><b>On leave or Standby that day</b></td><td>"Standby: keep your phone on, possible call-out at 10:00"</td><td>The day's leave and Standby lists</td><td>Edit on the Board</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="part" id="write">
+    <header><h2>Writing a note on the board</h2><p class="muted">One composer, opened from three places. Each place fills in the audience, so the engineer only types the note.</p></header>
+    <div id="writeOpts" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="part" id="phone">
+    <header><h2>Phone: where the note sits</h2><p class="muted">The crew read this outdoors, often on older phones, so the note must be noticed without searching and must not push the ticket's time and place out of the first screen.</p></header>
+    <div class="phones" id="phoneOpts"></div>
+  </section>
+
+  <section class="part" id="track">
+    <header><h2>Seeing who read it</h2><p class="muted">The four crew-link steps on the board (Sent, Opened, Changes, Got it) get one more for notes. Each note in the panel has its own count, and a list of names.</p></header>
+    <div class="card" id="trackMock"></div>
+  </section>
+
+  <section class="part" id="rules">
+    <header><h2>Rules and privacy</h2></header>
+    <div class="scroll"><table>
+      <thead><tr><th>Topic</th><th>Suggested rule</th></tr></thead>
+      <tbody>
+        <tr><td>Who can write</td><td>Anyone with Edit on the Board, which includes engineers, to people, crews and the day's leave or Standby. The whole board and wider groups: Manager and Admin. A new <em>Crew notes</em> row in Settings → Roles makes it adjustable.</td></tr>
+        <tr><td>Who sees a note</td><td>Only the people in its audience. A note to one person is not shown to their crew mates. The crew page reads notes through one new function, <code>crew_notes_for</code>, as it does cards; the table stays closed to the public key.</td></tr>
+        <tr><td>Length and content</td><td>Up to 300 characters, plain text, with links that can be tapped. No photos in version 1. Typed in any language; nothing is translated automatically.</td></tr>
+        <tr><td>Dates</td><td>One day (the board's date, to begin with) or a range of up to 14 days. It disappears from the phone after its last day.</td></tr>
+        <tr><td>Edit and withdraw</td><td>The writer, and Managers, can edit or withdraw it. An edited must-read note asks for Got it again; a small "edited 14:20" shows on the slip.</td></tr>
+        <tr><td>On-call staff</td><td>They get notes like everyone else. The Settings → Crew link choices that hide the customer and crew names on their cards don't apply to notes, so the writer is told when a note goes to on-call staff.</td></tr>
+        <tr><td>How long it is kept</td><td>Notes and who read them: 90 days, like <code>crew_views</code>. The writer and time stay in the record.</td></tr>
+        <tr><td>Getting people to open it</td><td>No push. The group message a planner copies after a send (Settings → Boards) gets a line, "มีโน้ตใหม่จากวิศวกร", when there are new notes for the day. A <em>Copy message</em> button in the composer gives the same line for a note posted without a send.</td></tr>
+        <tr><td>Demo</td><td><code>demo/fake-db.js</code> imitates the table and the function, and <code>demo/seed.js</code> gets a few notes (a crew note, a personal one, a must-read one half read), so <code>?demo</code> and <code>crew.html?demo</code> show it.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="part" id="decide">
+    <header><h2>What I need you to decide</h2><p class="muted">My suggestion is in green. A short reply such as "N3, D1, all three ways in, P1" is enough to start.</p></header>
+    <div class="dec">
+      <div class="q"><b>1. Which data route?</b><span class="a">N1 a crew note on the mission, N2 a profile note shown on the phone, or N3 crew notes with an audience. <strong>Suggested: N3. N1 is a fair first step if you want something within days.</strong></span></div>
+      <div class="q"><b>2. Live, or with the send?</b><span class="a"><strong>Suggested: live (D1).</strong></span></div>
+      <div class="q"><b>3. Can engineers write to the whole board, or only to their crews and named people?</b><span class="a"><strong>Suggested: their crews and named people; the whole board is for Managers and Admins.</strong></span></div>
+      <div class="q"><b>4. Do you want must-read notes with Got it, and the read count on the board?</b><span class="a"><strong>Suggested: yes.</strong></span></div>
+      <div class="q"><b>5. Where should the note sit on the phone?</b><span class="a">P1 slips above the ticket, P2 a line inside the ticket, P3 a notes tab. <strong>Suggested: P1.</strong></span></div>
+      <div class="q"><b>6. Can the crew reply?</b><span class="a">A reply turns the crew page into a chat to look after. <strong>Suggested: not in version 1; the slip has the engineer's call button.</strong></span></div>
+      <div class="q"><b>7. Should this ship together with split days, or on its own?</b><span class="a">They touch the same crew card. <strong>Suggested: notes first, since they are smaller and change no existing rule; split days after.</strong></span></div>
+    </div>
+    <p class="small muted">Names, hosts, numbers and notes in the mockups are invented sample data, like the demo's.</p>
+  </section>
+</main>
+
+<script>
+{
+  const T = {
+    th: {
+      title: "มิชชั่นของฉัน", me: "วิชัย แก้วมณี", meSub: "ประจำ · T1047", tomorrow: "พรุ่งนี้", thu: "พฤหัสบดี", date: "11 ธ.ค.", day: "กะกลางวัน",
+      where: "สถานที่", leader: "หัวหน้าทีม", crew: "ทีมงาน", remark: "หมายเหตุ", people: (n) => n + " คน", call: "โทรหา กฤษ", gotIt: "รับทราบ",
+      from: "กฤษ · วิศวกร", at: "16:42", must: "ต้องอ่าน",
+      n1: "ประตู 3 ปิดซ่อม พรุ่งนี้ให้เข้าทางประตู 5 และแลกบัตรที่ป้อม รปภ.", n1aud: "ถึงทีม AMATA.26.0004",
+      n2: "วิชัย อย่าลืมนำบัตร Safety Passport ไปด้วย ลูกค้าจะตรวจหน้างาน", n2aud: "ถึงคุณคนเดียว",
+      n3: "ประชุม Toolbox 07:45 ที่ออฟฟิศ ก่อนออกหน้างาน", n3aud: "ถึงทีมของ กฤษ ทั้งหมด", seen: "รับทราบแล้ว 16:58",
+      note: "โน้ต", noteFrom: "โน้ตจาก กฤษ", plan: "แผนงาน", notes: "โน้ต", newNotes: (n) => "โน้ตใหม่ " + n + " ข้อ · แตะเพื่ออ่าน",
+    },
+    en: {
+      title: "My mission", me: "Wichai Kaewmanee", meSub: "Permanent · T1047", tomorrow: "Tomorrow", thu: "Thu", date: "11 Dec", day: "Day",
+      where: "Where", leader: "Leader", crew: "Crew", remark: "Remark", people: (n) => n + " people", call: "Call Krit", gotIt: "Got it",
+      from: "Krit · Engineer", at: "16:42", must: "Must read",
+      n1: "Gate 3 is closed for repair. Tomorrow use Gate 5 and swap your card at the guard house.", n1aud: "To the AMATA.26.0004 crew",
+      n2: "Wichai, bring your Safety Passport card. The customer checks it on site.", n2aud: "Only to you",
+      n3: "Toolbox meeting 07:45 at the office before going to site.", n3aud: "To all of Krit's crews", seen: "Got it at 16:58",
+      note: "Note", noteFrom: "Note from Krit", plan: "Plan", notes: "Notes", newNotes: (n) => n + " new notes · tap to read",
+    },
+  };
+  let lang = "th";
+  const L = () => T[lang];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- phone parts ---------- */
+  const head = (bell) => `<div class="hd"><span class="mk"><i></i><i></i><i></i><i></i></span>${esc(L().title)}${bell ? `<span class="bell" aria-label="2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i>2</i></span>` : ""}<span class="lg">${lang === "en" ? "EN" : "ไทย"}</span></div>`;
+  const who = () => `<div class="who"><b>${esc(L().me)}</b><span>${esc(L().meSub)}</span></div>`;
+  const ticket = (extraRows = "") => { const l = L(); return `<div class="tk"><div class="top"><span class="dw">${esc(l.tomorrow)}<span class="chip">${esc(l.day)}</span></span><span class="dt"><small>${esc(l.thu)}</small><b>${esc(l.date)}</b></span></div>
+      <div class="tm">08:00 → 17:00</div><div class="perf"></div>
+      <div class="wh"><small>${esc(l.where)}</small><b>Office AMATA(9)</b></div>
+      <dl class="rows">${extraRows}<div><dt>${esc(l.leader)}</dt><dd>สมชาย ใจดี</dd></div><div><dt>${esc(l.crew)}</dt><dd>${esc(l.people(6))}</dd></div></dl></div>`; };
+  const slip = (text, aud, must, done) => { const l = L(); return `<div class="note${must ? " must" : ""}"><div class="nh">${must ? `<span class="flag">${esc(l.must)}</span>` : ""}<b>${esc(l.from)}</b><span>${esc(l.at)}</span></div><p>${esc(text)}</p><span class="aud">${esc(aud)}</span>${must ? (done ? `<span class="ok">✓ ${esc(l.seen)}</span>` : `<span class="cbtn navy">${esc(l.gotIt)}</span>`) : ""}</div>`; };
+  const phone = (inner, title, cap, rec, bell) => `<div class="ph"><div class="scr">${head(bell)}<div class="bd">${inner}</div></div>${title ? `<b>${esc(title)}${rec ? ' <span class="pill rec">Recommended</span>' : ""}</b><span class="cap">${esc(cap)}</span>` : ""}</div>`;
+
+  function heroPhone() {
+    const l = L();
+    document.getElementById("heroPhone").innerHTML = phone(who() + slip(l.n2, l.n2aud, true, false) + slip(l.n1, l.n1aud, false) + ticket(), "", "");
+  }
+  function phoneOpts() {
+    const l = L();
+    const p1 = who() + slip(l.n2, l.n2aud, true, false) + slip(l.n1, l.n1aud, false) + ticket() + `<span class="cbtn">${esc(l.call)}</span>`;
+    const p2 = who() + ticket(`<div class="nrow"><dt>${esc(l.noteFrom)}</dt><dd>${esc(l.n1)}</dd></div><div class="nrow"><dt>${esc(l.noteFrom)}</dt><dd>${esc(l.n2)}</dd></div>`) + `<span class="cbtn">${esc(l.call)}</span>`;
+    const p3 = who() + `<div class="tabs"><span>${esc(l.plan)}</span><span class="on">${esc(l.notes)}<i>2</i></span></div>
+      <div class="inbox">
+        <div class="it"><div class="h"><span class="dot"></span><b>${esc(l.from)}</b><span>${esc(l.at)}</span></div><p>${esc(l.n2)}</p></div>
+        <div class="it"><div class="h"><span class="dot"></span><b>${esc(l.from)}</b><span>${esc(l.at)}</span></div><p>${esc(l.n1)}</p></div>
+        <div class="it"><div class="h"><b>${esc(l.from)}</b><span>${lang === "en" ? "9 Dec" : "9 ธ.ค."}</span></div><p>${esc(l.n3)}</p></div>
+      </div><div class="peek">${esc(l.newNotes(2))}</div>`;
+    document.getElementById("phoneOpts").innerHTML =
+      phone(p1, "P1 · Slips above the ticket", "Notes come first, newest on top; a must-read slip has a red edge and Got it. Read notes fold to one line after a day so they don't push the ticket down. Most noticed, and it uses the page as it is.", true) +
+      phone(p2, "P2 · A line inside the ticket", "The note becomes a yellow row in the ticket, like the remark. Calm, and the ticket stays one piece, but a long note makes the ticket long and is easy to read past.", false) +
+      phone(p3, "P3 · A Notes tab", "A bell with a count, and a Notes tab beside the plan. Holds a history of notes, but people must tap to see them; many won't.", false, true);
+  }
+
+  /* ---------- routes ---------- */
+  const ROUTES = [
+    { k: "N1", t: "A crew note on the mission", size: ["s", "Small"],
+      how: "The mission gets a second text field, Note to crew, beside the remark. It goes into the crew card at send time, as the remark does. It reaches everyone on that mission that day, and nobody else.",
+      sql: "alter table missions add column crew_note text\n  check (char_length(crew_note) <= 300);\n-- crew_build adds 'note' to the card; a changed note is a minor change",
+      plus: ["Days of work, not weeks", "Fits how the board works today: per mission, per day", "Copied by Carry over if wanted"],
+      minus: ["No note to one person, or to a group wider than a mission", "Needs Send again to reach phones", "No must-read and no read count of its own"] },
+    { k: "N2", t: "A profile note shown on the phone", size: ["s", "Small"],
+      how: "The profile's Note tab gets a 'Show on the person's phone' tick and dates. A group note is the same text saved once per person, from a selection of people.",
+      sql: "alter table employee_notes add column show_on_phone boolean not null default false,\n  add column show_from date, add column show_to date;\n-- crew page reads the person's own rows where show_on_phone",
+      plus: ["Uses a table and tab that exist", "Named people are easy"],
+      minus: ["Mixes private notes about a person with messages to them; one wrong tick shows a private note", "A group note becomes 20 copies to edit or withdraw one by one", "No crew or board audiences"] },
+    { k: "N3", t: "Crew notes with an audience", size: ["m", "Medium"], rec: true,
+      how: "A new table holds each note once, with its days, whether it is must-read, and its audience: named people, a mission's crew, an engineer's crews, the whole board, or a group. A second table records who opened it and who pressed Got it.",
+      sql: "create table crew_notes (\n  id uuid primary key default gen_random_uuid(),\n  board_id uuid not null references boards(id) on delete cascade,\n  from_date date not null, to_date date not null,\n  body text not null check (char_length(body) <= 300),\n  must_read boolean not null default false,\n  audience text not null check (audience in\n    ('people','mission','engineer','board','area','position','contract','leave','standby')),\n  target jsonb,            -- ids or values for the audience\n  created_by text, created_at timestamptz default now(),\n  edited_at timestamptz, withdrawn_at timestamptz);\ncreate table crew_note_reads (\n  note_id uuid references crew_notes(id) on delete cascade,\n  employee_id uuid references employees(id) on delete cascade,\n  kind text check (kind in ('open','confirm')), at timestamptz default now(),\n  primary key (note_id, employee_id, kind));\n-- crew_notes_for(token) returns the person's notes; the tables stay closed to anon",
+      plus: ["Every audience asked for, from one person to the whole board", "One note to edit or withdraw, whatever its size", "Must-read and read counts, like Got it on the plan", "Private profile notes stay private"],
+      minus: ["A new panel and composer to build and learn", "The audience rules need care, with tests for each"] },
+  ];
+  function routes() {
+    document.getElementById("routeCards").innerHTML = ROUTES.map((r) => `
+      <article class="card">
+        <div class="opt-head"><span class="letter">${r.k}</span><h3>${esc(r.t)}</h3><span class="pill ${r.size[0]}">${r.size[1]} effort</span>${r.rec ? '<span class="pill rec">Recommended</span>' : ""}</div>
+        <p>${esc(r.how)}</p>
+        <pre><code>${esc(r.sql)}</code></pre>
+        <div class="pc"><div class="plus"><b>Good</b><ul>${r.plus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="minus"><b>Watch</b><ul>${r.minus.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      </article>`).join("");
+    const rows = [
+      ["To one person", ["n", "No"], ["y", "Yes"], ["y", "Yes"]],
+      ["To a mission's crew", ["y", "Yes"], ["w", "Copies"], ["y", "Yes"]],
+      ["To all my crews / the board", ["n", "No"], ["w", "Copies"], ["y", "Yes"]],
+      ["Must read + who read it", ["n", "No"], ["w", "Could add"], ["y", "Yes"]],
+      ["Keeps private notes private", ["y", "Yes"], ["n", "Risk"], ["y", "Yes"]],
+      ["Live, without Send again", ["n", "No"], ["y", "Yes"], ["y", "Yes"]],
+      ["Effort", ["y", "Small"], ["y", "Small"], ["w", "Medium"]],
+    ];
+    document.getElementById("cmp").innerHTML = `<thead><tr><th></th><th>N1 Mission note</th><th>N2 Profile note</th><th>N3 Crew notes</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${esc(r[0])}</td>${r.slice(1).map((c) => `<td class="${c[0]}">${esc(c[1])}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  }
+
+  /* ---------- board side ---------- */
+  const P = [["สมชาย", "Somchai"], ["ประเสริฐ", "Prasert"], ["อนุชา", "Anucha"], ["วิชัย", "Wichai"], ["ธนากร", "Thanakorn"], ["สุริยา", "Suriya"]];
+  const ecs = (selIdx = [], noteIdx = []) => P.map((p, i) => `<div class="ec${selIdx.includes(i) ? " sel" : ""}">${noteIdx.includes(i) ? '<span class="nd" title="note"></span>' : ""}<b>${esc(lang === "en" ? p[1] : p[0])}</b><small>${esc(lang === "en" ? p[0] : p[1])}</small></div>`).join("");
+  const mc = (body, badge, after = "") => `<div class="mc"><div class="mh"><div class="l1"><span class="no">AMATA.26.0004</span><span class="host">Office AMATA(9)</span></div>
+      <div class="meta"><span class="chip">08:00–17:00</span><span>Amata Facility</span><span>กฤษ / Krit</span>${badge ? `<span class="nb">✎ ${badge}</span>` : ""}</div></div><div class="mb">${body}</div>${after}</div>`;
+  const composer = (aud, txt, must) => { const l = L(); return `<div class="dlg"><h4>${lang === "en" ? "Note to the crew" : "โน้ตถึงทีมงาน"}</h4><div class="ctx">${lang === "en" ? "Thu 11 Dec · Non-Rayong" : "พฤหัสบดี 11 ธ.ค. · Non-Rayong"}</div>
+      <div class="fr"><b>${lang === "en" ? "To" : "ถึง"}</b><span class="chips">${aud}</span></div>
+      <div class="ta">${esc(txt)}</div><div class="lim">${txt.length} / 300</div>
+      <div class="fr"><b>${lang === "en" ? "Days" : "วันที่"}</b><span class="chips"><span class="on">${lang === "en" ? "Thu 11 Dec" : "11 ธ.ค."}</span><span>${lang === "en" ? "+ more days" : "+ เพิ่มวัน"}</span></span></div>
+      <div class="fr"><b>${esc(l.must)}</b><span class="tog">${must ? "<i></i>" : '<i style="background:#c9d2dc"></i>'}<span class="small muted">${lang === "en" ? "asks for Got it" : "ขอให้กดรับทราบ"}</span></span></div>
+      <div class="acts"><span class="btn">${lang === "en" ? "Cancel" : "ยกเลิก"}</span><span class="btn pri">${lang === "en" ? "Post to 6 people" : "โพสต์ถึง 6 คน"}</span></div></div>`; };
+  function writeOpts() {
+    const l = L();
+    const items = [
+      { k: "W1", t: "From the mission card", rec: true, txt: "Right-click the mission card (on a phone, hold its header) → Note to crew…. The audience is that mission's crew. The card then shows a yellow note badge with its read count; click it to see or edit the note.",
+        m: [[mc(ecs(), "", `<div class="menu"><span>${lang === "en" ? "Edit mission" : "แก้ไขมิชชั่น"}</span><span>Highlight ›</span><span class="on">${lang === "en" ? "Note to crew…" : "โน้ตถึงทีม…"}</span><hr><span>${lang === "en" ? "Hide" : "ซ่อน"}</span></div>`) + `<div style="height:70px"></div>`, "The new item in the mission menu."], [mc(ecs(), "4/6"), "After posting: the badge counts who has opened it (or pressed Got it, for must-read)."]] },
+      { k: "W2", t: "From a selection of people", rec: true, txt: "Ctrl-click or tick people on the board, as for a bulk move. The selection bar gets Note…, and the composer opens with those people named. A small mark on each person's card shows they have a note that day.",
+        m: [[`<div class="selbar"><b>${lang === "en" ? "2 selected" : "เลือก 2 คน"}</b><span>${lang === "en" ? "Move" : "ย้าย"}</span><span>${lang === "en" ? "Leave" : "ลา"}</span><span class="on">${lang === "en" ? "Note…" : "โน้ต…"}</span></div>` + mc(ecs([1, 3], [3])), "Prasert and Wichai picked. Wichai already has a note today (yellow corner)."]] },
+      { k: "W3", t: "A Crew notes panel for the day", rec: true, txt: "A Crew notes button next to the crew-link steps opens a side panel listing the day's notes, with audience, read count, edit and withdraw. + New note opens the composer with an audience picker: people, a mission, my crews, the whole board, a group.",
+        m: [[`<div class="panel"><div class="ph2"><b>${lang === "en" ? "Crew notes · Thu 11 Dec" : "โน้ตถึงทีมงาน · 11 ธ.ค."}</b><span class="btn pri">+ ${lang === "en" ? "New note" : "โน้ตใหม่"}</span></div>
+            <div class="nr"><div class="t"><span class="aud must">${esc(l.must)}</span><span class="aud">${lang === "en" ? "Wichai" : "วิชัย"}</span><span class="r">${lang === "en" ? "Got it 0/1" : "รับทราบ 0/1"}</span></div><p>${esc(l.n2)}</p><div class="meter"><i style="width:0%"></i></div></div>
+            <div class="nr"><div class="t"><span class="aud">AMATA.26.0004</span><span class="r">${lang === "en" ? "Opened 4/6" : "เปิดแล้ว 4/6"}</span></div><p>${esc(l.n1)}</p><div class="meter"><i style="width:66%"></i></div></div>
+            <div class="nr"><div class="t"><span class="aud">${lang === "en" ? "Krit's crews · 9–12 Dec" : "ทีมของ กฤษ · 9–12 ธ.ค."}</span><span class="r">${lang === "en" ? "Opened 17/22" : "เปิดแล้ว 17/22"}</span></div><p>${esc(l.n3)}</p><div class="meter"><i style="width:77%"></i></div></div></div>`, "Each note in one list for the day, with who has read it."],
+           [composer(`<span class="on">${lang === "en" ? "Mission: AMATA.26.0004" : "มิชชั่น: AMATA.26.0004"}</span><span>${lang === "en" ? "People" : "รายชื่อ"}</span><span>${lang === "en" ? "My crews" : "ทีมของฉัน"}</span><span>${lang === "en" ? "Whole board" : "ทั้งบอร์ด"}</span>`, l.n1, false), "The one composer that every entry point opens."]] },
+    ];
+    document.getElementById("writeOpts").innerHTML = items.map((o) => `<article class="card"><div class="opt-head"><span class="letter">${o.k}</span><h3>${esc(o.t)}</h3>${o.rec ? '<span class="pill rec">Recommended</span>' : ""}</div><p>${esc(o.txt)}</p>
+      <div class="mocks">${o.m.map((m) => `<div class="mock">${m[0]}<span class="cap">${esc(m[1])}</span></div>`).join("")}</div></article>`).join("") +
+      `<p class="small muted">Suggested: all three. W1 and W2 cover most notes in one step, and W3 is where notes are reviewed, edited and withdrawn, and where wider audiences are chosen.</p>`;
+  }
+  function trackMock() {
+    const en = lang === "en";
+    document.getElementById("trackMock").innerHTML = `<div class="steps">
+      <div><b>2</b>${en ? "Sent" : "ส่งแล้ว"}</div><div><b>71/106</b>${en ? "Opened" : "เปิดแล้ว"}</div><div><b>3</b>${en ? "Changes" : "เปลี่ยนแปลง"}</div><div><b>2/3</b>${en ? "Got it" : "รับทราบ"}</div><div class="new"><b>3 · 21/29</b>${en ? "Notes · read" : "โน้ต · อ่านแล้ว"}</div></div>
+      <p class="small muted">The fifth step is new: the day's notes and how many of their readers have opened them. A must-read note not yet confirmed turns it amber, and a click opens the Crew notes panel.</p>`;
+  }
+
+  function render() { heroPhone(); phoneOpts(); writeOpts(); trackMock(); }
+  for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => {
+    lang = b.dataset.lang;
+    for (const x of document.querySelectorAll("[data-lang]")) x.setAttribute("aria-pressed", String(x === b));
+    try { localStorage.setItem("crewnotes.lang", lang); } catch (e) { /* private window */ }
+    render();
+  });
+  try { const s = localStorage.getItem("crewnotes.lang"); if (s === "en" || s === "th") { lang = s; for (const x of document.querySelectorAll("[data-lang]")) x.setAttribute("aria-pressed", String(x.dataset.lang === s)); } } catch (e) { /* none */ }
+  routes();
+  render();
+}
+</script>
+</body>
+</html>
