@@ -95,12 +95,16 @@ async function step(name, fn) {
       await tab(A).click();
       assert.equal(await A.locator("#missionrequired-pane .rq-chk").count(), 15, "2 on the form and 13 job details");
       assert.equal(await A.locator("#missionrequired-pane .rq-chk:checked").count(), 0, "nothing is required to begin with");
+      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["0 of 2", "0 of 13"], "each card counts what it requires");
+      assert.equal(await A.locator("#missionrequired-pane .rq-chk").first().getAttribute("role"), "switch", "a switch per field");
       for (const k of ["ppe", "customerCode", "subSystem", "operation", "breakpoint"]) await box(A, k).check();
       await A.waitForFunction(() => cloud.requiredFields().length === 5);
       assert.deepEqual((await A.evaluate(() => cloud.requiredFields())).sort(), ["breakpoint", "customerCode", "operation", "ppe", "subSystem"]);
       assert.match(await A.locator("#missionrequired-pane .settings-count").innerText(), /^5 fields required$/, "the count");
       assert.equal(await A.locator(`#settings-tabs .settings-tab[data-tab="missionrequired"] .st-n`).innerText(), "5", "and the rail");
       assert.equal(await box(A, "ppe").isChecked(), true);
+      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["1 of 2", "4 of 13"]);
+      assert.equal(await A.locator('#missionrequired-pane .rq-row:has([data-key="ppe"]) .rq-word').innerText(), "Required");
       await box(A, "breakpoint").uncheck();
       await A.waitForFunction(() => cloud.requiredFields().length === 4);
       assert.equal(await A.evaluate(() => cloud.isRequiredField("breakpoint")), false, "unticked again");

@@ -508,6 +508,10 @@ async function step(name, fn) {
         assert.ok(m.page <= 0 && m.pane <= 1, `${t}: overflows by ${JSON.stringify(m)}`);
         assert.ok(Math.abs(m.foot) <= 1, `${t}: the footer sits ${m.foot}px above the bottom edge`);
       }
+      // Engineers: two-line rows, no header, the open missions say so
+      await open("engineers");
+      assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#settings-engineers thead")).display), "none");
+      assert.match(await p.locator("#settings-engineers tr.sv-trow .sv-c-num").first().innerText(), /^\d+ open missions?$/);
       // Boards: the week is one row of seven
       await open("boards");
       const tops = await p.$$eval("#settings-boards .sv-row:first-child .sv-day", (c) => [...new Set(c.map((x) => Math.round(x.getBoundingClientRect().top)))]);
@@ -521,10 +525,15 @@ async function step(name, fn) {
       await p.click('#users-chips [data-chip="all"]');
       // permissions: one role at a time, chosen by chip, levels as buttons
       await open("roles");
-      const heads = await p.$$eval("#roles-matrix thead .rm-role-h", (c) => c.map((x) => Math.round(x.getBoundingClientRect().top)));
-      assert.equal(heads.length, 4);
-      assert.equal(new Set(heads).size, 1, "all four roles sit side by side on a phone too");
-      const btn = p.locator("#roles-matrix tbody tr.rm-row").first().locator("button").first();
+      assert.deepEqual(await p.locator("#rm-roletabs .ml-tab").allInnerTexts(), ["Admin", "Manager", "Engineer", "Viewer"], "a tab per role");
+      assert.equal(await p.locator("#rm-roletabs .ml-tab.on").innerText(), "Manager", "the first role that can be changed is shown first");
+      const shownCells = () => p.evaluate(() => [...document.querySelector("#roles-matrix tbody tr.rm-row").querySelectorAll("td[data-role]")].filter((x) => getComputedStyle(x).display !== "none").map((x) => x.dataset.role));
+      assert.deepEqual(await shownCells(), ["manager"], "one role at a time, so nothing is off-screen");
+      assert.ok(await p.evaluate(() => document.querySelector(".rm-wrap").scrollWidth <= document.querySelector(".rm-wrap").clientWidth + 1), "no sideways scroll");
+      await p.click('#rm-roletabs .ml-tab[data-role="viewer"]');
+      assert.deepEqual(await shownCells(), ["viewer"]);
+      assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#rm-roletabs")).display), "flex");
+      const btn = p.locator("#roles-matrix tbody tr.rm-row").first().locator("td.rm-pick button");
       assert.ok((await btn.boundingBox()).height >= 36, "a cell is a touch target");
       await btn.click();
       await p.waitForFunction(() => sdCount("roles") === 1);

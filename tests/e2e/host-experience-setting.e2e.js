@@ -71,6 +71,16 @@ async function step(name, fn) {
       assert.match(await p.locator("#hostexp-note").innerText(), /once they have worked 5 or more days there/);
       assert.equal(await p.locator("#btn-sv-save").isVisible(), false);
       assert.equal(await p.locator("#hostexp-migrate").isVisible(), false);
+      assert.equal(await p.locator("#hostexp-days-def").innerText(), "Default", "5 is the default");
+    });
+
+    await step("a value other than the default offers Reset to 5, which puts 5 back as if typed", async () => {
+      await type("9");
+      assert.equal(await p.locator("#hostexp-days-def .sv-reset").innerText(), "Reset to 5");
+      await p.click("#hostexp-days-def .sv-reset");
+      assert.equal(await p.inputValue("#hostexp-days"), "5");
+      assert.equal(await p.evaluate(() => sdCount("hostexp")), 0, "nothing left to save");
+      assert.equal(await p.locator("#hostexp-days-def").innerText(), "Default");
     });
 
     await step("typing is a draft: nothing is written until Save changes, and Discard puts 5 back", async () => {
