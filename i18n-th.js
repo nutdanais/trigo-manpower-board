@@ -433,6 +433,7 @@ I18N.add({
   "Headcount needed per host vs available, weeks ahead": "จำนวนคนที่ต้องการต่อโฮสต์เทียบกับที่ว่าง ล่วงหน้าเป็นสัปดาห์",
   "Headcount per area by contract type. Bar length is the area's headcount; biggest area first.": "จำนวนคนต่อพื้นที่แยกตามประเภทสัญญา ความยาวแท่งคือจำนวนคนของพื้นที่ พื้นที่ใหญ่สุดก่อน",
   "Hidden": "ซ่อนอยู่",
+  "This mission is planned on every board shown": "ภารกิจนี้วางแผนไว้ในทุกบอร์ดที่แสดง",
   "Hide": "ซ่อน",
   "Hide / unhide missions": "ซ่อน / แสดงมิชชั่น",
   "Hide mission?": "ซ่อนมิชชั่น?",
