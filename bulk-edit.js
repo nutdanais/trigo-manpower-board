@@ -1202,6 +1202,7 @@
   }
 
   const api = {
+    INVOICING_TYPES, DATA_ENTRIES, FIN_DOCS, WI_STATUSES, RATE_CURRENCIES, cellLines, norm, str, lower,
     EMP_COLUMNS, HOST_COLUMNS, MISSION_COLUMNS, MISSION_DETAIL_COLUMNS, MISSION_ADMIN_COLUMNS, MISSION_FEE_COLUMNS, missionColumns, parseRates, ratesText, parseParts, partsText, parsePace, paceText, parseContacts, contactsText, parseBreakpoint, breakpointText, parseWiStatus, plain, readTable, rowsFromWorksheet, rowsFromWorkbook,
     parseDate, parsePhone, parseTime, planEmployees, planHosts, planMissions, employeeTable, hostTable, missionTable, buildTemplateWorkbook,
   };
