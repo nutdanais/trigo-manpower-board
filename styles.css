@@ -3755,6 +3755,8 @@ body.settings-open #btn-avatar { box-shadow: 0 0 0 2px var(--on-navy-line-strong
   box-shadow: 0 14px 34px -10px rgba(0, 40, 80, .35), 0 2px 6px rgba(0, 40, 80, .08);
 }
 #sv-foot.sv-foot-idle { display: none; }
+/* a section that saves each change at once (Mission lists, Required fields, Sites) has no bar, on a phone too */
+#sv-foot.sv-foot-none { display: none !important; }
 #sv-status { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--muted); }
 #sv-status.dirty { color: var(--warn-text); }
 #sv-status.dirty::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #d98a1a; vertical-align: 1px; }
@@ -9172,7 +9174,19 @@ textarea.jd-in { resize: vertical; }
 /* Settings -> Sites: the code, the full name, how many missions use it, Delete */
 .site-item .site-code { flex: 0 0 96px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .site-item .site-n { flex: 0 0 auto; font-size: 12.5px; white-space: nowrap; }
-.site-item .ml-del:disabled { color: var(--muted); cursor: not-allowed; }
+.site-item .ml-del:disabled { color: var(--muted); opacity: .45; cursor: not-allowed; text-decoration: none; }
+.site-item .site-meta { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; }
+/* a site to check: an amber edge and a flag beside the count (no full name, only one mission) */
+.site-item.site-look { box-shadow: inset 3px 0 0 #d98a1a; border-radius: 4px; margin: 0 -10px; padding: 0 10px; background: var(--warn-surface); }
+.site-flag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #fbeccd; color: var(--warn-text); }
+.site-flag .ic { width: 12px; height: 12px; flex: none; }
+.site-banner .grow { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.site-banner .grow > span { flex: 1 1 280px; }
+.site-banner .sv-chip { flex: none; }
+.site-card .ml-items { margin-top: 0; }
+.site-card .ml-addrow .site-new-code { flex: 0 1 150px; text-transform: uppercase; }
+.site-card .ml-addrow .site-new-code::placeholder { text-transform: none; }
+.site-item .site-name:placeholder-shown { font-style: italic; }
 .site-item .site-code { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   /* code, count and Delete on the first line, the full name under them */
@@ -9180,7 +9194,10 @@ textarea.jd-in { resize: vertical; }
   .site-item .site-code { flex: 1 1 auto; }
   .site-item .site-name { order: 3; flex: 1 1 100%; }
   .site-card .ml-addrow .ml-new { flex: 1 1 100% !important; }
+  .site-item .site-meta { flex-wrap: wrap; justify-content: flex-end; }
 }
+/* Settings: the service-area pill is the area's name box; at the phone's 44px it read as a tall blob */
+@media (max-width: 720px) { #settings-view input.sv-pill-input { min-height: 36px; } }
 
 /* ===== Crew notes (crew-notes.js, migration-2026-12-14): the fifth crew-link step, its list, the composer and the
    mission card's tag. A note is yellow, like the slip on the crew's phone; a must-read note has a red edge. ===== */

@@ -98,7 +98,8 @@ async function step(name, fn) {
       for (const k of ["ppe", "customerCode", "subSystem", "operation", "breakpoint"]) await box(A, k).check();
       await A.waitForFunction(() => cloud.requiredFields().length === 5);
       assert.deepEqual((await A.evaluate(() => cloud.requiredFields())).sort(), ["breakpoint", "customerCode", "operation", "ppe", "subSystem"]);
-      assert.match(await A.locator("#missionrequired-pane h2").first().innerText(), /5/, "the count");
+      assert.match(await A.locator("#missionrequired-pane .settings-count").innerText(), /^5 fields required$/, "the count");
+      assert.equal(await A.locator(`#settings-tabs .settings-tab[data-tab="missionrequired"] .st-n`).innerText(), "5", "and the rail");
       assert.equal(await box(A, "ppe").isChecked(), true);
       await box(A, "breakpoint").uncheck();
       await A.waitForFunction(() => cloud.requiredFields().length === 4);

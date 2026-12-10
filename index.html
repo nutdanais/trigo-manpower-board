@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-10h">
+<link rel="stylesheet" href="styles.css?v=2026-12-10i">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-10h"></script>
+<script src="version.js?v=2026-12-10i"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -409,6 +409,12 @@
            Shared by everyone (app_settings), so it is a draft like every other field here and is written by Save changes. -->
       <div class="settings-pane" data-pane="hostexp">
         <div class="sv-wrap">
+          <p class="settings-hint">Both are one value for everyone.</p>
+          <details class="sv-details sv-how">
+            <summary>How host experience works</summary>
+            <p class="import-note">The days decide who is tagged experienced in the Host tab's Skills matrix and in a person's host list; the number of people decides which hosts are at risk in the Skills matrix, Overview's Host coverage and the report's Skills risks.</p>
+            <p class="import-note">Days are counted from the Host Record, all time: one day for each date someone was on a mission at that host. Only active people count towards a host being covered: someone who resigned or is inactive is still shown as experienced, but does not keep the host safe.</p>
+          </details>
           <section class="sv-card">
             <div class="sv-fields sv-fields-1">
               <div class="sv-field">
@@ -423,8 +429,6 @@
               </div>
             </div>
           </section>
-          <p class="import-note">Both are one value for everyone. The days decide who is tagged experienced in the Host tab's Skills matrix and in a person's host list; the number of people decides which hosts are at risk in the Skills matrix, Overview's Host coverage and the report's Skills risks.</p>
-          <p class="import-note">Days are counted from the Host Record, all time: one day for each date someone was on a mission at that host. Only active people count towards a host being covered: someone who resigned or is inactive is still shown as experienced, but does not keep the host safe.</p>
           <p id="hostexp-migrate" class="import-note settings-error hidden">The database needs a one-time update before these can be changed: run supabase/migration-2026-11-09b-app-settings.sql in the Supabase SQL Editor. Until then the defaults are used: 5 days and 2 people.</p>
         </div>
       </div>
@@ -459,6 +463,11 @@
            form, Fix number, Bulk edit, the new-year numbers and the database all follow it. A draft like every field here. -->
       <div class="settings-pane" data-pane="missionnum">
         <div class="sv-wrap">
+          <p class="settings-hint">One value for everyone: a site code can be this long or longer, up to 10 characters.</p>
+          <details class="sv-details sv-how">
+            <summary>How mission numbers work</summary>
+            <p class="import-note">A mission number is the Etraq number: the site code (capital letters or digits, starting with a letter), the year's two digits and four digits. A mission not registered in Etraq yet gets a temporary number made from the site code. Sites with 5-character and 7-character codes work side by side; a number with a shorter site code is flagged as a wrong number on the board and the Missions tab until it is corrected.</p>
+          </details>
           <section class="sv-card">
             <div class="sv-fields sv-fields-1">
               <div class="sv-field">
@@ -469,7 +478,6 @@
               </div>
             </div>
           </section>
-          <p class="import-note">A mission number is the Etraq number: the site code (capital letters or digits, starting with a letter), the year's two digits and four digits. A mission not registered in Etraq yet gets a temporary number made from the site code. One value for everyone: a site code can be this long or longer, up to 10 characters, so sites with 5-character and 7-character codes work side by side; a number with a shorter site code is flagged as a wrong number on the board and the Missions tab until it is corrected.</p>
           <p id="missionnum-migrate" class="import-note settings-error hidden">The database needs a one-time update before this can be changed: run supabase/migration-2026-11-09b-app-settings.sql in the Supabase SQL Editor. Until then the site code is 5 characters.</p>
         </div>
       </div>
@@ -2083,27 +2091,27 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-10h"></script>
-<script src="planning.js?v=2026-12-10h"></script>
-<script src="employee-id.js?v=2026-12-10h"></script>
-<script src="mission-number.js?v=2026-12-10h"></script>
-<script src="mission-activity.js?v=2026-12-10h"></script>
-<script src="host-pin.js?v=2026-12-10h"></script>
-<script src="area-map.js?v=2026-12-10h"></script>
-<script src="host-map.js?v=2026-12-10h"></script>
+<script src="i18n.js?v=2026-12-10i"></script>
+<script src="planning.js?v=2026-12-10i"></script>
+<script src="employee-id.js?v=2026-12-10i"></script>
+<script src="mission-number.js?v=2026-12-10i"></script>
+<script src="mission-activity.js?v=2026-12-10i"></script>
+<script src="host-pin.js?v=2026-12-10i"></script>
+<script src="area-map.js?v=2026-12-10i"></script>
+<script src="host-map.js?v=2026-12-10i"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-10h"></script>
-<script src="cloud.js?v=2026-12-10h"></script>
-<script src="charts.js?v=2026-12-10h"></script>
-<script src="xlsx-export.js?v=2026-12-10h"></script>
-<script src="orgchart-pptx.js?v=2026-12-10h"></script>
-<script src="bulk-edit.js?v=2026-12-10h"></script>
-<script src="mission-workbook.js?v=2026-12-10h"></script>
-<script src="crew-notes.js?v=2026-12-10h"></script>
-<script src="app.js?v=2026-12-10h"></script>
-<script src="report.js?v=2026-12-10h"></script>
-<script src="present.js?v=2026-12-10h"></script>
-<script src="crew-planner.js?v=2026-12-10h"></script>
+<script src="demo/demo-gate.js?v=2026-12-10i"></script>
+<script src="cloud.js?v=2026-12-10i"></script>
+<script src="charts.js?v=2026-12-10i"></script>
+<script src="xlsx-export.js?v=2026-12-10i"></script>
+<script src="orgchart-pptx.js?v=2026-12-10i"></script>
+<script src="bulk-edit.js?v=2026-12-10i"></script>
+<script src="mission-workbook.js?v=2026-12-10i"></script>
+<script src="crew-notes.js?v=2026-12-10i"></script>
+<script src="app.js?v=2026-12-10i"></script>
+<script src="report.js?v=2026-12-10i"></script>
+<script src="present.js?v=2026-12-10i"></script>
+<script src="crew-planner.js?v=2026-12-10i"></script>
 </body>
 </html>

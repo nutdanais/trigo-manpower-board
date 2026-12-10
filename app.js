@@ -15230,12 +15230,13 @@ function renderRequiredPane() {
   if (!box) return;
   const canEdit = can("missionrequired", "edit");
   const n = cloud.requiredFields().length;
-  box.innerHTML = `<section class="sv-card rq-card"><h2>${escapeHtml(jdTr("Required fields"))} <small class="ov-muted">${n}</small></h2>`
-    + `<p class="import-note">${escapeHtml(jdTr("Tick the details an Engineer has to fill in when opening a new mission. The New mission form then asks for them and cannot be saved until they are filled in. A tick is saved at once."))}</p>`
-    + `<p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></section>`
+  box.innerHTML = `<p class="settings-hint">${escapeHtml(jdTr("Tick the details an Engineer has to fill in when opening a new mission. The New mission form then asks for them and cannot be saved until they are filled in."))}</p>`
+    + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How required fields work"))}</summary>`
+    + `<p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></details>`
     + REQ_FIELDS.filter(g => !g.needs || feat()[g.needs]).map(g => `<section class="sv-card rq-card"><h2>${escapeHtml(jdTr(g.title))}</h2><div class="rq-list">`
       + g.fields.map(f => `<label class="rq-row"><input type="checkbox" class="rq-chk" data-key="${f.key}"${cloud.isRequiredField(f.key) ? " checked" : ""}${canEdit ? "" : " disabled"}> <span>${escapeHtml(jdTr(f.label))}</span></label>`).join("")
       + `</div></section>`).join("")
+    + `<p class="settings-count">${escapeHtml(jdTr(n ? (n === 1 ? "1 field required" : `${n} fields required`) : "Nothing is required yet"))}</p>`
     + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Mission required fields right changes it."))}</p>`);
 }
 function requiredPaneChange(e) {
@@ -15246,7 +15247,7 @@ function requiredPaneChange(e) {
     try {
       await cloud.setRequiredField(key, on);
       toast(on ? `${label} is now required.` : `${label} is no longer required.`, "info");
-    } finally { renderRequiredPane(); }   // a refused change puts the box back
+    } finally { renderRequiredPane(); renderRailMeta(); }   // a refused change puts the box back
   });
 }
 
@@ -15263,35 +15264,59 @@ function siteMissionCounts() {
   }
   return by;
 }
+/* the sites worth a second look: one with no full name, and one that a single mission uses (often a mistyped code that
+   was added as a site to get a number through). A site no mission uses yet is not flagged: it is new. */
+function sitesNeedingLook() {
+  if (!feat().sites && !cloud.sites().length) return [];
+  const used = siteMissionCounts();
+  return cloud.sites().map(s => ({ code: s.code, noName: !String(s.name || "").trim(), one: (used.get(s.code) || 0) === 1 }))
+    .filter(f => f.noName || f.one);
+}
+let sitesOnlyLook = false;   // the "Show only these" chip of the Sites pane
 function renderSitesPane() {
   const box = $("#sites-pane");
   if (!box) return;
   const canEdit = can("sites", "edit");
   const sites = cloud.sites();
   const used = siteMissionCounts();
+  const look = new Map(sitesNeedingLook().map(f => [f.code, f]));
+  if (!look.size) sitesOnlyLook = false;
   const keep = box.querySelector(".site-new-code") ? [box.querySelector(".site-new-code").value, box.querySelector(".site-new-name").value] : ["", ""];
-  const rows = sites.map(s => {
-    const n = used.get(s.code) || 0;
-    return `<div class="ml-item site-item" data-code="${escapeHtml(s.code)}">`
+  const flag = (text, tip) => `<span class="site-flag" title="${escapeHtml(jdTr(tip))}"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>${escapeHtml(jdTr(text))}</span>`;
+  const rows = sites.filter(s => !sitesOnlyLook || look.has(s.code)).map(s => {
+    const n = used.get(s.code) || 0, f = look.get(s.code);
+    return `<div class="ml-item site-item${f ? " site-look" : ""}" data-code="${escapeHtml(s.code)}">`
       + `<b class="site-code" data-no-i18n>${escapeHtml(s.code)}</b>`
-      + `<input class="ml-val site-name" value="${escapeHtml(s.name)}" placeholder="${escapeHtml(jdTr("Site full name (not set yet)"))}" aria-label="${escapeHtml(jdTr("Site full name"))}" maxlength="120" data-no-i18n${canEdit ? "" : " disabled"}>`
-      + `<span class="site-n ov-muted">${n ? escapeHtml(jdTr(n === 1 ? "1 mission" : `${n} missions`)) : escapeHtml(jdTr("No mission yet"))}</span>`
-      + (canEdit ? `<button type="button" class="lt-act ml-del site-del"${n ? " disabled" : ""} title="${escapeHtml(n ? jdTr("Missions use this site, so it cannot be removed. Change their numbers first.") : "")}">${escapeHtml(jdTr("Delete"))}</button>` : "")
+      + `<input class="ml-val site-name" value="${escapeHtml(s.name)}" placeholder="${escapeHtml(jdTr("Type the site's full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}" maxlength="120" data-no-i18n${canEdit ? "" : " disabled"}>`
+      + `<span class="site-meta">`
+      + (f && f.noName ? flag("No full name", "Type the site's full name, so people know which site this code is.") : "")
+      + (f && f.one ? flag("1 mission only", "Only one mission number starts with this code. Check it is not a typo of another site's code.")
+        : `<span class="site-n ov-muted">${n ? escapeHtml(jdTr(`${n} missions`)) : escapeHtml(jdTr("No mission yet"))}</span>`) + `</span>`
+      + (canEdit ? `<button type="button" class="lt-act ml-del site-del"${n ? " disabled" : ""} title="${escapeHtml(n ? jdTr("Missions use this site, so it cannot be removed. Change their numbers first.") : jdTr("Remove this site"))}">${escapeHtml(jdTr("Delete"))}</button>` : "")
       + `</div>`;
   }).join("");
-  box.innerHTML = `<section class="sv-card ml-card site-card"><h2>${escapeHtml(jdTr("Sites"))} <small class="ov-muted">${sites.length}</small></h2>`
-    + `<p class="import-note">${escapeHtml(jdTr("A mission number starts with the code of one of these sites (BANGN in BANGN.26.0001). Add a site here first, with its full name, before an engineer can use its code in a mission number. A code is 2 to 10 capital letters or digits, starting with a letter."))}</p>`
-    + (sites.length ? "" : `<p class="import-note">${escapeHtml(jdTr("No site yet, so any site code in the right form works. From the first site on, only the sites in this list do."))}</p>`)
-    + `<div class="ml-items">${rows}</div>`
-    + (canEdit ? `<div class="ml-addrow"><input class="ml-new site-new-code" maxlength="10" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(jdTr("Code, like BANGN"))}" aria-label="${escapeHtml(jdTr("Site code"))}" style="flex:0 1 150px;text-transform:uppercase" data-no-i18n>`
+  const noName = [...look.values()].filter(f => f.noName).length, one = [...look.values()].filter(f => f.one).length;
+  const what = [noName ? jdTr(noName === 1 ? "1 has no full name" : `${noName} have no full name`) : "",
+    one ? jdTr(one === 1 ? "1 is used by one mission only" : `${one} are used by one mission only`) : "", jdTr("A code used once can be a typo.")].filter(Boolean).join(" · ");
+  box.innerHTML = `<p class="settings-hint">${escapeHtml(jdTr("Add a site here, with its full name, before an engineer starts a mission number with its code (BANGN in BANGN.26.0001)."))}</p>`
+    + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How sites work"))}</summary>`
+    + `<p class="import-note">${escapeHtml(jdTr("A code is 2 to 10 capital letters or digits, starting with a letter. The code cannot be changed, because it is inside the mission numbers; the full name can. With no site in the list any site code in the right form works; from the first site on, only the sites in this list do. A site that missions use cannot be deleted."))}</p>`
+    + `<p class="import-note">${escapeHtml(jdTr("A site is marked to check when it has no full name, or when only one mission number starts with it: a code used once is often a typo of another site's code."))}</p></details>`
+    + (look.size ? `<div class="sv-banner sv-banner-warn site-banner"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>`
+      + `<div class="grow"><span><b>${escapeHtml(jdTr(look.size === 1 ? "1 site to check" : `${look.size} sites to check`))}</b> · ${escapeHtml(what)}</span>`
+      + `<button type="button" class="sv-chip site-only" aria-pressed="${sitesOnlyLook}">${escapeHtml(jdTr("Show only these"))}</button></div></div>` : "")
+    + `<section class="sv-card ml-card site-card">`
+    + (sites.length ? `<div class="ml-items">${rows}</div>` : `<p class="import-note sv-empty">${escapeHtml(jdTr("No site yet, so any site code in the right form works. From the first site on, only the sites in this list do."))}</p>`)
+    + (canEdit ? `<div class="ml-addrow"><input class="ml-new site-new-code" maxlength="10" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(jdTr("Code, like BANGN"))}" aria-label="${escapeHtml(jdTr("Site code"))}" data-no-i18n>`
       + `<input class="ml-new site-new-name" maxlength="120" autocomplete="off" placeholder="${escapeHtml(jdTr("Site full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}">`
       + `<button type="button" class="btn btn-small site-add">${escapeHtml(jdTr("Add site"))}</button></div>` : "")
-    + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Sites right changes it."))}</p>`)
-    + `</section>`;
+    + `</section>`
+    + `<p class="settings-count">${escapeHtml(jdTr(sites.length === 1 ? "1 site" : `${sites.length} sites`))}${look.size ? escapeHtml(" · " + jdTr(`${look.size} to check`)) : ""}</p>`
+    + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Sites right changes it."))}</p>`);
   if (canEdit) { box.querySelector(".site-new-code").value = keep[0]; box.querySelector(".site-new-name").value = keep[1]; }
 }
 /* a change to the list moves every rule that reads it: redraw the board and the open Settings page */
-async function sitesChanged() { await refreshAndRender(); renderSitesPane(); }
+async function sitesChanged() { await refreshAndRender(); renderSitesPane(); renderRailMeta(); }
 function sitesPaneInput(e) {
   const el = e.target;
   if (!el.classList || !el.classList.contains("site-new-code")) return;
@@ -15316,6 +15341,7 @@ function addSiteFromPane() {
 }
 function sitesPaneClick(e) {
   if (e.target.closest(".site-add")) { addSiteFromPane(); return; }
+  if (e.target.closest(".site-only")) { sitesOnlyLook = !sitesOnlyLook; renderSitesPane(); return; }
   const del = e.target.closest(".site-del");
   if (!del || del.disabled) return;
   const code = del.closest(".site-item").dataset.code;
@@ -15341,6 +15367,7 @@ function sitesPaneChange(e) {
     try { await cloud.renameSite(code, v); toast(`${code} is now named ${v || "(no name)"}.`, "info"); }
     catch (err) { input.value = row.name; throw err; }
     renderSitesPane();
+    renderRailMeta();
   });
 }
 
@@ -15561,7 +15588,7 @@ function missionListsClick(e) {
   const card = e.target.closest(".ml-card");
   if (!card) return;
   const kind = card.dataset.kind;
-  const run = (fn, okMsg) => safely(async () => { await fn(); if (okMsg) toast(okMsg); renderMissionListsPane(); });
+  const run = (fn, okMsg) => safely(async () => { await fn(); if (okMsg) toast(okMsg); renderMissionListsPane(); renderRailMeta(); });
   const del = e.target.closest(".ml-del");
   if (del) {
     const id = del.closest(".ml-item").dataset.id;
@@ -15617,7 +15644,7 @@ function missionListsChange(e) {
   const row = (D().missionLists || []).find(l => l.id === id);
   if (!row) return;
   if (e.target.classList.contains("ml-act")) {
-    safely(async () => { await cloud.updateMissionListItem(id, { active: e.target.checked }); renderMissionListsPane(); });
+    safely(async () => { await cloud.updateMissionListItem(id, { active: e.target.checked }); renderMissionListsPane(); renderRailMeta(); });
   } else if (e.target.classList.contains("ml-val")) {
     const v = e.target.value.trim();
     if (!v || v === row.value) { e.target.value = row.value; return; }
@@ -16516,8 +16543,11 @@ function sdMarkRow(row, section, rowKey) {
 }
 
 /* ----- footer: the action bar ----- */
+/* the sections that save each change as it is made (no draft, no Save button) */
+const SETTINGS_INSTANT = new Set(["missionlists", "missionrequired", "sites"]);
 function settingsIdleText() {
   const tab = state.settingsTab;
+  if (SETTINGS_INSTANT.has(tab)) return "Changes here are saved as you make them.";
   if (tab === "roles") return "Permission changes apply only after you review them.";
   if (tab === "users") {
     return can("users", "edit")
@@ -16556,7 +16586,9 @@ function renderSettingsFooter() {
   // dialog. On a wider screen it floats over the page and is only there while
   // there is something to say: unsaved changes, a save under way, a failure,
   // or the confirmation, which goes by itself after a moment.
-  const keepSave = svIsPhone() && tab !== "users";
+  const keepSave = svIsPhone() && tab !== "users" && !SETTINGS_INSTANT.has(tab);
+  // a section that saves as you go has nothing for the bar to do: no bar at all, on a phone too
+  foot.classList.toggle("sv-foot-none", SETTINGS_INSTANT.has(tab) && !dirty && sv.phase !== "saving" && sv.phase !== "error");
   foot.classList.toggle("sv-foot-idle", !svIsPhone() && !dirty && sv.phase === "clean");
   save.classList.toggle("hidden", !dirty && !keepSave);
   if (!dirty && keepSave && sv.phase !== "saved") status.textContent = "No unsaved changes";
@@ -16648,16 +16680,20 @@ function ensureUsersLoaded() {
   });
 }
 function renderRailMeta() {
-  const put = (tab, text, badge) => {
+  const put = (tab, text, badge, label) => {
     const el = $(`#settings-tabs [data-tab="${tab}"] .st-n`);
     if (!el) return;
     el.textContent = text;
     el.classList.toggle("st-badge", !!badge);
-    if (badge) el.setAttribute("aria-label", `${text} waiting for access`); else el.removeAttribute("aria-label");
+    if (badge) el.setAttribute("aria-label", label || `${text} waiting for access`); else el.removeAttribute("aria-label");
   };
   put("engineers", String(engineerPaneRows().length));
   put("areas", String(D().areas.length));
   put("boards", String(D().boards.length));
+  put("missionlists", String((D().missionLists || []).filter(l => l.active).length || ""));
+  put("missionrequired", String(cloud.requiredFields().length || ""));
+  const siteFlags = sitesNeedingLook().length;
+  put("sites", siteFlags ? String(siteFlags) : String(cloud.sites().length || ""), !!siteFlags, siteFlags ? `${siteFlags} ${siteFlags === 1 ? "site needs" : "sites need"} a look` : "");
   const waiting = (D().users || []).filter(u => u.status === "pending").length;
   put("users", waiting ? String(waiting) : "", true);
   ensureUsersLoaded();
@@ -16754,7 +16790,7 @@ function svHomeMeta(tab) {
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
-  if (tab === "sites") { const k = cloud.sites().length; return { sub: k ? `${k} ${k === 1 ? "site" : "sites"}` : "No site yet: any site code works" }; }
+  if (tab === "sites") { const k = cloud.sites().length, f = sitesNeedingLook().length; return { sub: k ? `${k} ${k === 1 ? "site" : "sites"}` : "No site yet: any site code works", look: f }; }
   if (tab === "missionrequired") { const k = cloud.requiredFields().length; return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" }; }
   if (tab === "missionnum" && MissionNumber.sitesOn) return { sub: "Site codes come from Sites" };
   if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters (${MissionNumber.EXAMPLE})` };
@@ -16788,7 +16824,7 @@ function renderSvHome() {
     const use = btn.querySelector("use");
     const ic = use ? use.getAttribute("href") : "#i-gear";
     const dirty = sdDirty(tab) ? `<span class="svh-dirty">Unsaved</span>` : "";
-    const waiting = m.waiting ? `<span class="svh-waiting">${m.waiting} waiting</span>` : "";
+    const waiting = m.waiting ? `<span class="svh-waiting">${m.waiting} waiting</span>` : m.look ? `<span class="svh-waiting">${m.look} to check</span>` : "";
     html += `<button type="button" class="svh-row" data-tab="${escapeHtml(tab)}">
       <span class="svh-ic"><svg class="ic" aria-hidden="true"><use href="${escapeHtml(ic)}"></use></svg></span>
       <span class="svh-text"><b>${escapeHtml(SETTINGS_SECTIONS[tab].label)}</b>${m.sub ? `<small>${escapeHtml(m.sub)}</small>` : ""}</span>
@@ -23337,14 +23373,14 @@ function renderCrewSettingsPane() {
       `<div><input id="crewset-${f.key}" type="number" inputmode="numeric" min="${f.min}" max="${f.max}" step="1" autocomplete="off" aria-describedby="crewset-${f.key}-note"><span class="sv-unit">${f.unit}</span></div>` +
       `<p class="import-note" id="crewset-${f.key}-note"></p></div>`;
     box.innerHTML =
+      `<p class="settings-hint">One value for every board that uses the crew link. The try limit and the days apply straight away; what on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.</p>` +
       `<section class="sv-card"><h2>Signing in</h2><div class="sv-fields sv-fields-1">${CREW_SETTING_NUMS.slice(0, 3).map(num).join("")}</div>` +
         `<p class="import-note">The message never says whether the ID or the PIN was wrong. A right sign-in starts the browser's count again.</p></section>` +
       `<section class="sv-card"><h2>Staying signed in</h2><div class="sv-fields sv-fields-1">${num(CREW_SETTING_NUMS[3])}</div>` +
         `<p class="import-note">Each time the person opens their mission the days start again. Clear phone on a Profile, deactivating someone, or a PIN change that signs every phone out ends it sooner.</p></section>` +
-      `<section class="sv-card"><h2>What on-call staff see on their card</h2><div class="sv-crew-oc">` +
-        CREW_SETTING_OC.map((f) => `<label><input type="checkbox" id="crewset-${f.key}"> ${f.label}</label>`).join("") + `</div>` +
+      `<section class="sv-card"><h2>What on-call staff see on their card</h2><div class="rq-list">` +
+        CREW_SETTING_OC.map((f) => `<label class="rq-row"><input type="checkbox" id="crewset-${f.key}"> <span>${f.label}</span></label>`).join("") + `</div>` +
         `<p class="import-note">Always shown: the day, shift and hours, the host with its map, PPE, the Leader, the crew count and the engineer to call. Permanent staff always see everything.</p></section>` +
-      `<p class="import-note">One value for every board that uses the crew link. The try limit and the days apply straight away; what on-call staff see applies from the next Send to crew, because the crew sees the copy that was sent.</p>` +
       `<p class="import-note settings-error hidden" id="crewset-migrate">The database needs a one-time update before these can be changed: run supabase/migration-2026-12-02b-crew-link.sql in the Supabase SQL Editor. Until then the defaults are used.</p>`;
     for (const f of CREW_SETTING_NUMS) {
       const input = $(`#crewset-${f.key}`);

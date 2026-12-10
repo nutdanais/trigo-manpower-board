@@ -220,6 +220,9 @@ const SITES = [
   { code: "LCBTH", name: "Laem Chabang Terminal (sample)" },
   { code: "RYGTH", name: "Rayong Technology Hub (sample)" },
   { code: "HEVMITH", name: "Hevmith Works (sample, no mission yet)" },
+  // two for Settings -> Sites to flag: a code one mission uses (a typo of BANGN, kept by a closed job) and one with no name
+  { code: "BANGM", name: "Bang Na Plant (sample, a typo of BANGN)" },
+  { code: "WELGR", name: "" },
 ].map((s) => ({ ...s, created_by: "demo", created_at: new Date().toISOString() }));
 const N = (prefix, n) => `${prefix}.${YY}.${n}`;   // a mission number in Etraq's form: PREFIX.YY.NNNN
 /* the same list in a fixed scrambled order, so people made one after the other (one crew) rarely share a surname */
@@ -435,6 +438,10 @@ function seed(db) {
   db.seed("mission_register", [{ board_id: "b2", number: `RYGTH.${LY}.0091`, shift: "day", source: "list", status: "closed", host: "Rayong Precision", customer: "Brake Systems Ltd.",
     engineer_id: "eng-6", opened_on: `${LASTYEAR}-09-01`, last_on: `${LASTYEAR}-12-18`, closed_on: `${LASTYEAR}-12-18`, closed_by: PROFILES[3].email, closed_at: `${LASTYEAR}-12-18T10:00:00.000Z`,
     close_note: "Contract ended", updated_by: ME.email }]);
+  // ...and one job on BANGM, a typo of BANGN, closed a month ago: Settings -> Sites flags BANGM as a site only one mission uses
+  db.seed("mission_register", [{ board_id: "b1", number: N("BANGM", "0031"), shift: "day", source: "list", status: "closed", host: "Fortune Parts(S)", customer: "Optic Parts Ltd.",
+    engineer_id: "eng-2", opened_on: addDays(TODAY, -40), last_on: addDays(TODAY, -33), closed_on: addDays(TODAY, -33), closed_by: PROFILES[3].email, closed_at: addDays(TODAY, -33) + "T10:00:00.000Z",
+    close_note: "Number typed wrong, reopened as BANGN", updated_by: ME.email }]);
   const closed = db.t("mission_register").find((r) => r.board_id === "b1" && r.number === N("BANGN", "0090"));
   if (closed) Object.assign(closed, { status: "closed", closed_on: ended[ended.length - 1], closed_by: PROFILES[3].email, closed_at: new Date().toISOString(), close_note: "Contract ended" });
   // ...and the Etraq number of the Alpha Industry job, which ran on a temporary number until three days ago ("New number · was …" on its card for two weeks)
