@@ -1247,7 +1247,6 @@ function render() {
   $("#missions-toolbar").classList.toggle("hidden", !msl);
   $("#missions-count").classList.toggle("hidden", !msl);
   $("#btn-missions-bulk").classList.toggle("hidden", !msl || !can("missions", "edit"));
-  $("#btn-missions-workbook").classList.toggle("hidden", !msl || !workbookExportOn());
   $("#btn-missions-import").classList.toggle("hidden", !msl || !workbookImportOn());
   $("#btn-missions-newyear").classList.toggle("hidden", !msl || !can("missionadmin", "edit") || !newYearWaiting().length);
   $("#btn-missions-suffix").classList.toggle("hidden", !msl || !sxCanEdit());
@@ -4420,7 +4419,6 @@ function buildPhoneMoreMenu() {
     if (shown("#btn-missions-suffix") && isMissionList()) item("Monthly suffix", "calendar", click("#btn-missions-suffix"), "tb-item-pri");
     if (shown("#btn-missions-newyear") && isMissionList()) item("New-year numbers", "calendar", click("#btn-missions-newyear"), "tb-item-pri");
     if (shown("#btn-missions-bulk") && isMissionList()) item("Bulk edit", "edit", click("#btn-missions-bulk"));
-    if (shown("#btn-missions-workbook") && isMissionList()) item("Workbook export", "list", click("#btn-missions-workbook"));
     if (shown("#btn-missions-import") && isMissionList()) item("Import workbook", "download", click("#btn-missions-import"));
     if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
     if (shown("#btn-present")) item("Present", "present", click("#btn-present"));
@@ -11021,6 +11019,23 @@ function exportMissionList() {
     await bulkWriteFile("missions", false, `missions_${todayStr()}`);
     toast(`Exported ${plural(rows.length, "mission", "missions")}.`, "info");
   });
+}
+/* The one Export button of the Missions tab: which file? The admins' workbook layout (to compare with Etraq) or the editable
+   list (Bulk edit's template). The choice is remembered on this device. */
+const MISSIONS_EXPORT_KEY = "mpm-missions-export";
+function openMissionsExportModal() {
+  const n = missionRows().length;
+  const wbOk = workbookExportOn();
+  $("#missions-export-summary").innerHTML = `<b>${plural(n, "mission", "missions")}</b>: ${jdTr("the rows the list shows now, with its search and filters.")}`;
+  $("#missions-export-opt-workbook").classList.toggle("hidden", !wbOk);
+  let want = "workbook";
+  try { want = localStorage.getItem(MISSIONS_EXPORT_KEY) || "workbook"; } catch (e) { /* a courtesy only */ }
+  if (!wbOk || !["workbook", "edit"].includes(want)) want = wbOk ? "workbook" : "edit";
+  for (const r of document.querySelectorAll("input[name=missions-export-layout]")) {
+    r.checked = r.value === want;
+    r.onchange = () => { try { localStorage.setItem(MISSIONS_EXPORT_KEY, r.value); } catch (e) { /* ignore */ } };
+  }
+  openModal("#modal-missions-export");
 }
 /* Export in the admins' workbook column order (mission-workbook.js): the missions the list shows now, one row per suffix.
    Anyone who can see the Missions tab may download it; the columns a role may not read (the rates and notes, the fee and
@@ -18833,7 +18848,7 @@ function openExportModal() {
   if (isEmployeeList()) return openEmplistXlsxModal();
   if (isHostList()) return openHostlistExportModal();
   if (isCapacity()) return openCapExportModal();
-  if (isMissionList()) return exportMissionList();
+  if (isMissionList()) return openMissionsExportModal();
   return openBoardExportModal();
 }
 
@@ -24866,7 +24881,7 @@ function wireApp() {
   $("#btn-missions-newyear").onclick = openNewYearModal;
   bindSuffixModal();
   $("#btn-missions-bulk").onclick = () => openBulkModal("missions");
-  $("#btn-missions-workbook").onclick = exportMissionWorkbook;
+  $("#btn-missions-export-go").onclick = () => { const l = (document.querySelector("input[name=missions-export-layout]:checked") || {}).value; closeModal(); if (l === "workbook") exportMissionWorkbook(); else exportMissionList(); };
   $("#btn-missions-import").onclick = openWorkbookImport;
   $("#wbi-file").onchange = (e) => { wbiDropLabel(); safely(() => wbiOnFile(e)); };
   $("#btn-wbi-apply").onclick = () => safely(wbiApply);
