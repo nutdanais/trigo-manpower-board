@@ -159,7 +159,8 @@ exception when duplicate_object then null;
 end $$;
 
 -- ===== Assignments: where an employee is on a given date =====
--- Exactly one row per employee per date (their mission OR their zone).
+-- One row per employee per date (their mission OR their zone), or a morning and an afternoon row on a
+-- split day (assignments.part, the Split days section near the end of this file).
 -- Because employees.board_id is the single source of truth for which board
 -- an employee belongs to, this table can never place one card on two boards.
 
@@ -3781,6 +3782,311 @@ begin
   end loop;
 end $$;
 
+-- ===== Crew notes (migration-2026-12-14-crew-notes.sql) =====
+-- A short note from an engineer to one person, a mission's crew or a wider group, shown on the crew's own phone as soon as it
+-- is saved. Kept apart from the private profile notes (employee_notes). Also shipped as migration-2026-12-14-crew-notes.sql
+-- for a project that already has data; the two are kept identical. See that file's header for the rules.
+
+-- ===== Crew notes: 1. The tables =====
+
+create table if not exists crew_notes (
+  id             uuid primary key default gen_random_uuid(),
+  board_id       uuid not null references boards(id) on delete cascade,
+  date_from      date not null,
+  date_to        date not null,
+  body           text not null check (char_length(btrim(body)) between 1 and 300),
+  must_read      boolean not null default false,
+  audience       text not null check (audience in ('people', 'mission', 'engineer', 'leave', 'standby', 'board', 'area', 'position', 'contract')),
+  people         uuid[],
+  mission_number text,
+  engineer_id    uuid references engineers(id) on delete cascade,
+  value          text,
+  author_id      uuid references profiles(id) on delete set null,
+  created_by     text,
+  created_at     timestamptz not null default now(),
+  edited_at      timestamptz,
+  withdrawn_at   timestamptz,
+  withdrawn_by   text,
+  check (date_to >= date_from and date_to - date_from <= 13),
+  check (case audience
+    when 'people'   then coalesce(array_length(people, 1), 0) between 1 and 200
+    when 'mission'  then coalesce(btrim(mission_number), '') <> ''
+    when 'engineer' then engineer_id is not null
+    when 'area'     then value is not null
+    when 'position' then value in ('inspector', 'senior_inspector', 'technician', 'team_leader', 'assistant_site_engineer')
+    when 'contract' then value in ('permanent', 'oncall')
+    else true end)
+);
+create index if not exists crew_notes_board_dates_idx on crew_notes(board_id, date_from, date_to);
+create index if not exists crew_notes_dates_idx on crew_notes(date_to) where withdrawn_at is null;
+
+create table if not exists crew_note_reads (
+  note_id     uuid not null references crew_notes(id) on delete cascade,
+  employee_id uuid not null references employees(id) on delete cascade,
+  kind        text not null check (kind in ('open', 'confirm')),
+  at          timestamptz not null default now(),
+  primary key (note_id, employee_id, kind)
+);
+create index if not exists crew_note_reads_employee_idx on crew_note_reads(employee_id);
+
+-- ===== Crew notes: 2. The permission =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','crewnotewide','edit'),     ('manager','crewnotewide','edit'),
+  ('siteadmin','crewnotewide','none'), ('engineer','crewnotewide','none'), ('viewer','crewnotewide','none')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Crew notes: 3. Row Level Security and Realtime =====
+
+alter table crew_notes      enable row level security;
+alter table crew_note_reads enable row level security;
+drop policy if exists "crew_notes read" on crew_notes;
+create policy "crew_notes read" on crew_notes for select using ((select public.is_active()));
+drop policy if exists "crew_note_reads read" on crew_note_reads;
+create policy "crew_note_reads read" on crew_note_reads for select using ((select public.is_active()));
+revoke insert, update, delete on crew_notes, crew_note_reads from anon, authenticated;
+revoke all on crew_notes, crew_note_reads from anon;
+
+do $$
+begin
+  alter publication supabase_realtime add table crew_notes;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table crew_note_reads;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== Crew notes: 4. Who a note reaches on a day =====
+
+/* The people a note reaches on one of its days. Not granted to anyone: the functions below call it. */
+create or replace function public.crew_note_people(p_note uuid, p_day date)
+returns table (employee_id uuid)
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  with n as (
+    select * from crew_notes where id = p_note and p_day between date_from and date_to
+  ), live as (
+    select e.* from employees e
+    where (e.added_on is null or e.added_on <= p_day)
+      and (e.active or (e.deactivated_on is not null and p_day < e.deactivated_on))
+  ), roster as (
+    select l.* from live l, n where public.effective_board(l.id, p_day) = n.board_id
+  )
+  select l.id from live l, n where n.audience = 'people' and l.id = any(n.people)
+  union
+  select r.id from roster r, n where n.audience <> 'people' and case n.audience
+    when 'board'    then true
+    when 'mission'  then exists (select 1 from assignments a join missions m on m.id = a.mission_id
+                                 where a.employee_id = r.id and a.plan_date = p_day and m.board_id = n.board_id
+                                   and upper(btrim(m.number)) = upper(btrim(n.mission_number)))
+    when 'engineer' then exists (select 1 from assignments a join missions m on m.id = a.mission_id
+                                 where a.employee_id = r.id and a.plan_date = p_day and m.board_id = n.board_id
+                                   and m.engineer_id = n.engineer_id)
+    when 'leave'    then exists (select 1 from assignments a where a.employee_id = r.id and a.plan_date = p_day and a.zone is not null)
+    when 'standby'  then not exists (select 1 from assignments a where a.employee_id = r.id and a.plan_date = p_day)
+    when 'area'     then r.area_id::text = n.value
+    when 'position' then r.position = n.value
+    when 'contract' then r.contract = n.value
+    else false end
+$fn$;
+revoke all on function public.crew_note_people(uuid, date) from public, anon, authenticated;
+
+/* the note as the phone and the board show it: the audience in words the page can put together, and the writer */
+create or replace function public.crew_note_json(p_note crew_notes)
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $fn$
+  select jsonb_build_object(
+    'id', p_note.id, 'board_id', p_note.board_id, 'date_from', p_note.date_from, 'date_to', p_note.date_to,
+    'body', p_note.body, 'must_read', p_note.must_read, 'audience', p_note.audience,
+    'mission_number', p_note.mission_number, 'engineer_id', p_note.engineer_id, 'value', p_note.value,
+    'board', (select b.name from boards b where b.id = p_note.board_id),
+    'engineer', (select coalesce(nullif(btrim(pr.display_name), ''), en.name) from engineers en
+                 left join profiles pr on pr.id = en.profile_id where en.id = p_note.engineer_id),
+    'area', case when p_note.audience = 'area' then (select s.name from service_areas s where s.id::text = p_note.value) end,
+    'author', (select jsonb_build_object(
+                 'name', coalesce(nullif(btrim(pr.display_name), ''), nullif(btrim(pr.full_name), ''), split_part(pr.email, '@', 1)),
+                 'phone', coalesce(nullif(btrim(pr.phone), ''), (select nullif(btrim(en.phone), '') from engineers en where en.profile_id = pr.id limit 1)))
+               from profiles pr where pr.id = p_note.author_id),
+    'created_at', p_note.created_at, 'edited_at', p_note.edited_at)
+$fn$;
+revoke all on function public.crew_note_json(crew_notes) from public, anon, authenticated;
+
+-- ===== Crew notes: 5. The crew page (the public key) =====
+
+/* The person's notes, from today to 14 days ahead, each with the days it reaches them. Records that they saw each one. */
+create or replace function public.crew_notes_for(p_token text)
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $fn$
+declare
+  v_emp uuid := public.crew_phone_owner(p_token);
+  v_today date := public.crew_today();
+  v_out jsonb;
+begin
+  if v_emp is null then return jsonb_build_object('error', 'signedout'); end if;
+  if not coalesce((select b.crew_link from employees e join boards b on b.id = e.board_id where e.id = v_emp), false) then
+    return jsonb_build_object('error', 'off');
+  end if;
+  with cand as (
+    select * from crew_notes
+    where withdrawn_at is null and date_to >= v_today and date_from <= v_today + 14
+  ), hits as (
+    select c.id, array_agg(d::date order by d) as days
+    from cand c cross join lateral generate_series(greatest(c.date_from, v_today), c.date_to, interval '1 day') d
+    where exists (select 1 from public.crew_note_people(c.id, d::date) p where p.employee_id = v_emp)
+    group by c.id
+  ), logged as (
+    insert into crew_note_reads (note_id, employee_id, kind)
+    select id, v_emp, 'open' from hits
+    on conflict do nothing
+    returning 1
+  )
+  select coalesce(jsonb_agg(public.crew_note_json(n) || jsonb_build_object(
+      'days', to_jsonb(h.days),
+      'confirmed_at', (select r.at from crew_note_reads r where r.note_id = n.id and r.employee_id = v_emp and r.kind = 'confirm'))
+      order by n.must_read desc, n.created_at desc), '[]'::jsonb)
+    into v_out
+  from hits h join crew_notes n on n.id = h.id;
+  return jsonb_build_object('notes', v_out, 'today', v_today);
+end $fn$;
+
+/* Got it on a must-read note that reaches the person on one of its days still to come */
+create or replace function public.crew_note_confirm(p_token text, p_note uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $fn$
+declare
+  v_emp uuid := public.crew_phone_owner(p_token);
+  v_n crew_notes%rowtype;
+begin
+  if v_emp is null then return jsonb_build_object('error', 'signedout'); end if;
+  select * into v_n from crew_notes where id = p_note and withdrawn_at is null and must_read;
+  if v_n.id is null or not exists (
+    select 1 from generate_series(greatest(v_n.date_from, public.crew_today()), v_n.date_to, interval '1 day') d
+    where exists (select 1 from public.crew_note_people(v_n.id, d::date) p where p.employee_id = v_emp)) then
+    return jsonb_build_object('error', 'nothing');
+  end if;
+  insert into crew_note_reads (note_id, employee_id, kind) values (p_note, v_emp, 'confirm') on conflict do nothing;
+  return jsonb_build_object('ok', true, 'at', (select at from crew_note_reads where note_id = p_note and employee_id = v_emp and kind = 'confirm'));
+end $fn$;
+
+-- ===== Crew notes: 6. Planners =====
+
+/* Post a note (p_id null) or change one. Answers the note's id. */
+create or replace function public.crew_note_save(
+  p_id uuid, p_board uuid, p_from date, p_to date, p_body text, p_must boolean,
+  p_audience text, p_people uuid[] default null, p_mission text default null, p_engineer uuid default null, p_value text default null)
+returns uuid language plpgsql volatile security definer set search_path = public, pg_temp as $fn$
+declare
+  v_old crew_notes%rowtype;
+  v_wide boolean := p_audience in ('board', 'area', 'position', 'contract');
+  v_body text := btrim(coalesce(p_body, ''));
+  v_id uuid;
+begin
+  if not public.can('board', 'edit') then
+    raise exception 'Writing a crew note needs Edit on the Board.' using errcode = '42501';
+  end if;
+  if v_wide and not public.can('crewnotewide', 'edit') then
+    raise exception 'Your role cannot write a crew note to that group. Ask a Manager or an Admin.' using errcode = '42501';
+  end if;
+  if char_length(v_body) = 0 then raise exception 'Write the note first.' using errcode = '22023'; end if;
+  if char_length(v_body) > 300 then raise exception 'A crew note is at most 300 characters.' using errcode = '22023'; end if;
+  if p_from is null or p_to is null or p_to < p_from then raise exception 'Check the note''s dates.' using errcode = '22023'; end if;
+  if p_to - p_from > 13 then raise exception 'A crew note runs for 14 days at most.' using errcode = '22023'; end if;
+  if p_to < public.crew_today() then raise exception 'That note''s last day has passed.' using errcode = '22023'; end if;
+  if p_id is not null then
+    select * into v_old from crew_notes where id = p_id;
+    if v_old.id is null or v_old.withdrawn_at is not null then
+      raise exception 'That note has been withdrawn.' using errcode = 'P0002';
+    end if;
+    if v_old.author_id is distinct from auth.uid() and not public.can('crewnotewide', 'edit') then
+      raise exception 'Only the person who wrote a crew note, a Manager or an Admin can change it.' using errcode = '42501';
+    end if;
+    if v_old.audience in ('board', 'area', 'position', 'contract') and not public.can('crewnotewide', 'edit') then
+      raise exception 'Your role cannot write a crew note to that group. Ask a Manager or an Admin.' using errcode = '42501';
+    end if;
+  end if;
+  -- old notes go: 90 days after their last day, with who read them
+  delete from crew_notes where date_to < public.crew_today() - 90;
+  if p_id is null then
+    insert into crew_notes (board_id, date_from, date_to, body, must_read, audience, people, mission_number, engineer_id, value, author_id, created_by)
+    values (p_board, p_from, p_to, v_body, coalesce(p_must, false), p_audience,
+            case when p_audience = 'people' then p_people end,
+            case when p_audience = 'mission' then upper(btrim(p_mission)) end,
+            case when p_audience = 'engineer' then p_engineer end,
+            case when p_audience in ('area', 'position', 'contract') then p_value end,
+            auth.uid(), (select email from profiles where id = auth.uid()))
+    returning id into v_id;
+    return v_id;
+  end if;
+  update crew_notes set date_from = p_from, date_to = p_to, body = v_body, must_read = coalesce(p_must, false), audience = p_audience,
+      people = case when p_audience = 'people' then p_people end,
+      mission_number = case when p_audience = 'mission' then upper(btrim(p_mission)) end,
+      engineer_id = case when p_audience = 'engineer' then p_engineer end,
+      value = case when p_audience in ('area', 'position', 'contract') then p_value end,
+      edited_at = case when v_body <> v_old.body or coalesce(p_must, false) <> v_old.must_read then now() else v_old.edited_at end
+    where id = p_id;
+  -- a must-read note whose words changed, or that has just become must-read, asks for Got it again
+  if coalesce(p_must, false) and (v_body <> v_old.body or not v_old.must_read) then
+    delete from crew_note_reads where note_id = p_id and kind = 'confirm';
+  end if;
+  return p_id;
+end $fn$;
+
+/* Withdraw a note: it leaves every phone at once */
+create or replace function public.crew_note_withdraw(p_id uuid)
+returns void language plpgsql volatile security definer set search_path = public, pg_temp as $fn$
+declare v_old crew_notes%rowtype;
+begin
+  select * into v_old from crew_notes where id = p_id;
+  if v_old.id is null then return; end if;
+  if not public.can('board', 'edit')
+     or (v_old.author_id is distinct from auth.uid() and not public.can('crewnotewide', 'edit')) then
+    raise exception 'Only the person who wrote a crew note, a Manager or an Admin can withdraw it.' using errcode = '42501';
+  end if;
+  update crew_notes set withdrawn_at = now(), withdrawn_by = (select email from profiles where id = auth.uid())
+    where id = p_id and withdrawn_at is null;
+end $fn$;
+
+/* The notes of a board's day, for anyone signed in: each with who it reaches that day, when each first saw it and, on a
+   must-read note, when they pressed Got it; and whether the caller may change it. */
+create or replace function public.crew_notes_status(p_board uuid, p_date date)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $fn$
+declare
+  v_wide boolean := public.can('crewnotewide', 'edit');
+  v_edit boolean := public.can('board', 'edit');
+begin
+  if not public.is_active() then return null; end if;
+  return (select coalesce(jsonb_agg(public.crew_note_json(n) || jsonb_build_object(
+      'mine', n.author_id = auth.uid(),
+      'people_ids', coalesce(to_jsonb(n.people), '[]'::jsonb),
+      'can_edit', v_edit and (n.author_id = auth.uid() or v_wide) and (v_wide or n.audience not in ('board', 'area', 'position', 'contract')),
+      'people', (select coalesce(jsonb_agg(jsonb_build_object(
+          'employee_id', p.employee_id,
+          'opened_at', (select r.at from crew_note_reads r where r.note_id = n.id and r.employee_id = p.employee_id and r.kind = 'open'),
+          'confirmed_at', (select r.at from crew_note_reads r where r.note_id = n.id and r.employee_id = p.employee_id and r.kind = 'confirm'))
+          order by p.employee_id), '[]'::jsonb)
+        from public.crew_note_people(n.id, p_date) p))
+      order by n.created_at), '[]'::jsonb)
+    from crew_notes n
+    where n.board_id = p_board and p_date between n.date_from and n.date_to and n.withdrawn_at is null);
+end $fn$;
+
+-- ===== Crew notes: 7. Who may call what =====
+
+revoke all on function public.crew_notes_for(text) from public;
+revoke all on function public.crew_note_confirm(text, uuid) from public;
+grant execute on function public.crew_notes_for(text) to anon, authenticated;
+grant execute on function public.crew_note_confirm(text, uuid) to anon, authenticated;
+do $$
+declare f text;
+begin
+  foreach f in array array['crew_note_save(uuid, uuid, date, date, text, boolean, text, uuid[], text, uuid, text)',
+                           'crew_note_withdraw(uuid)', 'crew_notes_status(uuid, date)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+
 -- ===== Which optional tables and columns there are (migration-2026-12-03) =====
 -- One call answers what the app used to find out with a read per table or column at start-up
 -- (FEATURE_NEEDS in cloud.js). Generic: a later migration needs no change here.
@@ -3797,6 +4103,187 @@ returns text[] language sql stable set search_path = public, pg_catalog as $fn$
 $fn$;
 revoke all on function public.app_schema_has(text[]) from public, anon;
 grant execute on function public.app_schema_has(text[]) to authenticated;
+
+-- ===== Split days: a person on two missions in one day (migration-2026-12-13-split-day.sql) =====
+-- assignments.part is 'day', 'am' or 'pm'; the key is (employee_id, plan_date, part) and assignments_part_check keeps a
+-- whole day apart from a half. deployment_history keeps one row per part. A split day is one crew card of kind 'split'
+-- with a morning and an afternoon part. See the migration for the whole story.
+
+-- ===== assignments: a part of the day =====
+alter table assignments add column if not exists part text not null default 'day';
+alter table assignments add column if not exists start_time time;
+alter table assignments add column if not exists end_time time;
+alter table assignments drop constraint if exists assignments_part_kind;
+alter table assignments add constraint assignments_part_kind check (part in ('day', 'am', 'pm'));
+alter table assignments drop constraint if exists assignments_part_hours;
+alter table assignments add constraint assignments_part_hours check (
+  (part = 'day' and start_time is null and end_time is null) or part <> 'day');
+-- the key: one row per person, date and part (it was one row per person and date)
+alter table assignments drop constraint if exists assignments_employee_id_plan_date_key;
+create unique index if not exists assignments_employee_date_part_key on assignments (employee_id, plan_date, part);
+
+/* A whole day and a half can't be on the same date for one person. Locks the person's rows of the date, so two
+   writes at once can't both get past the check. */
+create or replace function public.check_assignment_part() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+begin
+  perform 1 from assignments where employee_id = new.employee_id and plan_date = new.plan_date for update;
+  if exists (
+    select 1 from assignments a
+    where a.employee_id = new.employee_id and a.plan_date = new.plan_date and a.id <> new.id
+      and ((new.part = 'day') <> (a.part = 'day'))
+  ) then
+    raise exception 'A whole day and a half day can''t be on the same date for one person (assignments_part_check)'
+      using errcode = '23505';
+  end if;
+  return new;
+end $fn$;
+
+drop trigger if exists assignments_part_check on assignments;
+create trigger assignments_part_check
+  before insert or update of part, employee_id, plan_date on assignments
+  for each row execute function public.check_assignment_part();
+
+/* The Leader leaves with their last part on the mission: a person on the morning and the afternoon of one mission who
+   leaves one half is still on its crew (migration-2026-11-16 cleared the Leader on any row that left). */
+create or replace function public.clear_mission_lead() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+begin
+  if old.mission_id is not null
+     and (tg_op = 'DELETE' or new.mission_id is distinct from old.mission_id or new.plan_date is distinct from old.plan_date)
+     and not exists (select 1 from assignments a where a.employee_id = old.employee_id and a.plan_date = old.plan_date
+                       and a.mission_id = old.mission_id and a.id <> old.id) then
+    update missions set lead_employee_id = null
+    where id = old.mission_id and lead_employee_id = old.employee_id;
+  end if;
+  return null;
+end $fn$;
+
+-- ===== the Host record: one row per part =====
+alter table deployment_history add column if not exists part text not null default 'day';
+alter table deployment_history drop constraint if exists deployment_history_part_kind;
+alter table deployment_history add constraint deployment_history_part_kind check (part in ('day', 'am', 'pm'));
+alter table deployment_history drop constraint if exists deployment_history_employee_id_plan_date_key;
+create unique index if not exists deployment_history_employee_date_part_key on deployment_history (employee_id, plan_date, part);
+
+-- ===== the crew card =====
+/* The card one assignment row gives a person ('mission', 'leave' or 'none' for no row). For a half, its hours:
+   the row's own, else the morning from the mission's start to 12:00 and the afternoon from 13:00 to its end. */
+create or replace function public.crew_part_card(p_emp uuid, p_contract text, p_date date, p_assign uuid)
+returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  select coalesce((
+    select case
+      when m.id is not null then jsonb_build_object(
+        'kind', 'mission', 'date', p_date, 'contract', p_contract,
+        'number', case when p_contract = 'oncall' and public.crew_setting('crew_oc_number', 1, 0, 1) = 0 then null else m.number end,
+        'host', m.host, 'location', h.location, 'map_url', h.map_url,
+        'customer', case when p_contract = 'oncall' and public.crew_setting('crew_oc_customer', 0, 0, 1) = 0 then null else m.customer end,
+        'shift', m.shift,
+        'start', to_char(coalesce(a.start_time, case when a.part = 'pm' then greatest(m.start_time, time '13:00') else m.start_time end), 'HH24:MI'),
+        'end', to_char(coalesce(a.end_time, case when a.part = 'am' then least(m.end_time, time '12:00') else m.end_time end), 'HH24:MI'),
+        'ppe', nullif(concat_ws(' + ', nullif(btrim(h.note), ''), nullif(btrim(m.ppe), '')), ''),
+        'remark', case when p_contract = 'oncall' and public.crew_setting('crew_oc_remark', 1, 0, 1) = 0 then null else nullif(btrim(m.remark), '') end,
+        'engineer', case when en.id is null then null else jsonb_build_object(
+          'name', coalesce(nullif(btrim(pr.display_name), ''), en.name),
+          'phone', coalesce(nullif(btrim(pr.phone), ''), nullif(btrim(en.phone), ''))) end,
+        'leader', case when le.id is null then null else jsonb_build_object('th', le.name_th, 'en', coalesce(nullif(btrim(le.name_en), ''), le.name_th)) end,
+        'crew', case when p_contract = 'oncall' and public.crew_setting('crew_oc_crew', 0, 0, 1) = 0 then null else (
+          select coalesce(jsonb_agg(jsonb_build_object('th', o.name_th, 'en', coalesce(nullif(btrim(o.name_en), ''), o.name_th)) order by o.name_th), '[]'::jsonb)
+          from (select distinct oa.employee_id from assignments oa where oa.mission_id = m.id and oa.plan_date = p_date and oa.employee_id <> p_emp) x
+          join employees o on o.id = x.employee_id) end,
+        'crew_count', (select count(distinct oa.employee_id) from assignments oa where oa.mission_id = m.id and oa.plan_date = p_date))
+      when a.zone is not null then jsonb_build_object('kind', 'leave', 'date', p_date, 'contract', p_contract, 'zone', a.zone)
+    end
+    from assignments a
+    left join missions m on m.id = a.mission_id
+    left join hosts h on h.name = m.host
+    left join engineers en on en.id = m.engineer_id
+    left join profiles pr on pr.id = en.profile_id
+    left join employees le on le.id = m.lead_employee_id
+    where a.id = p_assign
+  ), jsonb_build_object('kind', 'none', 'date', p_date, 'contract', p_contract))
+$fn$;
+revoke all on function public.crew_part_card(uuid, text, date, uuid) from public, anon, authenticated;
+
+/* One card per person on a board's day, from the board as it is now. Not granted to anyone: only
+   crew_send and crew_preview call it. A person with a morning or an afternoon row gets one card of kind
+   'split' whose parts are the morning's and the afternoon's cards. */
+create or replace function public.crew_build(p_board uuid, p_date date)
+returns table (employee_id uuid, card jsonb)
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  with roster as (
+    select e.* from employees e
+    where public.effective_board(e.id, p_date) = p_board
+      and (e.added_on is null or e.added_on <= p_date)
+      and (e.active or (e.deactivated_on is not null and p_date < e.deactivated_on))
+  ), rows as (
+    select r.id as emp, r.contract,
+      (select a.id from assignments a where a.employee_id = r.id and a.plan_date = p_date and a.part = 'day') as day_id,
+      (select a.id from assignments a where a.employee_id = r.id and a.plan_date = p_date and a.part = 'am') as am_id,
+      (select a.id from assignments a where a.employee_id = r.id and a.plan_date = p_date and a.part = 'pm') as pm_id
+    from roster r
+  )
+  select x.emp,
+    case
+      when x.am_id is null and x.pm_id is null then public.crew_part_card(x.emp, x.contract, p_date, x.day_id)
+      else jsonb_build_object('kind', 'split', 'date', p_date, 'contract', x.contract, 'parts', jsonb_build_array(
+        public.crew_part_card(x.emp, x.contract, p_date, x.am_id) || jsonb_build_object('part', 'am'),
+        public.crew_part_card(x.emp, x.contract, p_date, x.pm_id) || jsonb_build_object('part', 'pm')))
+    end
+  from rows x
+$fn$;
+revoke all on function public.crew_build(uuid, date) from public, anon, authenticated;
+
+/* what a change is: the fields the crew acts on, in each part of a split day. A remark or the crew list is not one. */
+create or replace function public.crew_major(p_card jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
+  select case when p_card->>'kind' = 'split' then jsonb_build_object('kind', 'split', 'parts',
+      (select jsonb_agg(public.crew_major(p) order by i) from jsonb_array_elements(p_card->'parts') with ordinality as t(p, i)))
+    else jsonb_build_object('kind', p_card->'kind', 'zone', p_card->'zone', 'number', p_card->'number',
+      'host', p_card->'host', 'shift', p_card->'shift', 'start', p_card->'start', 'end', p_card->'end',
+      'leader', p_card->'leader', 'ppe', p_card->'ppe') end
+$fn$;
+
+/* the person's card in the send before, cut down to what "was" shows (each part of a split day) */
+create or replace function public.crew_was(p_card jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
+  select case when p_card is null then null
+    when p_card->>'kind' = 'split' then jsonb_build_object('kind', 'split', 'parts',
+      (select jsonb_agg(public.crew_was(p) || jsonb_build_object('part', p->'part') order by i) from jsonb_array_elements(p_card->'parts') with ordinality as t(p, i)))
+    else jsonb_build_object('kind', p_card->'kind', 'zone', p_card->'zone',
+      'host', p_card->'host', 'number', p_card->'number', 'shift', p_card->'shift', 'start', p_card->'start', 'end', p_card->'end') end
+$fn$;
+
+/* The Send dialog's counts: a split day counts as on a mission. Otherwise as in migration-2026-12-02b. */
+create or replace function public.crew_preview(p_board uuid, p_date date)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $fn$
+declare
+  v_last crew_sends%rowtype;
+begin
+  if not public.can('board', 'edit') then raise exception 'Sending to the crew needs Edit on the Board.' using errcode = '42501'; end if;
+  select * into v_last from crew_sends where board_id = p_board and plan_date = p_date order by seq desc limit 1;
+  return (
+    with now_cards as (select * from public.crew_build(p_board, p_date)),
+    old as (select c.employee_id, c.card from crew_cards c where c.send_id = v_last.id)
+    select jsonb_build_object(
+      'last_seq', v_last.seq, 'last_sent_at', v_last.sent_at, 'withdrawn', v_last.withdrawn_at is not null,
+      'pin_set', exists (select 1 from crew_board_pins where board_id = p_board),
+      'counts', jsonb_build_object(
+        'total', (select count(*) from now_cards),
+        'mission', (select count(*) from now_cards where card->>'kind' in ('mission', 'split')),
+        'leave', (select count(*) from now_cards where card->>'kind' = 'leave'),
+        'none', (select count(*) from now_cards where card->>'kind' = 'none')),
+      'cannot', (select coalesce(jsonb_agg(jsonb_build_object('employee_id', n.employee_id, 'why', public.crew_cannot(n.employee_id, p_board))), '[]'::jsonb)
+                 from now_cards n where public.crew_cannot(n.employee_id, p_board) <> ''),
+      'changes', case when v_last.id is null then '[]'::jsonb else (
+        select coalesce(jsonb_agg(jsonb_build_object('employee_id', n.employee_id,
+            'change', case when o.card is null or public.crew_major(o.card) <> public.crew_major(n.card) then 'major' else 'minor' end,
+            'was', public.crew_was(o.card), 'now', public.crew_was(n.card),
+            'opened_at', (select min(v.at) from crew_views v where v.employee_id = n.employee_id and v.send_id = v_last.id and v.kind = 'open'))), '[]'::jsonb)
+        from now_cards n left join old o on o.employee_id = n.employee_id
+        where o.card is distinct from n.card) end));
+end $fn$;
 
 -- ===== Bootstrap: make yourself the first admin =====
 -- A fresh project has no accounts yet, so this cannot be seeded. After running

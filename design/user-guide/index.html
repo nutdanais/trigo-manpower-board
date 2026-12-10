@@ -210,6 +210,7 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
         <li><a href="#loans"><span class="th">ให้ยืมคนข้ามบอร์ด</span><span class="en">Lending people</span></a></li>
         <li><a href="#finish"><span class="th">ปิดแผนประจำวัน</span><span class="en">Finishing a day</span></a></li>
         <li><a href="#crew"><span class="th">ลิงก์ทีมงาน</span><span class="en">Crew link</span></a></li>
+        <li><a href="#crew-notes"><span class="th">โน้ตถึงทีมงาน</span><span class="en">Crew notes</span></a></li>
         <li><a href="#forecast"><span class="th">วางแผนล่วงหน้า</span><span class="en">Planning ahead</span></a></li>
         <li class="grp"><span class="th">โมดูลอื่น</span><span class="en">Other modules</span></li>
         <li><a href="#overview"><span class="th">ภาพรวม</span><span class="en">Overview</span></a></li>
@@ -508,6 +509,8 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
           <li><b>คลิกขวา</b>ที่การ์ด → มอบหมายให้มิชชั่น / ส่งไปลา / กลับสแตนด์บาย (สะดวกเมื่อเป้าหมายเลื่อนพ้นจอ)</li>
           <li><b>เลือกหลายคน</b>: คลิกการ์ดเพื่อเลือก (คลิกซ้ำเพื่อยกเลิก, <kbd>Ctrl</kbd>-คลิกเพื่อเพิ่ม) แล้วลากหรือคลิกมิชชั่นเพื่อวาง</li>
         </ul>
+        <h3>แบ่งครึ่งวัน: ช่วงเช้าและช่วงบ่าย</h3>
+        <p>คลิกขวาที่การ์ด → <b>แบ่งครึ่งวัน…</b> เลือกช่วงเช้าและช่วงบ่าย แต่ละช่วงเป็นมิชชั่นกะกลางวัน การลา หรือว่าง พร้อมเวลา (ตั้งต้นที่ 12:00 และ 13:00) การ์ดจะขึ้นทั้งสองมิชชั่นพร้อมป้าย <b>เช้า</b> (สีฟ้า) หรือ <b>บ่าย</b> (สีม่วง) และจำนวนทีมเป็น "5 + ครึ่งวัน 1" ลากการ์ดครึ่งวันเพื่อย้ายเฉพาะครึ่งนั้น พนักงานนับเป็นมอบหมายแล้วหนึ่งคน และโทรศัพท์จะแสดงตั๋วใบเดียวแบ่งสองช่วง มิชชั่นกะกลางคืนแบ่งไม่ได้</p>
         <h3>ช่องการลา</h3>
         <p>ลาพักร้อน · ลาป่วย · ลากิจ · ลาไม่รับค่าจ้าง · สลับวันหยุด แต่ละช่องแสดงจำนวนคน</p>
         <h3>พนักงานใหม่และการปิดใช้งาน</h3>
@@ -524,6 +527,8 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
           <li><b>Right-click</b> a card → assign to a mission / send on leave / return to Standby (handy when the target has scrolled off screen).</li>
           <li><b>Select several</b>: click cards to select (click again to unselect, <kbd>Ctrl</kbd>-click to add), then drag, or click a mission to place them.</li>
         </ul>
+        <h3>Split days: a morning and an afternoon</h3>
+        <p>Right-click a card → <b>Split day…</b>: a morning and an afternoon, each a day mission, a leave or free, with its hours (12:00 and 13:00 to start with). The card shows on both missions with a blue <b>AM</b> or purple <b>PM</b> mark, and the crew count reads "5 + 1 half". Drag a half card to move only that half. The person counts once as assigned, and their phone shows one ticket in two parts. Night missions are not split.</p>
         <h3>Leave zones</h3>
         <p>Annual · Sick · Business · Unpaid Leave · Exchange Working Day. Each shows its headcount.</p>
         <h3>New employees and leavers</h3>
@@ -630,6 +635,57 @@ section:target { box-shadow: 0 0 0 3px var(--green); }
           <li>The first time: their <b>TRIGO ID</b> (e.g. T1047) or <b>mobile number</b>, and the <b>board PIN</b>. After that the phone opens their mission straight away, for 30 days from the last time it was opened.</li>
           <li>The card shows the time and place first, then <b>Open map</b> and <b>Call engineer</b>.</li>
           <li><b>One browser opens one person.</b> If the phone is set up for someone else, see <a href="#fix-clear-phone">This phone is set up for …</a>.</li>
+        </ul>
+      </div>
+      <a class="totop" href="#top"><span class="th">↑ กลับด้านบน</span><span class="en">↑ Back to top</span></a>
+    </section>
+
+    <!-- ===================== CREW NOTES ===================== -->
+    <section id="crew-notes">
+      <h2><span class="th">โน้ตถึงทีมงาน: ข้อความสั้นบนโทรศัพท์ของทีมงาน</span><span class="en">Crew notes: a short message on the crew's phones</span></h2>
+      <p class="lede"><span class="th">โน้ตถึงทีมงานแสดงบนหน้า <b>มิชชั่นของฉัน</b> เหนือใบงาน ทันทีที่โพสต์ ไม่ต้องกดส่งใหม่ ใช้บอกเรื่องที่ทีมต้องรู้ เช่น ประตูปิด ของที่ต้องนำไป หรือประชุมความปลอดภัย <b>โน้ต</b>ในโปรไฟล์ของพนักงานเป็นคนละอย่าง ยังเป็นบันทึกส่วนตัวของวิศวกร และไม่ไปถึงโทรศัพท์</span><span class="en">A crew note shows on the <b>My mission</b> page, above the ticket, as soon as it is posted, with no need to send again. Use it for what the crew must know: a closed gate, something to bring, a safety talk. The <b>Notes</b> in a person's Profile are something else: they stay the engineers' private record and never reach the phone.</span></p>
+
+      <div class="th">
+        <h3>เขียนโน้ต (วิศวกร)</h3>
+        <ol class="steps">
+          <li><div>คลิกขวาที่คน (หรือหลายคนที่เลือกไว้) → <b>โน้ตถึง …</b> หรือคลิกขวาที่มิชชั่น → <b>โน้ตถึงทีม…</b> หรือเปิดขั้น <b>โน้ต</b> บนแถบลิงก์ทีมงาน → <span class="btn main">โน้ตใหม่</span></div></li>
+          <li><div>เลือก <b>ถึง</b>: บุคคล ทีมของมิชชั่น ทีมของวิศวกร ทุกคนที่ลา หรือทุกคนที่สแตนด์บาย (ผู้จัดการและแอดมินเลือกทั้งบอร์ด พื้นที่บริการ ตำแหน่ง หรือสัญญาจ้างได้ด้วย) ใต้ช่องจะบอกว่าโน้ตถึงกี่คน</div></li>
+          <li><div>พิมพ์โน้ตไม่เกิน 300 ตัวอักษร เลือกวัน (ไม่เกิน 14 วัน) ติ๊ก <b>สำคัญ</b> ถ้าต้องการให้ทุกคนกดรับทราบ แล้วกด <span class="btn main">โพสต์โน้ต</span></div></li>
+        </ol>
+        <h3>ดูว่าใครอ่านแล้ว</h3>
+        <ul class="plain">
+          <li>ขั้นที่ 5 <b>โน้ต</b> บนแถบลิงก์ทีมงานบอกจำนวนโน้ตของวัน แต่ละโน้ตแสดง <b>เปิดดูแล้ว x จาก y</b> และ <b>รับทราบ a จาก b</b> กด <b>รายชื่อ</b> เพื่อดูว่าใครยังไม่อ่าน</li>
+          <li>คนเขียน ผู้จัดการ หรือแอดมิน กด <span class="btn">แก้ไข</span> หรือถอนโน้ตได้ ถ้าแก้ข้อความของโน้ตสำคัญ ทุกคนต้องกดรับทราบใหม่</li>
+          <li><span class="btn">ข้อความกลุ่ม</span> คัดลอกข้อความ LINE ที่มีบรรทัด “มีโน้ตใหม่จากวิศวกร”</li>
+        </ul>
+        <div class="note"><b>กลุ่มคิดใหม่ทุกวัน</b> โน้ตถึงทีมของมิชชั่นหรือคนที่สแตนด์บาย จะถึงคนที่อยู่ในกลุ่มนั้นในแต่ละวันของโน้ต คนที่จัดเข้าทีหลังก็ได้รับ ทีมงานตอบกลับโน้ตไม่ได้ ถ้ามีคำถามจะโทรหาคนเขียน</div>
+        <h3>ฝั่งทีมงาน</h3>
+        <ul class="plain">
+          <li>โน้ตแสดงเป็นแถบสีเหลืองเหนือใบงาน บอกว่าใครเขียน ถึงใคร และมีปุ่มโทรหาคนเขียน</li>
+          <li>โน้ต <b>สำคัญ</b> มีกรอบสีแดงและอยู่บนสุด กด <b>รับทราบ</b> แล้วเป็นสีเทาพร้อมเวลา</li>
+          <li>แสดงอย่างมาก 2 โน้ต ที่เหลือพับไว้ใต้ <b>โน้ตอีก N รายการ</b></li>
+        </ul>
+      </div>
+
+      <div class="en">
+        <h3>Writing a note (engineer)</h3>
+        <ol class="steps">
+          <li><div>Right-click a person (or a selection) → <b>Note to …</b>, or right-click a mission → <b>Note to crew…</b>, or open the <b>Notes</b> step on the crew-link strip → <span class="btn main">New note</span>.</div></li>
+          <li><div>Choose <b>To</b>: named people, a mission's crew, an engineer's crews, everyone on leave or everyone on Standby (Managers and Admins can also choose the whole board, a service area, a position or a contract). The line under it says how many people the note reaches.</div></li>
+          <li><div>Write up to 300 characters, choose the days (up to 14), tick <b>Must read</b> if everyone should press Got it, and press <span class="btn main">Post note</span>.</div></li>
+        </ol>
+        <h3>Seeing who has read it</h3>
+        <ul class="plain">
+          <li>The fifth step, <b>Notes</b>, on the crew-link strip gives the day's notes. Each shows <b>Opened x of y</b> and <b>Got it a of b</b>; <b>Names</b> lists who hasn't read it.</li>
+          <li>The writer, a Manager or an Admin can <span class="btn">Edit</span> or withdraw a note. Changing the words of a must-read note asks everyone to press Got it again.</li>
+          <li><span class="btn">Group message</span> copies a LINE message with the line "มีโน้ตใหม่จากวิศวกร".</li>
+        </ul>
+        <div class="note"><b>A group is worked out each day.</b> A note to a mission's crew or to Standby reaches whoever is in that group on each day of the note, so people placed later get it too. The crew can't reply; for a question they call the writer.</div>
+        <h3>The crew's side</h3>
+        <ul class="plain">
+          <li>Notes show as yellow slips above the ticket, with who wrote it, whom it is for, and a button to call the writer.</li>
+          <li>A <b>Must read</b> note has a red frame and comes first. After <b>Got it</b> it turns grey, with the time.</li>
+          <li>At most two show; the rest fold under <b>N more notes</b>.</li>
         </ul>
       </div>
       <a class="totop" href="#top"><span class="th">↑ กลับด้านบน</span><span class="en">↑ Back to top</span></a>

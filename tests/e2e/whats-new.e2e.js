@@ -67,7 +67,7 @@ async function step(name, fn) {
       await p.check("#whatsnew-hide");
       await p.click("#modal-whatsnew .modal-close");
       const kept = await p.evaluate(() => localStorage.getItem("manpower.whatsnew." + state.myEmail.toLowerCase()));
-      assert.equal(kept, "2026-12e");
+      assert.equal(kept, "2026-12h");
       await p.evaluate(() => sessionStorage.removeItem("manpower.whatsnew.shown"));
       await p.evaluate(() => maybeShowWhatsNew());
       assert.equal(await shown(), false);

@@ -345,7 +345,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "sites"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "sites", "crewnotewide"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -367,6 +367,8 @@ function seed(db) {
       if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       // Settings -> Sites (migration-2026-12-14): Admin, Manager, Engineer and Site Admin add and rename sites, the Viewer reads
       if (area === "sites") level = role === "viewer" ? "view" : "edit";
+      // Crew notes to wider groups (migration-2026-12-14): the whole board, an area, a position or a contract, Admin and Manager
+      if (area === "crewnotewide") level = ["admin", "manager"].includes(role) ? "edit" : "none";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -508,6 +510,37 @@ function seed(db) {
   }
   db.seed("mission_number_history", [{ id: "mnh-1", old_number: fill(renumbered[7].renumbered), new_number: mnum(renumbered), valid_from: TODAY.slice(0, 4) + "-01-01",
     entered_by: "ploy.s@trigo-group.com", entered_at: new Date(Date.now() - 3 * 86400e3).toISOString() }]);
+  // split days (migration-2026-12-13): from today on, one Non-Rayong person works a morning on one day mission and the
+  // afternoon on the next (the board shows the person on both, "AM" and "PM"), and one Rayong person has a morning
+  // on their mission and the afternoon on Annual Leave
+  if (db.splitDay !== false) {
+    for (const date of [...new Set([TODAY, NEXT])].filter((x) => days.includes(x))) {
+      const dayMs = (board) => missions.filter((m) => m.board_id === board && m.plan_date === date && m.shift === "day" && !m.hidden
+        && assignments.some((a) => a.mission_id === m.id));
+      const crewOf = (m) => assignments.filter((a) => a.mission_id === m.id);
+      const permRow = (m) => crewOf(m).reverse().find((a) => (emps.find((e) => e.id === a.employee_id) || {}).contract === "permanent" && a.employee_id !== m.lead_employee_id);
+      const hist = (a) => history.find((h) => h.employee_id === a.employee_id && h.plan_date === date);
+      const b1 = dayMs("b1");
+      const m0 = b1.find((m) => crewOf(m).length >= 2 && permRow(m));
+      // the afternoon on a mission that already has a crew, so the board's other examples keep their missions
+      const m1 = b1.find((m) => m !== m0 && crewOf(m).length >= 2);
+      const a = m0 && m1 && permRow(m0);
+      if (a) {
+        a.part = "am";
+        assignments.push({ employee_id: a.employee_id, plan_date: date, mission_id: m1.id, zone: null, part: "pm" });
+        const h = hist(a);
+        if (h) { h.part = "am"; history.push({ ...h, id: h.id + "-pm", part: "pm", mission_number: m1.number, host: m1.host, customer: m1.customer }); }
+      }
+      const r0 = dayMs("b2").find((m) => crewOf(m).length >= 3);
+      const b = r0 && permRow(r0);
+      if (b) {
+        b.part = "am";
+        assignments.push({ employee_id: b.employee_id, plan_date: date, mission_id: null, zone: "annual", part: "pm" });
+        const h = hist(b);
+        if (h) h.part = "am";
+      }
+    }
+  }
   db.seed("assignments", assignments);
   db.seed("deployment_history", history);
   db.seed("employee_loans", [{ id: "loan-1", employee_id: LOANED, to_board_id: "b1", start_date: TODAY, end_date: addDays(NEXT, 2), note: "Extra on-call cover at Laem Chabang", created_by: ME.email }]);
@@ -538,6 +571,7 @@ function seed(db) {
   db.seed("plan_day_ready", [{ board_id: "b1", plan_date: NEXT, engineer_id: "eng-1", ticked_by: PROFILES[1].email,
     ticked_at: new Date(Date.now() - 40 * 60e3).toISOString() }]);
   const crew = db.crew && db.rpcs.crew_send ? seedCrew(db, emps) : null;
+  if (crew && db.crewNotes && db.rpcs.crew_note_save) seedNotes(db, crew);
   return { emps, crew };
 }
 
@@ -585,6 +619,39 @@ function seedCrew(db, emps) {
   }
   const p = empOf(perm.employee_id), o = oc && empOf(oc.employee_id);
   return { id: p.trigo_id, pin: "4821", oc: o ? o.phone : null, permId: p.id, ocId: o ? o.id : null };
+}
+
+/* Crew notes (migration-2026-12-14) on Non-Rayong's next working day, so ?demo and crew.html?demo show them: the engineer's
+   note to the crew of the mission the suggested person is on, a note to that person alone, and the board's must-read
+   safety note from the Admin that about half have read and a third have pressed Got it on (the suggested person not yet). */
+function seedNotes(db, crew) {
+  const card = (db.t("crew_cards").filter((c) => c.employee_id === crew.permId && c.card && c.card.kind === "mission").pop() || {}).card;
+  const m = card && db.t("missions").find((x) => x.board_id === "b1" && x.plan_date === NEXT && x.number === card.number);
+  const eng = m && db.t("engineers").find((e) => e.id === m.engineer_id);
+  const prof = eng && PROFILES.find((p) => p.id === eng.profile_id);
+  const by = prof ? { id: prof.id, email: prof.email } : { id: ME.id, email: ME.email };
+  const me = { id: ME.id, email: ME.email };
+  const save = (u, o) => db.rpcs.crew_note_save(Object.assign({ p_id: null, p_board: "b1", p_from: NEXT, p_to: NEXT, p_must: false,
+    p_people: null, p_mission: null, p_engineer: null, p_value: null }, o), u);
+  const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  const safety = save(me, { p_from: TODAY <= NEXT ? TODAY : NEXT, p_body: "สัปดาห์ความปลอดภัย: ประชุม Toolbox 07:45 ทุกเช้า · ไม่สวม PPE ครบ ห้ามเข้าพื้นที่", p_must: true, p_audience: "board" });
+  const ids = [];
+  if (m) {
+    const gate = save(by, { p_body: "ประตู 3 ปิดซ่อม ให้เข้าทางประตู 5 และแลกบัตรที่ป้อมยามก่อน 07:50", p_audience: "mission", p_mission: m.number });
+    ids.push(gate);
+  }
+  save(by, { p_body: "พี่ฝากนำบัตร Safety Passport มาด้วยนะครับ ลูกค้าจะตรวจที่หน้าประตู", p_audience: "people", p_people: [crew.permId] });
+  // who has read the board's note: about half opened it, a third pressed Got it (never the suggested person)
+  const people = db.rpcs.crew_notes_status({ p_board: "b1", p_date: NEXT }, me).find((n) => n.id === safety).people.map((x) => x.employee_id).filter((id) => id !== crew.permId);
+  people.forEach((id, i) => {
+    if (i % 2) return;
+    db.seed("crew_note_reads", [{ note_id: safety, employee_id: id, kind: "open", at: ago(90 - i) }]);
+    if (i % 3 === 0) db.seed("crew_note_reads", [{ note_id: safety, employee_id: id, kind: "confirm", at: ago(85 - i) }]);
+  });
+  for (const id of ids) {
+    const st = db.rpcs.crew_notes_status({ p_board: "b1", p_date: NEXT }, me).find((n) => n.id === id);
+    st.people.filter((x) => x.employee_id !== crew.permId).slice(0, 2).forEach((x, i) => db.seed("crew_note_reads", [{ note_id: id, employee_id: x.employee_id, kind: "open", at: ago(40 - i) }]));
+  }
 }
 
 const api = { seed, ME, PROFILES, TODAY, NEXT, FORECAST, BOARDS };
