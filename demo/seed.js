@@ -457,7 +457,7 @@ function seed(db) {
     add("mission_type", "INSPECTION - corrective sorting & basic rework / containment");
     add("mission_type", "INSPECTION - final audit");
     add("mission_type", "REWORK - repair at customer site");
-    for (const v of ["Sort", "Rework", "Sort & Rework", "Other"]) add("operation", v);
+    for (const v of ["Sort", "Rework", "Sort & Rework", "Other", "Reflash"]) add("operation", v);
     // Mission admin (migration-2026-12-10): the two standard remarks for the invoice timing; the management fee and rate profile
     // lists start empty (the team types or pastes them in Settings)
     if (db.missionAdmin) {
