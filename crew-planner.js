@@ -103,7 +103,13 @@
     return stepHtml("plan", planCls, 1, "Plan", planSub) + link(m.planDone) +
       stepHtml("send", sendCls, 2, title("Send"), sendSub, sendBtn) + link(sendCls === "done") +
       stepHtml("opened", openedCls, 3, "Crew opened", openedSub) + link(openedCls === "done") +
-      stepHtml("changes", chCls, 4, "Changes", chSub);
+      stepHtml("changes", chCls, 4, "Changes", chSub) + notesStep(boardId, chCls === "done" || chCls === "");
+  }
+  /* 5 Notes (crew-notes.js): the day's crew notes and how many have read them, once the database has them */
+  function notesStep(boardId, linkDone) {
+    if (!window.CrewNotes || !cloud.notesOnBoard(boardId) || !cloud.notesOn(boardId, state.date)) return "";
+    const n = CrewNotes.step(boardId);
+    return link(linkDone && n.cls === "done") + stepHtml("notes", n.cls, 5, "Notes", n.sub);
   }
   /* a locked or a past day: the steps are shown, nothing can be sent */
   function isReadOnlyCrew() { return state.date < todayStr() || isLocked(D().activeBoardId, state.date); }
@@ -130,6 +136,7 @@
     if (open === "send") return sendPopHtml(boardId, m);
     if (open === "opened") return openedPopHtml(m);
     if (open === "changes") return changesPopHtml(m);
+    if (open === "notes" && window.CrewNotes) return CrewNotes.popHtml(boardId);
     return "";
   }
   /* Send's details (design/crew-send-panel-options.html, layout B with C's timeline): three tiles, Sent (every send
@@ -320,8 +327,16 @@
     return true;
   };
   function redraw() { renderStats(); }
+  /* open one step's details from elsewhere (a mission card's crew-note tag opens Notes) */
+  CP.openStep = function (key) {
+    open = key; openWhere = phoneLike() ? "phone" : "desk"; redraw();
+    const el = document.getElementById(openWhere === "phone" ? "m-ready" : "crew-steps");
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   function wire(root, where, boardId) {
     root.onclick = (ev) => {
+      const note = ev.target.closest("[data-cn]");
+      if (note && window.CrewNotes) { ev.stopPropagation(); CrewNotes.act(note, boardId); return; }
       const hit = ev.target.closest("[data-cs]");
       if (hit) { ev.stopPropagation(); const k = hit.dataset.cs; if (open === k && openWhere === where) { open = null; } else { open = k; openWhere = where; } redraw(); return; }
       const act = ev.target.closest("[data-cs-act]");
@@ -375,8 +390,10 @@
   function groupMessage(boardId, date, kind, o) {
     const b = D().boards.find((x) => x.id === boardId) || { name: "" };
     const vals = { board: b.name, day: thDay(date), link: crewLink(), time: o.at || nowHM(), changed: o.changed || 0 };
-    if (kind === "again") return fillMessage(b.crewMessageAgain || DEFAULT_MESSAGE_AGAIN, vals);
-    let s = fillMessage(b.crewMessage || DEFAULT_MESSAGE, vals);
+    // a day with crew notes says so in the group, so people open the link to read them
+    const noteLine = window.CrewNotes ? CrewNotes.messageLine(boardId, date) : "";
+    if (kind === "again") return fillMessage(b.crewMessageAgain || DEFAULT_MESSAGE_AGAIN, vals) + (noteLine ? "\n" + noteLine : "");
+    let s = fillMessage(b.crewMessage || DEFAULT_MESSAGE, vals) + (noteLine ? "\n" + noteLine : "");
     if (o.pin) s += `\nPIN ใหม่ของบอร์ด: ${o.pin} ` + (o.signout ? "ทุกคนต้องพิมพ์ PIN ใหม่อีกครั้ง" : "ใช้เฉพาะตอนเข้าครั้งแรกหรือเปลี่ยนเครื่อง โทรศัพท์ที่ตั้งไว้แล้วใช้ได้ตามเดิม");
     return s;
   }

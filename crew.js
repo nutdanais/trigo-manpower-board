@@ -1,6 +1,7 @@
 /* The crew page (crew.html): each person sees only their own mission, from the copy a planner sent.
    design/crew-mission-link-final.html is the design; supabase/migration-2026-12-02b-crew-link.sql the
-   three functions it calls (crew_sign_in, crew_cards_for, crew_confirm).
+   three functions it calls (crew_sign_in, crew_cards_for, crew_confirm); migration-2026-12-14-crew-notes.sql the two for
+   crew notes (crew_notes_for, crew_note_confirm): a note from the engineer shows as a yellow slip above the ticket.
 
    What it keeps in this browser (localStorage), and nothing else:
      crew.token   the key crew_sign_in gave this browser (the person it is set up for)
@@ -43,6 +44,9 @@
     notMeTitle: (n) => "โทรศัพท์นี้ตั้งไว้ให้ " + n, notMeBody: "หนึ่งเครื่องเปิดได้หนึ่งคน ถ้านี่ไม่ใช่โทรศัพท์ของคุณ ให้วิศวกรล้างการตั้งค่าโทรศัพท์นี้ แล้วเข้าสู่ระบบด้วยรหัสของคุณ",
     back: "กลับ", newPhone: (n, p) => "ติดต่อ " + n + (p ? " " + p : ""),
     am: "ช่วงเช้า", pm: "ช่วงบ่าย", splitDay: "แบ่งครึ่งวัน", moveTo: (h) => "ช่วงบ่ายย้ายไป " + h, lunch: (a, b) => "พักเที่ยง " + a + "–" + b, free: "ว่าง · วิศวกรอาจโทรหา",
+    mustRead: "สำคัญ", noteTo: { people: "ถึงคุณ", leave: "ผู้ที่ลา", standby: "สแตนด์บาย", oncall: "พนักงานออนคอล", permanent: "พนักงานประจำ", position: "ตามตำแหน่ง" },
+    noteCrew: (n) => "ทีม " + n, noteEng: (n) => "ทีมของ " + n, noteBoard: (n) => "ทุกคนใน " + n, noteArea: (n) => "พื้นที่ " + n,
+    moreNotes: (n) => "โน้ตอีก " + n + " รายการ", edited: (t) => "แก้ไข " + t, noteOk: (t) => "รับทราบแล้ว " + t, noteCall: (n) => "โทร " + n, noteDays: (a, b) => a + " – " + b,
     dow: ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"],
     mon: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
   };
@@ -77,6 +81,9 @@
     notMeTitle: (n) => "This phone is set up for " + n, notMeBody: "Each phone opens one person. If this isn't your phone, ask your engineer to clear it, then sign in with your own ID.",
     back: "Back", newPhone: (n, p) => "Contact " + n + (p ? " " + p : ""),
     am: "Morning", pm: "Afternoon", splitDay: "Split day", moveTo: (h) => "Afternoon: move to " + h, lunch: (a, b) => "Lunch " + a + "–" + b, free: "Free · your engineer may call",
+    mustRead: "Must read", noteTo: { people: "To you", leave: "On leave", standby: "Standby", oncall: "On-call staff", permanent: "Permanent staff", position: "By position" },
+    noteCrew: (n) => "Crew of " + n, noteEng: (n) => "Crews of " + n, noteBoard: (n) => "Everyone on " + n, noteArea: (n) => "Area " + n,
+    moreNotes: (n) => n + (n === 1 ? " more note" : " more notes"), edited: (t) => "Edited " + t, noteOk: (t) => "Got it at " + t, noteCall: (n) => "Call " + n, noteDays: (a, b) => a + " – " + b,
     dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   };
@@ -130,7 +137,28 @@
   }
   function hm(ts) { const d = new Date(ts); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 
-  const api = { normId, cardsToShow, cardEnd, dayWord, shortDate, timed, TH, EN };
+  /* crew notes (migration-2026-12-14): the notes that reach the person on a day, must-read ones first */
+  function notesForDay(notes, date) {
+    return (notes || []).filter((n) => (n.days || []).includes(date))
+      .sort((a, b) => (a.must_read !== b.must_read ? (a.must_read ? -1 : 1) : String(b.created_at).localeCompare(String(a.created_at))));
+  }
+  /* the notes for none of the days a card is shown for (a day not sent yet): shown on their own */
+  function looseNotes(notes, dates) {
+    const shown = new Set(dates || []);
+    return (notes || []).filter((n) => !(n.days || []).some((d) => shown.has(d)));
+  }
+  /* a note's text, escaped, with its web addresses made into links (nothing else is markup) */
+  function linkify(text) {
+    const e = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return String(text == null ? "" : text).split(/(https?:\/\/[^\s<>"']+)/g).map((part, i) => {
+      if (i % 2 === 0) return e(part);
+      const tail = (part.match(/[.,;:!?)]+$/) || [""])[0];
+      const url = part.slice(0, part.length - tail.length);
+      return `<a href="${e(url)}" target="_blank" rel="noopener">${e(url)}</a>${e(tail)}`;
+    }).join("");
+  }
+
+  const api = { normId, cardsToShow, cardEnd, dayWord, shortDate, timed, notesForDay, looseNotes, linkify, TH, EN };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.CrewPage = api;
 
@@ -204,6 +232,9 @@
         else { store.set("token", null); store.set("cache", null); state.view = "signin"; state.err = res.error === "pinchanged" ? L.pinchanged : ""; }
         render(); return;
       }
+      // crew notes (migration-2026-12-14): read beside the cards; a database without them, or no signal, shows none
+      try { const nr = await rpc("crew_notes_for", { p_token: token }); res.notes = nr && Array.isArray(nr.notes) ? nr.notes : []; }
+      catch (x) { res.notes = []; }
       state.data = res; state.offline = false; state.savedAt = new Date().toISOString();
       store.set("cache", JSON.stringify({ at: state.savedAt, data: res }));
       state.view = "cards";
@@ -240,6 +271,18 @@
       if (res && res.ok) {
         const c = state.data.cards.find((x) => x.send_id === sendId);
         if (c) c.confirmed_at = res.at;
+        store.set("cache", JSON.stringify({ at: state.savedAt, data: state.data }));
+      }
+    } catch (e) { /* no signal: the button stays, try again later */ }
+    render();
+  }
+
+  async function confirmNote(id) {
+    try {
+      const res = await rpc("crew_note_confirm", { p_token: store.get("token"), p_note: id });
+      if (res && res.ok) {
+        const n = (state.data.notes || []).find((x) => x.id === id);
+        if (n) n.confirmed_at = res.at;
         store.set("cache", JSON.stringify({ at: state.savedAt, data: state.data }));
       }
     } catch (e) { /* no signal: the button stays, try again later */ }
@@ -461,6 +504,44 @@
       ${pm ? partHtml(pm) : ""}
     </article>${foot}`;
   }
+  /* a crew note: a yellow slip above the ticket; a must-read one has a red edge and Got it */
+  function noteTo(n) {
+    switch (n.audience) {
+      case "people": return L.noteTo.people;
+      case "mission": return L.noteCrew(n.mission_number || "");
+      case "engineer": return L.noteEng(n.engineer || "");
+      case "board": return L.noteBoard(n.board || "");
+      case "area": return L.noteArea(n.area || "");
+      case "contract": return n.value === "permanent" ? L.noteTo.permanent : L.noteTo.oncall;
+      default: return L.noteTo[n.audience] || "";
+    }
+  }
+  function noteHtml(n, withDays) {
+    const a = n.author || {};
+    const tel = a.phone ? "tel:" + String(a.phone).replace(/[^\d+]/g, "") : "";
+    const days = n.days || [];
+    const range = withDays && days.length ? (days.length === 1 ? shortDate(days[0], L) : L.noteDays(shortDate(days[0], L), shortDate(days[days.length - 1], L))) : "";
+    return `<section class="cr-slip${n.must_read ? " must" : ""}${n.must_read && n.confirmed_at ? " done" : ""}" aria-label="${esc(n.must_read ? L.mustRead : noteTo(n))}">
+      <div class="cr-note-h">${n.must_read ? `<span class="cr-note-flag">${esc(L.mustRead)}</span>` : ""}<b>${esc(a.name || "")}</b><span class="cr-note-to">${esc(noteTo(n))}</span>
+        <span class="cr-note-t">${esc(n.edited_at ? L.edited(hm(n.edited_at)) : hm(n.created_at))}</span></div>
+      <p class="cr-note-b">${linkify(n.body)}</p>
+      ${range ? `<span class="cr-note-days">${ic("cal")}${esc(range)}</span>` : ""}
+      ${n.must_read && !n.confirmed_at ? `<button type="button" class="cr-btn navy cr-note-ok" data-note-ok="${esc(n.id)}">${ic("check")}${esc(L.gotIt)}</button>` : ""}
+      ${n.must_read && n.confirmed_at ? `<span class="cr-note-done">${ic("check")}${esc(L.noteOk(hm(n.confirmed_at)))}</span>` : ""}
+      ${tel ? `<a class="cr-note-call" href="${esc(tel)}">${ic("phone")}${esc(L.noteCall(a.name || ""))}</a>` : ""}
+    </section>`;
+  }
+  /* two slips at most above the ticket, so its time and place stay near the top; the rest fold under "2 more notes".
+     A must-read note not yet confirmed always shows. */
+  function notesHtml(list, withDays) {
+    if (!list.length) return "";
+    const order = list.slice().sort((a, b) => Number(!!b.must_read && !b.confirmed_at) - Number(!!a.must_read && !a.confirmed_at));
+    const open = order.filter((n, i) => i < 2 || (n.must_read && !n.confirmed_at));
+    const rest = order.filter((n) => !open.includes(n));
+    return `<div class="cr-notes">${open.map((n) => noteHtml(n, withDays)).join("")}` +
+      (rest.length ? `<details class="cr-more"><summary>${ic("chev")}${esc(L.moreNotes(rest.length))}</summary><div class="cr-notes">${rest.map((n) => noteHtml(n, withDays)).join("")}</div></details>` : "") + `</div>`;
+  }
+
   function cardsHtml() {
     const d = state.data || {};
     const now = new Date();
@@ -470,12 +551,15 @@
     if (state.offline) {
       out += `<div class="cr-banner off"><div class="row"><b>${ic("nosignal")} ${esc(L.offline)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.refresh)}</button></div><span>${esc(L.saved(hm(state.savedAt)))}</span></div>`;
     }
+    const notes = d.notes || [];
     if (!show.length) {
-      return out + `<div class="cr-banner info"><div class="row"><b>${esc(L.nothingSent)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.nothingSentSub)}</span></div>`;
+      return out + notesHtml(looseNotes(notes, []), true) + `<div class="cr-banner info"><div class="row"><b>${esc(L.nothingSent)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.nothingSentSub)}</span></div>`;
     }
     if (!show.some((c) => c.date > today)) {
       out += `<div class="cr-banner info"><div class="row"><b>${esc(L.notSent)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.notSentSub)}</span></div>`;
     }
+    // notes for a day that has no card yet (tomorrow, not sent): under the banner, with their days
+    out += notesHtml(looseNotes(notes, show.map((c) => c.date)), true);
     const keyOf = (c) => c.date + "|" + c.send_id;
     let pick = show.find((c) => keyOf(c) === state.pick) || show[0];
     if (show.length > 1) {
@@ -485,7 +569,8 @@
         return `<button type="button" data-pick="${esc(keyOf(c))}" aria-pressed="${c === pick}">${esc(dayWord(c, now, L))}<small>${esc(sub)}</small></button>`;
       }).join("")}</div>`;
     }
-    return out + cardHtml(pick, now);
+    // the picked day's notes, above its ticket (P1)
+    return out + notesHtml(notesForDay(notes, pick.date), false) + cardHtml(pick, now);
   }
   /* the quiet link to the Thai install guide (design/crew-install/); crew.css hides it once the page runs
      from the home-screen icon (display-mode: standalone, or iOS's navigator.standalone) */
@@ -515,6 +600,7 @@
     for (const b of main.querySelectorAll("[data-refresh]")) b.onclick = () => { state.view = "loading"; render(); load(); };
     for (const b of main.querySelectorAll("[data-pick]")) b.onclick = () => { state.pick = b.dataset.pick; render(); };
     for (const b of main.querySelectorAll("[data-confirm]")) b.onclick = () => { b.disabled = true; confirmChange(b.dataset.confirm); };
+    for (const b of main.querySelectorAll("[data-note-ok]")) b.onclick = () => { b.disabled = true; confirmNote(b.dataset.noteOk); };
     const notme = document.getElementById("cr-notme");
     if (notme) notme.onclick = () => {
       const p = (state.data && state.data.person) || {};

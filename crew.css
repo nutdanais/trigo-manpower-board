@@ -262,3 +262,31 @@ html.standalone .cr-install { display: none; }
 .cr-part-acts .cr-btn.map { background: var(--green); color: var(--green-ink); }
 .cr-part-acts .cr-btn.call { background: #fff; color: var(--primary); border: 1.5px solid var(--border); }
 .cr-part-acts .cr-btn.call b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ===== Crew notes (migration-2026-12-14): a yellow slip above the ticket, the writer and who it is for on top; a
+   must-read note is white with a red edge and a Got it button, quiet once pressed ===== */
+.cr-notes { display: grid; gap: 10px; }
+.cr-slip { background: #fff6c7; border: 1px solid #ecd77a; border-radius: 14px; padding: 11px 13px; display: grid; gap: 7px; color: #4a3900; box-shadow: 0 1px 0 rgba(74, 57, 0, .08); }
+.cr-slip.must { background: #fff; border: 2px solid #e5484d; color: var(--text); }
+.cr-slip.must.done { border: 1px solid var(--border); }
+.cr-note-h { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.cr-note-h b { font-size: 14.5px; }
+.cr-note-to { opacity: .85; }
+.cr-note-t { margin-left: auto; white-space: nowrap; opacity: .75; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cr-note-flag { background: #e5484d; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
+.cr-slip.done .cr-note-flag { background: var(--muted); }
+.cr-note-b { margin: 0; font-size: 17px; line-height: 1.45; color: #2b2100; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-slip.must .cr-note-b { color: var(--text); }
+.cr-note-b a { color: var(--primary); font-weight: 600; }
+.cr-note-days { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; opacity: .85; }
+.cr-note-days .ic { width: 15px; height: 15px; }
+.cr-note-ok { margin-top: 2px; }
+.cr-note-done { display: inline-flex; gap: 5px; align-items: center; color: var(--ok); font-weight: 700; font-size: 14px; }
+.cr-note-done .ic, .cr-note-call .ic { width: 16px; height: 16px; }
+.cr-note-call { display: inline-flex; gap: 6px; align-items: center; justify-self: start; font-size: 14px; font-weight: 600; color: var(--primary); text-decoration: none; padding: 4px 0; min-height: 32px; }
+.cr-more summary { list-style: none; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-size: 14.5px; font-weight: 700; color: #4a3900;
+  background: #fff6c7; border: 1px solid #ecd77a; border-radius: 999px; padding: 6px 14px; min-height: 40px; }
+.cr-more summary::-webkit-details-marker { display: none; }
+.cr-more summary .ic { transition: transform .15s; }
+.cr-more[open] summary .ic { transform: rotate(180deg); }
+.cr-more[open] summary { margin-bottom: 10px; }
