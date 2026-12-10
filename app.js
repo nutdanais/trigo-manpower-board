@@ -11821,14 +11821,14 @@ function openFixNumberModal(number) {
   $("#fix-number-what").textContent = `${boards} · ${shifts} · ${first.host || "—"} → ${first.customer || "—"}`;
   $("#fix-number-why").textContent = issue.kind === "temp"
     ? `${number} is a temporary number${issue.days ? `, made ${issue.days === 1 ? "1 day" : issue.days + " days"} ago` : ""}. Type the number Etraq gave this mission once the Site Admin has registered it.`
-    : `${number} is not an Etraq number. A mission number looks like ${MissionNumber.EXAMPLE}: the ${MissionNumber.prefixLength}-character site code, the year's two digits and four digits.`;
+    : `${number} is not an Etraq number. A mission number looks like ${MissionNumber.EXAMPLE}: the site code (${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters), the year's two digits and four digits.`;
   const form = $("#form-fix-number");
   form.reset();
   // a wrong number may become a temporary one while Etraq has none yet; a temporary one only takes the Etraq number
   $("#fix-number-mode").classList.toggle("hidden", issue.kind !== "bad");
   const prefix = MissionNumber.prefixOf(number) || knownMissionPrefixes(first.boardId)[0] || "";
   form.sitecode.value = prefix;
-  form.sitecode.maxLength = MissionNumber.prefixLength;
+  form.sitecode.maxLength = MissionNumber.PREFIX_MAX;
   form.sitecode.placeholder = `e.g. ${MissionNumber.SITE_EXAMPLE}`;
   form.number.placeholder = `e.g. ${(prefix || MissionNumber.SITE_EXAMPLE)}.${todayStr().slice(2, 4)}.0007`;
   renderMissionPrefixOptions(first.boardId);
@@ -15315,7 +15315,7 @@ function fillMissionForm(src, missionId, opts = {}) {
   $("#mission-number-mode").classList.toggle("hidden", !newOne);
   form.sitecode.value = newOne ? (knownMissionPrefixes(D().activeBoardId)[0] || "") : "";
   // the examples follow the site code length (Settings -> Mission numbers)
-  form.sitecode.maxLength = MissionNumber.prefixLength;
+  form.sitecode.maxLength = MissionNumber.PREFIX_MAX;
   form.sitecode.placeholder = `e.g. ${MissionNumber.SITE_EXAMPLE}`;
   form.number.placeholder = `e.g. ${MissionNumber.EXAMPLE}`;
   renderMissionPrefixOptions(D().activeBoardId);
@@ -16045,7 +16045,7 @@ const SETTINGS_SECTIONS = {
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
   missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A tick is saved at once." },
-  missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "How many characters the site code at the start of a mission number has." },
+  missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
   roles:     { label: "Roles & permissions", group: "Administration", hint: "Review what each role can see and change." },
@@ -16354,7 +16354,7 @@ function svHomeMeta(tab) {
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
   if (tab === "missionrequired") { const k = cloud.requiredFields().length; return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" }; }
-  if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} characters (${MissionNumber.EXAMPLE})` };
+  if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters (${MissionNumber.EXAMPLE})` };
   if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
   if (tab === "hostexp") return { sub: `${hostExperiencedDays()}+ ${hostExperiencedDays() === 1 ? "day" : "days"} at a host · at risk at ${hostAtRiskMax()} or fewer` };
   if (tab === "users") {
@@ -22971,17 +22971,17 @@ function renderCrewSettingsPane() {
   }
 }
 
-/* ----- Settings -> Mission numbers: how many characters a mission number's site code has (mission-number.js,
-   app_settings 'mission_prefix_length'). One number, a draft like Host experience's; the note says what a number
-   then looks like and how many open missions it would flag as wrong. ----- */
+/* ----- Settings -> Mission numbers: the shortest site code a mission number may start with (mission-number.js,
+   app_settings 'mission_prefix_length'; the longest is always 10). One number, a draft like Host experience's; the
+   note says what a number then looks like and how many open missions it would flag as wrong. ----- */
 const MISSIONNUM_FIELD = {
   input: "#missionnum-length", note: "#missionnum-note", draft: "length",
   min: () => MissionNumber.PREFIX_MIN, max: () => MissionNumber.PREFIX_MAX, saved: () => MissionNumber.prefixLength,
-  label: "Site code length", errorName: "The site code length", save: (n) => cloud.saveMissionPrefixLength(n),
+  label: "Shortest site code", errorName: "The shortest site code", save: (n) => cloud.saveMissionPrefixLength(n),
 };
-/* how many open missions (one per number) have a wrong number with a site code of `len` characters */
+/* how many open missions (one per number) have a wrong number when the site code must have at least `len` characters */
 function wrongNumbersAtLength(len) {
-  const re = new RegExp(`^[A-Z][A-Z0-9]{${len - 1}}\\.[0-9]{2}\\.([0-9]{4}|TMP[0-9]{3})$`);
+  const re = new RegExp(`^[A-Z][A-Z0-9]{${len - 1},${MissionNumber.PREFIX_MAX - 1}}\\.[0-9]{2}\\.([0-9]{4}|TMP[0-9]{3})$`);
   return new Set((D().register || []).filter(r => r.status === "open" && !re.test(MissionNumber.tidy(r.number))).map(r => r.number)).size;
 }
 function renderMissionNumPane() {

@@ -73,15 +73,30 @@ eq "select string_agg(old_number || '>' || new_number, ',' order by entered_at) 
 case "$(qa site.b@example.com "select public.renumber_missions('[{\"old\":\"TSTTH.26.0110\",\"new\":\"TST.27.0001\"}]', '2027-01-01')")" in *"PREFIX.YY.NNNN"*) ok "the new-year number needs the 5-character prefix too";; *) fail "renumber accepted a short prefix";; esac
 
 # ---------- the site code length (Settings -> Mission numbers) ----------
-eq "select public.mission_prefix_length()" 5 "the site code is 5 characters until the setting is changed"
+eq "select public.mission_prefix_length()" 5 "the shortest site code is 5 characters until the setting is changed"
 case "$(q "insert into app_settings (key, value) values ('mission_prefix_length', '11')" 2>&1 || true)" in *app_settings_value_ok*) ok "a length of 11 is refused";; *) fail "a length of 11 was accepted";; esac
 case "$(q "insert into app_settings (key, value) values ('mission_prefix_length', '1')" 2>&1 || true)" in *app_settings_value_ok*) ok "a length of 1 is refused";; *) fail "a length of 1 was accepted";; esac
 q "insert into app_settings (key, value) values ('mission_prefix_length', '4')" >/dev/null
-eq "select public.mission_prefix_length()" 4 "the length follows the setting"
+eq "select public.mission_prefix_length()" 4 "the shortest length follows the setting"
 q "insert into missions (board_id, plan_date, number, host, customer, shift) values ('$(B 1)', '2026-11-05', 'X-9', 'Host Y', 'Cust Y', 'day')" >/dev/null
-case "$(qa eng.a@example.com "select public.replace_mission_number('X-9', 'TSTTH.26.0200')")" in *"not in the form"*) ok "with 4, a 5-character site code is refused";; *) fail "a 5-character code was accepted at 4";; esac
+case "$(qa eng.a@example.com "select public.replace_mission_number('X-9', 'TST.26.0200')")" in *"not in the form"*) ok "with 4, a 3-character site code is refused";; *) fail "a 3-character code was accepted at 4";; esac
 eq "$(as eng.a@example.com) select public.replace_mission_number('X-9', 'TSTH.26.0200')" 1 "with 4, a 4-character site code is accepted"
 q "delete from app_settings where key = 'mission_prefix_length'" >/dev/null
 eq "select public.mission_prefix_length()" 5 "back to 5 when the setting is removed"
+
+# ---------- a longer site code (migration-2026-12-13) ----------
+$P -d $DB -f supabase/migration-2026-12-13-mission-number-long-site-code.sql >/dev/null
+$P -d $DB -f supabase/migration-2026-12-13-mission-number-long-site-code.sql >/dev/null
+ok "the long-site-code migration runs twice on a database built from schema.sql"
+q "insert into missions (board_id, plan_date, number, host, customer, shift) values
+   ('$(B 1)', '2026-11-06', 'X-10', 'Host L', 'Cust L', 'day'), ('$(B 1)', '2026-11-06', 'X-11', 'Host M', 'Cust M', 'day'),
+   ('$(B 1)', '2026-11-06', 'X-12', 'Host N', 'Cust N', 'day'), ('$(B 1)', '2026-11-06', 'X-13', 'Host O', 'Cust O', 'day')" >/dev/null
+eq "$(as eng.a@example.com) select public.replace_mission_number('X-10', 'HEVMITH.26.0001')" 1 "a 7-character site code is accepted beside the 5-character ones"
+eq "$(as eng.a@example.com) select public.replace_mission_number('X-11', 'ABCDEFGHIJ.26.0001')" 1 "a 10-character site code is accepted"
+case "$(qa eng.a@example.com "select public.replace_mission_number('X-12', 'ABCDEFGHIJK.26.0001')")" in *"not in the form"*) ok "an 11-character site code is refused";; *) fail "an 11-character code was accepted";; esac
+case "$(qa eng.a@example.com "select public.replace_mission_number('X-12', 'TST.26.0001')")" in *"not in the form"*) ok "a site code shorter than the setting is still refused";; *) fail "a short code was accepted";; esac
+eq "$(as eng.a@example.com) select public.replace_mission_number('X-12', 'HEVMITH.26.TMP001')" 1 "a temporary number takes a long site code too"
+eq "$(as site.b@example.com) select public.renumber_missions('[{\"old\":\"HEVMITH.26.0001\",\"new\":\"HEVMITH.27.0001\"}]', '2027-01-01')" 1 "the new-year number takes a long site code"
+eq "$(as eng.a@example.com) select public.merge_mission_number('X-13', 'HEVMITH.27.0001')" 0 "merge_mission_number takes a long site code (the format check passes)"
 
 echo "all mission number rule checks passed"

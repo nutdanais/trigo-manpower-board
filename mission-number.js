@@ -2,8 +2,9 @@
 
    A mission number is the yearly number Etraq gives a job, PREFIX.YY.NNNN (BANGN.26.0005),
    without the monthly suffix (.AA, .AB…) that stays in the admins' workbook. The prefix is the
-   site code: capital letters or digits, starting with a letter, as many as Settings -> Mission numbers
-   says (5 until changed: BANGN, AMATA, LCBTH, ESIE1; setPrefixLength).
+   site code: capital letters or digits, starting with a letter, at least as many as Settings -> Mission
+   numbers says (5 until changed: BANGN, AMATA, LCBTH, ESIE1) and at most 10, so a site with a longer code
+   (HEVMITH.26.0001) works beside the 5-character ones (setPrefixLength).
    At the turn of the year a running mission gets a new number from Etraq (BANGN.26.0005 ->
    BANGN.27.0001), entered by a Site Admin; until then the board keeps running on last year's number.
 
@@ -19,18 +20,18 @@
 (function (root) {
   "use strict";
 
-  /* The site code's length is a shared setting (app_settings 'mission_prefix_length', 2 to 10, 5 until
-     changed). Everything below reads it through these, rebuilt by setPrefixLength. */
+  /* The site code's SHORTEST length is a shared setting (app_settings 'mission_prefix_length', 2 to 10, 5 until
+     changed); the longest is always PREFIX_MAX. Everything below reads it through these, rebuilt by setPrefixLength. */
   const PREFIX_DEFAULT = 5, PREFIX_MIN = 2, PREFIX_MAX = 10;
   let LEN, PREFIX, FORMAT, TEMP, WITH_SUFFIX, PREFIX_ONLY, SITE, EXAMPLE, TEMP_EXAMPLE;
   function setPrefixLength(n) {
     LEN = Number.isInteger(n) && n >= PREFIX_MIN && n <= PREFIX_MAX ? n : PREFIX_DEFAULT;
-    PREFIX = "[A-Z][A-Z0-9]{" + (LEN - 1) + "}";
+    PREFIX = "[A-Z][A-Z0-9]{" + (LEN - 1) + "," + (PREFIX_MAX - 1) + "}";
     FORMAT = new RegExp("^" + PREFIX + "\\.[0-9]{2}\\.[0-9]{4}$");
     TEMP = new RegExp("^(" + PREFIX + ")\\.([0-9]{2})\\.TMP([0-9]{3})$");
     WITH_SUFFIX = new RegExp("^(" + PREFIX + "\\.[0-9]{2}\\.[0-9]{4})\\.[A-Z]{2}$");
     PREFIX_ONLY = new RegExp("^" + PREFIX + "$");
-    // an example site code of the right length, for messages and placeholders: BANGN at 5, BANG at 4, BANGN1 at 6
+    // an example site code of the shortest length, for messages and placeholders: BANGN at 5, BANG at 4, BANGN1 at 6
     SITE = "BANGN12345".slice(0, LEN);
     EXAMPLE = SITE + ".26.0007";
     TEMP_EXAMPLE = SITE + ".26.TMP001";
@@ -52,7 +53,7 @@
     const m = n.match(WITH_SUFFIX);
     if (m) return { ok: false, number: n, error: `Leave the monthly suffix off: type ${m[1]}, not ${n}.` };
     if (TEMP.test(n)) return { ok: false, number: n, error: `${n} is a temporary number. Type the number Etraq gave the mission, like ${EXAMPLE}.` };
-    return { ok: false, number: n, error: `A mission number looks like ${EXAMPLE}: the ${LEN}-character site code, the year's two digits and four digits.` };
+    return { ok: false, number: n, error: `A mission number looks like ${EXAMPLE}: the site code (${LEN} to ${PREFIX_MAX} characters), the year's two digits and four digits.` };
   }
 
   /* true when `a` is only a mistyped spelling of `b`: the same letters and digits with stray characters around or
@@ -77,7 +78,7 @@
     const p = tidy(s);
     if (!p) return { ok: false, prefix: "", error: `Type the site code, like ${SITE}.` };
     if (PREFIX_ONLY.test(p)) return { ok: true, prefix: p, error: null };
-    return { ok: false, prefix: p, error: `The site code is ${LEN} capital letters or digits, starting with a letter, like ${SITE}.` };
+    return { ok: false, prefix: p, error: `The site code is ${LEN} to ${PREFIX_MAX} capital letters or digits, starting with a letter, like ${SITE}.` };
   }
   /* the site code of any number that starts with one (BANGN for BANGN.26.0005 and BANGN.26.TMP002) */
   function prefixOf(number) {

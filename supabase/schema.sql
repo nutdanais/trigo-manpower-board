@@ -1911,7 +1911,7 @@ declare
   v_count int := 0;
   v_by text := coalesce(auth.jwt() ->> 'email', 'system');
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
 begin
   if not (select public.can('missionadmin', 'edit')) then
     raise exception 'Your role cannot enter new mission numbers.' using errcode = 'insufficient_privilege';
@@ -1966,8 +1966,9 @@ grant execute on function public.reopen_mission(uuid)                to authenti
 grant execute on function public.renumber_missions(jsonb, date)      to authenticated;
 
 /* A wrong or temporary number corrected on every day (migration-2026-11-11). */
-/* How many characters a mission number's site code has: Settings -> Mission numbers (app_settings
-   'mission_prefix_length', 2 to 10), 5 until it is changed or while there is no app_settings table. */
+/* The SHORTEST site code a mission number may start with: Settings -> Mission numbers (app_settings
+   'mission_prefix_length', 2 to 10), 5 until it is changed or while there is no app_settings table. A site code may
+   be longer, up to 10 characters (HEVMITH.26.0001): migration-2026-12-13-mission-number-long-site-code.sql. */
 create or replace function public.mission_prefix_length()
 returns int language plpgsql stable security definer set search_path = public, pg_temp as $fn$
 declare
@@ -1990,7 +1991,7 @@ declare
   v_from date;
   v_rows int;
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
 begin
   if not (select public.can('missions', 'edit')) then
     raise exception 'Your role cannot change mission numbers.' using errcode = 'insufficient_privilege';
@@ -2071,7 +2072,7 @@ declare
   v_hosts text[];
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
   v_fc boolean := to_regclass('public.forecast_missions') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
   r_old mission_register%rowtype;
   r_new mission_register%rowtype;
   d record;

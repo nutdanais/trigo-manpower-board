@@ -714,11 +714,12 @@ class FakeDb {
     return !!rp && (L[rp.level] || 0) >= (L[need] || 0);
   }
 
-  /* public.mission_prefix_length (migration-2026-11-11): the site code length from app_settings, 5 until set */
+  /* public.mission_prefix_length (migration-2026-11-11): the shortest site code, from app_settings, 5 until set; a site code may
+     be longer, up to 10 characters (migration-2026-12-13) */
   _sitePattern() {
     const r = this.appSettings && this.t("app_settings").find((x) => x.key === "mission_prefix_length");
     const n = r && Number.isInteger(r.value) && r.value >= 2 && r.value <= 10 ? r.value : 5;
-    return "[A-Z][A-Z0-9]{" + (n - 1) + "}";
+    return "[A-Z][A-Z0-9]{" + (n - 1) + ",9}";
   }
 
   /* ---------- RPCs ---------- */
