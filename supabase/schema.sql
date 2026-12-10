@@ -2735,6 +2735,36 @@ begin
 exception when duplicate_object then null;
 end $$;
 
+-- ===== Workbook import: 1. Last year's number (migration-2026-12-13) =====
+
+create or replace function public.record_previous_number(p_new text, p_old text)
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  v_new text := upper(btrim(coalesce(p_new, '')));
+  v_old text := upper(btrim(coalesce(p_old, '')));
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+begin
+  if not (select public.can('missionadmin', 'edit')) then
+    raise exception 'Your role cannot enter mission numbers.' using errcode = 'insufficient_privilege';
+  end if;
+  if v_new !~ ('^' || v_site || '\.[0-9]{2}\.[0-9]{4}$') then
+    raise exception 'Mission number % is not in the form PREFIX.YY.NNNN.', v_new using errcode = 'check_violation';
+  end if;
+  if v_old !~ ('^' || v_site || '\.[0-9]{2}\.[0-9]{4}$') then
+    raise exception 'Last year''s number % is not in the form PREFIX.YY.NNNN.', v_old using errcode = 'check_violation';
+  end if;
+  if split_part(v_old, '.', 2)::int >= split_part(v_new, '.', 2)::int then
+    raise exception '% is not from an earlier year than %.', v_old, v_new using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from mission_number_history where new_number = v_new) then return false; end if;
+  insert into mission_number_history (old_number, new_number, valid_from, entered_by)
+  values (v_old, v_new, make_date(2000 + split_part(v_new, '.', 2)::int, 1, 1), coalesce(auth.jwt() ->> 'email', 'system'));
+  return true;
+end;
+$fn$;
+
+grant execute on function public.record_previous_number(text, text) to authenticated;
+
 -- ===== Seed data (matches the current app defaults) =====
 -- Only seeds each table the first time it's empty, so re-running never duplicates rows.
 
