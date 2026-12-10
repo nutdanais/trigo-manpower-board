@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings list pages options</title>
+<meta name="claude:search" content="A design proposal comparing three ways to lay out the Mission lists and Sites pages of a manpower board's Settings. Each option is shown as phone mock-ups (the list, the list while editing, and Sites) and a desktop strip, with what changes and what it costs to build. Pick one option to build.">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a design proposal for the board's planners, read before a decision
+   IDEA the app's own Settings screens, as phones laid side by side on a desk
+   PICTURE per option, three phone screens (list, editing, Sites) and a desktop strip
+   COLOUR the app's light palette (styles.css): navy, white panels, blue-grey ground, amber for "to check"
+   TYPE Geist + Noto Sans Thai, as in the app
+   LAYOUT one reading column; the problems first, then options A, B, C, then the shared fixes and the pick */
+:root {
+  --bg: #eef1f4; --panel: #fff; --border: #d8dde4; --line: #eceff3; --text: #1f2937; --muted: #5c6878;
+  --primary: #003a66; --tint: #eef3fb; --ok: #4d6810; --ok-bg: #f1f6e4;
+  --warn: #8a4f10; --warn-bg: #fdf8ef; --warn-line: #e0c9a4; --warn-dot: #d98a1a;
+  --bad: #a3271f; --bad-line: #e6c2be; --off: #8b949e;
+  --font: "Geist", "Noto Sans Thai", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 80px; display: grid; gap: 40px; }
+h1 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; }
+h2 { font-size: 23px; letter-spacing: -.01em; line-height: 1.25; }
+h3 { font-size: 15px; line-height: 1.3; margin-bottom: 4px; }
+p, li { max-width: 74ch; }
+ul { padding-left: 20px; display: grid; gap: 4px; }
+.muted { color: var(--muted); }
+.lead { font-size: 17px; margin-top: 10px; }
+.box { background: var(--panel); border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 2px rgba(0,40,80,.06); }
+.probs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; margin-top: 12px; }
+.probs li { list-style: none; padding-left: 0; }
+.probs b { display: block; }
+section.opt { display: grid; gap: 16px; }
+.opt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.rec { background: var(--primary); color: #fff; font-size: 12.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.cap { font-size: 13px; color: var(--muted); margin-top: 8px; max-width: 360px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 28px; }
+.facts ul { font-size: 14px; }
+.good b { color: var(--ok); } .cost b { color: var(--bad); }
+/* ---- the phone ---- */
+.ph { width: 100%; max-width: 360px; height: 640px; border-radius: 30px; border: 8px solid #1d2733; background: var(--bg); overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 18px 40px -18px rgba(0,40,80,.45); font-size: 14px; }
+.hd { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 14px 10px 8px; display: grid; grid-template-columns: 32px 1fr; gap: 0 4px; }
+.hd .bk { grid-row: span 3; align-self: center; font-size: 22px; color: var(--muted); text-align: center; }
+.hd small { font-size: 11px; color: var(--muted); }
+.hd b { font-size: 19px; line-height: 1.2; letter-spacing: -.01em; }
+.hd p { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.bd { flex: 1; overflow: hidden; padding: 12px; display: grid; gap: 10px; align-content: start; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,40,80,.06); overflow: hidden; }
+.card-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px; }
+.card-h b { font-size: 15px; }
+.card-h .n { color: var(--muted); font-size: 12.5px; }
+.card-h .more { margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
+.card-p { font-size: 12px; color: var(--muted); padding: 0 14px 8px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-top: 1px solid var(--line); }
+.row .nm { flex: 1; }
+.row.off .nm { color: var(--off); }
+.dots { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); font-size: 18px; letter-spacing: 1px; }
+.tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.tag.off { background: #e5e7eb; color: #4b5563; }
+.tag.warn { background: #fbeccd; color: var(--warn); }
+.addrow { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border-top: 1px solid var(--line); color: var(--primary); font-weight: 600; }
+.sw { width: 36px; height: 21px; border-radius: 999px; background: var(--primary); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+.sw.no { background: #c4c9d1; } .sw.no::after { right: auto; left: 3px; }
+.chev { color: #a3abb5; font-size: 16px; }
+.seg { display: flex; gap: 6px; overflow: hidden; }
+.seg span { flex: none; padding: 6px 11px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.seg span.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.seg span i { font-style: normal; opacity: .7; font-weight: 500; margin-left: 3px; }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 10px 14px 4px; border-top: 1px solid var(--line); background: #fafbfc; }
+.site { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; padding: 8px 14px; min-height: 54px; border-top: 1px solid var(--line); }
+.site .c { font-weight: 700; letter-spacing: .02em; }
+.site .f { font-size: 12.5px; color: var(--muted); grid-column: 1; }
+.site .f.empty { font-style: italic; color: var(--warn); }
+.site .r { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.site.look { background: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn-dot); }
+.edit { background: var(--tint); border-top: 1px solid var(--line); padding: 10px 14px 12px; display: grid; gap: 8px; }
+.inp { background: #fff; border: 1px solid #9db4c8; border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+.inp.ph-t { color: #9aa3ad; border-color: var(--border); }
+.btns { display: flex; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
+.btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.del { color: var(--bad); border-color: var(--bad-line); }
+.btn.dis { color: #a3abb5; }
+.btns .sp { flex: 1; }
+.note { font-size: 11.5px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 14px; }
+.chip { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+.chip.off { border-style: dashed; color: var(--off); }
+.chip.add { color: var(--primary); font-weight: 600; border-style: dashed; border-color: #9db4c8; }
+.chips .sub { width: 100%; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+.filter { display: flex; gap: 6px; }
+.filter span { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: 12.5px; font-weight: 600; }
+.filter span.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.filter span.w { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+.demo { position: absolute; left: 10px; bottom: 10px; background: #003a66; color: #a8d98a; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; }
+.scrim { position: absolute; inset: 0; background: rgba(15,25,40,.35); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 16px 16px 0 0; padding: 10px 16px 18px; display: grid; gap: 10px; }
+.sheet .grab { width: 36px; height: 4px; border-radius: 4px; background: #d0d5dc; justify-self: center; }
+.menu { position: absolute; right: 22px; width: 190px; background: #fff; border-radius: 10px; box-shadow: 0 12px 30px -8px rgba(0,40,80,.4), 0 0 0 1px var(--border); overflow: hidden; }
+.menu div { padding: 11px 14px; border-top: 1px solid var(--line); }
+.menu div:first-child { border-top: 0; }
+.menu .d { color: var(--bad); }
+/* ---- desktop strip ---- */
+.desk { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,40,80,.06), 0 0 0 1px var(--border); overflow-x: auto; }
+.desk-in { min-width: 760px; display: grid; grid-template-columns: 200px 1fr; }
+.rail { background: #f7f9fb; border-right: 1px solid var(--border); padding: 14px 10px; font-size: 13px; display: grid; gap: 2px; align-content: start; }
+.rail span { padding: 6px 10px; border-radius: 8px; display: flex; justify-content: space-between; }
+.rail span.on { background: #e3eaf2; font-weight: 600; color: var(--primary); }
+.rail i { font-style: normal; color: var(--muted); font-size: 12px; }
+.rail i.b { background: #fbeccd; color: var(--warn); border-radius: 6px; padding: 0 6px; font-weight: 700; }
+.dmain { padding: 18px 22px; display: grid; gap: 12px; background: var(--bg); }
+.dmain .t { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.shared { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 28px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; border-top: 0; }
+.scroll { overflow-x: auto; }
+@media (max-width: 600px) { .wrap { gap: 32px; } .box { padding: 16px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <h1>Mission lists and Sites: three ways to finish them</h1>
+  <p class="lead">Both pages work, but on a phone they read as a long plain form. Every row repeats a tick and a red Delete, Delete runs off the card, and the DEMO tag covers the list. Below are three layouts. Each one fixes those problems and is shown with the sample data. <b>I recommend B</b>, because it works the same way as Engineers, Service areas and Boards.</p>
+</header>
+
+<div class="box">
+  <h2>What looks unfinished now</h2>
+  <ul class="probs">
+    <li><b>Controls on every row</b>An Offered tick and a red Delete on all 29 values. The page is mostly controls, and red reads as a warning.</li>
+    <li><b>Delete off the edge</b>On a 390px phone, Mission lists' Delete runs past the card, and on Sites, WELGR's Delete drops to a line of its own.</li>
+    <li><b>Long, loose lists</b>Seven lists stacked one after another, about 66px a row with no dividers. Sub-systems alone is a screen and a half.</li>
+    <li><b>Cut-off subtitles</b>The line under the title ends in "…", so the one sentence that explains the page is lost.</li>
+    <li><b>DEMO covers content</b>The DEMO tag sits over the bottom-right of the list, right where the counts and Delete are.</li>
+    <li><b>Add box looks unrelated</b>A big empty box and a separate "Paste a list…" link under every card.</li>
+  </ul>
+</div>
+
+<!-- ================= A ================= -->
+<section class="opt" id="a">
+  <div class="opt-head"><h2>A · Tidy rows, actions in a menu</h2><span class="muted">The smallest change</span></div>
+  <div class="phones">
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="card">
+            <div class="card-h"><b>Systems</b><span class="n">5</span><span class="more">⋯</span></div>
+            <div class="row"><span class="nm">Engine</span><span class="dots">⋯</span></div>
+            <div class="row"><span class="nm">Transmission</span><span class="dots">⋯</span></div>
+            <div class="row"><span class="nm">Brakes</span><span class="dots">⋯</span></div>
+            <div class="row off"><span class="nm">Electrical</span><span class="tag off">Not offered</span><span class="dots">⋯</span></div>
+            <div class="row"><span class="nm">Body &amp; trim</span><span class="dots">⋯</span></div>
+            <div class="addrow">＋ Add a System</div>
+          </div>
+          <div class="card">
+            <div class="card-h"><b>Sub-systems</b><span class="n">11</span><span class="more">⋯</span></div>
+            <div class="grp">Engine</div>
+            <div class="row"><span class="nm">Cylinder head</span><span class="dots">⋯</span></div>
+            <div class="row"><span class="nm">Crankshaft</span><span class="dots">⋯</span></div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">One ⋯ per row. "Not offered" appears only on the values that are switched off. Paste a list moves into the card's own ⋯.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="card">
+            <div class="card-h"><b>Systems</b><span class="n">5</span><span class="more">⋯</span></div>
+            <div class="row"><span class="nm">Engine</span><span class="dots">⋯</span></div>
+            <div class="row" style="background:var(--tint)"><span class="nm">Transmission</span><span class="dots" style="background:#dfe7f1">⋯</span></div>
+            <div class="row"><span class="nm">Brakes</span><span class="dots">⋯</span></div>
+            <div class="row off"><span class="nm">Electrical</span><span class="tag off">Not offered</span><span class="dots">⋯</span></div>
+            <div class="row"><span class="nm">Body &amp; trim</span><span class="dots">⋯</span></div>
+            <div class="addrow">＋ Add a System</div>
+          </div>
+        </div>
+        <div class="menu" style="top:196px"><div>Rename</div><div>Stop offering</div><div class="d">Delete…</div></div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">Tap ⋯ to rename it, stop offering it or delete it. Rename turns the row into a text box in place.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Sites</b><p>The sites a mission number may start with, each with its full name.</p></div>
+        <div class="bd">
+          <div class="filter"><span class="on">All 7</span><span class="w">To check 2</span></div>
+          <div class="card">
+            <div class="site"><span class="c">AMATA</span><span class="f">Amata City Industrial Estate</span><span class="r">7 missions <span class="dots">⋯</span></span></div>
+            <div class="site look"><span class="c">BANGM</span><span class="f">Bang Na Plant</span><span class="r"><span class="tag warn">1 mission only</span><span class="dots">⋯</span></span></div>
+            <div class="site"><span class="c">BANGN</span><span class="f">Bang Na Plant</span><span class="r">12 missions <span class="dots">⋯</span></span></div>
+            <div class="site"><span class="c">HEVMITH</span><span class="f">Hevmith Works</span><span class="r">No mission yet <span class="dots">⋯</span></span></div>
+            <div class="site"><span class="c">LCBTH</span><span class="f">Laem Chabang Terminal</span><span class="r">16 missions <span class="dots">⋯</span></span></div>
+            <div class="site"><span class="c">RYGTH</span><span class="f">Rayong Technology Hub</span><span class="r">10 missions <span class="dots">⋯</span></span></div>
+            <div class="site look"><span class="c">WELGR</span><span class="f empty">No full name</span><span class="r"><span class="dots">⋯</span></span></div>
+            <div class="addrow">＋ Add a site</div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">The banner becomes a "To check 2" filter. A site with no name says so where its name would be.</p>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="good"><b>Gains</b><ul><li>Rows are 46px with dividers: Systems fits in a third of the screen.</li><li>Nothing red until you open a menu.</li><li>Closest to today, so the quickest to build and test.</li></ul></div>
+    <div class="cost"><b>Costs</b><ul><li>Switching a value off or on takes two taps instead of one.</li><li>Seven lists are still one long page.</li><li>A ⋯ menu is a new pattern in Settings.</li></ul></div>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="opt" id="b">
+  <div class="opt-head"><h2>B · One list at a time, rows open in place</h2><span class="rec">Recommended</span><span class="muted">Works like Engineers, Service areas and Boards</span></div>
+  <div class="phones">
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="seg"><span class="on">Systems<i>5</i></span><span>Sub-systems<i>11</i></span><span>Mission types<i>3</i></span><span>Operations<i>4</i></span></div>
+          <div class="card">
+            <div class="card-p" style="padding-top:12px">The system a defect is in, for example Engine. Switch one off to stop offering it; missions keep it.</div>
+            <div class="row"><span class="nm">Engine</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="row"><span class="nm">Transmission</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="row"><span class="nm">Brakes</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="row off"><span class="nm">Electrical</span><span class="sw no"></span><span class="chev">›</span></div>
+            <div class="row"><span class="nm">Body &amp; trim</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="addrow">＋ Add a System <span style="margin-left:auto;font-weight:500;font-size:13px">Paste a list</span></div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">One list on screen, picked from a row of tabs that scrolls sideways and shows each list's count. The switch is the Offered tick, one tap. Invoice timing, Management fees and Rate profiles are tabs too.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="seg"><span>Systems<i>5</i></span><span class="on">Sub-systems<i>11</i></span><span>Mission types<i>3</i></span><span>Operations<i>4</i></span></div>
+          <div class="card">
+            <div class="grp" style="border-top:0">Engine</div>
+            <div class="row"><span class="nm">Cylinder head</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="row" style="background:var(--tint)"><span class="nm"><b>Crankshaft</b></span><span class="sw"></span><span class="chev" style="transform:rotate(90deg)">›</span></div>
+            <div class="edit">
+              <div class="inp">Crankshaft</div>
+              <div class="btns"><span class="btn del">Delete</span><span class="sp"></span><span class="btn">Cancel</span><span class="btn pri">Save</span></div>
+              <span class="note">Delete is for a typo. Missions that have it keep the text.</span>
+            </div>
+            <div class="row"><span class="nm">Fuel injection</span><span class="sw"></span><span class="chev">›</span></div>
+            <div class="grp">Transmission</div>
+            <div class="row"><span class="nm">Gearbox</span><span class="sw"></span><span class="chev">›</span></div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">Tap a row to open it in place, as on Engineers: rename it, Save, or Delete in an outlined button. Delete still asks a second time. Sub-systems are grouped under their System.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Sites</b><p>The sites a mission number may start with, each with its full name.</p></div>
+        <div class="bd">
+          <div class="filter"><span class="on">All 7</span><span class="w">To check 2</span></div>
+          <div class="card">
+            <div class="site"><span class="c">AMATA</span><span class="f">Amata City Industrial Estate</span><span class="r">7 missions <span class="chev">›</span></span></div>
+            <div class="site look"><span class="c">BANGM</span><span class="f">Bang Na Plant</span><span class="r"><span class="tag warn">1 mission only</span><span class="chev">›</span></span></div>
+            <div class="site"><span class="c">BANGN</span><span class="f">Bang Na Plant</span><span class="r">12 missions <span class="chev">›</span></span></div>
+            <div class="site"><span class="c">HEVMITH</span><span class="f">Hevmith Works</span><span class="r">No mission yet <span class="chev">›</span></span></div>
+            <div class="site look" style="background:var(--tint);box-shadow:inset 3px 0 0 var(--warn-dot)"><span class="c">WELGR</span><span class="f empty">No full name</span><span class="r"><span class="chev" style="transform:rotate(90deg)">›</span></span></div>
+            <div class="edit">
+              <div class="inp ph-t">Type the site's full name</div>
+              <div class="btns"><span class="btn del">Delete</span><span class="sp"></span><span class="btn">Cancel</span><span class="btn pri">Save</span></div>
+            </div>
+            <div class="addrow">＋ Add a site</div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">The same rows open in place on Sites. A site that missions use shows "Used by 12 missions, so it can't be deleted" where Delete would be.</p>
+    </div>
+  </div>
+  <div class="desk"><div class="desk-in">
+    <div class="rail"><span>My account</span><span>Engineers <i>7</i></span><span>Service areas <i>8</i></span><span>Boards <i>2</i></span><span class="on">Mission lists <i>29</i></span><span>Required fields</span><span>Sites <i class="b">2</i></span><span>Crew link</span></div>
+    <div class="dmain">
+      <span class="t">Mission lists</span>
+      <div class="seg"><span class="on">Systems<i>5</i></span><span>Sub-systems<i>11</i></span><span>Mission types<i>3</i></span><span>Operations<i>4</i></span><span>Invoice timing<i>2</i></span><span>Management fees<i>2</i></span><span>Rate profiles<i>2</i></span></div>
+      <div class="card">
+        <div class="row"><span class="nm">Engine</span><span class="muted" style="font-size:12.5px">Offered</span><span class="sw"></span><span class="chev">›</span></div>
+        <div class="row"><span class="nm">Transmission</span><span class="muted" style="font-size:12.5px">Offered</span><span class="sw"></span><span class="chev">›</span></div>
+        <div class="row off"><span class="nm">Electrical</span><span class="muted" style="font-size:12.5px">Not offered</span><span class="sw no"></span><span class="chev">›</span></div>
+        <div class="addrow">＋ Add a System <span style="margin-left:auto;font-weight:500;font-size:13px">Paste a list</span></div>
+      </div>
+    </div>
+  </div></div>
+  <p class="cap" style="max-width:none">On a computer: the same tabs above one list, and the switch says Offered or Not offered beside it.</p>
+  <div class="facts">
+    <div class="good"><b>Gains</b><ul><li>Offering a value on or off stays one tap, and the switch shows it at a glance.</li><li>Delete is out of sight until you open a row, so the list reads as data, not as a form.</li><li>One list at a time: the page is a screen long, not seven cards.</li><li>The same tap-to-open rows as Engineers, Service areas and Boards.</li></ul></div>
+    <div class="cost"><b>Costs</b><ul><li>To see another list you pick its tab. The page remembers the last tab you used.</li><li>The most building of the three: the tab row, rows that open, and the tests updated.</li></ul></div>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="opt" id="c">
+  <div class="opt-head"><h2>C · Values as chips, edit in a sheet</h2><span class="muted">The most compact</span></div>
+  <div class="phones">
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="card">
+            <div class="card-h"><b>Systems</b><span class="n">5</span><span class="more">⋯</span></div>
+            <div class="chips"><span class="chip">Engine</span><span class="chip">Transmission</span><span class="chip">Brakes</span><span class="chip off">Electrical</span><span class="chip">Body &amp; trim</span><span class="chip add">＋ Add</span></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><b>Sub-systems</b><span class="n">11</span><span class="more">⋯</span></div>
+            <div class="chips"><span class="sub">Engine</span><span class="chip">Cylinder head</span><span class="chip">Crankshaft</span><span class="chip">Fuel injection</span><span class="sub">Transmission</span><span class="chip">Gearbox</span><span class="chip">Clutch</span><span class="sub">Brakes</span><span class="chip">Disc</span><span class="chip">Caliper</span><span class="sub">Electrical</span><span class="chip">Wiring harness</span><span class="chip">Sensor</span><span class="chip add">＋ Add</span></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><b>Mission types</b><span class="n">3</span><span class="more">⋯</span></div>
+            <div class="chips"><span class="chip">INSPECTION - corrective sorting</span><span class="chip">INSPECTION - final audit</span><span class="chip add">＋ Add</span></div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">Every value is a chip, and a dashed grey chip is switched off. Three lists fit on one phone screen.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Mission lists</b><p>The choices for a mission's System, Sub-system, Mission type and Type of operation.</p></div>
+        <div class="bd">
+          <div class="card">
+            <div class="card-h"><b>Systems</b><span class="n">5</span><span class="more">⋯</span></div>
+            <div class="chips"><span class="chip">Engine</span><span class="chip" style="border-color:var(--primary);background:var(--tint)">Transmission</span><span class="chip">Brakes</span><span class="chip off">Electrical</span><span class="chip">Body &amp; trim</span><span class="chip add">＋ Add</span></div>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <span class="grab"></span>
+          <b style="font-size:16px">System</b>
+          <div class="inp">Transmission</div>
+          <div class="row" style="padding:0;border:0"><span class="nm">Offered on new missions</span><span class="sw"></span></div>
+          <div class="btns"><span class="btn del">Delete</span><span class="sp"></span><span class="btn pri">Done</span></div>
+        </div>
+      </div>
+      <p class="cap">Tap a chip and a sheet opens from the bottom with the name, the Offered switch and Delete.</p>
+    </div>
+    <div>
+      <div class="ph">
+        <div class="hd"><span class="bk">‹</span><small>Board setup</small><b>Sites</b><p>The sites a mission number may start with, each with its full name.</p></div>
+        <div class="bd">
+          <div class="filter"><span class="on">All 7</span><span class="w">To check 2</span></div>
+          <div class="card">
+            <div class="site"><span class="c">AMATA</span><span class="f">Amata City Industrial Estate</span><span class="r">7 missions</span></div>
+            <div class="site look"><span class="c">BANGM</span><span class="f">Bang Na Plant</span><span class="r"><span class="tag warn">1 mission only</span></span></div>
+            <div class="site"><span class="c">BANGN</span><span class="f">Bang Na Plant</span><span class="r">12 missions</span></div>
+            <div class="site"><span class="c">HEVMITH</span><span class="f">Hevmith Works</span><span class="r">No mission yet</span></div>
+            <div class="site"><span class="c">LCBTH</span><span class="f">Laem Chabang Terminal</span><span class="r">16 missions</span></div>
+            <div class="site"><span class="c">RYGTH</span><span class="f">Rayong Technology Hub</span><span class="r">10 missions</span></div>
+            <div class="site look"><span class="c">WELGR</span><span class="f empty">No full name</span><span class="r"></span></div>
+            <div class="addrow">＋ Add a site</div>
+          </div>
+        </div>
+        <span class="demo">DEMO</span>
+      </div>
+      <p class="cap">A site needs its name beside its code, so Sites stays a list of rows. Tap a row to open the same sheet.</p>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="good"><b>Gains</b><ul><li>By far the shortest page: all seven lists fit in about two phone screens.</li><li>It reads like the dropdowns it feeds.</li></ul></div>
+    <div class="cost"><b>Costs</b><ul><li>Long values such as Mission types wrap into tall chips.</li><li>"Switched off" is only a dashed outline, which is easy to miss.</li><li>Mission lists and Sites end up looking different from each other.</li></ul></div>
+  </div>
+</section>
+
+<div class="box">
+  <h2>Fixed in every option</h2>
+  <div class="shared" style="margin-top:12px">
+    <div><h3>Subtitle in full</h3><p class="muted">The line under the title wraps to two lines on a phone and no longer ends in "…".</p></div>
+    <div><h3>DEMO out of the way</h3><p class="muted">The DEMO tag moves to the bottom-left, and the page gets room under its last row, so it never covers a count or a button.</p></div>
+    <div><h3>Nothing past the edge</h3><p class="muted">Every row keeps its controls inside the card at 360px, and long names wrap instead of pushing a button out.</p></div>
+    <div><h3>One add row</h3><p class="muted">"＋ Add a …" is the last row of its list and becomes a text box when tapped. Paste a list sits beside it, not under the card.</p></div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Side by side</h2>
+  <div class="scroll" style="margin-top:8px"><table>
+    <thead><tr><th></th><th>A · Menu</th><th>B · Tabs and open rows</th><th>C · Chips</th></tr></thead>
+    <tbody>
+      <tr><td>Switch a value off</td><td>2 taps</td><td>1 tap</td><td>2 taps</td></tr>
+      <tr><td>Page length on a phone (Mission lists)</td><td>About 4 screens</td><td>1 list, about 1 screen</td><td>About 2 screens</td></tr>
+      <tr><td>Matches other Settings pages</td><td>Partly</td><td>Yes, like Engineers</td><td>No</td></tr>
+      <tr><td>Red on the page at rest</td><td>None</td><td>None</td><td>None</td></tr>
+      <tr><td>Building effort</td><td>Small</td><td>Medium</td><td>Medium</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:12px">Tell me <b>A</b>, <b>B</b> or <b>C</b>, or mix them (for example, B's tabs with C's chips). I'll build it into the open pull request and send new screenshots.</p>
+</div>
+
+</main>
+</body>
+</html>

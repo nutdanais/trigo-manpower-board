@@ -197,7 +197,8 @@ async function step(name, fn) {
       await page.click("#btn-avatar"); await page.click("#btn-settings"); await page.waitForSelector("#settings-view:not(.hidden)");
       await page.locator('#settings-tabs .settings-tab[data-tab="missionlists"]').click();
       const card = (kind) => page.locator(`#missionlists-pane .ml-card[data-kind="${kind}"]`);
-      for (const kind of ["invoice_timing", "management_fee", "rate_profile"]) assert.equal(await card(kind).count(), 1, kind + " list");
+      for (const kind of ["invoice_timing", "management_fee", "rate_profile"]) assert.equal(await page.locator(`#missionlists-pane .ml-tab[data-kind="${kind}"]`).count(), 1, kind + " list");
+      await page.locator('#missionlists-pane .ml-tab[data-kind="rate_profile"]').click();
       await card("rate_profile").locator(".ml-new").fill("Night shift inspector");
       await card("rate_profile").locator(".ml-add").click();
       await page.waitForFunction(() => cloud.missionListValues("rate_profile").includes("Night shift inspector"));

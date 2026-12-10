@@ -87,6 +87,12 @@
       #demo-strip{bottom:76px;right:8px;padding:3px 3px 3px 10px;gap:6px}
       #demo-strip span,#demo-strip select,#demo-strip .reset,#demo-strip a.crew{display:none}
       #demo-strip.open select,#demo-strip.open .reset,#demo-strip.open a.crew{display:inline-block}
+      /* Settings has no bottom bar: the tag sits bottom-left, clear of the counts and buttons at the right of a row,
+         and the page gets room under its last row so the tag never covers it */
+      body.settings-open #demo-strip{left:8px;right:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+      body.settings-open #demo-strip.open{right:8px}
+      body.settings-open #sv-scroll{padding-bottom:56px}
+      body.settings-open:has(#sv-foot:not(.sv-foot-none)) #demo-strip{bottom:76px}
     }`;
 
   function strip() {

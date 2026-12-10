@@ -61,6 +61,8 @@ async function step(name, fn) {
   const toSettings = async (page) => { await page.click("#btn-avatar"); await page.click("#btn-settings"); await page.waitForSelector("#settings-view:not(.hidden)"); };
   const tab = (page, name = "sites") => page.locator(`#settings-tabs .settings-tab[data-tab="${name}"]`);
   const item = (page, code) => page.locator(`#sites-pane .site-item[data-code="${code}"]`);
+  /* a site opens in place to name or delete it; open() leaves it open */
+  const openSite = async (page, code) => { if (!(await item(page, code).locator(".site-edit").count())) await item(page, code).locator(".site-row").click(); await item(page, code).locator(".site-edit").waitFor(); };
   const lastToast = (page) => page.evaluate(() => { const t = [...document.querySelectorAll("#toast-stack .toast-msg")]; return t.length ? t[t.length - 1].textContent : ""; });
   const toMissions = async (page) => { await page.evaluate(() => { if (state.settingsOpen) closeSettingsView(); D().activeBoardId = MISSIONS_ID; return refreshAndRender(); }); await page.locator("#btn-add-mission-list").waitFor(); };
   const newMissionForm = async (page) => {
@@ -90,14 +92,43 @@ async function step(name, fn) {
       await tab(A).waitFor();
       await tab(A).click();
       await A.locator("#sites-pane .site-item").first().waitFor();
-      assert.deepEqual(await A.locator("#sites-pane .site-code").allInnerTexts(), ["AMATA", "BANGN", "HEVMITH", "LCBTH", "RYGTH"]);
-      assert.match(await item(A, "BANGN").locator(".site-name").inputValue(), /Bang Na Plant/);
+      assert.deepEqual(await A.locator("#sites-pane .site-code").allInnerTexts(), ["AMATA", "BANGM", "BANGN", "HEVMITH", "LCBTH", "RYGTH", "WELGR"]);
+      assert.match(await item(A, "BANGN").locator(".site-full").innerText(), /Bang Na Plant/);
       assert.match(await item(A, "BANGN").locator(".site-n").innerText(), /\d+ missions?/, "BANGN has missions");
       assert.equal(await item(A, "HEVMITH").locator(".site-n").innerText(), "No mission yet");
-      assert.equal(await item(A, "BANGN").locator(".site-del").isDisabled(), true, "a site in use cannot be deleted");
+      assert.equal(await A.locator("#sites-pane .site-del").count(), 0, "no Delete until a site is opened");
+      await openSite(A, "BANGN");
+      assert.equal(await item(A, "BANGN").locator(".site-name").inputValue(), "Bang Na Plant (sample)");
+      assert.equal(await item(A, "BANGN").locator(".site-del").count(), 0, "a site in use cannot be deleted");
+      assert.match(await item(A, "BANGN").locator(".site-inuse").innerText(), /Used by \d+ missions, so it can't be deleted/);
+      await openSite(A, "HEVMITH");
+      assert.equal(await item(A, "BANGN").locator(".site-edit").count(), 0, "one site open at a time");
       assert.equal(await item(A, "HEVMITH").locator(".site-del").isDisabled(), false);
-      assert.match(await A.locator("#sites-pane h2").innerText(), /5/, "the count");
-      assert.equal((await A.evaluate(() => svHomeMeta("sites"))).sub, "5 sites", "the section's line on the Settings home");
+      await item(A, "HEVMITH").locator(".site-cancel").click();
+      assert.match(await A.locator("#sites-pane .site-all").innerText(), /All\s*7/, "the count");
+      assert.equal((await A.evaluate(() => svHomeMeta("sites"))).sub, "7 sites", "the section's line on the Settings home");
+    });
+
+    await step("sites to check: no full name, and a code only one mission uses; the rail and a chip find them", async () => {
+      assert.deepEqual(await A.locator("#sites-pane .site-item.site-look").evaluateAll((els) => els.map((e) => e.dataset.code)), ["BANGM", "WELGR"]);
+      assert.match(await item(A, "WELGR").locator(".site-full.site-noname").innerText(), /No full name/, "no name: said where the name would be");
+      assert.match(await item(A, "BANGM").locator(".site-flag").innerText(), /1 mission only/);
+      assert.equal(await item(A, "BANGN").locator(".site-flag").count(), 0, "a site many missions use is not flagged");
+      assert.equal(await item(A, "HEVMITH").locator(".site-flag").count(), 0, "a site no mission uses yet is new, not flagged");
+      assert.match(await A.locator("#sites-pane .site-tocheck").innerText(), /To check\s*2/);
+      assert.equal(await tab(A).locator(".st-n.st-badge").innerText(), "2", "the rail flags them");
+      await A.click("#sites-pane .site-only");
+      assert.deepEqual(await A.locator("#sites-pane .site-code").allInnerTexts(), ["BANGM", "WELGR"], "Show only these");
+      // a full name takes WELGR off the list
+      await openSite(A, "WELGR");
+      await item(A, "WELGR").locator(".site-name").fill("Wellgrow Estate (sample)");
+      await item(A, "WELGR").locator(".site-name").press("Enter");
+      await A.waitForFunction(() => document.querySelectorAll("#sites-pane .site-item.site-look").length === 1);
+      assert.equal(await tab(A).locator(".st-n").innerText(), "1");
+      assert.equal(await A.locator("#sites-pane .site-tocheck").innerText().then((t) => /1/.test(t)), true, "To check counts 1");
+      await A.click("#sites-pane .site-all");
+      assert.equal(await A.locator("#sites-pane .site-item").count(), 7, "every site again");
+      assert.equal(await A.locator("#sv-foot").isVisible(), false, "a section that saves at once has no Save bar");
     });
 
     await step("a site is added in capitals with its full name; a bad code, no name and a duplicate are refused in words", async () => {
@@ -109,16 +140,18 @@ async function step(name, fn) {
       assert.match(await lastToast(A), /BANGN is already a site/);
       await addSite(A, "newst", "  New Site Works  ");
       await item(A, "NEWST").waitFor();
-      assert.equal(await item(A, "NEWST").locator(".site-name").inputValue(), "New Site Works", "the name trimmed");
+      assert.equal(await item(A, "NEWST").locator(".site-full").innerText(), "New Site Works", "the name trimmed");
       assert.equal(await A.evaluate(() => cloud.sites().some((s) => s.code === "NEWST")), true);
       assert.equal(await A.evaluate(() => MissionNumber.check("NEWST.26.0001").ok), true, "the number rules take it at once");
       assert.equal(await A.locator("#sites-pane .site-new-code").inputValue(), "", "the box is empty again");
     });
 
     await step("a full name is renamed at once; an unused site is deleted after asking twice; a used one stays", async () => {
+      await openSite(A, "NEWST");
       await item(A, "NEWST").locator(".site-name").fill("New Site Works Ltd");
-      await item(A, "NEWST").locator(".site-name").press("Tab");
+      await item(A, "NEWST").locator(".site-save").click();
       await A.waitForFunction(() => cloud.siteName("NEWST") === "New Site Works Ltd");
+      await openSite(A, "NEWST");
       await item(A, "NEWST").locator(".site-del").click();
       assert.match(await item(A, "NEWST").locator(".site-del").innerText(), /Really delete/);
       await item(A, "NEWST").locator(".site-del").click();
@@ -166,8 +199,10 @@ async function step(name, fn) {
       await A.waitForFunction((n) => (D().register || []).some((r) => r.number === n), `HEVMITH.${yy}.0707`);
       assert.equal(await A.evaluate(() => cloud.sites().find((s) => s.code === "HEVMITH").name), "Hevmith Works (sample, no mission yet)");
       await toSettings(A); await tab(A).click();
-      assert.equal(await item(A, "HEVMITH").locator(".site-n").innerText(), "1 mission", "and the site now has a mission");
-      assert.equal(await item(A, "HEVMITH").locator(".site-del").isDisabled(), true, "so it cannot be deleted any more");
+      assert.match(await item(A, "HEVMITH").locator(".site-flag").innerText(), /1 mission only/, "and the site now has a mission");
+      await openSite(A, "HEVMITH");
+      assert.equal(await item(A, "HEVMITH").locator(".site-del").count(), 0, "so it cannot be deleted any more");
+      await item(A, "HEVMITH").locator(".site-cancel").click();
     });
 
     await step("a temporary number comes from the picked site; the site must be picked", async () => {
@@ -203,7 +238,7 @@ async function step(name, fn) {
 
     await step("in Thai, the Sites section leaves no English behind", async () => {
       await A.evaluate(() => I18N.setLang("th"));
-      const english = (txt) => (txt.replace(/AMATA|BANGN|LCBTH|RYGTH|HEVMITH|\(sample[^)]*\)|[A-Za-z ]+ (Plant|Works|Terminal|Hub|Estate)|TRIGO|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
+      const english = (txt) => (txt.replace(/AMATA|BANGN|BANGM|WELGR|LCBTH|RYGTH|HEVMITH|\(sample[^)]*\)|[A-Za-z ]+ (Plant|Works|Terminal|Hub|Estate)|TRIGO|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
       const shownIn = (sel) => A.evaluate((q) => {
         const el = document.querySelector(q).cloneNode(true);
         el.querySelectorAll("[data-no-i18n]").forEach((x) => x.remove());
