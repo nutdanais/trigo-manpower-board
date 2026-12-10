@@ -324,7 +324,7 @@ class FakeDb {
     const isArr = (v) => Array.isArray(v);
     if (q.table === "mission_register") {
       for (const v of values) {
-        if (v.customer_code != null && !/^([0-9]{6}|P[0-9]{9})$/.test(String(v.customer_code))) return bad("mission_register_customer_code_check", "mission_register");
+        if (v.customer_code != null && !/^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$/.test(String(v.customer_code))) return bad("mission_register_customer_code_check", "mission_register");
         if ("wi_status" in v && !["Uploaded", "Waiting", "N/A"].includes(v.wi_status)) return bad("mission_register_wi_status_check", "mission_register");
         if (this.missionAdmin) {
           if (v.data_entry != null && !["IN USED", "UNUSED"].includes(v.data_entry)) return bad("mission_register_data_entry_check", "mission_register");
