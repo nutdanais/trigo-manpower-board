@@ -133,6 +133,8 @@ const FEATURE_NEEDS = {
   sites: ["sites"],
   // a person's saved views of the Missions tab (migration-2026-12-16)
   missionViews: ["mission_register", "mission_views"],
+  // views shared with everybody who has the Missions tab, the "Share mission views" right and the starter views (migration-2026-12-17)
+  missionViewShare: ["mission_register", "mission_views", "mission_views.visibility"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -195,8 +197,9 @@ const APP_SETTINGS = {
 function missionViewError(error, name) {
   const m = (error && error.message) || "";
   if (error && error.code === "23505" && /owner_name/.test(m)) return `You already have a view called "${name}". Pick another name.`;
+  if (error && error.code === "23505" && /shared_name/.test(m)) return `A shared view is already called "${name}". Pick another name.`;
   if (error && error.code === "23514") return "A view's name is 1 to 60 characters.";
-  if (error && error.code === "42501") return "Your role cannot save views.";
+  if (error && error.code === "42501") return "Your role cannot save or share this view.";
   return m || "The view could not be saved.";
 }
 /* what a refused write to the sites table says, in words (the database's own text for the rest) */
@@ -3514,18 +3517,24 @@ const cloud = {
   async loadMissionViews() {
     this.data.missionViews = [];
     if (!(this.data.features && this.data.features.missionViews)) return;
-    const { data, error } = await sb.from("mission_views").select("id, name, definition, is_default, sort_order, created_at, updated_at").order("sort_order").order("name");
+    const share = !!this.data.features.missionViewShare;
+    const { data, error } = await sb.from("mission_views").select("id, name, definition, is_default, sort_order, created_at, updated_at" + (share ? ", owner_id, visibility" : "")).order("sort_order").order("name");
     if (error) throw error;
-    this.data.missionViews = (data || []).map((r) => ({ id: r.id, name: r.name || "", definition: r.definition && typeof r.definition === "object" ? r.definition : {}, isDefault: !!r.is_default, sortOrder: r.sort_order || 0, createdAt: r.created_at, updatedAt: r.updated_at || null }));
+    this.data.missionViews = (data || []).map((r) => ({ id: r.id, name: r.name || "", definition: r.definition && typeof r.definition === "object" ? r.definition : {}, isDefault: !!r.is_default, sortOrder: r.sort_order || 0, createdAt: r.created_at, updatedAt: r.updated_at || null,
+      shared: share && r.visibility === "shared", ownerId: share ? r.owner_id || null : null }));
   },
+  /* the signed-in person's id (a shared view they made is theirs to stop sharing) */
+  myId() { return (this.data.me && this.data.me.id) || null; },
   missionViews() { return [...(this.data.missionViews || [])]; },
   _needMissionViews() {
     if (!(this.data.features && this.data.features.missionViews)) throw new Error("Saved views need a one-time database update (migration-2026-12-16-mission-views.sql).");
   },
-  async saveMissionView({ id, name, definition, isDefault }) {
+  async saveMissionView({ id, name, definition, isDefault, shared }) {
     this._needMissionViews();
     const row = { name: String(name || "").trim(), definition: definition || {} };
     if (isDefault !== undefined) row.is_default = !!isDefault;
+    if (this.data.features.missionViewShare && shared !== undefined) { row.visibility = shared ? "shared" : "private"; if (shared) row.is_default = false; }
+    else if (shared) throw new Error("Sharing views needs a one-time database update (migration-2026-12-17-shared-mission-views.sql).");
     let res;
     if (id) res = await sb.from("mission_views").update(row).eq("id", id).select("id");
     else res = await sb.from("mission_views").insert({ ...row, sort_order: (this.data.missionViews || []).reduce((m, v) => Math.max(m, v.sortOrder), 0) + 1 }).select("id");

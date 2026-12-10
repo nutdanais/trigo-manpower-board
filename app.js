@@ -693,6 +693,7 @@ const PERM_AREAS = [
     { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
     { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
     { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
+    { key: "missionviewshare", label: "Share mission views", hint: "Missions tab: share a saved view with everybody who can open the tab, and change or delete the shared views (anyone with the tab can save a personal view)", allowOnly: true },
     { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
     { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
@@ -11663,6 +11664,20 @@ const MV_SORTS = { number: "Mission number", status: "Status", board: "Board", h
   crew: "Crew", customer: "Customer", engineer: "Trigo responsible", site: "Site", ppe: "PPE", remark: "Remark", customerCode: "Customer code", parts: "Part numbers",
   operation: "Type of operation", avgCrew: "Avg crew", startTime: "Time" };
 const mvOn = () => !!feat().missionViews && missionsOn();
+/* sharing (migration-2026-12-17): who may share, change and delete shared views. A private view is always its owner's. */
+const mvShareOn = () => !!feat().missionViewShare;
+const mvCanShare = () => mvShareOn() && can("missionviewshare", "edit");
+const mvCanChange = (v) => !v.shared || mvCanShare();
+/* the columns of a saved definition that this role cannot see (rates, fees…): known columns the role is not offered */
+function mvHiddenKeys(def) {
+  const usable = new Set(mvUsableCols().map(c => c.k)), known = new Set(LIST_COLS.missions.cols.filter(c => !c.fixed).map(c => c.k));
+  return (def && Array.isArray(def.cols) ? def.cols : []).filter((k, i, a) => known.has(k) && !usable.has(k) && a.indexOf(k) === i);
+}
+/* saving a view someone else made, or one made with more rights: the columns this role cannot see stay in it, at the end */
+function mvKeepHidden(def, old) {
+  const hidden = mvHiddenKeys(old).filter(k => !def.cols.includes(k));
+  return hidden.length ? { ...def, cols: [...def.cols, ...hidden] } : def;
+}
 const mvTr = (t) => (window.I18N ? I18N.t(t) : t);
 /* the columns a view may hold: not the two fixed ones, and only those the database has and the role may read */
 const mvUsableCols = () => LIST_COLS.missions.cols.filter(c => !c.fixed && (!c.needs || feat()[c.needs]) && (!c.right || can(c.right)));
@@ -11768,13 +11783,14 @@ function renderMissionViews() {
   const bar = $("#missions-views");
   if (!mvOn()) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
   bar.classList.remove("hidden");
-  const st = state.missions, views = cloud.missionViews(), cur = views.find(v => v.id === st.viewId) || null;
+  const st = state.missions, all = cloud.missionViews(), cur = all.find(v => v.id === st.viewId) || null;
+  const views = [...all.filter(v => v.shared), ...all.filter(v => !v.shared)];   // the shared views first, then the person's own
   const dirty = !!cur && mvChanged(cur);
   let h = `<div class="mv-row"><button type="button" class="mv-chip${cur ? "" : " on"}" data-view="" aria-pressed="${!cur}">${escapeHtml(mvTr("All missions"))}</button>`;
   for (const v of views) {
     const on = !!cur && cur.id === v.id;
-    h += `<span class="mv-wrap${on ? " on" : ""}"><button type="button" class="mv-chip${on ? " on" : ""}" data-view="${escapeHtml(v.id)}" aria-pressed="${on}">`
-      + `<span data-no-i18n>${escapeHtml(v.name)}</span>${v.isDefault ? `<span class="mv-star" title="${escapeHtml(mvTr("Opens first"))}">★</span>` : ""}${on && dirty ? `<span class="mv-dot" title="${escapeHtml(mvTr("Changed, not saved"))}"></span>` : ""}</button>`
+    h += `<span class="mv-wrap${on ? " on" : ""}${v.shared ? " shared" : ""}"><button type="button" class="mv-chip${on ? " on" : ""}" data-view="${escapeHtml(v.id)}" aria-pressed="${on}">`
+      + `<span data-no-i18n>${escapeHtml(v.name)}</span>${v.shared ? `<span class="mv-sh" title="${escapeHtml(mvTr("Shared with everybody who can open Missions"))}">${escapeHtml(mvTr("Shared"))}</span>` : ""}${v.isDefault ? `<span class="mv-star" title="${escapeHtml(mvTr("Opens first"))}">★</span>` : ""}${on && dirty ? `<span class="mv-dot" title="${escapeHtml(mvTr("Changed, not saved"))}"></span>` : ""}</button>`
       + (on ? `<button type="button" class="mv-more" data-view-menu aria-haspopup="menu" aria-expanded="${!!st.viewMenu}" aria-label="${escapeHtml(mvTr("View options"))}" title="${escapeHtml(mvTr("View options"))}">⋯</button>` : "")
       + `</span>`;
   }
@@ -11792,10 +11808,12 @@ function renderMissionViews() {
       }).join("") + `</div>`;
   }
   if (cur && st.viewMenu) {
-    h += `<div class="mv-menu" role="menu"><button type="button" role="menuitem" data-mv="edit">${escapeHtml(mvTr("Edit view…"))}</button>`
-      + `<button type="button" role="menuitem" data-mv="default">${escapeHtml(mvTr(cur.isDefault ? "Do not open this first" : "Open this view first"))}</button>`
-      + `<button type="button" role="menuitem" data-mv="duplicate">${escapeHtml(mvTr("Duplicate"))}</button>`
-      + `<button type="button" role="menuitem" class="mv-del" data-mv="delete">${escapeHtml(mvTr(st.viewDeleteArm ? "Really delete?" : "Delete view"))}</button></div>`;
+    const may = mvCanChange(cur);
+    h += `<div class="mv-menu" role="menu">`
+      + (may ? `<button type="button" role="menuitem" data-mv="edit">${escapeHtml(mvTr("Edit view…"))}</button>` : "")
+      + (cur.shared ? "" : `<button type="button" role="menuitem" data-mv="default">${escapeHtml(mvTr(cur.isDefault ? "Do not open this first" : "Open this view first"))}</button>`)
+      + `<button type="button" role="menuitem" data-mv="duplicate">${escapeHtml(mvTr(cur.shared ? "Save as my copy" : "Duplicate"))}</button>`
+      + (may ? `<button type="button" role="menuitem" class="mv-del" data-mv="delete">${escapeHtml(mvTr(st.viewDeleteArm ? "Really delete?" : "Delete view"))}</button>` : "") + `</div>`;
   }
   if (dirty) {
     const parts = mvDiffText(cur);
@@ -11804,8 +11822,11 @@ function renderMissionViews() {
       : escapeHtml(mvTr("You changed this view. Save it to keep the change."))) + `</span>`
       + `<button type="button" class="btn btn-small" data-mv="reset">${escapeHtml(mvTr("Reset"))}</button>`
       + `<button type="button" class="btn btn-small" data-mv="saveas">${escapeHtml(mvTr("Save as new…"))}</button>`
-      + `<button type="button" class="btn btn-small btn-primary" data-mv="save">${escapeHtml(mvTr("Save view"))}</button></div>`;
+      + (mvCanChange(cur) ? `<button type="button" class="btn btn-small btn-primary" data-mv="save">${escapeHtml(mvTr("Save view"))}</button>` : "") + `</div>`;
   }
+  // a shared view made with more rights: say that this role does not see some of its columns
+  const hid = cur && cur.shared ? mvHiddenKeys(cur.definition).length : 0;
+  if (hid) h += `<p class="mv-hidden-note" role="note">${escapeHtml(`Hidden for your role: ${hid} of this view's columns.`)}</p>`;
   bar.innerHTML = h;
 }
 /* the table's header and cells follow the view's column order; the tick box stays first, then Mission and Status, the actions last */
@@ -11838,6 +11859,11 @@ function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
   $("#mv-find").value = ""; $("#mv-sets-note").textContent = "";
   $("#mv-status").value = d.status; $("#mv-group").value = d.group; $("#mv-dir").value = String(d.sort.dir);
   $("#mv-default").checked = !!(cur && cur.isDefault);
+  // sharing: only a role with the right sees the box; a shared view made by somebody else cannot be un-shared by another person
+  const sh = $("#mv-share");
+  $("#mv-share-row").classList.toggle("hidden", !mvCanShare());
+  sh.checked = !!(cur && cur.shared); sh.disabled = !!(cur && cur.shared && cur.ownerId && cur.ownerId !== cloud.myId());
+  mvShareToggled();
   $("#mv-delete").classList.toggle("hidden", !id); $("#mv-delete").textContent = "Delete view";
   $("#mv-error").classList.add("hidden");
   const sortKeys = [...new Set([...Object.keys(MV_SORTS), ...keys.filter(k => MISSION_EXTRA_COLS.some(c => c.k === k))])];
@@ -11850,6 +11876,12 @@ function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
   $("#mv-name").focus();
 }
 /* the conditions: one row per filter the view holds, each with its choices as ticks; "+ Filter" adds a row */
+/* a shared view is never a person's "opens first" view */
+function mvShareToggled() {
+  const on = mvCanShare() && $("#mv-share").checked;
+  $("#mv-default-row").classList.toggle("hidden", on);
+  if (on) $("#mv-default").checked = false;
+}
 function renderMissionViewConds() {
   const dr = mvDraft;
   const hint = { site: "optional: leave empty to use the Site buttons above the list" };
@@ -11909,9 +11941,12 @@ async function mvSaveFromEditor(ev) {
   ev.preventDefault();
   const name = $("#mv-name").value.trim();
   if (!name) { mvShowError("Give the view a name."); $("#mv-name").focus(); return; }
-  const def = mvDraftDef();
+  let def = mvDraftDef();
+  const old = mvDraft.id ? cloud.missionViews().find(v => v.id === mvDraft.id) : null;
+  if (old) def = mvKeepHidden(def, old.definition);
+  const shared = mvCanShare() ? $("#mv-share").checked : undefined;
   try {
-    const id = await cloud.saveMissionView({ id: mvDraft.id, name, definition: def, isDefault: $("#mv-default").checked });
+    const id = await cloud.saveMissionView({ id: mvDraft.id, name, definition: def, isDefault: $("#mv-default").checked && !shared, shared });
     closeModal();
     state.missions.viewId = id; mvApply(def);
     renderMissionList(); renderStats();
@@ -11921,7 +11956,7 @@ async function mvSaveFromEditor(ev) {
 async function mvSaveActive() {
   const cur = cloud.missionViews().find(v => v.id === state.missions.viewId);
   if (!cur) return;
-  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvDefForView(cur) });
+  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvKeepHidden(mvDefForView(cur), cur.definition) });
   renderMissionList();
   toast(`Saved the view ${cur.name}.`, "info");
 }
@@ -11952,9 +11987,9 @@ function setupMissionViews() {
     else if (a === "default") safely(async () => { st.viewMenu = false; await cloud.setDefaultMissionView(cur.isDefault ? null : cur.id); renderMissionViews(); });
     else if (a === "duplicate") safely(async () => {
       st.viewMenu = false;
-      const taken = new Set(cloud.missionViews().map(v => v.name.toLowerCase()));
-      let n = `${cur.name} copy`, i = 2;
-      while (taken.has(n.toLowerCase())) n = `${cur.name} copy ${i++}`;
+      const taken = new Set(cloud.missionViews().filter(v => !v.shared).map(v => v.name.toLowerCase()));
+      let n = cur.shared ? cur.name : `${cur.name} copy`, i = 1;
+      while (taken.has(n.toLowerCase())) n = i++ === 1 ? `${cur.name} copy` : `${cur.name} copy ${i - 1}`;
       const id = await cloud.saveMissionView({ name: n, definition: cur.definition });
       st.viewId = id; mvApply(cur.definition); renderMissionList(); renderStats();
     });
@@ -11969,6 +12004,7 @@ function setupMissionViews() {
   });
   $("#form-mission-view").onsubmit = mvSaveFromEditor;
   $("#mv-find").addEventListener("input", mvApplyFind);
+  $("#mv-share").addEventListener("change", mvShareToggled);
   $("#mv-addfilter").addEventListener("change", (e) => {
     const k = e.target.value;
     if (k && MV_FILTER_KEYS.includes(k) && !mvDraft.cond.includes(k)) mvDraft.cond.push(k);

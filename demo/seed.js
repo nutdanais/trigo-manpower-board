@@ -348,7 +348,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "sites", "crewnotewide"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "sites", "crewnotewide", "missionviewshare"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -370,6 +370,8 @@ function seed(db) {
       if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       // Settings -> Sites (migration-2026-12-14): Admin, Manager, Engineer and Site Admin add and rename sites, the Viewer reads
       if (area === "sites") level = role === "viewer" ? "view" : "edit";
+      // Share mission views (migration-2026-12-17): Admin, Manager and Site Admin share the views of the Missions tab
+      if (area === "missionviewshare") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
       // Crew notes to wider groups (migration-2026-12-14): the whole board, an area, a position or a contract, Admin and Manager
       if (area === "crewnotewide") level = ["admin", "manager"].includes(role) ? "edit" : "none";
       perms.push({ role_key: role, area, level });
@@ -381,6 +383,15 @@ function seed(db) {
   db.seed("engineers", ENGINEERS);
   // Settings -> Sites: the codes the sample missions start with, and one more (HEVMITH, 7 characters) with no mission yet
   if (db.sites) db.seed("sites", SITES);
+  // the three starter views of migration-2026-12-17: shared, owned by nobody
+  if (db.missionViewShare) {
+    const view = (name, cols, group, order) => ({ owner_id: null, visibility: "shared", name, sort_order: order, definition: { v: 1, cols, status: "open", group, sort: { key: "number", dir: 1 }, filters: {}, boardId: "" } });
+    db.seed("mission_views", [
+      view("Invoicing", ["site", "customer", "customerCode", "host", "dataEntry", "moStatus", "financeDocs", "invoicingType", "invoiceTiming", "rateProfile", "customerRates", "pieceRates", "managementFee", "transport"], "site", 1),
+      view("Job details", ["site", "customer", "host", "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace", "wiStatus", "prescriber", "description", "parts"], "site", 2),
+      view("Crew & board", ["boardarea", "host", "shift", "onboard", "crew", "startTime", "engineer", "note"], "board", 3),
+    ]);
+  }
   db.seed("hosts", HOSTS);
   db.seed("boards", BOARDS);
   db.seed("employees", emps);
