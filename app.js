@@ -16445,6 +16445,14 @@ function missionListsChange(e) {
 
 /* The header of the mission panel, in read and in edit alike: the number, the status pill, "Customer at Host" with the
    board and the host's service area under it. A new mission has no number yet, so it is "New Mission" alone. */
+/* every board this mission number is on (one mission can be planned on many boards), this board first */
+function missionBoardChipsHtml(m, board) {
+  const ids = new Set(board ? [board.id] : []);
+  if (!isForecastView() && missionsOn()) for (const r of D().register || []) if (r.number === m.number) ids.add(r.boardId);
+  const chips = [...ids].map(id => D().boards.find(b => b.id === id)).filter(Boolean)
+    .map(b => boardChipHtml(b.name, ids.size > 1 ? "This mission is planned on every board shown" : undefined));
+  return chips.join("");
+}
 function missionPanelHead(m) {
   const forecast = isForecastView();
   const board = D().boards.find(b => b.id === D().activeBoardId);
@@ -16453,7 +16461,7 @@ function missionPanelHead(m) {
   rpFillHead("mission-modal", {
     title: m.number,
     statusHtml: reg ? missionStatusHtml(reg) : m.hidden ? statusPillHtml("off", "Hidden") : statusPillHtml("ok", "On board"),
-    subHtml: [what ? `<span>${what}</span>` : "", board ? boardChipHtml(board.name) : "", hostAreaOf(m.host) ? areaMarkHtml(hostAreaOf(m.host)) : ""].filter(Boolean).join(""),
+    subHtml: [what ? `<span>${what}</span>` : "", missionBoardChipsHtml(m, board), hostAreaOf(m.host) ? areaMarkHtml(hostAreaOf(m.host)) : ""].filter(Boolean).join(""),
   });
   return reg;
 }
