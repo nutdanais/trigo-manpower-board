@@ -9366,3 +9366,21 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
   #roles-matrix .rm-area { min-width: 0; }
   #roles-matrix .rm-area small { display: block; }
 }
+/* Missions: Group by, and the Site and details columns */
+.ml-group-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.ml-group-pick select { font: inherit; color: var(--text); padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); }
+#missions-table tr.ml-group > td { padding: 0; background: var(--pool-tint, #e8f0f7); border-bottom: 1px solid var(--border); height: auto; }
+#missions-table tr.ml-group:hover > td { background: var(--pool-tint, #e8f0f7); }
+.ml-group-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 0; background: none; font: inherit; color: var(--primary-text, #003a66); cursor: pointer; text-align: left; }
+.ml-group-btn b { font-weight: 650; }
+.ml-group-n { color: var(--muted); font-size: 12.5px; }
+.ml-group-caret { width: 12px; font-size: 11px; }
+@media (max-width: 640px) {
+  #missions-table tr.ml-group { display: block; margin: 12px 0 4px; }
+  #missions-table tr.ml-group > td { display: block; border-radius: 8px; border: 1px solid var(--border); }
+  #missions-table td.ml-x-empty { display: none; }   /* a card lists only the details a mission has */
+}
+@media (max-width: 640px) {
+  .ml-group-pick { display: flex; justify-content: space-between; width: 100%; margin: 8px 0; }
+  .ml-group-pick select { flex: 1 1 60%; max-width: 62%; }
+}

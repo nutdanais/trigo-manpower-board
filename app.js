@@ -527,8 +527,10 @@ const state = {
     boardId: "",               // "" = all boards
     status: "open",            // "open" | "closed" | "all"
     earlier: false,            // the "from earlier years" chip: also list the missions that ended before this year
-    filters: { areaId: [], shift: [], engineerId: [], customer: [], host: [], placement: [], alerts: [] },   // behind the Filters button, like Host's; areaId is the host's service area, also the By area chips
+    filters: { site: [], areaId: [], shift: [], engineerId: [], customer: [], host: [], placement: [], alerts: [] },   // behind the Filters button, like Host's; areaId is the host's service area, also the By area chips
     sort: { key: "number", dir: 1 },
+    group: missionsGroupSaved(),   // "" | "site" | "board" | "host" | "customer": the list under a header per value, remembered per device
+    folded: new Set(),         // the group headers folded shut (not remembered)
     activity: null,            // cloud.getMissionActivity(): how each mission was staffed in the last six weeks
     activityKey: null,         // what it was read for; cleared by every realtime change, like the Host directory
   },
@@ -4171,6 +4173,25 @@ function fmtMonYear(iso) {
 /* Columns: which of a table's columns show. A fixed column cannot be switched off; an optional one (opt) is one of
    the facts that now sit on a second line, offered as a column of its own, off until it is chosen. The choice is
    kept on this device, per tab: { column key: shown (true) or hidden (false) } for the columns the person changed. */
+/* the Missions columns that read a mission's details: key, name, the database feature it needs and the right that shows it */
+const MISSION_EXTRA_COLS = [
+  { k: "system", l: "System", needs: "missionDetails" }, { k: "subSystem", l: "Sub-system", needs: "missionDetails" },
+  { k: "missionType", l: "Mission type", needs: "missionDetails" }, { k: "breakpoint", l: "Breakpoint", needs: "missionDetails" },
+  { k: "agreedPace", l: "Agreed pace", needs: "missionDetails" }, { k: "wishedPace", l: "Wished pace", needs: "missionDetails" },
+  { k: "wiStatus", l: "Work Instruction", needs: "missionDetails" }, { k: "prescriber", l: "Prescriber", needs: "missionDetails" },
+  { k: "description", l: "Problem / activity", needs: "missionDetails" },
+  { k: "dataEntry", l: "Data entry", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "moStatus", l: "MO / PO / QT status", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "financeDocs", l: "Documents sent to finance", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "invoicingType", l: "Invoicing type", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "invoiceTiming", l: "Invoice timing", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "rateProfile", l: "Rate profile in ETRAQ", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "riskAnalysis", l: "Risk analysis", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "customerRates", l: "Rate for customer", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "pieceRates", l: "Rate/Piece", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "managementFee", l: "Management fee", needs: "missionAdmin", right: "missionfees" },
+  { k: "transport", l: "Transportation and additional cost", needs: "missionAdmin", right: "missionfees" },
+];
 const LIST_COLS = {
   emplist: {
     table: "#emplist-table", key: "manpower.emplistCols", noun: "people", render: () => renderEmployeeRows(),
@@ -4195,7 +4216,11 @@ const LIST_COLS = {
       { k: "customerCode", l: "Customer code", opt: 1, needs: "missionDetails" }, { k: "parts", l: "Part numbers", opt: 1, needs: "missionDetails" },
       { k: "operation", l: "Type of operation", opt: 1, needs: "missionDetails" },
       // the monthly suffix (migration-2026-12-11)
-      { k: "suffix", l: "Suffix", opt: 1, needs: "missionSuffix" }, { k: "monthPlan", l: "Continue / Close at month end", opt: 1, needs: "missionSuffix" }],
+      { k: "suffix", l: "Suffix", opt: 1, needs: "missionSuffix" }, { k: "monthPlan", l: "Continue / Close at month end", opt: 1, needs: "missionSuffix" },
+      // the site (the start of the mission number), and every field of the mission panel's Job details and Admin & invoicing tabs.
+      // `right`: a column a role may not read is not offered to it (the database does not send the values either)
+      { k: "site", l: "Site", opt: 1 },
+      ...MISSION_EXTRA_COLS.map(c => ({ k: c.k, l: c.l, opt: 1, needs: c.needs, ...(c.right ? { right: c.right } : {}) }))],
   },
 };
 /* what an earlier release kept for Missions: the keys of the hidden columns. Those that still exist as a column are
@@ -4225,6 +4250,7 @@ function listColShown(tab, k) {
   const c = LIST_COLS[tab].cols.find(x => x.k === k);
   if (!c) return true;
   if (c.needs && !feat()[c.needs]) return false;
+  if (c.right && !can(c.right)) return false;
   const o = state.listCols[tab][k];
   return c.fixed ? true : o !== undefined ? o : !c.opt;
 }
@@ -4232,7 +4258,7 @@ function listColShown(tab, k) {
    button and its list up to date. A phone's cards ignore this and show every field. */
 function renderListColumns(tab) {
   const cfg = LIST_COLS[tab], table = $(cfg.table), over = state.listCols[tab];
-  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()) && (!c.needs || feat()[c.needs]));
+  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()) && (!c.needs || feat()[c.needs]) && (!c.right || can(c.right)));
   for (const c of cfg.cols) {
     const off = !listColShown(tab, c.k);
     for (const el of table.querySelectorAll(`[data-col="${c.k}"]`)) el.classList.toggle("lt-col-off", off);
@@ -8744,7 +8770,7 @@ const LIST_FILTERS = {
   missions: {
     box: "#missions-filters", pop: "#missions-filter-pop", btn: "#btn-missions-filter-pop", badge: "#missions-filter-count", chips: "#missions-active-filters",
     st: () => state.missions, labels: () => MISSION_FILTER_LABELS,
-    order: ["shift", "placement", "alerts", "areaId", "engineerId", "customer", "host"],
+    order: ["site", "shift", "placement", "alerts", "areaId", "engineerId", "customer", "host"],
     options: (k) => missionFilterOptions(k), defaults: {}, long: ["engineerId", "customer", "host"],
     rows: () => missionRowsFiltered().length, noun: (n) => plural(n, "mission", "missions"),
     redraw: () => { renderMissionList(); renderStats(); },
@@ -11348,7 +11374,7 @@ function missionAlertsHtml(r, info) {
 /* The Filters button on the Missions tab (the same pattern as Host's): Shift, Trigo responsible,
    Customer, Host and "On the board". The Board picker and Open / Closed / All stay beside the
    search, so a filter's choices are built from the rows they leave on screen. */
-const MISSION_FILTER_LABELS = { areaId: "Service area", shift: "Shift", engineerId: "Trigo responsible", customer: "Customer", host: "Host", placement: "Board status", alerts: "Alerts" };
+const MISSION_FILTER_LABELS = { site: "Site", areaId: "Service area", shift: "Shift", engineerId: "Trigo responsible", customer: "Customer", host: "Host", placement: "Board status", alerts: "Alerts" };
 const MISSION_NONE = "__none__";
 const missionText = (s) => String(s || "").trim();
 /* The list is this year's missions (MissionNumber.runsInYear: every open one, and the closed ones whose last working
@@ -11367,6 +11393,7 @@ function missionAreaKey(r) {
   return a ? a.id : MISSION_NONE;
 }
 function missionRowMatchesFilters(r, f) {
+  if (f.site && f.site.length && !f.site.includes(missionSite(r) || MISSION_NONE)) return false;
   if (f.areaId.length && !f.areaId.includes(missionAreaKey(r))) return false;
   if (f.shift.length && !f.shift.includes(r.shift)) return false;
   if (f.engineerId.length && !f.engineerId.includes(r.engineerId || MISSION_NONE)) return false;
@@ -11381,6 +11408,14 @@ function missionRowMatchesFilters(r, f) {
   return true;
 }
 function missionFilterOptions(key) {
+  if (key === "site") {
+    const names = new Map(cloud.sites().map(x => [x.code, x.name]));
+    const codes = new Set(missionScopeRows().map(missionSite).filter(Boolean));
+    for (const v of state.missions.filters.site) if (v !== MISSION_NONE) codes.add(v);   // a ticked choice stays listed
+    const out = [...codes].sort().map(c => ({ value: c, label: names.get(c) ? `${c} · ${names.get(c)}` : c }));
+    if (missionScopeRows().some(r => !missionSite(r)) || state.missions.filters.site.includes(MISSION_NONE)) out.push({ value: MISSION_NONE, label: "— none —" });
+    return out;
+  }
   if (key === "areaId") return [...D().areas.map(a => ({ value: a.id, label: a.name })), { value: MISSION_NONE, label: "— none —" }];
   if (key === "shift") return [{ value: "day", label: "Day" }, { value: "night", label: "Night" }];
   if (key === "placement") return [{ value: "on", label: "On board" }, { value: "hidden", label: "Hidden" }, { value: "off", label: "Off the board" }, { value: "notstarted", label: "Not started" }];
@@ -11424,10 +11459,46 @@ function missionRowsFiltered() {
   }
   return rows;
 }
+/* the site of a mission: the start of its number (BANGN.26.0007), "" for a number that has none */
+function missionSite(r) {
+  const m = String(r.number || "").match(/^([A-Z][A-Z0-9]*)\./);
+  return m ? m[1] : "";
+}
+function missionsGroupSaved() {
+  try { const v = localStorage.getItem("manpower.missionsGroup"); return ["site", "board", "host", "customer"].includes(v) ? v : ""; } catch (e) { return ""; }
+}
+const MISSION_GROUPS = { site: "Site", board: "Board", host: "Host", customer: "Customer" };
+/* the value a group header is made for ("" = none) and its words */
+function missionGroupKey(r, g) {
+  return g === "site" ? missionSite(r) : g === "board" ? boardNameOf(r.boardId) : g === "host" ? missionText(r.host) : g === "customer" ? missionText(r.customer) : "";
+}
+function missionGroupLabel(g, key) {
+  if (!key) return g === "site" ? "No site" : g === "board" ? "No board" : g === "host" ? "No host" : "No customer";
+  if (g === "site") { const s = cloud.sites().find(x => x.code === key); return s && s.name ? `${key} · ${s.name}` : key; }
+  return key;
+}
+const missionRatesText = (list) => (list || []).map(x => `${x.label ? x.label + ": " : ""}${typeof x.amount === "number" ? x.amount.toLocaleString("en-US") : x.amount}${x.currency ? " " + x.currency : ""}${x.unit ? "/" + x.unit : ""}`).join("\n");
+/* the plain text of a details column for one mission (the cell, the sort and the tooltip read it); several lines are joined with a newline */
+function missionCellText(r, key, money) {
+  switch (key) {
+    case "site": return missionSite(r);
+    case "breakpoint": return jdBreakpointText(r.breakpoint);
+    case "agreedPace": case "wishedPace": return (r[key] || []).map(p => `${p.for ? p.for + ": " : ""}${jdPaceText(p)}`).join("\n");
+    case "financeDocs": return (r.financeDocs || []).join(", ");
+    case "customerRates": return missionRatesText(money && money.customerRates);
+    case "pieceRates": return missionRatesText(money && money.pieceRates);
+    case "managementFee": return money ? money.managementFee || "" : "";
+    case "transport": return money ? money.transport || "" : "";
+    default: return r[key] == null ? "" : String(r[key]);
+  }
+}
+const MISSION_MONEY_COLS = new Set(["customerRates", "pieceRates", "managementFee", "transport"]);
 function missionRows() {
   const st = state.missions;
   const rows = missionRowsFiltered();
   const key = st.sort.key, dir = st.sort.dir;
+  const extra = MISSION_EXTRA_COLS.some(c => c.k === key) || key === "site";
+  const moneyOf = (r) => MISSION_MONEY_COLS.has(key) && feat().missionAdmin ? cloud.missionMoneyFor(r.number) : null;
   // the crew and alert columns sort as zero-padded text, so a number sorts as a number
   const info = (r) => missionInfo(r);
   const val = (r) => key === "board" ? boardNameOf(r.boardId) : key === "engineer" ? engineerLabelFor(r.engineerId)
@@ -11436,8 +11507,18 @@ function missionRows() {
     : key === "crew" ? (info(r).day ? String(info(r).day.hidden ? 0 : info(r).day.crew + 1).padStart(4, "0") : "")
     : key === "alerts" ? String(info(r).worst + 1) + String(info(r).alerts.length).padStart(2, "0")
     : key === "parts" ? ((r.parts && r.parts[0] && r.parts[0].no) || "")
+    : extra ? missionCellText(r, key, moneyOf(r))
     : (r[key] || "");
-  return rows.slice().sort((a, b) => String(val(a)).localeCompare(String(val(b))) * dir || a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
+  // each value is worked out once, not at every comparison
+  const memo = new Map(rows.map(r => [r, String(val(r))]));
+  const sorted = rows.slice().sort((a, b) => memo.get(a).localeCompare(memo.get(b)) * dir || a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
+  if (!st.group) return sorted;
+  // grouped: the headers in order (the ones with no value last), the chosen sort inside each
+  const gk = new Map(sorted.map(r => [r, missionGroupKey(r, st.group)]));
+  return sorted.map((r, i) => [r, i]).sort((a, b) => {
+    const x = gk.get(a[0]), y = gk.get(b[0]);
+    return (x === y ? 0 : !x ? 1 : !y ? -1 : x.localeCompare(y)) || a[1] - b[1];
+  }).map(p => p[0]);
 }
 function renderMissionStats(bar) {
   // The tiles, the switch and the list count the same missions: this year's (missionYearRows), or every year's
@@ -11519,6 +11600,18 @@ function renderMissionStats(bar) {
   }
 }
 /* the parts of a mission in one cell: the first number, and how many more */
+/* a Site or details cell: one line with the whole text as the tooltip (several lines joined with " · "); a column the role
+   may not read gets nothing, and the money is looked up once for the row */
+function missionExtraTd(r, c, haveMoney) {
+  const allowed = (!c.right || can(c.right)) && (!c.needs || feat()[c.needs]);
+  const money = allowed && MISSION_MONEY_COLS.has(c.k) && haveMoney ? cloud.missionMoneyFor(r.number) : null;
+  const text = allowed ? missionCellText(r, c.k, money) : "";
+  const one = text.split("\n").filter(Boolean).join(" · ");
+  const label = escapeHtml(window.I18N ? I18N.t(c.l) : c.l);
+  const val = !one ? emptyCell() : c.k === "site" ? `<span class="mono" data-no-i18n>${escapeHtml(one)}</span>`
+    : `<span class="ml-clamp lt-l1" title="${escapeHtml(text)}" data-no-i18n>${escapeHtml(one)}</span>`;
+  return `<td data-label="${label}" data-col="${c.k}" class="ml-text lt-opt${one ? "" : " ml-x-empty"}">${val}</td>`;
+}
 function missionPartsCell(parts) {
   const list = Array.isArray(parts) ? parts.filter(p => p && p.no) : [];
   if (!list.length) return emptyCell();
@@ -11537,6 +11630,7 @@ function renderMissionList() {
   if (!D().boards.some(b => b.id === st.boardId)) st.boardId = "";
   sel.value = st.boardId;
   $("#missions-status").value = st.status;
+  $("#missions-group").value = st.group;
   syncSegmented(document);
   if ($("#missions-search").value !== st.search) $("#missions-search").value = st.search;
   renderMissionFilterOptions();
@@ -11595,7 +11689,21 @@ function renderMissionList() {
   // a ticked mission that a search or filter now hides is no longer ticked: Close… acts on what the list shows
   const known = new Set(rows.map(r => r.id));
   for (const id of [...state.selectedMissions]) if (!known.has(id)) state.selectedMissions.delete(id);
+  // the Site and details columns, in the order of the table's headers (every one is drawn so the row matches the header;
+  // one the role may not read, or the database cannot supply yet, is left empty and switched off by Columns)
+  const xcols = [{ k: "site", l: "Site" }, ...MISSION_EXTRA_COLS];
+  const haveMoney = !!feat().missionAdmin && (can("missioncommercial") || can("missionfees"));
+  const group = st.group;
+  let lastGroup = null;
   body.innerHTML = rows.map(r => {
+    const gKey = group ? missionGroupKey(r, group) : null;
+    let head = "";
+    if (group && gKey !== lastGroup) {
+      lastGroup = gKey;
+      const n = rows.filter(x => missionGroupKey(x, group) === gKey).length, fold = `${group}:${gKey}`, folded = st.folded.has(fold);
+      head = `<tr class="ml-group" data-group="${escapeHtml(fold)}"><td colspan="60"><button type="button" class="ml-group-btn" aria-expanded="${!folded}" data-fold="${escapeHtml(fold)}"><span class="ml-group-caret">${folded ? "▸" : "▾"}</span>${gKey ? `<b data-no-i18n>${escapeHtml(missionGroupLabel(group, gKey))}</b>` : `<b>${escapeHtml(missionGroupLabel(group, gKey))}</b>`}<span class="ml-group-n">${escapeHtml(plural(n, "mission", "missions"))}</span></button></td></tr>`;
+    }
+    if (group && st.folded.has(`${group}:${gKey}`)) return head;
     const prev = cloud.previousNumber(r.number);
     const info = missionInfo(r);
     // quiet until the row is hovered or focused (always there on a phone and on a touch screen): Close…, Reopen, Add to board and the ⋯ menu
@@ -11633,7 +11741,7 @@ function renderMissionList() {
     const timeText = r.startTime && r.endTime ? `${escapeHtml(r.startTime)}–${escapeHtml(r.endTime)}` : "";
     const mine = can("missions", "edit") && state.selectedMissions.has(r.id);
     // data-label: the phone shows each row as a card with these as its field names; data-col names the column for Columns
-    return `<tr data-id="${r.id}" class="${r.status === "closed" ? "ml-row-closed" : ""}${mine ? " selected" : ""}">
+    const rowHtml = `<tr data-id="${r.id}" class="${r.status === "closed" ? "ml-row-closed" : ""}${mine ? " selected" : ""}">
       <td class="el-check" data-col="check">${canClose ? `<input type="checkbox" ${mine ? "checked" : ""} aria-label="${lbl("Select")}">` : ""}</td>
       <td data-col="mission" class="ml-first">${ltCell(`${star}${numMark}<b class="ml-num${numFix ? " ml-num-fix" : ""}">${escapeHtml(r.number)}</b>`, r.customer ? escapeHtml(r.customer) : emptyCell(), { title: prev ? `was ${prev}` : "" })}${prev ? `<small class="ml-was">was ${escapeHtml(prev)}</small>` : ""}</td>
       <td data-label="${lbl("Status")}" data-col="status" class="ml-status">${ltCell(missionStatusHtml(r, info.p), missionAlertsHtml(r, info), { keep: true })}</td>
@@ -11656,7 +11764,9 @@ function renderMissionList() {
       <td data-label="${lbl("Type of operation")}" data-col="operation" class="ml-text lt-opt">${r.operation ? `<span data-no-i18n>${escapeHtml(r.operation)}</span>` : emptyCell()}</td>
       <td data-label="${lbl("Suffix")}" data-col="suffix" class="ml-code lt-opt">${sxCell(r)}</td>
       <td data-label="${lbl("Continue / Close at month end")}" data-col="monthPlan" class="ml-text lt-opt">${sxPlanCell(r)}</td>
+      ${xcols.map(c => missionExtraTd(r, c, haveMoney)).join("")}
       <td class="ml-actions" data-col="actions">${acts.join("")}</td></tr>`;
+    return head + rowHtml;
   }).join("");
   $("#missions-crew-date").textContent = fmtDayMon(state.date);
   renderListColumns("missions");
@@ -24875,6 +24985,20 @@ function wireApp() {
     if (!th) return;
     const s = state.missions.sort;
     if (s.key === th.dataset.sort) s.dir = -s.dir; else { s.key = th.dataset.sort; s.dir = 1; }
+    renderMissionList();
+  });
+  // Group by, and a group header folds its missions shut or open
+  $("#missions-group").onchange = (e) => {
+    state.missions.group = e.target.value;
+    state.missions.folded.clear();
+    try { localStorage.setItem("manpower.missionsGroup", e.target.value); } catch (err) { /* remembering is a courtesy */ }
+    renderMissionList();
+  };
+  $("#missions-body").addEventListener("click", (e) => {
+    const f = e.target.closest("button[data-fold]");
+    if (!f) return;
+    const k = f.dataset.fold, set = state.missions.folded;
+    set.has(k) ? set.delete(k) : set.add(k);
     renderMissionList();
   });
   $("#missions-body").addEventListener("click", (e) => {
