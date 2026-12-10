@@ -4695,7 +4695,7 @@ I18N.add({
   "No notes for this day. A note shows on each person's phone, above their plan, as soon as it is posted. To write to one person or a few, right-click them on the board and choose Note to….": "วันนี้ยังไม่มีโน้ต โน้ตจะแสดงบนโทรศัพท์ของแต่ละคน เหนือแผนงาน ทันทีที่โพสต์ ถ้าจะเขียนถึงคนเดียวหรือไม่กี่คน ให้คลิกขวาที่คนนั้นบนบอร์ดแล้วเลือก โน้ตถึง…",
   "Names": "รายชื่อ",
   "Hide names": "ซ่อนรายชื่อ",
-  "Must read": "ต้องอ่าน",
+  "Must read": "สำคัญ",
   "edited": "แก้ไข",
   "Nobody is in this group on this day.": "วันนี้ไม่มีใครอยู่ในกลุ่มนี้",
   "Crew of": "ทีม",
