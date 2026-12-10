@@ -127,6 +127,8 @@ const FEATURE_NEEDS = {
   // and the management fee and transport in a table of their own with a right of its own (migration-2026-12-10)
   missionAdmin: ["mission_register", "mission_register.invoicing_type", "mission_rates", "mission_fees", "mission_notes"],
   missionSuffix: ["mission_register", "mission_suffixes", "mission_suffixes.suffix"],
+  // the fields an Engineer must fill in when opening a new mission, chosen in Settings (migration-2026-12-12)
+  missionRequired: ["mission_required_fields"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -153,6 +155,11 @@ const APP_SETTINGS = {
   crew_oc_number:     { prop: "crewOcNumber",     min: 0, max: 1,   label: "Mission number on on-call cards" },
   crew_oc_remark:     { prop: "crewOcRemark",     min: 0, max: 1,   label: "Remark on on-call cards" },
 };
+
+/* the fields the Settings -> Required fields list can make required when an Engineer opens a new mission. The names are the
+   app's own and are what mission_required_fields.field stores; app.js says where each one is on the form. */
+const REQUIRED_FIELD_KEYS = ["ppe", "remark", "customerCode", "prescriber", "customerContacts", "description", "partNumber", "partName",
+  "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace"];
 
 const cloud = {
   data: { areas: [], engineers: [], employees: [], boards: [], plans: {}, overrides: [], locks: [], hosts: [],
@@ -414,7 +421,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -3266,6 +3273,34 @@ const cloud = {
     if (!(data || []).length) throw new Error("Your role cannot delete this note.");
     await this.loadMissionMoney();
   },
+  /* ---------- The fields a new mission must have (migration-2026-12-12-mission-required-fields.sql) ----------
+     One row per required field, in the app's own names (REQUIRED_FIELD_KEYS). Everybody signed in reads the list, because the
+     New mission form asks for what is on it; the "Mission required fields" right (Admin and Manager to begin with) changes it.
+     A name the app does not know is ignored. Without the table nothing is required. */
+  async loadMissionRequired() {
+    this.data.missionRequired = [];
+    if (!(this.data.features && this.data.features.missionRequired)) return;
+    const { data, error } = await sb.from("mission_required_fields").select("field");
+    if (error) throw error;
+    this.data.missionRequired = (data || []).map((r) => r.field).filter((f) => REQUIRED_FIELD_KEYS.includes(f));
+  },
+  /* the required fields, as a list of keys */
+  requiredFields() { return [...(this.data.missionRequired || [])]; },
+  isRequiredField(key) { return (this.data.missionRequired || []).includes(key); },
+  async setRequiredField(key, on) {
+    if (!(this.data.features && this.data.features.missionRequired)) throw new Error("Required fields need a one-time database update (migration-2026-12-12-mission-required-fields.sql).");
+    if (!REQUIRED_FIELD_KEYS.includes(key)) throw new Error("That field cannot be made required.");
+    if (on) {
+      const { error } = await sb.from("mission_required_fields").upsert({ field: key, created_by: await this._currentEmail() }, { onConflict: "field", ignoreDuplicates: true });
+      if (error) throw error;
+    } else {
+      const { error } = await sb.from("mission_required_fields").delete().eq("field", key);
+      if (error) throw error;
+    }
+    await this.loadMissionRequired();
+    // RLS shows a role that may not change the list as "nothing changed", not as an error: say so
+    if (this.isRequiredField(key) !== !!on) throw new Error("Your role cannot change the required fields.");
+  },
   /* ---------- The monthly suffix (migration-2026-12-11-mission-suffix.sql) ----------
      One period per suffix of a mission number: the suffix in force is the open one. Everybody signed in reads them; the
      Admin team (the missionadmin right) starts them. The crew never sees the suffix: the board keeps the yearly number. */
@@ -3739,6 +3774,9 @@ const cloud = {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
+    }
+    if (this.data.features.missionRequired) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_required_fields" }, async () => { await this.loadMissionRequired(); this.notify({ required: true }); });
     }
     if (this.data.features.missionSuffix) {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_suffixes" }, async () => { await this.loadMissionSuffixes(); this.notify({ suffixes: true }); });

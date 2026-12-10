@@ -682,6 +682,7 @@ const PERM_AREAS = [
     { key: "hostlist", label: "Host",           hint: "Sites and their records" },
     { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
+    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
     { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
     { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
     { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
@@ -14017,6 +14018,7 @@ function openMissionModal(missionId, opts = {}) {
   $("#btn-delete-mission").classList.toggle("hidden", !missionId);
   const src = missionId ? getPlan().missions.find(x => x.id === missionId) : opts.from;
   fillMissionForm(src, missionId, opts);
+  renderMissionRequired(missionId, opts);   // the details the team made required for a new mission
   // from the Missions tab: a new mission also asks which board; any mission says which day it is on
   const fromList = missionFromList.swapped;
   $("#mission-board-row").classList.toggle("hidden", !(fromList && !missionId));
@@ -14889,6 +14891,225 @@ function bindSuffixModal() {
   $("#btn-suffix-copy").onclick = sxCopyList;
 }
 
+/* ---------- Required fields for a new mission (migration-2026-12-12) ----------
+   Settings -> Required fields: the team ticks the details an Engineer has to fill in when opening a new mission, and the New
+   mission form asks for them (a ticked job detail gets its own box in the form; PPE and Remark lose their "optional"). The
+   rule is for a NEW mission only: editing one, the Missions list, Bulk edit and the import never ask for it. It lives in the
+   app's form, not in the database, so a mission made some other way is never blocked. The admin and invoicing details are
+   not offered: an Engineer cannot see them. */
+const REQ_FIELDS = [
+  { title: "On the New mission form", fields: [
+    { key: "ppe", label: "PPE (required equipment)" }, { key: "remark", label: "Remark" },
+  ] },
+  { title: "Job details", needs: "missionDetails", fields: [
+    { key: "customerCode", label: "Customer code" }, { key: "prescriber", label: "Prescriber" },
+    { key: "customerContacts", label: "Customer contact" }, { key: "description", label: "Problem / activity" },
+    { key: "partNumber", label: "Part number" }, { key: "partName", label: "Part name" },
+    { key: "system", label: "System" }, { key: "subSystem", label: "Sub-system" },
+    { key: "missionType", label: "Mission type" }, { key: "operation", label: "Type of operation" },
+    { key: "breakpoint", label: "Breakpoint" }, { key: "agreedPace", label: "Agreed pace" }, { key: "wishedPace", label: "Wished pace" },
+  ] },
+];
+const reqFeat = () => !!feat().missionRequired;
+const reqOn = (key) => reqFeat() && cloud.isRequiredField(key);
+const reqLabelOf = (key) => { for (const g of REQ_FIELDS) for (const f of g.fields) if (f.key === key) return f.label; return key; };
+/* the job details are asked for a new mission on a confirmed board: a forecast day has no Missions list row to keep them on */
+const reqJobKeys = () => (reqFeat() && feat().missionDetails && missionsOn() && !isForecastView()
+  ? REQ_FIELDS[1].fields.map(f => f.key).filter(k => cloud.isRequiredField(k)) : []);
+let reqEditors = null;   // what the open New mission form asks for: { keys, spec: { key: { el, has(), err(), put(d) } } }
+
+function renderRequiredPane() {
+  const box = $("#missionrequired-pane");
+  if (!box) return;
+  const canEdit = can("missionrequired", "edit");
+  const n = cloud.requiredFields().length;
+  box.innerHTML = `<section class="sv-card rq-card"><h2>${escapeHtml(jdTr("Required fields"))} <small class="ov-muted">${n}</small></h2>`
+    + `<p class="import-note">${escapeHtml(jdTr("Tick the details an Engineer has to fill in when opening a new mission. The New mission form then asks for them and cannot be saved until they are filled in. A tick is saved at once."))}</p>`
+    + `<p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></section>`
+    + REQ_FIELDS.filter(g => !g.needs || feat()[g.needs]).map(g => `<section class="sv-card rq-card"><h2>${escapeHtml(jdTr(g.title))}</h2><div class="rq-list">`
+      + g.fields.map(f => `<label class="rq-row"><input type="checkbox" class="rq-chk" data-key="${f.key}"${cloud.isRequiredField(f.key) ? " checked" : ""}${canEdit ? "" : " disabled"}> <span>${escapeHtml(jdTr(f.label))}</span></label>`).join("")
+      + `</div></section>`).join("")
+    + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Mission required fields right changes it."))}</p>`);
+}
+function requiredPaneChange(e) {
+  const c = e.target.closest(".rq-chk");
+  if (!c) return;
+  const key = c.dataset.key, on = c.checked, label = reqLabelOf(key);
+  safely(async () => {
+    try {
+      await cloud.setRequiredField(key, on);
+      toast(on ? `${label} is now required.` : `${label} is no longer required.`, "info");
+    } finally { renderRequiredPane(); }   // a refused change puts the box back
+  });
+}
+
+/* the job details a new mission is asked for, from what the register already has for its number (a second shift, or a copy) */
+const reqHasIn = (key, r) => {
+  if (!r) return false;
+  switch (key) {
+    case "customerCode": return !!r.customerCode;
+    case "prescriber": return !!r.prescriber;
+    case "customerContacts": return (r.customerContacts || []).length > 0;
+    case "description": return !!r.description;
+    case "partNumber": return (r.parts || []).some(p => p.no);
+    case "partName": return (r.parts || []).some(p => p.name);
+    case "system": return !!r.system;
+    case "subSystem": return !!r.subSystem;
+    case "missionType": return !!r.missionType;
+    case "operation": return !!r.operation;
+    case "breakpoint": return !!(r.breakpoint && (r.breakpoint.tbc || r.breakpoint.qty != null));
+    case "agreedPace": return (r.agreedPace || []).length > 0;
+    case "wishedPace": return (r.wishedPace || []).length > 0;
+  }
+  return false;
+};
+/* the form's own PPE and Remark, and the boxes of the required job details. Called whenever the form opens. */
+function renderMissionRequired(missionId, opts = {}) {
+  const form = $("#form-mission");
+  const isNew = !missionId;
+  for (const k of ["ppe", "remark"]) {
+    const need = isNew && reqOn(k);
+    const label = form[k].closest("label");
+    label.querySelector(".opt").classList.toggle("hidden", need);
+    label.querySelector("[data-req]").classList.toggle("hidden", !need);
+  }
+  const group = $("#mission-jd-group"), box = $("#mission-jd-fields");
+  box.replaceChildren();
+  reqEditors = null;
+  const lists = (kind, o) => cloud.missionListValues(kind, o);
+  // a field whose choices are all switched off cannot be asked for
+  let keys = isNew ? reqJobKeys() : [];
+  keys = keys.filter(k => !({ system: "system", missionType: "mission_type", operation: "operation" }[k]) || lists({ system: "system", missionType: "mission_type", operation: "operation" }[k]).length);
+  if (keys.includes("subSystem") && !lists("system").length) keys = keys.filter(k => k !== "subSystem");
+  group.classList.toggle("hidden", !keys.length);
+  if (!keys.length) return;
+  const num = (opts.from && opts.from.number) || opts.number || "";
+  const reg = num ? (D().register || []).find(r => r.number === num && r.wiStatus !== undefined) : null;
+  const R = reg || {};
+  const bp = R.breakpoint || { qty: null, unit: "", tbc: false };
+  const spec = {};
+  const field = (label, star, inner, cls = "") => {
+    const d = document.createElement("div");
+    d.className = "jd-field rp-full" + (cls ? " " + cls : "");
+    d.innerHTML = `<label class="jd-lbl">${escapeHtml(jdTr(label))}${star ? ` <span class="req" aria-hidden="true">*</span>` : ""}</label>${inner}<small class="jd-err"></small>`;
+    box.appendChild(d);
+    return d;
+  };
+  const err = (d) => d.querySelector(".jd-err");
+  const choose = jdTr("Choose…");
+  const contactCols = [{ k: "name", l: "Name", w: 2 }, { k: "email", l: "Email", w: 3, type: "email" }];
+  const paceCols = [{ k: "for", l: "For (part, optional)", w: 3 }, { k: "pace", l: "Pieces per hour", w: 2 }];
+  const paceOk = (p) => /^n\/?a$/i.test(p) || (Number.isFinite(Number(p.replace(/,/g, ""))) && Number(p.replace(/,/g, "")) >= 0);
+  const text = (key, label, value, extra = "") => {
+    const d = field(label, true, `<input class="jd-in" autocomplete="off" value="${escapeHtml(value || "")}"${extra}>`);
+    const el = d.querySelector("input");
+    spec[key] = { el, d, has: () => !!el.value.trim(), put: (o) => { o[key] = el.value.trim(); } };
+    return spec[key];
+  };
+  const area = (key, label, value) => {
+    const d = field(label, true, `<textarea class="jd-in" rows="3">${escapeHtml(value || "")}</textarea>`);
+    const el = d.querySelector("textarea");
+    spec[key] = { el, d, has: () => !!el.value.trim(), put: (o) => { o[key] = el.value.trim(); } };
+  };
+  const pick = (key, label, kind, current, star = true) => {
+    const d = field(label, star, `<select class="jd-in">${jdOptionsHtml(lists(kind, { keep: current }), current, choose)}</select>`);
+    const el = d.querySelector("select");
+    spec[key] = { el, d, has: () => !!el.value, put: (o) => { o[key] = el.value; } };
+    return el;
+  };
+  for (const key of keys) {
+    if (key === "customerCode") {
+      const s = text(key, "Customer code", R.customerCode, ` maxlength="10" placeholder="${escapeHtml(jdTr("6 digits, or P and 9 digits"))}"`);
+      s.err = () => { const c = s.el.value.trim().toUpperCase().replace(/\s+/g, ""); return c && !JD_CODE.test(c) ? "The customer code is 6 digits, or P and 9 digits." : ""; };
+      s.put = (o) => { o.customerCode = s.el.value.trim().toUpperCase().replace(/\s+/g, ""); };
+    } else if (key === "prescriber") text(key, "Prescriber", R.prescriber);
+    else if (key === "description") area(key, "Problem / activity", R.description);
+    else if (key === "customerContacts") {
+      const d = field("Customer contact", true, `<div></div>`);
+      const cc = jdRowsEditor(contactCols, R.customerContacts, jdTr("+ Add a contact"));
+      d.querySelector("div").appendChild(cc);
+      spec[key] = { el: d.querySelector("input"), d, has: () => cc.value().length > 0, put: (o) => { o.customerContacts = cc.value(); } };
+    } else if (key === "partNumber" || key === "partName") {
+      if (spec.parts) { spec[key] = { ...spec.parts, has: () => spec.parts.rows().some(p => p[key === "partNumber" ? "no" : "name"]) }; continue; }
+      const both = keys.includes("partNumber") && keys.includes("partName");
+      const d = field(both ? "Part number and part name" : key === "partNumber" ? "Part number" : "Part name", true, `<div></div>`);
+      const parts = jdRowsEditor([{ k: "no", l: "Part number", w: 2 }, { k: "name", l: "Part name", w: 2 }], R.parts, jdTr("+ Add a part"));
+      d.querySelector("div").appendChild(parts);
+      spec.parts = { el: d.querySelector("input"), d, rows: () => parts.value(), put: (o) => { o.parts = parts.value(); } };
+      spec[key] = { ...spec.parts, has: () => parts.value().some(p => p[key === "partNumber" ? "no" : "name"]) };
+    } else if (key === "system" || key === "subSystem") {
+      // a required Sub-system is chosen from its System, so the System box is there even when it is not required itself
+      if (!spec.system) pick("system", "System", "system", R.system, keys.includes("system"));
+      const sysEl = spec.system.el;
+      if (key === "subSystem") {
+        const d = field("Sub-system", true, `<select class="jd-in"></select>`);
+        const sub = d.querySelector("select");
+        const fill = (keep) => { sub.disabled = !sysEl.value; sub.innerHTML = sysEl.value ? jdOptionsHtml(lists("subsystem", { parent: sysEl.value, keep }), keep, choose) : `<option value="">${escapeHtml(jdTr("Pick a System first"))}</option>`; };
+        fill(R.subSystem);
+        sysEl.addEventListener("change", () => fill(""));
+        spec[key] = { el: sub, d, has: () => !!sub.value, put: (o) => { o.subSystem = sub.value; o.system = sysEl.value; },
+          // asked unless the System chosen has no sub-systems; with no System chosen yet the System box is where to start
+          needed: () => !sysEl.value || lists("subsystem", { parent: sysEl.value }).length > 0, focusEl: () => (sysEl.value ? sub : sysEl) };
+      }
+    } else if (key === "missionType") pick(key, "Mission type", "mission_type", R.missionType);
+    else if (key === "operation") pick(key, "Type of operation", "operation", R.operation);
+    else if (key === "breakpoint") {
+      const d = field("Breakpoint", true, `<div class="jd-bp"><input class="jd-in" type="text" inputmode="decimal" autocomplete="off" placeholder="${escapeHtml(jdTr("Quantity"))}" value="${bp.qty == null ? "" : bp.qty}"><input class="jd-in" list="jd-units" autocomplete="off" placeholder="${escapeHtml(jdTr("Unit"))}" value="${escapeHtml(bp.unit || "")}"><label class="jd-chk"><input type="checkbox"${bp.tbc ? " checked" : ""}> ${escapeHtml(jdTr("TBC"))}</label></div>`);
+      const [qty, unit] = d.querySelectorAll("input.jd-in"), tbc = d.querySelector('input[type="checkbox"]');
+      const sync = () => { qty.disabled = unit.disabled = tbc.checked; };
+      tbc.onchange = sync; sync();
+      const q = () => qty.value.trim().replace(/,/g, "");
+      spec[key] = { el: qty, d, has: () => tbc.checked || !!q(),
+        err: () => (!tbc.checked && q() && !(Number.isFinite(Number(q())) && Number(q()) >= 0) ? "The breakpoint quantity is a number." : ""),
+        put: (o) => { o.breakpoint = { qty: q(), unit: unit.value, tbc: tbc.checked }; } };
+    } else if (key === "agreedPace" || key === "wishedPace") {
+      const d = field(key === "agreedPace" ? "Agreed pace" : "Wished pace", true, `<div></div>`);
+      const rows = (R[key] || []).map(p => ({ for: p.for, pace: p.pace }));
+      const ed = jdRowsEditor(paceCols, rows, jdTr("+ Add a pace"));
+      d.querySelector("div").appendChild(ed);
+      spec[key] = { el: d.querySelector("input"), d, has: () => ed.value().some(p => p.pace),
+        err: () => (ed.value().some(p => p.pace && !paceOk(p.pace)) ? "A pace is a number of pieces per hour, or N/A." : ""),
+        put: (o) => { o[key] = ed.value(); } };
+    }
+  }
+  for (const k of Object.keys(spec)) if (!spec[k].err) spec[k].err = () => "";
+  reqEditors = { keys, spec };
+}
+/* Whether a new mission has what the team made required. Returns null (and says what is missing) when it must not be saved
+   yet, else { details }: the job details to put on the mission once it is saved (null when none are asked for). */
+function reqCheckMission(vals) {
+  if (state.editingMissionId) return { details: null };
+  const form = $("#form-mission");
+  const fail = (key, el, msg) => { toast(msg || `${reqLabelOf(key)} is required.`, "warn"); if (el && el.focus) el.focus(); return null; };
+  for (const k of ["ppe", "remark"]) if (reqOn(k) && !vals[k]) return fail(k, form[k]);
+  if (!reqEditors) return { details: null };
+  const existing = vals.number ? (D().register || []).filter(r => r.number.toUpperCase() === vals.number.toUpperCase()) : [];
+  const details = {};
+  const done = new Set();
+  for (const key of reqEditors.keys) {
+    const s = reqEditors.spec[key];
+    if (!s || (s.needed && !s.needed())) continue;
+    if (s.d) err0(s.d);
+    const bad = s.err();
+    const at = s.focusEl ? s.focusEl() : s.el;
+    if (bad) { if (s.d) s.d.querySelector(".jd-err").textContent = jdTr(bad); return fail(key, at, bad); }
+    if (s.has()) { if (!done.has(s.put)) { s.put(details); done.add(s.put); } continue; }
+    if (existing.some(r => reqHasIn(key, r))) continue;   // the number already has it, from another shift or board
+    return fail(key, at);
+  }
+  return { details: Object.keys(details).length ? details : null };
+}
+const err0 = (d) => { const e = d.querySelector(".jd-err"); if (e) e.textContent = ""; };
+/* the job details of a mission that has just been saved; a failure does not undo the mission */
+async function reqSaveDetails(number, details) {
+  try {
+    await cloud.loadMissionRegister();
+    await cloud.saveMissionDetails(number, details);
+  } catch (e) {
+    toast(`${number} is saved, but its job details are not: ${(e && e.message) || "Could not save."} Open its Job details tab to fill them in.`, "warn");
+  }
+}
+
 /* ---------- Settings -> Mission lists (migration-2026-12-09) ----------
    The choices behind a mission's System, Sub-system, Mission type and Type of operation. Unlike the other Settings
    sections a change here is saved at once (add, rename, switch off, delete): a list is edited a value at a time, and
@@ -15402,6 +15623,10 @@ function saveMission(ev) {
     startTime: form.startTime.value || "08:00",
     endTime: form.endTime.value || "17:00",
   };
+  // the details the team made required for a new mission (Settings -> Required fields)
+  const required = reqCheckMission(vals);
+  if (!required) return;
+  const jobDetails = required.details;
   /* The host has to be one from the Host List. That list is what carries a
      host's location and service area, and a mission naming a host that isn't
      on it would show neither — so instead of quietly accepting a new spelling
@@ -15496,7 +15721,10 @@ function saveMission(ev) {
     vals.engineerId = eng.engineerId || await cloud.ensureEngineerForProfile(eng.profileId);
     if (fixFrom) { await cloud.replaceMissionNumber(fixFrom, vals.number); state.missions.activityKey = null; }
     if (forecast) await cloud.saveForecastMission(boardId, state.date, editingId, vals);
-    else await cloud.saveMission(boardId, state.date, editingId, vals);
+    else {
+      await cloud.saveMission(boardId, state.date, editingId, vals);
+      if (jobDetails && !editingId) await reqSaveDetails(vals.number, jobDetails);
+    }
     // the hosts of the mission: an edited mission has exactly the rows of the form; a new card adds its host (and the
     // others typed) to the hosts the mission already has, so adding it at a second host makes it a two-host mission
     if (!forecast && missionHostsOn() && (editingId || moreHosts.length || cloud.registerHosts(boardId, vals.number, vals.shift).length)) {
@@ -15798,6 +16026,7 @@ const SETTINGS_SECTIONS = {
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
+  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A tick is saved at once." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "How many characters the site code at the start of a mission number has." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
@@ -15816,6 +16045,8 @@ function settingsTabAllowed(btn) {
   if (btn.dataset.tab === "crew" && !feat().crew) return false;
   // Mission lists exist once migration-2026-12-09 has run
   if (btn.dataset.tab === "missionlists" && !feat().missionDetails) return false;
+  // Required fields exist once migration-2026-12-12 has run
+  if (btn.dataset.tab === "missionrequired" && !feat().missionRequired) return false;
   if (area === "users-edit") return can("users", "edit");
   return can(area, "edit") || (area === "users" && can("users"));
 }
@@ -15980,6 +16211,7 @@ function applySettingsTab() {
   if (state.settingsTab === "hostexp") renderHostExpPane();
   if (state.settingsTab === "missionnum") renderMissionNumPane();
   if (state.settingsTab === "missionlists") renderMissionListsPane();
+  if (state.settingsTab === "missionrequired") renderRequiredPane();
   if (state.settingsTab === "crew") renderCrewSettingsPane();
   renderRailMeta();
   renderSettingsFooter();
@@ -16103,6 +16335,7 @@ function svHomeMeta(tab) {
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
+  if (tab === "missionrequired") { const k = cloud.requiredFields().length; return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" }; }
   if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} characters (${MissionNumber.EXAMPLE})` };
   if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
   if (tab === "hostexp") return { sub: `${hostExperiencedDays()}+ ${hostExperiencedDays() === 1 ? "day" : "days"} at a host · at risk at ${hostAtRiskMax()} or fewer` };
@@ -23683,6 +23916,7 @@ function wireApp() {
   wireUserManagement();
   $("#missionlists-pane").addEventListener("click", missionListsClick);
   $("#missionlists-pane").addEventListener("change", missionListsChange);
+  $("#missionrequired-pane").addEventListener("change", requiredPaneChange);
   $("#btn-add-engineer").onclick = openAddEngineerModal;
   $("#form-add-engineer").onsubmit = addEngineerFromModal;
   // back to Settings rather than closing everything: the pane it was opened

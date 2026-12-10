@@ -252,6 +252,13 @@ On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields
 - **On the Missions list**: optional **Suffix** and **Continue / Close at month end** columns (switch them on in the column menu).
 - **Not in C2**: the one-off workbook import and the Export in the workbook's column order (C3).
 
+**Required fields for a new mission** (asked on 10 Dec 2026, built on its own branch after C2): "set which columns are mandatory for the Engineer when opening a new mission, in the Settings menu." The team's answers: the list offers the form's own fields **and** the job details; it is checked for **new missions only**; and it has **a right of its own** in Users & roles.
+
+- **Settings → Required fields** (migration `supabase/migration-2026-12-12-mission-required-fields.sql`): a tick per field, saved at once. Offered: PPE and Remark (the form's two optional fields) and the 13 Phase 2 job details (customer code, prescriber, customer contact, problem / activity, part number, part name, system, sub-system, mission type, type of operation, breakpoint, agreed pace, wished pace). Not offered: the admin and invoicing details, the fee and transport, and the Work Instruction status and host contact (the first always has a value, the second belongs to the host); an Engineer cannot see the money, so it cannot be asked of one.
+- **The right `missionrequired`** ("Mission required fields"): Admin and Manager edit, everyone else views, changeable per role. Everybody signed in **reads** the list (the form needs it).
+- **The New mission form** shows a box for each ticked job detail and refuses to save until it is filled in, saving the job details on the new mission. A ticked Sub-system brings its System along. A field whose list of choices is empty is not asked for. A copy of a mission, or a second shift of a number that already has the value, starts with it.
+- **Enforced by the form, not by the database.** The job details are saved by a second call after the mission, and Bulk edit, the import and the missions already open must never be blocked. Say so if the team expects a hard rule.
+
 ---
 
 ## 6. The open points: answers of 8 Dec 2026

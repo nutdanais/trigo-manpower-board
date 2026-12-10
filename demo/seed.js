@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -355,6 +355,8 @@ function seed(db) {
       if (area === "missioncommercial") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
       // Mission fee and transport (migration-2026-12-10): the same, and an Engineer may read them
       if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
+      // Mission required fields (migration-2026-12-12): Admin and Manager choose them, everyone else reads
+      if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
       perms.push({ role_key: role, area, level });
     }
   }
