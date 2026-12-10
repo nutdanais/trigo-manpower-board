@@ -108,14 +108,21 @@ async function step(name, fn) {
       const { ctx, page, errors } = await open("?demo");
       await page.click("#btn-avatar"); await page.click("#btn-settings"); await page.waitForSelector("#settings-view:not(.hidden)");
       await page.locator('#settings-tabs .settings-tab[data-tab="missionlists"]').click();
+      // one list at a time: card() picks its tab first (the tabs carry every list's count)
+      const tabOf = (kind) => page.locator(`#missionlists-pane .ml-tab[data-kind="${kind}"]`);
       const card = (kind) => page.locator(`#missionlists-pane .ml-card[data-kind="${kind}"]`);
-      // a value is the text of its box, so a row is found by the box's value attribute (drawn from the list on each render)
-      const item = (kind, value) => card(kind).locator(".ml-item").filter({ has: page.locator(`input.ml-val[value="${value}"]`) });
+      const show = async (kind) => { if (!(await card(kind).count())) { await tabOf(kind).click(); await card(kind).waitFor(); } };
+      const item = (kind, value) => card(kind).locator(".ml-item").filter({ has: page.locator(".ml-name", { hasText: new RegExp(`^${value}$`) }) });
+      assert.equal(await page.locator("#missionlists-pane .ml-card").count(), 1, "one list on screen");
+      assert.match(await tabOf("subsystem").innerText(), /Sub-systems\s*11/, "a tab names its list and its count");
+      await show("system");
       assert.ok(await item("system", "Engine").count(), "the sample systems are there");
+      assert.equal(await card("system").locator(".ml-del").count(), 0, "no Delete until a row is opened");
       await card("system").locator(".ml-new").fill("Hydraulics");
       await card("system").locator(".ml-add").click();
       await item("system", "Hydraulics").waitFor();
       // a sub-system needs its System
+      await show("subsystem");
       await card("subsystem").locator(".ml-new").fill("Pump");
       await card("subsystem").locator(".ml-add").click();
       assert.equal(await item("subsystem", "Pump").count(), 0, "no system picked, nothing added");
@@ -126,20 +133,29 @@ async function step(name, fn) {
       await card("subsystem").locator(".ml-paste-open").click();
       await card("subsystem").locator(".ml-paste-text").fill("Cooling > Radiator\nCooling > Fan\nHydraulics > Pump");
       await card("subsystem").locator(".ml-paste-add").click();
-      await item("system", "Cooling").waitFor();
+      await item("subsystem", "Fan").waitFor();
       assert.equal(await item("subsystem", "Pump").count(), 1, "Pump is not added twice");
-      assert.equal(await item("subsystem", "Fan").count(), 1);
-      // switch off: no longer offered, struck through
+      await show("system");
+      await item("system", "Cooling").waitFor();
+      // switch off: no longer offered, greyed, one tap on its switch
       await item("system", "Hydraulics").locator(".ml-act").uncheck();
       await card("system").locator(".ml-item.ml-off").waitFor();
       assert.equal(await page.evaluate(() => cloud.missionListValues("system").includes("Hydraulics")), false, "no longer offered");
-      // rename
-      await item("system", "Cooling").locator(".ml-val").fill("Cooling system");
-      await item("system", "Cooling").locator(".ml-val").blur();
+      // rename: the row opens in place, Save writes it
+      await item("system", "Cooling").locator(".ml-row").first().click();
+      await card("system").locator(".ml-open .ml-val").fill("Cooling system");
+      await card("system").locator(".ml-open .ml-save").click();
       await page.waitForFunction(() => cloud.data.missionLists.some((l) => l.value === "Cooling system"));
       await item("system", "Cooling system").waitFor();
+      assert.equal(await card("system").locator(".ml-open").count(), 0, "the row closes after Save");
+      // Cancel leaves it as it was
+      await item("system", "Cooling system").locator(".ml-row").first().click();
+      await card("system").locator(".ml-open .ml-val").fill("Something else");
+      await card("system").locator(".ml-open .ml-cancel").click();
+      assert.equal(await page.evaluate(() => cloud.data.missionLists.some((l) => l.value === "Something else")), false);
       // delete asks twice
-      const del = item("system", "Hydraulics").locator(".ml-del");
+      await item("system", "Hydraulics").locator(".ml-row").first().click();
+      const del = card("system").locator(".ml-open .ml-del");
       await del.click();
       assert.match(await del.innerText(), /Really delete/);
       await del.click();

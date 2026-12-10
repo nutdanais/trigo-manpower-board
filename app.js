@@ -15272,7 +15272,9 @@ function sitesNeedingLook() {
   return cloud.sites().map(s => ({ code: s.code, noName: !String(s.name || "").trim(), one: (used.get(s.code) || 0) === 1 }))
     .filter(f => f.noName || f.one);
 }
-let sitesOnlyLook = false;   // the "Show only these" chip of the Sites pane
+let sitesOnlyLook = false;   // the "To check" filter of the Sites pane
+let siteOpen = null;         // the site opened in place (its code), to name or delete it
+let sitesPaneFocus = false;
 function renderSitesPane() {
   const box = $("#sites-pane");
   if (!box) return;
@@ -15281,39 +15283,47 @@ function renderSitesPane() {
   const used = siteMissionCounts();
   const look = new Map(sitesNeedingLook().map(f => [f.code, f]));
   if (!look.size) sitesOnlyLook = false;
+  if (siteOpen && !sites.some(x => x.code === siteOpen)) siteOpen = null;
   const keep = box.querySelector(".site-new-code") ? [box.querySelector(".site-new-code").value, box.querySelector(".site-new-name").value] : ["", ""];
   const flag = (text, tip) => `<span class="site-flag" title="${escapeHtml(jdTr(tip))}"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>${escapeHtml(jdTr(text))}</span>`;
-  const rows = sites.filter(s => !sitesOnlyLook || look.has(s.code)).map(s => {
-    const n = used.get(s.code) || 0, f = look.get(s.code);
-    return `<div class="ml-item site-item${f ? " site-look" : ""}" data-code="${escapeHtml(s.code)}">`
-      + `<b class="site-code" data-no-i18n>${escapeHtml(s.code)}</b>`
-      + `<input class="ml-val site-name" value="${escapeHtml(s.name)}" placeholder="${escapeHtml(jdTr("Type the site's full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}" maxlength="120" data-no-i18n${canEdit ? "" : " disabled"}>`
+  const rows = sites.filter(x => !sitesOnlyLook || look.has(x.code)).map(x => {
+    const n = used.get(x.code) || 0, f = look.get(x.code), open = canEdit && siteOpen === x.code;
+    const name = String(x.name || "").trim();
+    return `<div class="site-item${f ? " site-look" : ""}${open ? " site-open" : ""}" data-code="${escapeHtml(x.code)}">`
+      + `<button type="button" class="site-row" aria-expanded="${open}"${canEdit ? "" : " disabled"}>`
+      + `<span class="site-text"><b class="site-code" data-no-i18n>${escapeHtml(x.code)}</b>`
+      + (name ? `<span class="site-full" data-no-i18n>${escapeHtml(name)}</span>` : `<span class="site-full site-noname">${escapeHtml(jdTr("No full name"))}</span>`) + `</span>`
       + `<span class="site-meta">`
-      + (f && f.noName ? flag("No full name", "Type the site's full name, so people know which site this code is.") : "")
       + (f && f.one ? flag("1 mission only", "Only one mission number starts with this code. Check it is not a typo of another site's code.")
-        : `<span class="site-n ov-muted">${n ? escapeHtml(jdTr(`${n} missions`)) : escapeHtml(jdTr("No mission yet"))}</span>`) + `</span>`
-      + (canEdit ? `<button type="button" class="lt-act ml-del site-del"${n ? " disabled" : ""} title="${escapeHtml(n ? jdTr("Missions use this site, so it cannot be removed. Change their numbers first.") : jdTr("Remove this site"))}">${escapeHtml(jdTr("Delete"))}</button>` : "")
+        : `<span class="site-n">${n ? escapeHtml(jdTr(`${n} missions`)) : escapeHtml(jdTr("No mission yet"))}</span>`)
+      + (canEdit ? `<svg class="ic site-chev" aria-hidden="true"><use href="#i-chevron-right"></use></svg>` : "") + `</span></button>`
+      + (open ? `<div class="ml-edit site-edit"><input class="site-name" value="${escapeHtml(name)}" placeholder="${escapeHtml(jdTr("Type the site's full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}" maxlength="120" data-no-i18n>`
+        + `<div class="ml-edit-btns">`
+        + (n ? `<span class="import-note site-inuse">${escapeHtml(jdTr(n === 1 ? "Used by 1 mission, so it can't be deleted." : `Used by ${n} missions, so it can't be deleted.`))}</span>`
+          : `<button type="button" class="btn btn-small btn-danger site-del">${escapeHtml(jdTr("Delete"))}</button>`)
+        + `<span class="grow"></span><button type="button" class="btn btn-small site-cancel">${escapeHtml(jdTr("Cancel"))}</button>`
+        + `<button type="button" class="btn btn-small btn-primary site-save">${escapeHtml(jdTr("Save"))}</button></div></div>` : "")
       + `</div>`;
   }).join("");
-  const noName = [...look.values()].filter(f => f.noName).length, one = [...look.values()].filter(f => f.one).length;
-  const what = [noName ? jdTr(noName === 1 ? "1 has no full name" : `${noName} have no full name`) : "",
-    one ? jdTr(one === 1 ? "1 is used by one mission only" : `${one} are used by one mission only`) : "", jdTr("A code used once can be a typo.")].filter(Boolean).join(" · ");
   box.innerHTML = `<p class="settings-hint">${escapeHtml(jdTr("Add a site here, with its full name, before an engineer starts a mission number with its code (BANGN in BANGN.26.0001)."))}</p>`
     + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How sites work"))}</summary>`
     + `<p class="import-note">${escapeHtml(jdTr("A code is 2 to 10 capital letters or digits, starting with a letter. The code cannot be changed, because it is inside the mission numbers; the full name can. With no site in the list any site code in the right form works; from the first site on, only the sites in this list do. A site that missions use cannot be deleted."))}</p>`
     + `<p class="import-note">${escapeHtml(jdTr("A site is marked to check when it has no full name, or when only one mission number starts with it: a code used once is often a typo of another site's code."))}</p></details>`
-    + (look.size ? `<div class="sv-banner sv-banner-warn site-banner"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>`
-      + `<div class="grow"><span><b>${escapeHtml(jdTr(look.size === 1 ? "1 site to check" : `${look.size} sites to check`))}</b> · ${escapeHtml(what)}</span>`
-      + `<button type="button" class="sv-chip site-only" aria-pressed="${sitesOnlyLook}">${escapeHtml(jdTr("Show only these"))}</button></div></div>` : "")
+    + (sites.length ? `<div class="ml-tabs site-filter" role="group" aria-label="${escapeHtml(jdTr("Show"))}">`
+      + `<button type="button" class="ml-tab site-all${sitesOnlyLook ? "" : " on"}" aria-pressed="${!sitesOnlyLook}">${escapeHtml(jdTr("All"))}<i>${sites.length}</i></button>`
+      + (look.size ? `<button type="button" class="ml-tab site-only site-tocheck${sitesOnlyLook ? " on" : ""}" aria-pressed="${sitesOnlyLook}">${escapeHtml(jdTr("To check"))}<i>${look.size}</i></button>` : "")
+      + `</div>` : "")
     + `<section class="sv-card ml-card site-card">`
     + (sites.length ? `<div class="ml-items">${rows}</div>` : `<p class="import-note sv-empty">${escapeHtml(jdTr("No site yet, so any site code in the right form works. From the first site on, only the sites in this list do."))}</p>`)
-    + (canEdit ? `<div class="ml-addrow"><input class="ml-new site-new-code" maxlength="10" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(jdTr("Code, like BANGN"))}" aria-label="${escapeHtml(jdTr("Site code"))}" data-no-i18n>`
+    + (canEdit ? `<div class="ml-addrow"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg><input class="ml-new site-new-code" maxlength="10" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(jdTr("Code, like BANGN"))}" aria-label="${escapeHtml(jdTr("Site code"))}" data-no-i18n>`
       + `<input class="ml-new site-new-name" maxlength="120" autocomplete="off" placeholder="${escapeHtml(jdTr("Site full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}">`
       + `<button type="button" class="btn btn-small site-add">${escapeHtml(jdTr("Add site"))}</button></div>` : "")
     + `</section>`
-    + `<p class="settings-count">${escapeHtml(jdTr(sites.length === 1 ? "1 site" : `${sites.length} sites`))}${look.size ? escapeHtml(" · " + jdTr(`${look.size} to check`)) : ""}</p>`
     + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Sites right changes it."))}</p>`);
   if (canEdit) { box.querySelector(".site-new-code").value = keep[0]; box.querySelector(".site-new-name").value = keep[1]; }
+  const nm = box.querySelector(".site-open .site-name");
+  if (nm && sitesPaneFocus) nm.focus();
+  sitesPaneFocus = false;
 }
 /* a change to the list moves every rule that reads it: redraw the board and the open Settings page */
 async function sitesChanged() { await refreshAndRender(); renderSitesPane(); renderRailMeta(); }
@@ -15325,6 +15335,8 @@ function sitesPaneInput(e) {
 }
 function sitesPaneKey(e) {
   if (e.key === "Enter" && e.target.closest(".site-new-code, .site-new-name")) { e.preventDefault(); addSiteFromPane(); }
+  else if (e.key === "Enter" && e.target.classList.contains("site-name")) { e.preventDefault(); saveSiteName(e.target.closest(".site-item")); }
+  else if (e.key === "Escape" && e.target.classList.contains("site-name")) { e.preventDefault(); siteOpen = null; renderSitesPane(); }
 }
 function addSiteFromPane() {
   const box = $("#sites-pane"), codeEl = box.querySelector(".site-new-code"), nameEl = box.querySelector(".site-new-name");
@@ -15341,7 +15353,17 @@ function addSiteFromPane() {
 }
 function sitesPaneClick(e) {
   if (e.target.closest(".site-add")) { addSiteFromPane(); return; }
-  if (e.target.closest(".site-only")) { sitesOnlyLook = !sitesOnlyLook; renderSitesPane(); return; }
+  if (e.target.closest(".site-only")) { sitesOnlyLook = true; renderSitesPane(); return; }
+  if (e.target.closest(".site-all")) { sitesOnlyLook = false; renderSitesPane(); return; }
+  const rowBtn = e.target.closest(".site-row");
+  if (rowBtn) {
+    const code = rowBtn.closest(".site-item").dataset.code;
+    siteOpen = siteOpen === code ? null : code; siteDelete = null; sitesPaneFocus = !!siteOpen;
+    renderSitesPane();
+    return;
+  }
+  if (e.target.closest(".site-cancel")) { siteOpen = null; renderSitesPane(); return; }
+  if (e.target.closest(".site-save")) { saveSiteName(e.target.closest(".site-item")); return; }
   const del = e.target.closest(".site-del");
   if (!del || del.disabled) return;
   const code = del.closest(".site-item").dataset.code;
@@ -15350,22 +15372,22 @@ function sitesPaneClick(e) {
     setTimeout(() => { if (siteDelete === code) { siteDelete = null; if (del.isConnected) del.textContent = jdTr("Delete"); } }, 4000);
     return;
   }
-  siteDelete = null;
+  siteDelete = null; siteOpen = null;
   safely(async () => {
     try { await cloud.removeSite(code); toast(`${code} is no longer a site.`, "info"); }
     finally { await sitesChanged(); }
   });
 }
-function sitesPaneChange(e) {
-  const input = e.target.closest(".site-name");
-  if (!input) return;
-  const code = input.closest(".site-item").dataset.code, row = cloud.sites().find(s => s.code === code);
-  if (!row) return;
+function sitesPaneChange() { /* names are saved with Save or Enter */ }
+function saveSiteName(item) {
+  const code = item.dataset.code, row = cloud.sites().find(x => x.code === code), input = item.querySelector(".site-name");
+  if (!row || !input) return;
   const v = input.value.trim();
-  if (v === row.name) { input.value = row.name; return; }
+  if (v === String(row.name || "").trim()) { siteOpen = null; renderSitesPane(); return; }
   safely(async () => {
-    try { await cloud.renameSite(code, v); toast(`${code} is now named ${v || "(no name)"}.`, "info"); }
-    catch (err) { input.value = row.name; throw err; }
+    await cloud.renameSite(code, v);
+    toast(`${code} is now named ${v || "(no name)"}.`, "info");
+    siteOpen = null;
     renderSitesPane();
     renderRailMeta();
   });
@@ -15554,41 +15576,99 @@ const MISSION_LIST_KINDS = [
   { kind: "rate_profile", title: "Rate profiles in ETRAQ", one: "Rate profile", help: "The rate profiles set up in ETRAQ, for the profile of a mission.", add: "Add a Rate profile", needs: "missionAdmin" },
 ];
 let missionListDelete = null;   // the row whose Delete is waiting for its second click
+let missionListOpen = null;     // the row opened in place (its id), to rename or delete it
+const ML_TAB_KEY = "mpm-ml-tab";
+/* the list on screen: one at a time, picked from the tabs; remembered on the device */
+function missionListTab(kinds) {
+  let t = null;
+  try { t = localStorage.getItem(ML_TAB_KEY); } catch (e) { /* private mode */ }
+  return kinds.some(k => k.kind === t) ? t : kinds[0].kind;
+}
 function renderMissionListsPane() {
   const box = $("#missionlists-pane");
   if (!box) return;
   const items = D().missionLists || [];
   const canEdit = can("missionlists", "edit");
+  const kinds = MISSION_LIST_KINDS.filter(k => !k.needs || feat()[k.needs]);
+  const tab = missionListTab(kinds), k = kinds.find(x => x.kind === tab);
+  const keep = box.querySelector(".ml-new") ? box.querySelector(".ml-new").value : "";
   const systems = [...new Set(items.filter(l => l.kind === "system").map(l => l.value))];
-  const rowHtml = (l) => `<div class="ml-item${l.active ? "" : " ml-off"}" data-id="${escapeHtml(l.id)}">`
-    + `<input class="ml-val" value="${escapeHtml(l.value)}" aria-label="${escapeHtml(jdTr("Name"))}" data-no-i18n${canEdit ? "" : " disabled"}>`
-    + (canEdit ? `<label class="ml-on"><input type="checkbox" class="ml-act"${l.active ? " checked" : ""}> <span>${escapeHtml(jdTr("Offered"))}</span></label>`
-      + `<button type="button" class="lt-act ml-del">${escapeHtml(jdTr("Delete"))}</button>` : "") + `</div>`;
-  box.innerHTML = MISSION_LIST_KINDS.filter(k => !k.needs || feat()[k.needs]).map(k => {
-    const mine = items.filter(l => l.kind === k.kind);
-    let rows;
-    if (k.kind === "subsystem") {
-      const parents = [...new Set([...systems, ...mine.map(l => l.parent)])];
-      rows = parents.map(p => { const sub = mine.filter(l => l.parent === p); return sub.length ? `<div class="ml-parent" data-no-i18n>${escapeHtml(p)}</div>` + sub.map(rowHtml).join("") : ""; }).join("");
-    } else rows = mine.map(rowHtml).join("");
-    return `<section class="sv-card ml-card" data-kind="${k.kind}"><h2>${escapeHtml(jdTr(k.title))} <small class="ov-muted">${mine.length}</small></h2>`
-      + `<p class="import-note">${escapeHtml(jdTr(k.help))}</p>`
-      + `<div class="ml-items">${rows || `<p class="import-note">${escapeHtml(jdTr("Nothing here yet."))}</p>`}</div>`
-      + (canEdit ? `<div class="ml-addrow">`
-        + (k.kind === "subsystem" ? `<select class="ml-parent-pick" aria-label="${escapeHtml(jdTr("System"))}"><option value="">${escapeHtml(jdTr("System…"))}</option>${systems.map(s => `<option value="${escapeHtml(s)}" data-no-i18n>${escapeHtml(s)}</option>`).join("")}</select>` : "")
-        + `<input class="ml-new" placeholder="${escapeHtml(jdTr(k.add))}" aria-label="${escapeHtml(jdTr(k.add))}"><button type="button" class="btn btn-small ml-add">${escapeHtml(jdTr("Add"))}</button>`
-        + `<button type="button" class="lt-act ml-paste-open">${escapeHtml(jdTr("Paste a list…"))}</button></div>`
-        + `<div class="ml-paste hidden"><textarea rows="6" class="ml-paste-text" aria-label="${escapeHtml(jdTr("One per line"))}" placeholder="${escapeHtml(jdTr(k.kind === "subsystem" ? "One per line: System > Sub-system" : "One per line"))}"></textarea>`
-        + `<button type="button" class="btn btn-small ml-paste-add">${escapeHtml(jdTr("Add all"))}</button></div>` : "")
-      + `</section>`;
-  }).join("") + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the lists. Admin and Manager change them."))}</p>`);
+  const mine = items.filter(l => l.kind === k.kind);
+  if (missionListOpen && !mine.some(l => l.id === missionListOpen)) missionListOpen = null;
+  const tabs = `<div class="ml-tabs" role="tablist" aria-label="${escapeHtml(jdTr("Lists"))}">` + kinds.map(x => {
+    const n = items.filter(l => l.kind === x.kind).length, on = x.kind === tab;
+    return `<button type="button" role="tab" class="ml-tab${on ? " on" : ""}" data-kind="${x.kind}" aria-selected="${on}">${escapeHtml(jdTr(x.title))}<i>${n}</i></button>`;
+  }).join("") + `</div>`;
+  const rowHtml = (l) => {
+    const open = canEdit && missionListOpen === l.id;
+    return `<div class="ml-item${l.active ? "" : " ml-off"}${open ? " ml-open" : ""}" data-id="${escapeHtml(l.id)}">`
+      + `<div class="ml-line"><button type="button" class="ml-row" aria-expanded="${open}"${canEdit ? "" : " disabled"}><span class="ml-name" data-no-i18n>${escapeHtml(l.value)}</span></button>`
+      + `<label class="ml-on"><span class="ml-on-text">${escapeHtml(jdTr(l.active ? "Offered" : "Not offered"))}</span><input type="checkbox" role="switch" class="ml-act sv-switch" aria-label="${escapeHtml(jdTr("Offered"))}"${l.active ? " checked" : ""}${canEdit ? "" : " disabled"}></label>`
+      // the chevron is the row's too (a second way to open it, for the mouse; the name is the one for the keyboard)
+      + (canEdit ? `<button type="button" class="ml-row ml-row-chev" tabindex="-1" aria-hidden="true"><svg class="ic ml-chev" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>` : "") + `</div>`
+      + (open ? `<div class="ml-edit"><input class="ml-val" value="${escapeHtml(l.value)}" aria-label="${escapeHtml(jdTr("Name"))}" data-no-i18n>`
+        + `<div class="ml-edit-btns"><button type="button" class="btn btn-small btn-danger ml-del">${escapeHtml(jdTr("Delete"))}</button><span class="grow"></span>`
+        + `<button type="button" class="btn btn-small ml-cancel">${escapeHtml(jdTr("Cancel"))}</button><button type="button" class="btn btn-small btn-primary ml-save">${escapeHtml(jdTr("Save"))}</button></div>`
+        + `<p class="import-note">${escapeHtml(jdTr("Delete is for a typo. Missions that have it keep the text."))}</p></div>` : "")
+      + `</div>`;
+  };
+  let rows;
+  if (k.kind === "subsystem") {
+    const parents = [...new Set([...systems, ...mine.map(l => l.parent)])];
+    rows = parents.map(p => { const sub = mine.filter(l => l.parent === p); return sub.length ? `<div class="ml-parent" data-no-i18n>${escapeHtml(p)}</div>` + sub.map(rowHtml).join("") : ""; }).join("");
+  } else rows = mine.map(rowHtml).join("");
+  box.innerHTML = tabs
+    + `<section class="sv-card ml-card" data-kind="${k.kind}" role="tabpanel"><p class="ml-help">${escapeHtml(jdTr(k.help))} ${escapeHtml(jdTr("Switch one off to stop offering it; missions that have it keep it."))}</p>`
+    + `<div class="ml-items">${rows || `<p class="import-note sv-empty">${escapeHtml(jdTr("Nothing here yet."))}</p>`}</div>`
+    + (canEdit ? `<div class="ml-addrow"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>`
+      + (k.kind === "subsystem" ? `<select class="ml-parent-pick" aria-label="${escapeHtml(jdTr("System"))}"><option value="">${escapeHtml(jdTr("System…"))}</option>${systems.map(x => `<option value="${escapeHtml(x)}" data-no-i18n>${escapeHtml(x)}</option>`).join("")}</select>` : "")
+      + `<input class="ml-new" placeholder="${escapeHtml(jdTr(k.add))}" aria-label="${escapeHtml(jdTr(k.add))}"><button type="button" class="btn btn-small ml-add">${escapeHtml(jdTr("Add"))}</button>`
+      + `<button type="button" class="lt-act ml-paste-open">${escapeHtml(jdTr("Paste a list"))}</button></div>`
+      + `<div class="ml-paste hidden"><textarea rows="6" class="ml-paste-text" aria-label="${escapeHtml(jdTr("One per line"))}" placeholder="${escapeHtml(jdTr(k.kind === "subsystem" ? "One per line: System > Sub-system" : "One per line"))}"></textarea>`
+      + `<button type="button" class="btn btn-small ml-paste-add">${escapeHtml(jdTr("Add all"))}</button></div>` : "")
+    + `</section>`
+    + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the lists. Admin and Manager change them."))}</p>`);
+  if (canEdit) box.querySelector(".ml-new").value = keep;
+  const val = box.querySelector(".ml-open .ml-val");
+  if (val && missionListsPaneFocus) { val.focus(); val.select(); }
+  missionListsPaneFocus = false;
+}
+let missionListsPaneFocus = false;
+function missionListsSave(item) {
+  const id = item.dataset.id, row = (D().missionLists || []).find(l => l.id === id), input = item.querySelector(".ml-val");
+  if (!row || !input) return;
+  const v = input.value.trim();
+  if (!v || v === row.value) { missionListOpen = null; renderMissionListsPane(); return; }
+  safely(async () => {
+    await cloud.updateMissionListItem(id, { value: v });
+    missionListOpen = null;
+    renderMissionListsPane();
+  });
 }
 /* one handler for the whole pane */
 function missionListsClick(e) {
+  const tabBtn = e.target.closest(".ml-tab");
+  if (tabBtn) {
+    try { localStorage.setItem(ML_TAB_KEY, tabBtn.dataset.kind); } catch (err) { /* private mode */ }
+    missionListOpen = null; missionListDelete = null;
+    const box = $("#missionlists-pane"); if (box.querySelector(".ml-new")) box.querySelector(".ml-new").value = "";
+    renderMissionListsPane();
+    const on = $("#missionlists-pane .ml-tab.on"); if (on) { on.focus(); on.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+    return;
+  }
   const card = e.target.closest(".ml-card");
   if (!card) return;
   const kind = card.dataset.kind;
   const run = (fn, okMsg) => safely(async () => { await fn(); if (okMsg) toast(okMsg); renderMissionListsPane(); renderRailMeta(); });
+  const rowBtn = e.target.closest(".ml-row");
+  if (rowBtn) {
+    const id = rowBtn.closest(".ml-item").dataset.id;
+    missionListOpen = missionListOpen === id ? null : id; missionListDelete = null; missionListsPaneFocus = !!missionListOpen;
+    renderMissionListsPane();
+    return;
+  }
+  if (e.target.closest(".ml-cancel")) { missionListOpen = null; renderMissionListsPane(); return; }
+  if (e.target.closest(".ml-save")) { missionListsSave(e.target.closest(".ml-item")); return; }
   const del = e.target.closest(".ml-del");
   if (del) {
     const id = del.closest(".ml-item").dataset.id;
@@ -15597,7 +15677,7 @@ function missionListsClick(e) {
       setTimeout(() => { if (missionListDelete === id) { missionListDelete = null; if (del.isConnected) del.textContent = jdTr("Delete"); } }, 4000);
       return;
     }
-    missionListDelete = null;
+    missionListDelete = null; missionListOpen = null;
     run(() => cloud.deleteMissionListItem(id));
     return;
   }
@@ -15623,6 +15703,7 @@ function missionListsClick(e) {
     run(async () => {
       const n = await cloud.addMissionListItems(kind, [{ value: input.value, parent }]);
       if (!n) toast("That is already in the list.", "info");
+      else input.value = "";
     });
     return;
   }
@@ -15637,6 +15718,15 @@ function missionListsClick(e) {
     });
   }
 }
+function missionListsKey(e) {
+  if (e.key === "Enter" && e.target.classList.contains("ml-val")) { e.preventDefault(); missionListsSave(e.target.closest(".ml-item")); }
+  else if (e.key === "Escape" && e.target.classList.contains("ml-val")) { e.preventDefault(); missionListOpen = null; renderMissionListsPane(); }
+  else if (e.key === "Enter" && e.target.classList.contains("ml-new")) { e.preventDefault(); const b = e.target.closest(".ml-card").querySelector(".ml-add"); if (b) b.click(); }
+  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.classList.contains("ml-tab")) {
+    const all = [...$$("#missionlists-pane .ml-tab")], i = all.indexOf(e.target), next = all[(i + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+    if (next) { e.preventDefault(); next.click(); }
+  }
+}
 function missionListsChange(e) {
   const item = e.target.closest(".ml-item");
   if (!item) return;
@@ -15645,14 +15735,6 @@ function missionListsChange(e) {
   if (!row) return;
   if (e.target.classList.contains("ml-act")) {
     safely(async () => { await cloud.updateMissionListItem(id, { active: e.target.checked }); renderMissionListsPane(); renderRailMeta(); });
-  } else if (e.target.classList.contains("ml-val")) {
-    const v = e.target.value.trim();
-    if (!v || v === row.value) { e.target.value = row.value; return; }
-    safely(async () => {
-      try { await cloud.updateMissionListItem(id, { value: v }); }
-      catch (err) { e.target.value = row.value; throw err; }
-      renderMissionListsPane();
-    });
   }
 }
 
@@ -24382,6 +24464,7 @@ function wireApp() {
   wireUserManagement();
   $("#missionlists-pane").addEventListener("click", missionListsClick);
   $("#missionlists-pane").addEventListener("change", missionListsChange);
+  $("#missionlists-pane").addEventListener("keydown", missionListsKey);
   $("#missionrequired-pane").addEventListener("change", requiredPaneChange);
   $("#sites-pane").addEventListener("click", sitesPaneClick);
   $("#sites-pane").addEventListener("change", sitesPaneChange);

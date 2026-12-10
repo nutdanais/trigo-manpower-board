@@ -4886,6 +4886,18 @@ I18N.add({
   "A mission number is the Etraq number: the site code (capital letters or digits, starting with a letter), the year's two digits and four digits. A mission not registered in Etraq yet gets a temporary number made from the site code. Sites with 5-character and 7-character codes work side by side; a number with a shorter site code is flagged as a wrong number on the board and the Missions tab until it is corrected.": "หมายเลขมิชชั่นคือหมายเลข Etraq: รหัสไซต์ (ตัวอักษรพิมพ์ใหญ่หรือตัวเลข ขึ้นต้นด้วยตัวอักษร) เลขปีสองหลัก และเลขสี่หลัก มิชชั่นที่ยังไม่ได้ลงทะเบียนใน Etraq จะได้หมายเลขชั่วคราวที่สร้างจากรหัสไซต์ ไซต์ที่มีรหัส 5 ตัวและ 7 ตัวใช้งานร่วมกันได้ หมายเลขที่มีรหัสไซต์สั้นกว่าจะถูกแจ้งว่าเป็นหมายเลขผิดบนบอร์ดและแท็บมิชชั่นจนกว่าจะแก้ไข",
 });
 
+// Settings -> Mission lists and Sites, option B
+I18N.add({
+  "Switch one off to stop offering it; missions that have it keep it.": "ปิดเพื่อไม่ให้เลือกได้อีก มิชชั่นที่ใช้อยู่ยังคงค่าเดิม",
+  "Not offered": "ไม่แสดงให้เลือก",
+  "Delete is for a typo. Missions that have it keep the text.": "ลบไว้สำหรับแก้คำพิมพ์ผิด มิชชั่นที่ใช้อยู่ยังคงข้อความเดิม",
+  "Paste a list": "วางรายการ",
+  "To check": "ควรตรวจสอบ",
+  "Used by 1 mission, so it can't be deleted.": "มี 1 มิชชั่นใช้อยู่ จึงลบไม่ได้",
+}, {
+  "Used by {num} missions, so it can't be deleted.": "มี {num} มิชชั่นใช้อยู่ จึงลบไม่ได้",
+});
+
 // Settings pages, made consistent: the counted ones
 I18N.add({}, {
   "{num} sites need a look": "{num} ไซต์ควรตรวจสอบ",
