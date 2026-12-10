@@ -5077,3 +5077,11 @@ I18N.add({
 I18N.add({}, {
   "Reset to {num}": "กลับเป็น {num}",
 });
+
+/* Missions: quick column hiding (the hide button in each header, the "N hidden · Show" button, the Columns menu) */
+I18N.add({
+  "Hide this column": "ซ่อนคอลัมน์นี้",
+  "No column matches.": "ไม่มีคอลัมน์ที่ตรงกัน",
+  "Hidden:": "ซ่อนอยู่:",
+  "Click to show them again.": "คลิกเพื่อแสดงอีกครั้ง",
+});
