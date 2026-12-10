@@ -1912,7 +1912,7 @@ declare
   v_count int := 0;
   v_by text := coalesce(auth.jwt() ->> 'email', 'system');
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
 begin
   if not (select public.can('missionadmin', 'edit')) then
     raise exception 'Your role cannot enter new mission numbers.' using errcode = 'insufficient_privilege';
@@ -1967,13 +1967,16 @@ grant execute on function public.reopen_mission(uuid)                to authenti
 grant execute on function public.renumber_missions(jsonb, date)      to authenticated;
 
 /* A wrong or temporary number corrected on every day (migration-2026-11-11). */
-/* How many characters a mission number's site code has: Settings -> Mission numbers (app_settings
-   'mission_prefix_length', 2 to 10), 5 until it is changed or while there is no app_settings table. */
+/* The SHORTEST site code a mission number may start with: Settings -> Mission numbers (app_settings
+   'mission_prefix_length', 2 to 10), 5 until it is changed or while there is no app_settings table. A site code may
+   be longer, up to 10 characters (HEVMITH.26.0001): migration-2026-12-13-mission-number-long-site-code.sql. Once there
+   are sites (migration-2026-12-14-sites.sql) the list decides and the shortest is 2. */
 create or replace function public.mission_prefix_length()
 returns int language plpgsql stable security definer set search_path = public, pg_temp as $fn$
 declare
   v int;
 begin
+  if to_regclass('public.sites') is not null and exists (select 1 from public.sites) then return 2; end if;
   if to_regclass('public.app_settings') is null then return 5; end if;
   select case when (value #>> '{}') ~ '^[0-9]{1,2}$' then (value #>> '{}')::int end into v
     from app_settings where key = 'mission_prefix_length';
@@ -1991,7 +1994,7 @@ declare
   v_from date;
   v_rows int;
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
 begin
   if not (select public.can('missions', 'edit')) then
     raise exception 'Your role cannot change mission numbers.' using errcode = 'insufficient_privilege';
@@ -2072,7 +2075,7 @@ declare
   v_hosts text[];
   v_stamps boolean := to_regclass('public.plan_day_stamps') is not null;
   v_fc boolean := to_regclass('public.forecast_missions') is not null;
-  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || '}';
+  v_site text := '[A-Z][A-Z0-9]{' || (public.mission_prefix_length() - 1) || ',9}';
   r_old mission_register%rowtype;
   r_new mission_register%rowtype;
   d record;
@@ -2989,6 +2992,154 @@ begin
     raise notice 'Left in lower case: % % % % "%": the same number in capitals is already on that day. Merge the two by hand.', v_row.kind, v_row.board_id, v_row.plan_date, v_row.shift, v_row.number;
   end loop;
 end $$;
+
+-- Sites (migration-2026-12-14-sites.sql): a mission number's site code is a site created in Settings -> Sites.
+-- ===== Sites: 1. The list =====
+
+create table if not exists sites (
+  code        text primary key check (code ~ '^[A-Z][A-Z0-9]{1,9}$'),
+  name        text not null default '' check (length(name) <= 120),
+  created_at  timestamptz not null default now(),
+  created_by  text,
+  updated_at  timestamptz,
+  updated_by  text
+);
+
+-- The sites already in use: each site code in a mission number, once, with no full name yet.
+do $m$
+declare
+  v_tab text;
+  v_re constant text := '^[A-Z][A-Z0-9]{1,9}\.[0-9]{2}\.([0-9]{4}|TMP[0-9]{3})$';
+  v_min int := 5;      -- the Settings -> Mission numbers value (not mission_prefix_length(): that is 2 once there is a site)
+begin
+  if to_regclass('public.app_settings') is not null then
+    select case when (value #>> '{}') ~ '^[0-9]{1,2}$' and (value #>> '{}')::int between 2 and 10 then (value #>> '{}')::int else 5 end
+      into v_min from app_settings where key = 'mission_prefix_length';
+    v_min := coalesce(v_min, 5);
+  end if;
+  foreach v_tab in array array['missions', 'forecast_missions', 'mission_register'] loop
+    if to_regclass('public.' || v_tab) is null then continue; end if;
+    execute format($q$insert into sites (code, name, created_by)
+                      select distinct split_part(number, '.', 1), '', 'migration' from %I
+                       where number ~ %L and length(split_part(number, '.', 1)) >= %s
+                      on conflict (code) do nothing$q$, v_tab, v_re, v_min);
+  end loop;
+end
+$m$;
+
+-- ===== Sites: 2. The permission =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','sites','edit'), ('manager','sites','edit'), ('engineer','sites','edit'), ('siteadmin','sites','edit'),
+  ('viewer','sites','view')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Sites: 3. Row Level Security, the guards and Realtime =====
+
+alter table sites enable row level security;
+drop policy if exists "sites read" on sites;
+create policy "sites read" on sites for select using ((select public.is_active()));
+drop policy if exists "sites insert" on sites;
+create policy "sites insert" on sites for insert with check ((select public.can('sites', 'edit')));
+drop policy if exists "sites update" on sites;
+create policy "sites update" on sites for update using ((select public.can('sites', 'edit'))) with check ((select public.can('sites', 'edit')));
+drop policy if exists "sites delete" on sites;
+create policy "sites delete" on sites for delete using ((select public.can('sites', 'edit')));
+
+-- a site's code is capitals and is never changed; its name is trimmed; who and when
+create or replace function public.sites_before_write()
+returns trigger language plpgsql as $fn$
+begin
+  new.name := btrim(coalesce(new.name, ''));
+  if tg_op = 'INSERT' then
+    new.code := upper(btrim(new.code));
+    new.created_by := coalesce(new.created_by, auth.jwt() ->> 'email', 'system');
+  else
+    if new.code is distinct from old.code then
+      raise exception 'A site code cannot be changed: it is inside the mission numbers. Add the new code and remove this one.' using errcode = 'check_violation';
+    end if;
+    new.updated_at := now();
+    new.updated_by := coalesce(auth.jwt() ->> 'email', 'system');
+  end if;
+  return new;
+end;
+$fn$;
+drop trigger if exists sites_before_write on sites;
+create trigger sites_before_write before insert or update on sites for each row execute function public.sites_before_write();
+
+-- a site that a mission number starts with is not removed
+create or replace function public.sites_before_delete()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  v_tab text;
+  v_n bigint;
+  v_total bigint := 0;
+begin
+  foreach v_tab in array array['missions', 'forecast_missions', 'mission_register'] loop
+    if to_regclass('public.' || v_tab) is null then continue; end if;
+    execute format('select count(*) from %I where number like %L', v_tab, old.code || '.%') into v_n;
+    v_total := v_total + v_n;
+  end loop;
+  if v_total > 0 then
+    raise exception 'Site % is in use by mission numbers, so it cannot be removed. Change those numbers first.', old.code using errcode = 'foreign_key_violation';
+  end if;
+  return old;
+end;
+$fn$;
+drop trigger if exists sites_before_delete on sites;
+create trigger sites_before_delete before delete on sites for each row execute function public.sites_before_delete();
+
+-- a number written to a mission table starts with a site (from the first site on)
+create or replace function public.mission_site_check()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  v_code text;
+  v_tab text;
+  v_used boolean;
+begin
+  if tg_op = 'UPDATE' and new.number is not distinct from old.number then return new; end if;
+  v_code := (regexp_match(coalesce(new.number, ''), '^([A-Z][A-Z0-9]{1,9})\.[0-9]{2}\.([0-9]{4}|TMP[0-9]{3})$'))[1];
+  if v_code is null then return new; end if;                       -- not in the form: the checks before this decide
+  if exists (select 1 from sites) and not exists (select 1 from sites where code = v_code) then
+    -- a number that is already in use stays usable (a day of it edited, carried over, a second shift): only a new one is refused
+    foreach v_tab in array array['missions', 'mission_register', 'forecast_missions'] loop
+      if to_regclass('public.' || v_tab) is null then continue; end if;
+      execute format('select exists (select 1 from %I where number = %L)', v_tab, new.number) into v_used;
+      if v_used then return new; end if;
+    end loop;
+    raise exception 'Site % is not in the Sites list. Add it in Settings -> Sites first.', v_code using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$fn$;
+
+drop trigger if exists aab_mission_site_check on missions;
+create trigger aab_mission_site_check before insert or update of number on missions
+  for each row execute function public.mission_site_check();
+do $m$
+begin
+  if to_regclass('public.forecast_missions') is not null then
+    drop trigger if exists aab_mission_site_check on forecast_missions;
+    create trigger aab_mission_site_check before insert or update of number on forecast_missions
+      for each row execute function public.mission_site_check();
+  end if;
+  if to_regclass('public.mission_register') is not null then
+    drop trigger if exists aab_mission_site_check on mission_register;
+    create trigger aab_mission_site_check before insert or update of number on mission_register
+      for each row execute function public.mission_site_check();
+  end if;
+end
+$m$;
+
+do $m$
+begin
+  alter publication supabase_realtime add table sites;
+exception when duplicate_object then null;
+end
+$m$;
 
 -- ===== The crew mission link =====
 -- Also shipped as migration-2026-12-02b-crew-link.sql, for a project that already has data.

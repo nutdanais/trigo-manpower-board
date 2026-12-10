@@ -63,7 +63,7 @@ eq "select count(*) from mission_register where number = 'Esie1.26.0417'" 0 "the
 eq "select mission_number from deployment_history" ESIE1.26.0417 "the Host Record"
 eq "select old_number || ' > ' || new_number from mission_number_history" "ESIE1.25.0001 > ESIE1.26.0417" "the number history"
 eq "select count(*) from missions where number = 'BANGNA.26.0007'" 1 "a wrong number only changes its letters"
-eq "select count(*) from missions where number ~ '^BANGNA\\.26\\.0007$' and number !~ '^[A-Z][A-Z0-9]{4}\\.[0-9]{2}\\.[0-9]{4}$'" 1 "and is still not an Etraq number (6-character site code)"
+eq "select count(*) from missions where number ~ '^BANGNA\\.26\\.0007$' and number !~ '^[A-Z][A-Z0-9]{4,9}\\.[0-9]{2}\\.[0-9]{4}$'" 0 "and is an Etraq number (a 6-character site code is fine from 5)"
 eq "select count(*) from missions where number = 'TSTTH.26.0005'" 1 "a number already in capitals is untouched"
 
 eq "select last_edited_by || ' ' || (last_edited_at = '2026-11-02 09:00+07'::timestamptz) from plan_day_stamps where board_id = '$(B 1)' and plan_date = '2026-11-02'" "planner@example.com true" "a stamped day keeps its stamp (2 Nov)"

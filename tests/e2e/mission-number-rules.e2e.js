@@ -127,12 +127,12 @@ function extraLetterDb() {
       await p.check("#form-mission [name=numMode][value=temp]");
       assert.equal(await p.locator("#mission-number-row").isVisible(), false, "the number box makes way for the site code");
       await p.fill("#form-mission [name=sitecode]", "tst");
-      assert.match(await p.locator("#mission-number-note").innerText(), /5 capital letters or digits/);
+      assert.match(await p.locator("#mission-number-note").innerText(), /5 to 10 capital letters or digits/);
       await p.fill("#form-mission [name=host]", "Host Alpha");
       await p.fill("#form-mission [name=customer]", "Cust New Temp");
       await p.fill("#form-mission [name=engineer]", "Eng One");
       await p.click("#form-mission button[type=submit]");
-      await p.locator(".toast", { hasText: "5 capital letters or digits" }).waitFor();
+      await p.locator(".toast", { hasText: "5 to 10 capital letters or digits" }).waitFor();
       await p.fill("#form-mission [name=sitecode]", "tstth");
       const TMP3 = `TSTTH.${YY}.TMP003`;
       assert.match(await p.locator("#mission-number-note").innerText(), new RegExp(`temporary number ${TMP3.replace(/\./g, "\\.")}`), "the next one after TMP001 and TMP002, on any board");
@@ -149,7 +149,7 @@ function extraLetterDb() {
       await p.fill("#form-mission [name=customer]", "Cust X");
       await p.fill("#form-mission [name=engineer]", "Eng One");
       await p.click("#form-mission button[type=submit]");
-      await p.locator(".toast", { hasText: "5-character site code" }).waitFor();
+      await p.locator(".toast", { hasText: "site code (5 to 10 characters)" }).waitFor();
       await p.fill("#form-mission [name=number]", `TSTTH.${YY}.TMP050`);
       await p.click("#form-mission button[type=submit]");
       await p.locator(".toast", { hasText: "is a temporary number" }).waitFor();
@@ -308,7 +308,7 @@ function extraLetterDb() {
       await p.evaluate(() => document.body.classList.remove("presenting"));
     });
 
-    await step("Settings › Mission numbers: the site code length, a draft that says what it would flag, saved for everyone", async () => {
+    await step("Settings › Mission numbers: the shortest site code, a draft that says what it would flag, saved for everyone", async () => {
       await p.click("#btn-avatar");
       await p.click("#btn-settings");
       await p.waitForSelector("#settings-view:not(.hidden)");
@@ -318,21 +318,21 @@ function extraLetterDb() {
       assert.match(await p.locator("#missionnum-note").innerText(), /BANGN\.26\.0007.*BANGN\.26\.TMP001/);
       await p.fill("#missionnum-length", "11");
       assert.equal(await p.getAttribute("#missionnum-length", "aria-invalid"), "true");
-      await p.fill("#missionnum-length", "4");
-      assert.match(await p.locator("#missionnum-note").innerText(), /BANG\.26\.0007/);
-      assert.match(await p.locator("#missionnum-effect").innerText(), /With 4, \d+ open missions would have a wrong number/);
+      await p.fill("#missionnum-length", "6");
+      assert.match(await p.locator("#missionnum-note").innerText(), /BANGN1\.26\.0007/);
+      assert.match(await p.locator("#missionnum-effect").innerText(), /With 6, \d+ open missions would have a wrong number/);
       await p.click("#btn-sv-save");
       await p.waitForFunction(() => /All changes saved/.test(document.querySelector("#sv-status").textContent));
-      assert.equal(db.t("app_settings").find((r) => r.key === "mission_prefix_length").value, 4);
-      assert.equal(await p.evaluate(() => MissionNumber.prefixLength), 4);
+      assert.equal(db.t("app_settings").find((r) => r.key === "mission_prefix_length").value, 6);
+      assert.equal(await p.evaluate(() => MissionNumber.prefixLength), 6);
       await p.click("#btn-settings-back");
       await p.waitForSelector("#settings-view", { state: "hidden" });
       await goDay(p);
-      assert.match(await card(p, M7).locator(".m-num-flag").innerText(), /Wrong number/i, "a 5-character code is wrong at 4");
+      assert.match(await card(p, M7).locator(".m-num-flag").innerText(), /Wrong number/i, "a 5-character code is shorter than the 6 it needs");
       // a change reaches another browser that is open
       const b = await env.openAs(db, h.USERS.b);
       await goDay(b.page);
-      assert.equal(await b.page.evaluate(() => MissionNumber.prefixLength), 4);
+      assert.equal(await b.page.evaluate(() => MissionNumber.prefixLength), 6);
       await b.close();
       // and back to 5
       await p.click("#btn-avatar");
