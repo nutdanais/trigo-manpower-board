@@ -132,7 +132,7 @@ async function step(name, fn) {
       await page.fill("#mv-name", "Dragged");
       await page.click("#mv-save");
       await page.locator("#modal-mission-view").waitFor({ state: "hidden" });
-      const kept = await page.evaluate(() => cloud.missionViews()[0].definition.cols);
+      const kept = await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared)[0].definition.cols);
       assert.equal(kept.indexOf(before[0]), 3, "kept: " + kept.slice(0, 6));
       assert.deepEqual(errors, []);
       await ctx.close();
@@ -153,7 +153,7 @@ async function step(name, fn) {
       assert.ok(left > 0 && left < total, `${code}: ${left} of ${total}`);
       assert.match(await page.locator("#missions-views .mv-site-chip.on").innerText(), new RegExp("^" + code));
       // a view that pins no site leaves the pick as it is, and the pick is not a change to it
-      await page.click("#missions-views [data-view]:not([data-view=''])");
+      await page.click("#missions-views .mv-wrap:not(.shared) [data-view]");
       assert.equal(await page.locator("#missions-views .mv-site-chip.on").getAttribute("data-site"), code, "the site stays");
       assert.equal(await page.locator("#missions-views .mv-mod").count(), 0, "not marked changed by the site");
       assert.equal(await page.locator("#missions-body tr[data-id]").count(), left);
@@ -171,7 +171,7 @@ async function step(name, fn) {
       await toMissions(page);
       await page.evaluate(() => cloud.saveMissionView({ name: "Crew only", definition: { cols: ["crew", "boardarea"], status: "open", group: "", sort: { key: "number", dir: 1 }, filters: { shift: ["night"] } } }));
       await page.evaluate(() => renderMissionList());
-      await page.click("#missions-views [data-view]:not([data-view=''])");
+      await page.click("#missions-views .mv-wrap:not(.shared) [data-view]");
       const nights = await page.evaluate(() => missionRows().map((r) => r.shift));
       assert.ok(nights.length && nights.every((t) => t === "night"), "only night missions: " + nights.join("|"));
       assert.equal(await page.locator("#missions-views .mv-mod").count(), 0);
@@ -182,7 +182,7 @@ async function step(name, fn) {
       await page.evaluate(() => { state.missions.filters.shift = []; renderMissionList(); });
       await page.click("#missions-views [data-mv=save]");
       assert.equal(await page.locator("#missions-views .mv-mod").count(), 0, "saved: no longer changed");
-      const saved = await page.evaluate(() => cloud.missionViews()[0].definition.filters.shift);
+      const saved = await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared)[0].definition.filters.shift);
       assert.deepEqual(saved, []);
       // Save as new asks for a name and keeps the first view
       await page.evaluate(() => { state.missions.group = "site"; renderMissionList(); });
@@ -190,7 +190,7 @@ async function step(name, fn) {
       await page.fill("#mv-name", "Crew by site");
       await page.click("#mv-save");
       await page.locator("#modal-mission-view").waitFor({ state: "hidden" });
-      assert.equal(await page.evaluate(() => cloud.missionViews().length), 2);
+      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared).length), 2);
       assert.deepEqual(errors, []);
       await ctx.close();
     });
@@ -205,22 +205,22 @@ async function step(name, fn) {
       await page.click("#mv-save");
       assert.match(await page.locator("#mv-error").innerText(), /already have a view called/);
       await page.click("#modal-mission-view [data-close].btn");
-      await page.click("#missions-views [data-view]:not([data-view=''])");
+      await page.click("#missions-views .mv-wrap:not(.shared) [data-view]");
       await page.click("#missions-views [data-view-menu]");
       await page.click("#missions-views [data-mv=duplicate]");
-      assert.equal(await page.evaluate(() => cloud.missionViews().map((v) => v.name).sort().join("|")), "Mine|Mine copy");
+      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared).map((v) => v.name).sort().join("|")), "Mine|Mine copy");
       await page.click("#missions-views [data-view-menu]");
       await page.click("#missions-views [data-mv=default]");
-      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => v.isDefault).length), 1);
+      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared).filter((v) => v.isDefault).length), 1);
       // the default opens first
       await page.evaluate(() => { state.missions.viewInit = false; state.missions.viewId = ""; mvInit(); });
       assert.ok(await page.evaluate(() => !!state.missions.viewId));
       await page.click("#missions-views [data-view-menu]");
       await page.click("#missions-views [data-mv=delete]");
-      assert.equal(await page.evaluate(() => cloud.missionViews().length), 2, "the first click only asks");
+      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared).length), 2, "the first click only asks");
       await page.click("#missions-views [data-mv=delete]");
       await page.waitForTimeout(200);
-      assert.equal(await page.evaluate(() => cloud.missionViews().length), 1);
+      assert.equal(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared).length), 1);
       assert.deepEqual(errors, []);
       await ctx.close();
     });
@@ -274,7 +274,7 @@ async function step(name, fn) {
       await page.locator("#modal-mission-view").waitFor({ state: "hidden" });
       const nights = await page.evaluate(() => missionRows().map((r) => r.shift));
       assert.ok(nights.length && nights.every((t) => t === "night"), "the condition filters the list");
-      assert.deepEqual(await page.evaluate(() => cloud.missionViews()[0].definition.filters.shift), ["night"]);
+      assert.deepEqual(await page.evaluate(() => cloud.missionViews().filter((v) => !v.shared)[0].definition.filters.shift), ["night"]);
       await page.click("#missions-views [data-view-menu]");
       await page.click("#missions-views [data-mv=edit]");
       await page.locator("#mv-conds [data-key=shift] input[value=night]:checked").waitFor();

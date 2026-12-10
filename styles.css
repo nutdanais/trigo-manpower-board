@@ -9483,3 +9483,8 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
   #modal-mission-view .modal-actions .btn-primary { flex: 1 1 auto; }
   #modal-mission-view .mv-cols { max-height: 38dvh; }
 }
+
+/* shared views: a small tag on the button, and the note when a role cannot see some of a shared view's columns */
+.mv-sh { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--hover-tint); color: var(--primary-text); font-size: 10.5px; font-weight: 600; letter-spacing: .2px; }
+.mv-chip.on .mv-sh { background: rgba(255, 255, 255, .22); color: inherit; }
+.mv-hidden-note { margin: 0; padding: 0 12px; font-size: 12px; color: var(--muted); }
