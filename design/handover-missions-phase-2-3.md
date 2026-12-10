@@ -154,7 +154,7 @@ The columns (letters are the workbook's; full evidence per column is in the guid
 
 | Col | Column | Entry | Owner | Notes |
 |---|---|---|---|---|
-| E | Customer code | typed, checked: 6 digits or `P` + 9 digits | Admin | no Customer list (team decision) |
+| E | Customer code | typed, checked: 6 digits, `P` + 9 digits, or `TH` + 6 digits (TH added 10 Dec) | Admin | no Customer list (team decision) |
 | J | Prescriber | typed, defaults to the customer | Engineer | |
 | G | Part number | a list: one part per line, each with an optional note | Engineer | cells held several parts and notes |
 | H | Part name | text beside each part | Engineer | |

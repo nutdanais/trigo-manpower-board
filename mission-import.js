@@ -19,7 +19,7 @@
   const MN = root.MissionNumber || (typeof require !== "undefined" ? require("./mission-number.js") : null);
   const W = root.MissionWorkbook || (typeof require !== "undefined" ? require("./mission-workbook.js") : null);
 
-  const JD_CODE = /^([0-9]{6}|P[0-9]{9})$/;
+  const JD_CODE = /^([0-9]{6}|P[0-9]{9}|TH[0-9]{6})$/;
   const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const squash = (s) => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9ก-๙]/g, "");
   const text = (v) => B.str(v);
@@ -308,7 +308,7 @@
       const dwant = (key, val, current) => { if (!isEmptyVal(val) && (!main || isEmptyVal(current))) details[key] = val; };
       if (have.details) {
         const code = text(pick("customerCode")).toUpperCase().replace(/\s+/g, "");
-        if (code && !JD_CODE.test(code)) { problem("customerCode", `Customer code "${code}" is not 6 digits, or P and 9 digits: kept as a note instead.`); keep("Customer code", code); }
+        if (code && !JD_CODE.test(code)) { problem("customerCode", `Customer code "${code}" is not 6 digits, P and 9 digits, or TH and 6 digits: kept as a note instead.`); keep("Customer code", code); }
         else dwant("customerCode", code, dcur.customerCode);
         const parts = parseParts(pick("partNumber"), pick("partName"));
         if (parts.error) problem("parts", `Part number / name: ${parts.error}: left out.`); else dwant("parts", parts.value, dcur.parts);
