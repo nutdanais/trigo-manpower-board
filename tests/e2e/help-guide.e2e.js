@@ -5,7 +5,9 @@
      - the guide has the crew link chapter and the fixes, each with 🔗 Copy link, every #anchor in it
        leads somewhere, and a link to one fix opens with that fix at the top,
      - /help/ is a short address for it that keeps ?lang= and the fix's anchor,
-     - Save as PDF loads the shown language's screenshots, then prints.
+     - Save as PDF loads the shown language's screenshots, then prints,
+     - the search box keeps only the sections with the words, in the language shown (Thai and English),
+       highlights them, says when nothing is found, and Escape brings every section back.
    It serves the repo itself and blocks every request that is not local.
      NODE_PATH=$(npm root -g) node tests/e2e/help-guide.e2e.js
    Exits non-zero on the first failed check. */
@@ -129,6 +131,33 @@ async function step(name, fn) {
       await page.waitForFunction(() => window.__printed === true, null, { timeout: 8000 });
       const r = await page.evaluate(() => { const imgs = [...document.querySelectorAll("figure.shot img.th")]; return { all: imgs.length, loaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length }; });
       assert.ok(r.all > 0 && r.loaded === r.all, `screenshots loaded ${r.loaded}/${r.all}`);
+      await ctx.close();
+    });
+
+    await step("the search box finds a section in English and in Thai, highlights the words, and Escape clears it", async () => {
+      const ctx = await ctxOf({ viewport: { width: 1200, height: 860 } });
+      const page = await ctx.newPage();
+      await page.goto(base + "design/user-guide/?lang=en");
+      const all = await page.locator("main section").count();
+      const shown = () => page.evaluate(() => [...document.querySelectorAll("main section:not(.s-hide)")].map((s) => s.id));
+      await page.fill("#gsearch", "forgot password");
+      await page.waitForFunction(() => document.getElementById("gsearch-status").textContent !== "");
+      let ids = await shown();
+      assert.ok(ids.includes("forgot") && ids.length < all, `English search keeps Forgotten password (${ids})`);
+      assert.ok(await page.locator("#forgot mark.hit").count() > 0, "the words are highlighted");
+      assert.equal(await page.locator("mark.hit").filter({ has: page.locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' th ')]") }).count(), 0, "no Thai text is marked in English");
+      await page.click("#lang-th");
+      await page.fill("#gsearch", "ซัฟฟิกซ์");
+      await page.waitForFunction(() => /หัวข้อ/.test(document.getElementById("gsearch-status").textContent));
+      ids = await shown();
+      assert.ok(ids.includes("missiontab"), `Thai search keeps the Missions tab (${ids})`);
+      assert.equal(await page.locator("#settings.s-hide").count(), 1, "a section without the word is hidden");
+      await page.fill("#gsearch", "zzqx");
+      await page.waitForFunction(() => /ไม่พบ/.test(document.getElementById("gsearch-status").textContent));
+      assert.deepEqual(await shown(), [], "nothing found hides every section");
+      await page.press("#gsearch", "Escape");
+      assert.equal((await shown()).length, all, "Escape shows every section again");
+      assert.equal(await page.locator("mark.hit").count(), 0, "and takes the highlights away");
       await ctx.close();
     });
 
