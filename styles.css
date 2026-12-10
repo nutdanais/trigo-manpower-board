@@ -9513,3 +9513,33 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
 .mv-sh { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--hover-tint); color: var(--primary-text); font-size: 10.5px; font-weight: 600; letter-spacing: .2px; }
 .mv-chip.on .mv-sh { background: rgba(255, 255, 255, .22); color: inherit; }
 .mv-hidden-note { margin: 0; padding: 0 12px; font-size: 12px; color: var(--muted); }
+
+/* ===== Missions: quick column hiding =====
+   Each header that can be hidden gets a small eye-off button after its name (inline: the header is sticky, and not
+   always a containing block), quiet until the header is hovered or focused;
+   the "N hidden · Show" button beside Columns brings them back. The Columns menu has a search box, Show all /
+   Default, and the columns in groups with All / None. Desktop only: a phone shows cards and no Columns. */
+#missions-table .th-hide {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; margin: -2px 0 -2px 4px; vertical-align: middle;
+  border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s ease;
+}
+#missions-table .th-hide .ic { width: 14px; height: 14px; }
+#missions-table th:hover .th-hide, #missions-table .th-hide:focus-visible { opacity: 1; }
+#missions-table .th-hide:hover { background: var(--hover-tint); color: var(--text); }
+@media (hover: none) { #missions-table .th-hide { opacity: .6; } }
+@media (max-width: 640px) { #missions-table .th-hide { display: none; } #btn-missions-unhide { display: none; } }
+#btn-missions-unhide { gap: 6px; }
+#missions-cols-pop.mc-pop { padding: 0; min-width: 280px; max-height: min(70vh, 560px); overflow: auto; gap: 0; }
+#missions-cols-pop .mc-head { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+#missions-cols-pop .mc-find { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 13px; background: var(--panel); color: var(--text); }
+#missions-cols-pop .mc-acts { display: flex; gap: 6px; }
+#missions-cols-pop .mc-acts .btn { margin-top: 0; }
+#missions-cols-pop .mc-list { padding: 4px 8px 8px; }
+#missions-cols-pop .mc-group + .mc-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+#missions-cols-pop .mc-gh { display: flex; align-items: baseline; gap: 6px; padding: 4px 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+#missions-cols-pop .mc-gh b { font-weight: 700; }
+#missions-cols-pop .mc-gacts { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; }
+#missions-cols-pop .mc-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--primary-text); cursor: pointer; }
+#missions-cols-pop .mc-link:hover { text-decoration: underline; }
+#missions-cols-pop .mc-none { margin: 8px 6px; font-size: 13px; color: var(--muted); }
+#missions-cols-pop .hidden { display: none; }

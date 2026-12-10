@@ -53,7 +53,8 @@ async function open(env, { device, lang, user = S.ME, profilePatch, view, waitFo
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", (r) =>
+  // supabase-js is served from vendor/ (it was a CDN before): swap it for the in-memory fake
+  await page.route(/\/vendor\/supabase-[\d.]+\.min\.js/, (r) =>
     r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, "demo", "fake-client.js"), "utf8") }));
   await page.exposeFunction("__fakeSupabaseExec", (q) => db.exec(q, user));
   await page.addInitScript(({ u, lang, view }) => {
@@ -176,6 +177,43 @@ const SHOTS = {
     await p.click("#btn-avatar"); await p.click("#btn-settings");
     await p.waitForSelector("#settings-view:not(.hidden)");
     await p.click("#settings-tabs [data-tab=roles]"); await settle(p);
+    return {};
+  }),
+
+  // the Missions tab (the guide's "Missions tab" section)
+  missions: both("desk", async (p) => { await tab(p, "missions"); await settle(p, 1500); return {}; }),
+  "mission-details": both("desk", async (p) => {
+    await tab(p, "missions"); await settle(p, 1200);
+    await p.locator("tbody tr", { hasText: "AMATA.26.0003" }).first().locator("td").nth(1).click(); await settle(p, 900);
+    await p.locator("[role=tab]:visible").nth(1).click(); await settle(p, 900);
+    return {};
+  }),
+  "mission-suffix": both("desk", async (p) => {
+    await tab(p, "missions"); await settle(p, 1200);
+    await p.click("#btn-missions-suffix"); await p.waitForSelector("#modal-suffix:not(.hidden)"); await settle(p, 700);
+    return { el: "#modal-suffix" };
+  }),
+  "mission-view-editor": both("desk", async (p) => {
+    await tab(p, "missions"); await settle(p, 1200);
+    await p.click("[data-view-new]"); await p.waitForSelector("#modal-mission-view:not(.hidden)"); await settle(p, 700);
+    return { el: "#modal-mission-view" };
+  }),
+  "settings-lists": both("desk", async (p) => {
+    await p.click("#btn-avatar"); await p.click("#btn-settings");
+    await p.waitForSelector("#settings-view:not(.hidden)");
+    await p.click("#settings-tabs [data-tab=missionlists]"); await settle(p);
+    return {};
+  }),
+  "settings-sites": both("desk", async (p) => {
+    await p.click("#btn-avatar"); await p.click("#btn-settings");
+    await p.waitForSelector("#settings-view:not(.hidden)");
+    await p.click("#settings-tabs [data-tab=sites]"); await settle(p);
+    return {};
+  }),
+  "settings-required": both("desk", async (p) => {
+    await p.click("#btn-avatar"); await p.click("#btn-settings");
+    await p.waitForSelector("#settings-view:not(.hidden)");
+    await p.click("#settings-tabs [data-tab=missionrequired]"); await settle(p);
     return {};
   }),
 

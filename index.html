@@ -715,6 +715,8 @@
           <button type="button" id="btn-missions-cols" class="btn" aria-haspopup="true" aria-expanded="false" title="Choose which columns the table shows"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg> Columns<span id="missions-cols-count" class="fcount hidden"></span></button>
           <div id="missions-cols-pop" class="tb-pop hidden" aria-label="Columns"></div>
         </div>
+        <!-- the columns hidden from their header (or unticked under Columns): one click shows them again (renderMissionHiddenChip) -->
+        <button type="button" class="btn hidden" id="btn-missions-unhide"><svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg> <span id="missions-unhide-label"></span></button>
         <button type="button" class="btn hidden" id="btn-missions-suffix" title="The monthly suffix: start the next suffix of every open mission, choose Continue or Close at month end, and tick each one once it is created in Etraq"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> Monthly suffix<span id="missions-suffix-count" class="fcount hidden"></span></button>
         <button type="button" class="btn hidden" id="btn-missions-newyear" title="Enter the new-year numbers Etraq gave the missions still running on last year's number"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> New-year numbers<span id="missions-newyear-count" class="fcount hidden"></span></button>
       </div>

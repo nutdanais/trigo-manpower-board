@@ -535,6 +535,8 @@ const state = {
     viewInit: false,           // the person's default view is applied once, when the tab first draws
     colOrder: null,            // the column order of the view on screen (null = the tab's own)
     viewMenu: false, viewDeleteArm: false,
+    hdrHidden: [],             // columns hidden from their header's × (not remembered); the "N hidden" chip brings them back
+    colFind: "",               // what is typed in the Columns menu's search box
     activity: null,            // cloud.getMissionActivity(): how each mission was staffed in the last six weeks
     activityKey: null,         // what it was read for; cleared by every realtime change, like the Host directory
   },
@@ -4273,6 +4275,7 @@ function renderListColumns(tab) {
   count.textContent = changed;
   count.classList.toggle("hidden", !changed);
   btn.classList.toggle("ms-active", changed > 0);
+  if (tab === "missions") { renderMissionColsPop(usable); renderMissionHiddenChip(); return; }
   const sig = usable.map(c => c.k).join();
   if (pop.dataset.built !== sig) {
     pop.dataset.built = sig;
@@ -4294,6 +4297,137 @@ function renderListColumns(tab) {
     });
   }
   for (const box of pop.querySelectorAll("input[data-col]")) box.checked = listColShown(tab, box.dataset.col);
+}
+/* ===== Missions: quick column hiding =====
+   A column can be hidden from its own header (the eye-off button that shows on hover), and a "N hidden · Show" chip beside
+   Columns brings back what was hidden. "Hidden" means off although the tab would normally show it: the default
+   columns on All missions, the view's columns in a saved view, and any column hidden from its header since. */
+function setListCol(tab, k, on) {
+  const c = LIST_COLS[tab].cols.find(x => x.k === k);
+  if (!c || c.fixed) return;
+  if (tab === "missions" && state.missions.viewId) state.listCols[tab][k] = on;   // a view lists every column, on or off
+  else if (on === !c.opt) delete state.listCols[tab][k]; else state.listCols[tab][k] = on;
+}
+/* would the tab show this column without the person's own changes? */
+function missionColBaseline(k) {
+  const cur = state.missions.viewId ? cloud.missionViews().find(v => v.id === state.missions.viewId) : null;
+  if (cur) return mvNorm(cur.definition).cols.includes(k);
+  const c = LIST_COLS.missions.cols.find(x => x.k === k);
+  return !!c && !c.opt;
+}
+function missionHiddenCols() {
+  const hdr = state.missions.hdrHidden || [];
+  return mvUsableCols().filter(c => !listColShown("missions", c.k) && (missionColBaseline(c.k) || hdr.includes(c.k))).map(c => c.k);
+}
+function missionColsChanged() {
+  saveListColumns("missions");
+  renderMissionList();
+}
+function hideMissionCol(k) {
+  setListCol("missions", k, false);
+  const st = state.missions;
+  st.hdrHidden = [...(st.hdrHidden || []).filter(x => x !== k), k];
+  missionColsChanged();
+}
+function showMissionHiddenCols() {
+  for (const k of missionHiddenCols()) setListCol("missions", k, true);
+  state.missions.hdrHidden = [];
+  missionColsChanged();
+}
+/* the × in each header that can be hidden; added once, the headers are not redrawn */
+function addMissionHeaderHide() {
+  const hideable = new Set(LIST_COLS.missions.cols.filter(c => !c.fixed).map(c => c.k));
+  for (const th of $$("#missions-table thead th[data-col]")) {
+    if (!hideable.has(th.dataset.col) || th.querySelector(".th-hide")) continue;
+    th.classList.add("th-hideable");
+    th.insertAdjacentHTML("beforeend", `<button type="button" class="th-hide" data-hide-col="${escapeHtml(th.dataset.col)}" title="Hide this column" aria-label="Hide this column">${icon("eye-off")}</button>`);
+  }
+}
+function renderMissionHiddenChip() {
+  const chip = $("#btn-missions-unhide");
+  if (!chip) return;
+  const hidden = missionHiddenCols();
+  chip.classList.toggle("hidden", !hidden.length);
+  if (!hidden.length) return;
+  const names = hidden.map(k => mvTr(LIST_COLS.missions.cols.find(c => c.k === k).l));
+  $("#missions-unhide-label").textContent = `${hidden.length} hidden · Show`;
+  chip.title = `${mvTr("Hidden:")} ${names.join(", ")}. ${mvTr("Click to show them again.")}`;
+}
+/* the Columns menu: a search box, Show all and Default, then the columns in their groups, each group with All / None */
+function renderMissionColsPop(usable) {
+  const pop = $("#missions-cols-pop");
+  const groups = [];
+  for (const c of usable) {
+    const g = mvColGroup(c);
+    let e = groups.find(x => x.g === g);
+    if (!e) groups.push(e = { g, cols: [] });
+    e.cols.push(c);
+  }
+  const sig = usable.map(c => c.k).join();
+  if (pop.dataset.built !== sig) {
+    pop.dataset.built = sig;
+    pop.classList.add("mc-pop");
+    pop.innerHTML = `<div class="mc-head"><input type="search" class="mc-find" placeholder="Find a column…" aria-label="Find a column" autocomplete="off">`
+      + `<div class="mc-acts"><button type="button" class="btn btn-small" data-cols-all>Show all</button><button type="button" class="btn btn-small" data-cols-reset>Default</button></div></div>`
+      + `<div class="mc-list">` + groups.map(e => `<div class="mc-group" data-group="${escapeHtml(e.g)}"><div class="mc-gh"><b>${escapeHtml(e.g)}</b> <small class="mc-gn"></small>`
+        + `<span class="mc-gacts"><button type="button" class="mc-link" data-group-on="1">All</button><button type="button" class="mc-link" data-group-on="0">None</button></span></div>`
+        + e.cols.map(c => `<label class="ms-opt"><input type="checkbox" data-col="${c.k}"> <span>${escapeHtml(c.l)}</span></label>`).join("") + `</div>`).join("")
+      + `<p class="mc-none hidden">No column matches.</p></div>`;
+    pop.querySelector(".mc-find").value = state.missions.colFind || "";
+  }
+  if (!pop.dataset.wired) {
+    pop.dataset.wired = "1";
+    pop.addEventListener("change", (e) => {
+      const box = e.target.closest("input[data-col]");
+      if (!box) return;
+      setListCol("missions", box.dataset.col, box.checked);
+      if (box.checked) state.missions.hdrHidden = (state.missions.hdrHidden || []).filter(k => k !== box.dataset.col);
+      missionColsChanged();
+    });
+    pop.addEventListener("input", (e) => {
+      if (!e.target.closest(".mc-find")) return;
+      state.missions.colFind = e.target.value;
+      missionColsFind();
+    });
+    pop.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const st = state.missions, cols = mvUsableCols();
+      if (b.hasAttribute("data-cols-all")) for (const c of cols) setListCol("missions", c.k, true);
+      else if (b.hasAttribute("data-cols-reset")) {
+        // back to the defaults, or in a saved view to the view's own columns
+        if (st.viewId) for (const c of cols) setListCol("missions", c.k, missionColBaseline(c.k));
+        else state.listCols.missions = {};
+      } else if (b.hasAttribute("data-group-on")) {
+        const on = b.dataset.groupOn === "1";
+        for (const box of b.closest(".mc-group").querySelectorAll("input[data-col]")) if (!box.closest(".ms-opt").classList.contains("hidden")) setListCol("missions", box.dataset.col, on);
+      } else return;
+      st.hdrHidden = [];
+      missionColsChanged();
+    });
+  }
+  for (const box of pop.querySelectorAll("input[data-col]")) box.checked = listColShown("missions", box.dataset.col);
+  for (const gEl of pop.querySelectorAll(".mc-group")) {
+    const boxes = [...gEl.querySelectorAll("input[data-col]")];
+    gEl.querySelector(".mc-gn").textContent = `${boxes.filter(b => b.checked).length}/${boxes.length}`;
+  }
+  missionColsFind();
+}
+/* the search box narrows the list to the columns whose name has the typed text; a group with none left is hidden */
+function missionColsFind() {
+  const pop = $("#missions-cols-pop"), q = (state.missions.colFind || "").trim().toLowerCase();
+  let any = false;
+  for (const gEl of pop.querySelectorAll(".mc-group")) {
+    let n = 0;
+    for (const opt of gEl.querySelectorAll(".ms-opt")) {
+      const hit = !q || opt.textContent.toLowerCase().includes(q);
+      opt.classList.toggle("hidden", !hit);
+      if (hit) n++;
+    }
+    gEl.classList.toggle("hidden", !n);
+    if (n) any = true;
+  }
+  pop.querySelector(".mc-none").classList.toggle("hidden", any);
 }
 /* a click on a row (not on a link, a button, a checkbox or a field) opens its record */
 function rowClickOpens(ev) {
@@ -11731,7 +11865,7 @@ function mvApply(def) {
 }
 function mvSelect(id) {
   const st = state.missions;
-  st.viewMenu = false; st.viewDeleteArm = false;
+  st.viewMenu = false; st.viewDeleteArm = false; st.hdrHidden = [];
   if (!id) {
     // All missions: the tab as this device keeps it, with no filters
     st.viewId = ""; st.colOrder = null; loadListColumns();
@@ -25476,7 +25610,11 @@ function wireApp() {
   $("#btn-missions-import").onclick = openWorkbookImport;
   $("#wbi-file").onchange = (e) => { wbiDropLabel(); safely(() => wbiOnFile(e)); };
   $("#btn-wbi-apply").onclick = () => safely(wbiApply);
+  addMissionHeaderHide();
+  $("#btn-missions-unhide").onclick = showMissionHiddenCols;
   $("#missions-table thead").addEventListener("click", (e) => {
+    const hide = e.target.closest("[data-hide-col]");
+    if (hide) { e.stopPropagation(); hideMissionCol(hide.dataset.hideCol); return; }
     const th = e.target.closest("th[data-sort]");
     if (!th) return;
     const s = state.missions.sort;
