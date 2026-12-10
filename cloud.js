@@ -131,6 +131,8 @@ const FEATURE_NEEDS = {
   missionRequired: ["mission_required_fields"],
   // the sites a mission number may start with, made in Settings -> Sites (migration-2026-12-14)
   sites: ["sites"],
+  // a person's saved views of the Missions tab (migration-2026-12-16)
+  missionViews: ["mission_register", "mission_views"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -189,6 +191,14 @@ const APP_SETTINGS = {
   crew_oc_remark:     { prop: "crewOcRemark",     min: 0, max: 1,   label: "Remark on on-call cards" },
 };
 
+/* what a refused write to mission_views says, in words (the database's own text for the rest) */
+function missionViewError(error, name) {
+  const m = (error && error.message) || "";
+  if (error && error.code === "23505" && /owner_name/.test(m)) return `You already have a view called "${name}". Pick another name.`;
+  if (error && error.code === "23514") return "A view's name is 1 to 60 characters.";
+  if (error && error.code === "42501") return "Your role cannot save views.";
+  return m || "The view could not be saved.";
+}
 /* what a refused write to the sites table says, in words (the database's own text for the rest) */
 function siteError(error, code) {
   const m = String((error && error.message) || "");
@@ -462,7 +472,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this.loadSites(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this.loadSites(), this.loadMissionViews(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -3497,6 +3507,47 @@ const cloud = {
     this.data.sites = (data || []).map((r) => ({ code: r.code, name: r.name || "", createdAt: r.created_at, createdBy: r.created_by, updatedAt: r.updated_at, updatedBy: r.updated_by }));
     if (typeof MissionNumber !== "undefined") MissionNumber.setSites(this.data.sites.map((s) => s.code));
   },
+  /* ---------- Saved Missions views (migration-2026-12-16-mission-views.sql) ----------
+     A person's own views of the Missions tab: a name, a definition (column keys in order, filters, Open / Closed / All, group,
+     sort) and one that opens first. Row level security returns only the signed-in person's rows. A view holds no mission
+     values, so it shows nobody more than their role may read. */
+  async loadMissionViews() {
+    this.data.missionViews = [];
+    if (!(this.data.features && this.data.features.missionViews)) return;
+    const { data, error } = await sb.from("mission_views").select("id, name, definition, is_default, sort_order, created_at, updated_at").order("sort_order").order("name");
+    if (error) throw error;
+    this.data.missionViews = (data || []).map((r) => ({ id: r.id, name: r.name || "", definition: r.definition && typeof r.definition === "object" ? r.definition : {}, isDefault: !!r.is_default, sortOrder: r.sort_order || 0, createdAt: r.created_at, updatedAt: r.updated_at || null }));
+  },
+  missionViews() { return [...(this.data.missionViews || [])]; },
+  _needMissionViews() {
+    if (!(this.data.features && this.data.features.missionViews)) throw new Error("Saved views need a one-time database update (migration-2026-12-16-mission-views.sql).");
+  },
+  async saveMissionView({ id, name, definition, isDefault }) {
+    this._needMissionViews();
+    const row = { name: String(name || "").trim(), definition: definition || {} };
+    if (isDefault !== undefined) row.is_default = !!isDefault;
+    let res;
+    if (id) res = await sb.from("mission_views").update(row).eq("id", id).select("id");
+    else res = await sb.from("mission_views").insert({ ...row, sort_order: (this.data.missionViews || []).reduce((m, v) => Math.max(m, v.sortOrder), 0) + 1 }).select("id");
+    if (res.error) throw new Error(missionViewError(res.error, row.name));
+    if (!(res.data || []).length) throw new Error("Your role cannot save views.");
+    await this.loadMissionViews();
+    return res.data[0].id;
+  },
+  async setDefaultMissionView(id) {
+    this._needMissionViews();
+    // clearing is one update, setting another: the database also keeps a person's default to one row
+    const cur = (this.data.missionViews || []).find((v) => v.isDefault);
+    if (cur && cur.id !== id) { const r = await sb.from("mission_views").update({ is_default: false }).eq("id", cur.id).select("id"); if (r.error) throw new Error(missionViewError(r.error, cur.name)); }
+    if (id) { const r = await sb.from("mission_views").update({ is_default: true }).eq("id", id).select("id"); if (r.error) throw new Error(missionViewError(r.error, "")); }
+    await this.loadMissionViews();
+  },
+  async deleteMissionView(id) {
+    this._needMissionViews();
+    const { error } = await sb.from("mission_views").delete().eq("id", id).select("id");
+    if (error) throw new Error(missionViewError(error, ""));
+    await this.loadMissionViews();
+  },
   /* the sites, by code */
   sites() { return [...(this.data.sites || [])]; },
   siteName(code) { const s = (this.data.sites || []).find((x) => x.code === code); return s ? s.name : ""; },
@@ -4077,6 +4128,9 @@ const cloud = {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
+    }
+    if (this.data.features.missionViews) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_views" }, async () => { await this.loadMissionViews(); this.notify({ missionViews: true }); });
     }
     if (this.data.features.sites) {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "sites" }, async () => { await this.loadSites(); this.notify({ sites: true }); });

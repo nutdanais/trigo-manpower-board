@@ -137,6 +137,8 @@ class FakeDb {
     // migration-2026-12-14 (sites: the sites a mission number may start with, the sites permission, the trigger that checks a
     // number's site); { sites: false } is a database without it
     this.sites = opts.sites !== false;
+    // migration-2026-12-16 (mission_views: a person's saved views of the Missions tab); { missionViews: false } is a database without it
+    this.missionViews = this.missions && opts.missionViews !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -169,6 +171,7 @@ class FakeDb {
       || (!this.missionSuffix && table === "mission_suffixes")
       || (!this.missionRequired && table === "mission_required_fields")
       || (!this.sites && table === "sites")
+      || (!this.missionViews && table === "mission_views")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table))
@@ -267,6 +270,16 @@ class FakeDb {
           if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: `new row violates row-level security policy for table "${q.table}"` } };
           return { data: q.returning ? [] : null, error: null };
         }
+      }
+      if (q.table === "mission_views") {
+        // row level security (migration-2026-12-16): a person reads and changes only their own views, and needs the Missions tab
+        const me = user && user.id;
+        if (!this._can(user, "missions", "view")) {
+          if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: 'new row violates row-level security policy for table "mission_views"' } };
+          return q.op === "select" ? this._finish([], q) : { data: q.returning ? [] : null, error: null };
+        }
+        q = { ...q, filters: [...(q.filters || []), ["eq", "owner_id", me]] };
+        if (q.op === "insert") q = { ...q, values: [].concat(q.values || []).map((v) => ({ ...v, owner_id: me })) };
       }
       if (q.table === "sites" && q.op !== "select" && !this._can(user, "sites", "edit")) {
         // row level security (migration-2026-12-14): everybody signed in reads the list, the right changes it
@@ -452,6 +465,20 @@ class FakeDb {
       if (!row.created_at) row.created_at = this.now();
       if (row.created_by === undefined) row.created_by = (user && user.email) || "system";
       if (row.updated_at === undefined) { row.updated_at = null; row.updated_by = null; }
+    }
+    if (this.missionViews && table === "mission_views") {
+      // the checks and the trigger of migration-2026-12-16
+      row.name = String(row.name == null ? "" : row.name).trim();
+      if (row.name.length < 1 || row.name.length > 60) { const e = new Error('new row for relation "mission_views" violates check constraint "mission_views_name_check"'); e.code = "23514"; throw e; }
+      if (this.t("mission_views").some((r) => r.owner_id === row.owner_id && r.name.toLowerCase() === row.name.toLowerCase())) {
+        const e = new Error('duplicate key value violates unique constraint "mission_views_owner_name"'); e.code = "23505"; throw e;
+      }
+      if (!row.definition || typeof row.definition !== "object" || Array.isArray(row.definition)) { const e = new Error('new row for relation "mission_views" violates check constraint "mission_views_definition_check"'); e.code = "23514"; throw e; }
+      if (row.is_default === undefined) row.is_default = false;
+      if (row.sort_order === undefined) row.sort_order = 0;
+      if (!row.created_at) row.created_at = this.now();
+      if (row.updated_at === undefined) row.updated_at = null;
+      if (row.is_default) for (const r of this.t("mission_views")) if (r.owner_id === row.owner_id && r.is_default) r.is_default = false;
     }
     if (!NO_ID.has(table) && !row.id) row.id = uuid();
     // migration-2026-11-19 columns and their defaults
@@ -650,6 +677,13 @@ class FakeDb {
         if (this.sites && q.table === "sites") {
           if (r.code !== old.code) { const e = new Error("A site code cannot be changed: it is inside the mission numbers. Add the new code and remove this one."); e.code = "23514"; throw e; }
           r.name = String(r.name == null ? "" : r.name).trim(); r.updated_at = this.now(); r.updated_by = (user && user.email) || "system";
+        }
+        if (this.missionViews && q.table === "mission_views") {
+          r.owner_id = old.owner_id; r.name = String(r.name == null ? "" : r.name).trim();
+          if (r.name.length < 1 || r.name.length > 60) { const e = new Error('new row for relation "mission_views" violates check constraint "mission_views_name_check"'); e.code = "23514"; throw e; }
+          if (this.t("mission_views").some((x) => x !== r && x.owner_id === r.owner_id && x.name.toLowerCase() === r.name.toLowerCase())) { const e = new Error('duplicate key value violates unique constraint "mission_views_owner_name"'); e.code = "23505"; throw e; }
+          r.updated_at = this.now();
+          if (r.is_default) for (const x of this.t("mission_views")) if (x !== r && x.owner_id === r.owner_id && x.is_default) x.is_default = false;
         }
         this._checkLoanOverlap(q.table, r); this._checkMissionLead(q.table, r, old);
         // mission_lists_kind_parent_value_key (migration-2026-12-09): a value is in a list once

@@ -531,6 +531,10 @@ const state = {
     sort: { key: "number", dir: 1 },
     group: missionsGroupSaved(),   // "" | "site" | "board" | "host" | "customer": the list under a header per value, remembered per device
     folded: new Set(),         // the group headers folded shut (not remembered)
+    viewId: "",                // the saved view on screen ("" = All missions: this device's own columns and no filters)
+    viewInit: false,           // the person's default view is applied once, when the tab first draws
+    colOrder: null,            // the column order of the view on screen (null = the tab's own)
+    viewMenu: false, viewDeleteArm: false,
     activity: null,            // cloud.getMissionActivity(): how each mission was staffed in the last six weeks
     activityKey: null,         // what it was read for; cleared by every realtime change, like the Host directory
   },
@@ -4244,6 +4248,7 @@ function loadListColumns() {
   } catch (e) { /* nothing to carry over */ }
 }
 function saveListColumns(tab) {
+  if (tab === "missions" && state.missions && state.missions.viewId) return;   // a saved view's columns belong to the view, not to this device
   try { localStorage.setItem(LIST_COLS[tab].key, JSON.stringify(state.listCols[tab])); } catch (e) { /* remembering is a courtesy */ }
 }
 function listColShown(tab, k) {
@@ -11612,6 +11617,285 @@ function missionExtraTd(r, c, haveMoney) {
     : `<span class="ml-clamp lt-l1" title="${escapeHtml(text)}" data-no-i18n>${escapeHtml(one)}</span>`;
   return `<td data-label="${label}" data-col="${c.k}" class="ml-text lt-opt${one ? "" : " ml-x-empty"}">${val}</td>`;
 }
+/* ---------- Saved Missions views (migration-2026-12-16-mission-views.sql) ----------
+   A person's own views of the Missions tab, each a button above the list: a name and a definition (the columns shown, in
+   order, the filters, Open / Closed / All, the group, the sort, the board). Picking one sets the tab to it; changing the tab
+   afterwards marks the view as changed, with Reset, Save as new and Save view. "All missions" is the tab as this device has it
+   (Columns kept on the device, no filters). A view stores column keys and choices, never mission values, so a column the role
+   may not read is simply not drawn. */
+const MV_FILTER_KEYS = ["site", "areaId", "shift", "engineerId", "customer", "host", "placement", "alerts"];
+const MV_SORTS = { number: "Mission number", status: "Status", board: "Board", host: "Host", shift: "Shift", openedOn: "Start date", lastOn: "Last on board",
+  crew: "Crew", customer: "Customer", engineer: "Trigo responsible", site: "Site", ppe: "PPE", remark: "Remark", customerCode: "Customer code", parts: "Part numbers",
+  operation: "Type of operation", avgCrew: "Avg crew", startTime: "Time" };
+const mvOn = () => !!feat().missionViews && missionsOn();
+const mvTr = (t) => (window.I18N ? I18N.t(t) : t);
+/* the columns a view may hold: not the two fixed ones, and only those the database has and the role may read */
+const mvUsableCols = () => LIST_COLS.missions.cols.filter(c => !c.fixed && (!c.needs || feat()[c.needs]) && (!c.right || can(c.right)));
+/* every column's place: the view's order first, the others in the tab's own order */
+function mvColOrder() {
+  const all = LIST_COLS.missions.cols.filter(c => !c.fixed).map(c => c.k);
+  const first = (state.missions.colOrder || []).filter(k => all.includes(k));
+  return [...first, ...all.filter(k => !first.includes(k))];
+}
+function mvColGroup(c) {
+  if (c.right === "missionfees") return "Fee and transport";
+  if (c.right === "missioncommercial") return "Admin & invoicing";
+  if (c.needs === "missionDetails" || ["customerCode", "parts", "operation"].includes(c.k)) return "Job details";
+  if (c.k === "suffix" || c.k === "monthPlan") return "Monthly suffix";
+  return "Mission list";
+}
+/* a definition from the database (or from the tab), made safe: only known columns, valid choices, sorted filter lists */
+function mvNorm(def) {
+  def = def && typeof def === "object" ? def : {};
+  const usable = new Set(mvUsableCols().map(c => c.k));
+  const f = def.filters && typeof def.filters === "object" ? def.filters : {};
+  const filters = {};
+  for (const k of MV_FILTER_KEYS) filters[k] = (Array.isArray(f[k]) ? f[k] : []).map(String).sort();
+  const sortKey = def.sort && typeof def.sort.key === "string" && (MV_SORTS[def.sort.key] || usable.has(def.sort.key)) ? def.sort.key : "number";
+  return {
+    v: 1, cols: (Array.isArray(def.cols) ? def.cols : []).filter((k, i, a) => usable.has(k) && a.indexOf(k) === i),
+    status: ["open", "closed", "all"].includes(def.status) ? def.status : "open",
+    group: ["site", "board", "host", "customer"].includes(def.group) ? def.group : "",
+    sort: { key: sortKey, dir: def.sort && def.sort.dir === -1 ? -1 : 1 },
+    filters, boardId: typeof def.boardId === "string" ? def.boardId : "",
+  };
+}
+const mvSame = (a, b) => JSON.stringify(mvNorm(a)) === JSON.stringify(mvNorm(b));
+/* what the tab shows now, as a definition */
+function mvCurrentDef() {
+  const st = state.missions;
+  const filters = {};
+  for (const k of MV_FILTER_KEYS) filters[k] = (st.filters[k] || []).slice();
+  return mvNorm({ cols: mvColOrder().filter(k => listColShown("missions", k)), status: st.status, group: st.group, sort: st.sort, filters, boardId: st.boardId });
+}
+function mvApply(def) {
+  const st = state.missions, d = mvNorm(def);
+  const over = {};
+  for (const c of LIST_COLS.missions.cols) if (!c.fixed) over[c.k] = d.cols.includes(c.k);
+  state.listCols.missions = over;
+  st.colOrder = d.cols.slice();
+  st.status = d.status; st.group = d.group; st.sort = { key: d.sort.key, dir: d.sort.dir };
+  for (const k of MV_FILTER_KEYS) st.filters[k] = d.filters[k].slice();
+  st.boardId = D().boards.some(b => b.id === d.boardId) ? d.boardId : "";
+  st.folded.clear();
+}
+function mvSelect(id) {
+  const st = state.missions;
+  st.viewMenu = false; st.viewDeleteArm = false;
+  if (!id) {
+    // All missions: the tab as this device keeps it, with no filters
+    st.viewId = ""; st.colOrder = null; loadListColumns();
+    st.status = "open"; st.group = missionsGroupSaved(); st.sort = { key: "number", dir: 1 }; st.boardId = ""; st.folded.clear();
+    for (const k of MV_FILTER_KEYS) st.filters[k] = [];
+  } else {
+    const v = cloud.missionViews().find(x => x.id === id);
+    if (!v) return;
+    st.viewId = id; mvApply(v.definition);
+  }
+  renderMissionList(); renderStats();
+}
+/* the first time the tab draws: the person's default view, if they made one */
+function mvInit() {
+  const st = state.missions;
+  if (!mvOn()) return;
+  if (!st.viewInit) {
+    st.viewInit = true;
+    const d = cloud.missionViews().find(v => v.isDefault);
+    if (d) { st.viewId = d.id; mvApply(d.definition); }
+  }
+  if (st.viewId && !cloud.missionViews().some(v => v.id === st.viewId)) st.viewId = "";   // it was deleted somewhere else
+}
+function renderMissionViews() {
+  const bar = $("#missions-views");
+  if (!mvOn()) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+  bar.classList.remove("hidden");
+  const st = state.missions, views = cloud.missionViews(), cur = views.find(v => v.id === st.viewId) || null;
+  const dirty = !!cur && !mvSame(mvCurrentDef(), cur.definition);
+  let h = `<div class="mv-row"><button type="button" class="mv-chip${cur ? "" : " on"}" data-view="" aria-pressed="${!cur}">${escapeHtml(mvTr("All missions"))}</button>`;
+  for (const v of views) {
+    const on = !!cur && cur.id === v.id;
+    h += `<span class="mv-wrap${on ? " on" : ""}"><button type="button" class="mv-chip${on ? " on" : ""}" data-view="${escapeHtml(v.id)}" aria-pressed="${on}">`
+      + `<span data-no-i18n>${escapeHtml(v.name)}</span>${v.isDefault ? `<span class="mv-star" title="${escapeHtml(mvTr("Opens first"))}">★</span>` : ""}${on && dirty ? `<span class="mv-dot" title="${escapeHtml(mvTr("Changed, not saved"))}"></span>` : ""}</button>`
+      + (on ? `<button type="button" class="mv-more" data-view-menu aria-haspopup="menu" aria-expanded="${!!st.viewMenu}" aria-label="${escapeHtml(mvTr("View options"))}" title="${escapeHtml(mvTr("View options"))}">⋯</button>` : "")
+      + `</span>`;
+  }
+  h += `<button type="button" class="mv-chip mv-add" data-view-new>${escapeHtml(mvTr("+ New view"))}</button></div>`;
+  if (cur && st.viewMenu) {
+    h += `<div class="mv-menu" role="menu"><button type="button" role="menuitem" data-mv="edit">${escapeHtml(mvTr("Edit view…"))}</button>`
+      + `<button type="button" role="menuitem" data-mv="default">${escapeHtml(mvTr(cur.isDefault ? "Do not open this first" : "Open this view first"))}</button>`
+      + `<button type="button" role="menuitem" data-mv="duplicate">${escapeHtml(mvTr("Duplicate"))}</button>`
+      + `<button type="button" role="menuitem" class="mv-del" data-mv="delete">${escapeHtml(mvTr(st.viewDeleteArm ? "Really delete?" : "Delete view"))}</button></div>`;
+  }
+  if (dirty) {
+    h += `<div class="mv-mod" role="status"><span>${escapeHtml(mvTr("You changed this view. Save it to keep the change."))}</span>`
+      + `<button type="button" class="btn btn-small" data-mv="reset">${escapeHtml(mvTr("Reset"))}</button>`
+      + `<button type="button" class="btn btn-small" data-mv="saveas">${escapeHtml(mvTr("Save as new…"))}</button>`
+      + `<button type="button" class="btn btn-small btn-primary" data-mv="save">${escapeHtml(mvTr("Save view"))}</button></div>`;
+  }
+  bar.innerHTML = h;
+}
+/* the table's header and cells follow the view's column order; the tick box stays first, then Mission and Status, the actions last */
+function applyMissionColumnOrder() {
+  const table = $("#missions-table");
+  const ths = [...table.querySelectorAll("thead th")];
+  const want = ["check", ...LIST_COLS.missions.cols.filter(c => c.fixed).map(c => c.k), ...mvColOrder(), "actions"];
+  const sameOrder = (cells) => cells.every((c, i) => c.dataset.col === (want.filter(k => cells.some(x => x.dataset.col === k))[i]));
+  for (const tr of table.querySelectorAll("thead tr, tbody tr")) {
+    if (tr.children.length !== ths.length) continue;
+    const cells = [...tr.children];
+    if (sameOrder(cells)) continue;
+    const by = new Map(cells.map(c => [c.dataset.col, c]));
+    for (const k of want) if (by.has(k)) tr.appendChild(by.get(k));
+  }
+}
+let mvDraft = null;
+function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
+  const usable = mvUsableCols(), keys = usable.map(c => c.k);
+  const d = mvNorm(def || mvCurrentDef());
+  const order = [...d.cols, ...mvColOrder().filter(k => keys.includes(k) && !d.cols.includes(k))];
+  const others = {};
+  for (const k of MV_FILTER_KEYS) if (k !== "site" && d.filters[k].length) others[k] = d.filters[k].slice();
+  mvDraft = { id, order, on: new Set(d.cols), site: d.filters.site.slice(), others, boardId: d.boardId, status: d.status, group: d.group, sortKey: d.sort.key, dir: d.sort.dir };
+  const cur = id ? cloud.missionViews().find(v => v.id === id) : null;
+  $("#mv-title").textContent = id ? "Edit view" : "New view";
+  $("#mv-name").value = name || (cur ? cur.name : "");
+  $("#mv-status").value = d.status; $("#mv-group").value = d.group; $("#mv-dir").value = String(d.sort.dir);
+  $("#mv-default").checked = !!(cur && cur.isDefault);
+  $("#mv-delete").classList.toggle("hidden", !id); $("#mv-delete").textContent = "Delete view";
+  $("#mv-error").classList.add("hidden");
+  const sortKeys = [...new Set([...Object.keys(MV_SORTS), ...keys.filter(k => MISSION_EXTRA_COLS.some(c => c.k === k))])];
+  if (!sortKeys.includes(d.sort.key)) sortKeys.push(d.sort.key);
+  $("#mv-sort").innerHTML = sortKeys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(mvTr(MV_SORTS[k] || (LIST_COLS.missions.cols.find(c => c.k === k) || {}).l || k))}</option>`).join("");
+  $("#mv-sort").value = d.sort.key;
+  const names = new Map(cloud.sites().map(s => [s.code, s.name]));
+  const codes = [...new Set([...(D().register || []).map(missionSite).filter(Boolean), ...cloud.sites().map(s => s.code), ...mvDraft.site])].sort();
+  $("#mv-sites").innerHTML = codes.length
+    ? codes.map(c => `<label class="mv-site"><input type="checkbox" value="${escapeHtml(c)}"${mvDraft.site.includes(c) ? " checked" : ""}><span data-no-i18n title="${escapeHtml(names.get(c) || "")}">${escapeHtml(c)}</span></label>`).join("")
+    : `<span class="ov-muted">${escapeHtml(mvTr("No site yet"))}</span>`;
+  const keep = Object.keys(others);
+  $("#mv-filters-note").innerHTML = keep.length
+    ? `<span>${escapeHtml(mvTr("Also saved with this view:"))}</span> ${keep.map(k => `<span>${escapeHtml(mvTr(MISSION_FILTER_LABELS[k]))}</span>`).join(", ")}. <span>${escapeHtml(mvTr("Change them with Filters, then save."))}</span>`
+    : `<span>${escapeHtml(mvTr("Add more conditions with Filters, then save."))}</span>`;
+  renderMissionViewCols();
+  openModal("#modal-mission-view");
+  $("#mv-name").focus();
+}
+function renderMissionViewCols() {
+  const dr = mvDraft, usable = new Map(mvUsableCols().map(c => [c.k, c]));
+  const sets = ["Job details", "Admin & invoicing", "Fee and transport"].filter(g => [...usable.values()].some(c => mvColGroup(c) === g));
+  $("#mv-sets").innerHTML = `<button type="button" class="mv-set" data-set="*all">${escapeHtml(mvTr("All"))}</button><button type="button" class="mv-set" data-set="*none">${escapeHtml(mvTr("None"))}</button>`
+    + sets.map(g => `<button type="button" class="mv-set" data-set="${escapeHtml(g)}">${escapeHtml(mvTr(g))}</button>`).join("");
+  $("#mv-cols").innerHTML = dr.order.filter(k => usable.has(k)).map((k, i, a) => {
+    const c = usable.get(k), on = dr.on.has(k);
+    return `<div class="mv-col${on ? " on" : ""}" data-k="${escapeHtml(k)}"><label><input type="checkbox"${on ? " checked" : ""}><span>${escapeHtml(mvTr(c.l))}</span></label>`
+      + `<small>${escapeHtml(mvTr(mvColGroup(c)))}</small>`
+      + `<button type="button" class="mv-mv" data-move="-1" aria-label="${escapeHtml(mvTr("Move up"))}" title="${escapeHtml(mvTr("Move up"))}"${i === 0 ? " disabled" : ""}>▲</button>`
+      + `<button type="button" class="mv-mv" data-move="1" aria-label="${escapeHtml(mvTr("Move down"))}" title="${escapeHtml(mvTr("Move down"))}"${i === a.length - 1 ? " disabled" : ""}>▼</button></div>`;
+  }).join("");
+  $("#mv-cols-count").textContent = `${dr.order.filter(k => usable.has(k) && dr.on.has(k)).length} / ${usable.size}`;
+}
+/* the editor's choices, as a definition */
+function mvDraftDef() {
+  const dr = mvDraft, usable = new Set(mvUsableCols().map(c => c.k));
+  return mvNorm({ cols: dr.order.filter(k => usable.has(k) && dr.on.has(k)), status: $("#mv-status").value, group: $("#mv-group").value,
+    sort: { key: $("#mv-sort").value, dir: Number($("#mv-dir").value) === -1 ? -1 : 1 }, filters: { ...dr.others, site: dr.site }, boardId: dr.boardId });
+}
+function mvShowError(msg) { const e = $("#mv-error"); e.textContent = msg; e.classList.remove("hidden"); }
+async function mvSaveFromEditor(ev) {
+  ev.preventDefault();
+  const name = $("#mv-name").value.trim();
+  if (!name) { mvShowError("Give the view a name."); $("#mv-name").focus(); return; }
+  const def = mvDraftDef();
+  try {
+    const id = await cloud.saveMissionView({ id: mvDraft.id, name, definition: def, isDefault: $("#mv-default").checked });
+    closeModal();
+    state.missions.viewId = id; mvApply(def);
+    renderMissionList(); renderStats();
+    toast(`Saved the view ${name}.`, "info");
+  } catch (e) { mvShowError(e.message || String(e)); }
+}
+async function mvSaveActive() {
+  const cur = cloud.missionViews().find(v => v.id === state.missions.viewId);
+  if (!cur) return;
+  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvCurrentDef() });
+  renderMissionList();
+  toast(`Saved the view ${cur.name}.`, "info");
+}
+function setupMissionViews() {
+  const bar = $("#missions-views");
+  bar.addEventListener("click", (e) => {
+    const st = state.missions;
+    const pick = e.target.closest("[data-view]");
+    if (pick) { mvSelect(pick.dataset.view); return; }
+    if (e.target.closest("[data-view-new]")) { openMissionViewEditor(); return; }
+    if (e.target.closest("[data-view-menu]")) { st.viewMenu = !st.viewMenu; st.viewDeleteArm = false; renderMissionViews(); return; }
+    const act = e.target.closest("[data-mv]");
+    if (!act) return;
+    const cur = cloud.missionViews().find(v => v.id === st.viewId);
+    if (!cur) return;
+    const a = act.dataset.mv;
+    if (a === "reset") { mvApply(cur.definition); renderMissionList(); renderStats(); }
+    else if (a === "save") safely(mvSaveActive);
+    else if (a === "saveas") openMissionViewEditor({ def: mvCurrentDef() });
+    else if (a === "edit") { st.viewMenu = false; openMissionViewEditor({ id: cur.id, def: cur.definition }); }
+    else if (a === "default") safely(async () => { st.viewMenu = false; await cloud.setDefaultMissionView(cur.isDefault ? null : cur.id); renderMissionViews(); });
+    else if (a === "duplicate") safely(async () => {
+      st.viewMenu = false;
+      const taken = new Set(cloud.missionViews().map(v => v.name.toLowerCase()));
+      let n = `${cur.name} copy`, i = 2;
+      while (taken.has(n.toLowerCase())) n = `${cur.name} copy ${i++}`;
+      const id = await cloud.saveMissionView({ name: n, definition: cur.definition });
+      st.viewId = id; mvApply(cur.definition); renderMissionList(); renderStats();
+    });
+    else if (a === "delete") {
+      if (!st.viewDeleteArm) { st.viewDeleteArm = true; renderMissionViews(); return; }
+      safely(async () => { await cloud.deleteMissionView(cur.id); mvSelect(""); });
+    }
+  });
+  // (composedPath: a button the bar has just redrawn is no longer inside it)
+  document.addEventListener("click", (e) => {
+    if (state.missions.viewMenu && !e.composedPath().includes(bar)) { state.missions.viewMenu = false; state.missions.viewDeleteArm = false; renderMissionViews(); }
+  });
+  $("#form-mission-view").onsubmit = mvSaveFromEditor;
+  $("#mv-delete").onclick = () => {
+    const b = $("#mv-delete");
+    if (b.textContent !== "Really delete?") { b.textContent = mvTr("Really delete?"); return; }
+    safely(async () => { await cloud.deleteMissionView(mvDraft.id); closeModal(); mvSelect(""); });
+  };
+  $("#mv-cols").addEventListener("change", (e) => {
+    const row = e.target.closest(".mv-col");
+    if (!row) return;
+    e.target.checked ? mvDraft.on.add(row.dataset.k) : mvDraft.on.delete(row.dataset.k);
+    renderMissionViewCols();
+  });
+  $("#mv-cols").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-move]"), row = e.target.closest(".mv-col");
+    if (!b || !row) return;
+    const usable = new Set(mvUsableCols().map(c => c.k)), shown = mvDraft.order.filter(k => usable.has(k));
+    const i = shown.indexOf(row.dataset.k), j = i + Number(b.dataset.move);
+    if (j < 0 || j >= shown.length) return;
+    const a = mvDraft.order.indexOf(shown[i]), c = mvDraft.order.indexOf(shown[j]);
+    [mvDraft.order[a], mvDraft.order[c]] = [mvDraft.order[c], mvDraft.order[a]];
+    renderMissionViewCols();
+    const again = $("#mv-cols").querySelector(`.mv-col[data-k="${row.dataset.k}"] [data-move="${b.dataset.move}"]`);
+    if (again && !again.disabled) again.focus();
+  });
+  $("#mv-sets").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-set]");
+    if (!b) return;
+    const usable = mvUsableCols(), set = b.dataset.set;
+    const keys = set === "*all" || set === "*none" ? usable.map(c => c.k) : usable.filter(c => mvColGroup(c) === set).map(c => c.k);
+    const turnOn = set === "*all" ? true : set === "*none" ? false : !keys.every(k => mvDraft.on.has(k));
+    for (const k of keys) turnOn ? mvDraft.on.add(k) : mvDraft.on.delete(k);
+    renderMissionViewCols();
+  });
+  $("#mv-sites").addEventListener("change", (e) => {
+    const box = e.target.closest("input[type=checkbox]");
+    if (!box) return;
+    mvDraft.site = [...$("#mv-sites").querySelectorAll("input:checked")].map(x => x.value);
+  });
+}
+
 function missionPartsCell(parts) {
   const list = Array.isArray(parts) ? parts.filter(p => p && p.no) : [];
   if (!list.length) return emptyCell();
@@ -11620,6 +11904,8 @@ function missionPartsCell(parts) {
 }
 function renderMissionList() {
   const st = state.missions;
+  mvInit();
+  renderMissionViews();
   // the Board picker: All boards, then each board
   const sel = $("#missions-board");
   const opts = [["", "All boards"]].concat(D().boards.map(b => [b.id, b.name]));
@@ -11770,6 +12056,8 @@ function renderMissionList() {
   }).join("");
   $("#missions-crew-date").textContent = fmtDayMon(state.date);
   renderListColumns("missions");
+  $("#missions-table").classList.toggle("mv-on", !!st.viewId);   // on a phone the cards follow a saved view's columns
+  applyMissionColumnOrder();   // before quietTable, which pairs each header with its cells by position
   quietTable("#missions-table");
   const canSelect = can("missions", "edit");
   $("#missions-select-all").classList.toggle("hidden", !canSelect);
@@ -24987,11 +25275,12 @@ function wireApp() {
     if (s.key === th.dataset.sort) s.dir = -s.dir; else { s.key = th.dataset.sort; s.dir = 1; }
     renderMissionList();
   });
+  setupMissionViews();
   // Group by, and a group header folds its missions shut or open
   $("#missions-group").onchange = (e) => {
     state.missions.group = e.target.value;
     state.missions.folded.clear();
-    try { localStorage.setItem("manpower.missionsGroup", e.target.value); } catch (err) { /* remembering is a courtesy */ }
+    if (!state.missions.viewId) try { localStorage.setItem("manpower.missionsGroup", e.target.value); } catch (err) { /* remembering is a courtesy */ }
     renderMissionList();
   };
   $("#missions-body").addEventListener("click", (e) => {

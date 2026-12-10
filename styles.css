@@ -9384,3 +9384,51 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
   .ml-group-pick { display: flex; justify-content: space-between; width: 100%; margin: 8px 0; }
   .ml-group-pick select { flex: 1 1 60%; max-width: 62%; }
 }
+
+/* Saved Missions views: a button for each, the changed bar, the editor */
+.mv-bar { display: grid; gap: 8px; margin: 0 0 10px; position: relative; }
+.mv-row { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.mv-row::-webkit-scrollbar { display: none; }
+.mv-wrap { display: inline-flex; align-items: stretch; flex: none; }
+.mv-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.mv-chip:hover { border-color: var(--primary-text); }
+.mv-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.mv-wrap.on .mv-chip { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-color: rgba(255, 255, 255, .35); }
+.mv-more { flex: none; width: 32px; height: 32px; border: 1px solid var(--primary); border-left: 0; border-radius: 0 999px 999px 0; background: var(--primary); color: #fff; cursor: pointer; font-size: 16px; line-height: 1; }
+.mv-add { border-style: dashed; color: var(--primary-text); background: var(--hover-tint); }
+.mv-star { font-size: 11px; opacity: .85; }
+.mv-dot { width: 7px; height: 7px; border-radius: 50%; background: #e8692e; }
+.mv-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 7px 12px; border: 1px solid var(--warn-line); border-radius: 8px; background: var(--warn-surface); color: var(--warn-text); font-size: 13px; }
+.mv-mod span { flex: 1 1 200px; }
+.mv-menu { position: absolute; z-index: 30; top: 38px; left: 12px; display: grid; min-width: 200px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: 0 10px 28px -10px rgba(0, 38, 70, .35); }
+.mv-menu button { text-align: left; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 13px; border-radius: 6px; cursor: pointer; color: var(--text); }
+.mv-menu button:hover { background: var(--hover-tint); }
+.mv-menu .mv-del { color: var(--danger); }
+#modal-mission-view { width: min(600px, 96vw); }
+#modal-mission-view form { display: grid; gap: 12px; }
+.mv-sec { display: grid; gap: 8px; }
+.mv-sec-h small { color: var(--muted); margin-left: 6px; }
+.mv-sets, .mv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-set { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); font: inherit; font-size: 12.5px; cursor: pointer; color: var(--primary-text); }
+.mv-cols { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.mv-col { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.mv-col:first-child { border-top: 0; }
+.mv-col:not(.on) { color: var(--muted); }
+.mv-col label { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; margin: 0; cursor: pointer; }
+.mv-col small { color: var(--muted); font-size: 11.5px; }
+.mv-mv { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 10px; cursor: pointer; color: var(--muted); }
+.mv-mv:disabled { opacity: .35; cursor: default; }
+.mv-site { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; font-family: var(--mono, monospace); cursor: pointer; margin: 0; }
+.mv-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.mv-check { display: flex; align-items: center; gap: 8px; margin: 0; }
+@media (max-width: 640px) { .mv-three { grid-template-columns: 1fr; } .mv-col small { display: none; } .mv-menu { left: 0; } }
+
+/* the editor's rows: the app's dialog labels stack their text over the field, these sit side by side */
+#modal-mission-view .mv-col label, #modal-mission-view label.mv-check, #modal-mission-view label.mv-site { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+#modal-mission-view .mv-col input, #modal-mission-view .mv-check input, #modal-mission-view .mv-site input { width: auto; margin: 0; flex: none; }
+#modal-mission-view .mv-col span { text-align: left; }
+#modal-mission-view .mv-mv { padding: 0; }
+@media (max-width: 640px) {
+  /* a card lists the fields of the saved view on screen (without one it lists every field, as before) */
+  #missions-table.mv-on td.lt-col-off, #missions-table.mv-on td.col-off { display: none !important; }
+}

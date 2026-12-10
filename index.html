@@ -986,6 +986,8 @@
       <button type="button" class="btn btn-small" id="missions-bulk-clear">Clear selection</button>
     </div>
     <!-- The list's top strip, as on Manpower and Host, with only the filters that are on (no views here) -->
+    <!-- saved views: a button for each (migration-2026-12-16); empty until the database has them -->
+    <div id="missions-views" class="mv-bar hidden" aria-label="Saved views"></div>
     <div id="missions-viewbar" class="lv-strip">
       <div id="missions-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     </div>
@@ -1945,6 +1947,37 @@
       <div class="modal-actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary" id="btn-close-mission-go">Close mission</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Saved Missions view: its name, columns in order, what it shows, group and sort -->
+  <div class="modal hidden" id="modal-mission-view" role="dialog" aria-modal="true" aria-labelledby="mv-title">
+    <h3><span id="mv-title">New view</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <form id="form-mission-view">
+      <label>Name <input name="name" id="mv-name" maxlength="60" autocomplete="off" required placeholder="e.g. Invoicing, BANGN"></label>
+      <div class="mv-sec">
+        <div class="mv-sec-h"><b>Columns</b> <small id="mv-cols-count"></small></div>
+        <div class="mv-sets" id="mv-sets"></div>
+        <div class="mv-cols" id="mv-cols"></div>
+      </div>
+      <div class="mv-sec">
+        <div class="mv-sec-h"><b>Show only</b></div>
+        <div class="mv-chips" id="mv-sites" role="group" aria-label="Site"></div>
+        <label>Open or closed <select id="mv-status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select></label>
+        <p class="import-note" id="mv-filters-note"></p>
+      </div>
+      <div class="mv-three">
+        <label>Group by <select id="mv-group"><option value="">No grouping</option><option value="site">Site</option><option value="board">Board</option><option value="host">Host</option><option value="customer">Customer</option></select></label>
+        <label>Sort by <select id="mv-sort"></select></label>
+        <label>Order <select id="mv-dir"><option value="1">A to Z</option><option value="-1">Z to A</option></select></label>
+      </div>
+      <label class="mv-check"><input type="checkbox" id="mv-default"> Open this view first</label>
+      <p class="settings-error hidden" id="mv-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger hidden" id="mv-delete">Delete view</button>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="mv-save">Save view</button>
       </div>
     </form>
   </div>
