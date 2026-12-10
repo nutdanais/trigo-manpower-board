@@ -16,10 +16,18 @@ test("a mission number is PREFIX.YY.NNNN: tidied, and a suffix is refused with t
   assert.match(MN.check("").error, /Type the mission number/);
 });
 
-test("the prefix is the 5-character site code: capital letters or digits, starting with a letter", () => {
-  for (const good of ["BANGN.26.0001", "AMATA.27.0002", "ESIE1.26.0123", "esie2.26.0001", "LCBTH.26.0005"]) assert.equal(MN.check(good).ok, true, good);
-  for (const bad of ["BANG.26.0001", "BANGNA.26.0001", "1BANG.26.0001", "LCB.26.0005", "BANGN.26.0001X", "BANGN..26.0001", "BANGN.26.00012"]) assert.equal(MN.check(bad).ok, false, bad);
-  assert.match(MN.check("BANG.26.0001").error, /5-character site code/);
+test("the prefix is a site code of 5 to 10 characters: capital letters or digits, starting with a letter", () => {
+  for (const good of ["BANGN.26.0001", "AMATA.27.0002", "ESIE1.26.0123", "esie2.26.0001", "LCBTH.26.0005", "HEVMITH.26.0001", "BANGNA.26.0001", "ABCDEFGHIJ.26.0001"]) assert.equal(MN.check(good).ok, true, good);
+  for (const bad of ["BANG.26.0001", "1BANG.26.0001", "LCB.26.0005", "ABCDEFGHIJK.26.0001", "BANGN.26.0001X", "BANGN..26.0001", "BANGN.26.00012", "HEVMITH.26.0001.AA"]) assert.equal(MN.check(bad).ok, false, bad);
+  assert.match(MN.check("BANG.26.0001").error, /site code \(5 to 10 characters\)/);
+  assert.equal(MN.kindOf("HEVMITH.26.0001"), "real");
+  assert.equal(MN.kindOf("HEVMITH.26.TMP001"), "temp");
+  assert.equal(MN.prefixOf("HEVMITH.26.0001"), "HEVMITH");
+  assert.equal(MN.prefixOf("BANGN.26.TMP002"), "BANGN");
+  assert.equal(MN.checkPrefix("hevmith").ok, true);
+  assert.equal(MN.checkPrefix("ABCDEFGHIJK").ok, false);
+  assert.equal(MN.nextTemp("hevmith", "2026-11-11", ["HEVMITH.26.TMP002"]), "HEVMITH.26.TMP003");
+  assert.equal(MN.check("HEVMITH.26.0001.AB").error, "Leave the monthly suffix off: type HEVMITH.26.0001, not HEVMITH.26.0001.AB.");
   assert.match(MN.check("BANGN.26.TMP001").error, /is a temporary number/);
 });
 
@@ -36,7 +44,8 @@ test("a number is an Etraq one, a temporary one or a wrong one", () => {
 
 test("the site code for a temporary number", () => {
   assert.deepEqual(MN.checkPrefix(" esie1 "), { ok: true, prefix: "ESIE1", error: null });
-  for (const bad of ["", "BANG", "BANGNA", "1BANG", "BAN-G"]) assert.equal(MN.checkPrefix(bad).ok, false, bad);
+  assert.equal(MN.checkPrefix("HEVMITH").ok, true);
+  for (const bad of ["", "BANG", "ABCDEFGHIJK", "1BANG", "BAN-G"]) assert.equal(MN.checkPrefix(bad).ok, false, bad);
 });
 
 test("the next temporary number: one more than the site's highest that year, never one given out before", () => {
@@ -192,21 +201,23 @@ test("the Missions tiles count a mission that runs this year: every open one, an
   assert.equal(MN.runsInYear({ status: "closed" }, T), true);
 });
 
-test("the site code length follows Settings -> Mission numbers (5 until changed, 2 to 10)", () => {
+test("the shortest site code follows Settings -> Mission numbers (5 until changed, 2 to 10; the longest is 10)", () => {
   try {
     assert.equal(MN.prefixLength, 5);
     assert.equal(MN.setPrefixLength(4), 4);
     assert.equal(MN.check("BANG.26.0001").ok, true);
-    assert.equal(MN.check("BANGN.26.0001").ok, false, "a 5-character code is now wrong");
-    assert.equal(MN.kindOf("BANGN.26.0001"), "bad");
+    assert.equal(MN.check("BANGN.26.0001").ok, true, "a longer code is fine");
+    assert.equal(MN.check("BAN.26.0001").ok, false, "a code shorter than 4 is wrong");
+    assert.equal(MN.kindOf("BAN.26.0001"), "bad");
     assert.equal(MN.kindOf("BANG.26.TMP001"), "temp");
     assert.equal(MN.yearOf("BANG.27.0001"), 2027);
     assert.equal(MN.EXAMPLE, "BANG.26.0007", "the examples follow it");
-    assert.match(MN.check("x").error, /the 4-character site code/);
-    assert.match(MN.checkPrefix("BANGN").error, /4 capital letters or digits.*like BANG\./);
+    assert.match(MN.check("x").error, /site code \(4 to 10 characters\)/);
+    assert.match(MN.checkPrefix("BAN").error, /4 to 10 capital letters or digits.*like BANG\./);
     assert.equal(MN.nextTemp("bang", "2026-11-11", ["BANG.26.TMP002"]), "BANG.26.TMP003");
     assert.equal(MN.setPrefixLength(6), 6);
     assert.equal(MN.check("ESIE12.26.0001").ok, true);
+    assert.equal(MN.check("ESIE1.26.0001").ok, false, "a 5-character code is shorter than 6");
     assert.equal(MN.SITE_EXAMPLE, "BANGN1");
     for (const bad of [1, 11, 4.5, "4", null]) assert.equal(MN.setPrefixLength(bad), 5, `${bad} falls back to 5`);
   } finally {

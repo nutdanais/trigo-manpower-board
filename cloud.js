@@ -143,7 +143,7 @@ const APP_SETTINGS = {
   host_experienced_days: { prop: "hostExperiencedDays", min: 1, max: 365, label: "Days" },
   host_at_risk_max:      { prop: "hostAtRiskMax",       min: 0, max: 99,  label: "The number of people" },
   // the mission number's site code length (Settings -> Mission numbers, migration-2026-11-11)
-  mission_prefix_length: { prop: "missionPrefixLength", min: 2, max: 10,  label: "Site code length" },
+  mission_prefix_length: { prop: "missionPrefixLength", min: 2, max: 10,  label: "Shortest site code" },
   // the crew link (Settings -> Crew link, migration-2026-12-02b): the try limit, how long a phone stays signed in,
   // and what an on-call person's card shows (1 shown, 0 left out). The crew_* functions read the same keys.
   crew_tries_browser: { prop: "crewTriesBrowser", min: 1, max: 20,  label: "Wrong tries from one browser" },
