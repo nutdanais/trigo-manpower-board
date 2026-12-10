@@ -1242,6 +1242,7 @@ function render() {
   $("#missions-count").classList.toggle("hidden", !msl);
   $("#btn-missions-bulk").classList.toggle("hidden", !msl || !can("missions", "edit"));
   $("#btn-missions-workbook").classList.toggle("hidden", !msl || !workbookExportOn());
+  $("#btn-missions-import").classList.toggle("hidden", !msl || !workbookImportOn());
   $("#btn-missions-newyear").classList.toggle("hidden", !msl || !can("missionadmin", "edit") || !newYearWaiting().length);
   $("#btn-missions-suffix").classList.toggle("hidden", !msl || !sxCanEdit());
   if (msl && sxCanEdit()) { const due = sxDueCount(); $("#missions-suffix-count").textContent = String(due); $("#missions-suffix-count").classList.toggle("hidden", !due); }
@@ -4308,6 +4309,7 @@ function buildPhoneMoreMenu() {
     if (shown("#btn-missions-newyear") && isMissionList()) item("New-year numbers", "calendar", click("#btn-missions-newyear"), "tb-item-pri");
     if (shown("#btn-missions-bulk") && isMissionList()) item("Bulk edit", "edit", click("#btn-missions-bulk"));
     if (shown("#btn-missions-workbook") && isMissionList()) item("Workbook export", "list", click("#btn-missions-workbook"));
+    if (shown("#btn-missions-import") && isMissionList()) item("Import workbook", "download", click("#btn-missions-import"));
     if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
     if (shown("#btn-present")) item("Present", "present", click("#btn-present"));
     if (shown("#btn-report")) item("Report", "clipboard", click("#btn-report"));
@@ -10959,6 +10961,130 @@ function exportMissionWorkbook() {
     bulkSaveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `missions_workbook_${todayStr()}.xlsx`);
     toast(`Exported ${plural(summary.missions, "mission", "missions")} in ${plural(summary.rows, "row", "rows")}.`, "info");
   });
+}
+/* ---------- Import workbook (mission-import.js): the admins' mission workbook, read with a preview, then saved ----------
+   Needs the job details migration and the right to edit missions and to enter the Admin team's numbers (the same right that
+   starts suffixes). A mission new to the app goes on the Missions LIST of the board and shift chosen in the preview, on no day. */
+const workbookImportOn = () => !!feat().missions && !!feat().missionDetails && can("missions", "edit") && can("missionadmin", "edit");
+const wbi = { rows: null, fileName: "", plan: null, busy: false };
+function wbiDropLabel() {
+  const f = $("#wbi-file").files && $("#wbi-file").files[0];
+  $("#wbi-drop").classList.toggle("has-file", !!f);
+  $("#wbi-drop-title").textContent = f ? f.name : "Drop the .xlsx here";
+  $("#wbi-drop-sub").innerHTML = f ? "Choose a different file" : "or <u>choose a file</u>";
+}
+function openWorkbookImport() {
+  if (!workbookImportOn()) { toast("Your role cannot import the workbook.", "info"); return; }
+  Object.assign(wbi, { rows: null, fileName: "", plan: null, busy: false });
+  $("#wbi-file").value = "";
+  wbiDropLabel();
+  $("#wbi-preview").classList.add("hidden");
+  $("#wbi-preview").innerHTML = "";
+  $("#btn-wbi-apply").disabled = true;
+  openModal("#modal-wbimport");
+}
+function wbiCtx() {
+  const f = feat();
+  const kinds = { system: "system", subsystem: "subsystem", mission_type: "mission_type", operation: "operation" };
+  const listValues = {};
+  for (const k of Object.keys(kinds)) listValues[k] = (D().missionLists || cloud.data.missionLists || []).filter((l) => l.kind === k).map((l) => l.value);
+  return {
+    register: (D().register || []), suffixes: cloud.data.missionSuffixes || [], history: cloud.data.numberHistory || [],
+    hosts: (D().hosts || []).map((h) => h.name), engineers: engineerCandidates().map((c) => ({ id: c.engineerId, label: c.label })).filter((c) => c.id),
+    listValues, today: todayStr(),
+    notesOf: (n) => (cloud.missionMoneyFor(n).notes || []).map((x) => x.body),
+    moneyOf: (n) => cloud.missionMoneyFor(n),
+    have: { details: !!f.missionDetails, admin: !!f.missionDetails && !!f.missionAdmin, suffix: !!f.missionSuffix, history: true,
+      rates: !!f.missionAdmin && can("missioncommercial", "edit"), fees: !!f.missionAdmin && can("missionfees", "edit") },
+  };
+}
+async function wbiOnFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  wbi.rows = null; wbi.plan = null;
+  $("#btn-wbi-apply").disabled = true;
+  if (!file) { $("#wbi-preview").classList.add("hidden"); return; }
+  const name = file.name.toLowerCase();
+  const fatal = (msg) => { $("#wbi-preview").classList.remove("hidden"); $("#wbi-preview").innerHTML = `<div class="bulk-fatal"><b>This file can't be used.</b><ul><li>${escapeHtml(jdTr(msg))}</li></ul></div>`; };
+  if (name.endsWith(".xls")) return fatal("Old .xls files are not supported — open it in Excel and Save As .xlsx.");
+  if (!name.endsWith(".xlsx")) return fatal("Upload the workbook as an Excel file (.xlsx).");
+  if (file.size > 10 * 1024 * 1024) return fatal("That file is larger than 10 MB.");
+  const ExcelJS = await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(await file.arrayBuffer()); } catch (e) { return fatal("That file could not be opened as an Excel workbook."); }
+  const sheet = MissionImport.readSheet(wb);
+  if (sheet.problem) return fatal(sheet.problem);
+  wbi.rows = sheet.rows; wbi.fileName = file.name;
+  wbi.plan = MissionImport.buildPlan(wbi.rows, wbiCtx());
+  renderWorkbookImport();
+}
+function renderWorkbookImport() {
+  const el = $("#wbi-preview"), plan = wbi.plan, n = plan.counts;
+  el.classList.remove("hidden");
+  const chip = (label, v, color) => `<span class="stat-chip"><span class="dot" style="background:${color}"></span>${label}: <b>${v}</b></span>`;
+  let html = `<div class="bulk-chips">${chip("New missions", n.create, "var(--ok-text)")}${chip("To fill in", n.fill, "var(--chart-assigned)")}${chip("Nothing to add", n.same, "var(--muted)")}</div>`;
+  const lines = [];
+  lines.push(`${jdTr("Suffixes: ")}<b>${n.periods}</b> · ${jdTr("Numbers of last year: ")}<b>${n.previous}</b> · ${jdTr("Fields to fill: ")}<b>${n.fields}</b> · ${jdTr("Notes: ")}<b>${n.notes}</b>`);
+  if (n.createClosed) lines.push(`${jdTr("New missions that come in Closed: ")}<b>${n.createClosed}</b>`);
+  lines.push(`${jdTr("Rows read: ")}<b>${n.rows}</b> <span data-no-i18n>(${escapeHtml(wbi.fileName)})</span>`);
+  html += `<div class="bulk-extra">${lines.join(" · ")}</div>`;
+  if (n.create) {
+    const boards = D().boards.filter((b) => b.id !== MISSIONS_ID);
+    const cur = D().activeBoardId !== MISSIONS_ID && boards.some((b) => b.id === D().activeBoardId) ? D().activeBoardId : (boards[0] || {}).id;
+    html += `<div class="bulk-step"><div class="bulk-step-head"><span class="bulk-num">2</span>Where the new missions go</div>
+      <p class="import-note">The new missions are added to the Missions list only, not put on any day. An Engineer brings each onto the board when needed.</p>
+      <label class="bulk-create">Board <select id="wbi-board">${boards.map((b) => `<option value="${escapeHtml(b.id)}"${b.id === cur ? " selected" : ""} data-no-i18n>${escapeHtml(b.name)}</option>`).join("")}</select></label>
+      <label class="bulk-create">Shift <select id="wbi-shift"><option value="day">Day</option><option value="night">Night</option></select></label></div>`;
+  }
+  const w = plan.warnings, list = (items, max = 8) => items.slice(0, max).join(", ") + (items.length > max ? ` …+${items.length - max}` : "");
+  const row = (label, count, names) => `<li>${jdTr(label)}<b>${count}</b>${names ? ` <span data-no-i18n>${escapeHtml(names)}</span>` : ""}</li>`;
+  const notes = [];
+  if (w.skippedMonths.length) notes.push(row("Missions that skip a month between two suffixes (kept as in the workbook): ", w.skippedMonths.length, list(w.skippedMonths.map((x) => x.number))));
+  if (w.sameMonth.length) notes.push(row("Missions with two suffixes in one month (the later one starts the day after the earlier one: check the Suffix tab): ", w.sameMonth.length, list(w.sameMonth.map((x) => x.number))));
+  const hostNames = Object.keys(plan.unmatched.hosts);
+  if (hostNames.length) notes.push(row("Hosts that are not in the Host list (kept as typed): ", hostNames.length, list(hostNames)));
+  const engNames = Object.keys(plan.unmatched.engineers);
+  if (engNames.length) notes.push(row("Trigo names that match no engineer (left empty): ", engNames.length, list(engNames)));
+  const unk = Object.entries(plan.unknownList).filter(([, v]) => v.length);
+  if (unk.length) notes.push(row("Values not in the Settings lists yet (saved as typed; add them in Settings → Mission lists): ", unk.reduce((x, [, v]) => x + v.length, 0), unk.map(([k, v]) => `${k}: ${list(v, 4)}`).join(" · ")));
+  if (w.conflicts.length) notes.push(row("Missions with different values on different rows (the latest row wins): ", new Set(w.conflicts.map((x) => x.number)).size, ""));
+  const sk = plan.skippedByRights, skipped = [sk.details && "job details", sk.admin && "admin fields", sk.rates && "rates and notes", sk.fees && "fee and transport"].filter(Boolean);
+  if (skipped.length) notes.push(`<li>${jdTr("Left out because of your role or the database: ")}${skipped.map((x) => escapeHtml(jdTr(x))).join(", ")}</li>`);
+  notes.push(`<li>${jdTr("Not imported: Host contact, Invoice timing and the five columns the team dropped (Defect category, MO/PO/QT type, Work Instruction Rev., PO status, PO number).")}</li>`);
+  html += `<div class="bulk-extra"><ul class="wbi-notes">${notes.join("")}</ul></div>`;
+  if (plan.problems.length) {
+    html += `<div class="bulk-problems">${jdTr("Values that could not be read (left out): ")}<b>${plan.problems.length}</b><ul data-no-i18n>` +
+      plan.problems.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + (plan.problems.length > 30 ? `<li>…+${plan.problems.length - 30}</li>` : "") + "</ul></div>";
+  }
+  if (plan.bad.length) {
+    html += `<div class="bulk-problems">${jdTr("Rows skipped: ")}<b>${plan.bad.length}</b><ul data-no-i18n>` +
+      plan.bad.slice(0, 30).map((x) => `<li>Row ${x.rowNumber}: ${escapeHtml(x.message)}</li>`).join("") + (plan.bad.length > 30 ? `<li>…+${plan.bad.length - 30}</li>` : "") + "</ul></div>";
+  }
+  el.innerHTML = html;
+  $("#btn-wbi-apply").disabled = !(n.create || n.fill) || wbi.busy;
+}
+async function wbiApply() {
+  if (wbi.busy || !wbi.rows) return;
+  wbi.busy = true;
+  $("#btn-wbi-apply").disabled = true;
+  try {
+    const boardId = ($("#wbi-board") || {}).value || "", shift = ($("#wbi-shift") || {}).value || "day";
+    // the plan is made again from what the app holds now, so a change made while the preview was open is not overwritten
+    const plan = MissionImport.buildPlan(wbi.rows, wbiCtx());
+    const out = await cloud.applyWorkbookImport(plan, { boardId, shift });
+    await refreshAndRender();
+    const bits = [[out.created, "Missions added: "], [out.filled, "Missions filled in: "], [out.periods, "Suffixes: "], [out.previous, "Numbers of last year: "]]
+      .filter(([v]) => v).map(([v, label]) => `${escapeHtml(jdTr(label))}<b>${v}</b>`);
+    let html = `<div class="bulk-extra"><b>${jdTr("Imported.")}</b> ${bits.join(" · ") || escapeHtml(jdTr("Nothing to add."))}</div>`;
+    if (out.previousUnavailable) html += `<div class="bulk-problems">${jdTr("Last year's numbers were not saved: the database needs migration-2026-12-13-mission-previous-number.sql first.")}</div>`;
+    if (out.failed.length) html += `<div class="bulk-problems">${jdTr("Missions that failed (the rest were saved; run the import again to retry them): ")}<b>${out.failed.length}</b><ul data-no-i18n>` +
+      out.failed.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + "</ul></div>";
+    $("#wbi-preview").innerHTML = html;
+    toast(out.failed.length ? "The import finished with some missions not saved." : "The workbook was imported.", out.failed.length ? "warn" : "info");
+    wbi.rows = null;
+  } finally {
+    wbi.busy = false;
+    $("#btn-wbi-apply").disabled = true;
+  }
 }
 function boardNameOf(id) {
   const b = D().boards.find(x => x.id === id);
@@ -24177,6 +24303,9 @@ function wireApp() {
   bindSuffixModal();
   $("#btn-missions-bulk").onclick = () => openBulkModal("missions");
   $("#btn-missions-workbook").onclick = exportMissionWorkbook;
+  $("#btn-missions-import").onclick = openWorkbookImport;
+  $("#wbi-file").onchange = (e) => { wbiDropLabel(); safely(() => wbiOnFile(e)); };
+  $("#btn-wbi-apply").onclick = () => safely(wbiApply);
   $("#missions-table thead").addEventListener("click", (e) => {
     const th = e.target.closest("th[data-sort]");
     if (!th) return;

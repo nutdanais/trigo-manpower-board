@@ -65,6 +65,14 @@
     return !!x && x === y;
   }
 
+  /* the yearly number and the monthly suffix of a number typed with one (BANGN.26.0005.AB -> { number: "BANGN.26.0005",
+     suffix: "AB" }); a number without a suffix comes back whole with suffix "" */
+  function splitSuffix(s) {
+    const n = tidy(s);
+    const m = n.match(WITH_SUFFIX);
+    return m ? { number: m[1], suffix: n.slice(-2) } : { number: n, suffix: "" };
+  }
+
   /* "real": an Etraq number; "temp": a temporary one; "bad": anything else (a typo, extra characters) */
   function kindOf(number) {
     const n = tidy(number);
@@ -180,7 +188,7 @@
     return !end || end >= String(today).slice(0, 4) + "-01-01";
   }
 
-  const api = { tidy, check, kindOf, sameSpelling, isTemp, checkPrefix, prefixOf, nextTemp, daysSince, tempOverdue, checkReplacement, setPrefixLength,
+  const api = { tidy, check, splitSuffix, kindOf, sameSpelling, isTemp, checkPrefix, prefixOf, nextTemp, daysSince, tempOverdue, checkReplacement, setPrefixLength,
     PREFIX_DEFAULT, PREFIX_MIN, PREFIX_MAX, TEMP_ALERT_AFTER_DAYS, yearOf, needsNewYearNumber, daysWaiting, ALERT_AFTER_DAYS, validFrom, checkNewYear,
     SHOW_OLD_DAYS, showsOldNumber, runsInYear };
   // follow the setting: read each time, never copied
