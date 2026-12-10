@@ -228,7 +228,8 @@ On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields
 |---|---|---|
 | **C1** | The admin and invoicing columns: D, V, AK, AE, AF, AG, AH, AI, AJ, AL, AM (and the Invoice timing dropdown). Migration `supabase/migration-2026-12-10-mission-admin.sql`. | **Built** (PR 182) |
 | **C2** | The monthly suffix: periods under a mission, the monthly routine screen, the January new-year run, columns A and U. Migration `supabase/migration-2026-12-11-mission-suffix.sql`. | **Built** (11 Dec 2026) |
-| C3 | The one-off workbook import with a preview, and the Export in the workbook's column order | Not started |
+| C3a | The Export in the workbook's column order | Built (`mission-workbook.js`, the Workbook export button on the Missions toolbar, 10 Dec) |
+| C3b | The one-off workbook import with a preview | Not started (answers of 10 Dec: Admin and Manager run it; it adds missions and fills empty fields only, never overwriting what the app already has; the 5 missions that skip a month keep their periods as in the workbook and are listed as warnings in the preview) |
 
 **What C1 chose, where the brief left room** (list these in the PR; change them here first if the team disagrees):
 
