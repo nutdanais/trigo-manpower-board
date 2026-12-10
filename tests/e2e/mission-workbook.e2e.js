@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, devices } = require("playwright");
 const ExcelJS = require("../../vendor/exceljs.min.js");
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -138,6 +138,37 @@ async function step(name, fn) {
       assert.equal(await A.locator("input[name=missions-export-layout]:checked").getAttribute("value"), "edit", "the last choice is remembered");
       await A.check("input[name=missions-export-layout][value=workbook]");
       await A.click("#modal-missions-export [data-close].btn");
+    });
+
+    await step("both layouts are fully inside the dialog, on desktop and on a phone, and a click on the text picks one", async () => {
+      const check = async (page, where, openIt = () => page.click("#btn-export")) => {
+        await openIt();
+        await page.locator("#modal-missions-export:not(.hidden)").waitFor();
+        await page.waitForTimeout(300);   // the side panel slides in
+        const m = await page.evaluate(() => {
+          const dlg = document.querySelector("#modal-missions-export"), body = dlg.querySelector(".modal-body"), d = dlg.getBoundingClientRect();
+          return { vw: innerWidth, d: [d.left, d.right], sw: body.scrollWidth, cw: body.clientWidth,
+            opts: [...dlg.querySelectorAll("#missions-export-layout label")].map((l) => { const r = l.getBoundingClientRect(); return [r.left, r.right]; }) };
+        });
+        assert.equal(m.opts.length, 2, where + ": two layouts");
+        assert.ok(m.d[0] >= 0 && m.d[1] <= m.vw + 0.5, where + ": the dialog fits the window " + JSON.stringify(m));
+        assert.ok(m.sw <= m.cw + 1, where + ": nothing runs past the dialog's edge " + JSON.stringify(m));
+        for (const [l, r] of m.opts) assert.ok(l >= m.d[0] && r <= m.d[1] + 0.5, where + ": each layout is inside the dialog " + JSON.stringify(m));
+        await page.locator("#missions-export-layout label", { hasText: "Editable list" }).click();   // a real click on the card
+        assert.equal(await page.locator("input[name=missions-export-layout]:checked").getAttribute("value"), "edit", where + ": Editable list picked");
+        await page.locator("#missions-export-layout label", { hasText: "Admins' workbook layout" }).click();
+        assert.equal(await page.locator("input[name=missions-export-layout]:checked").getAttribute("value"), "workbook", where + ": workbook layout picked");
+        await page.click("#modal-missions-export [data-close].btn");
+      };
+      await check(A, "desktop");
+      const phone = await open("?demo", { ...devices["iPhone 13"] });
+      await toMissions(phone.page);
+      await check(phone.page, "phone", async () => {   // on a phone Export sits in the ⋯ menu
+        await phone.page.click("#m-more");
+        await phone.page.locator("#m-more-menu .tb-item", { hasText: "Export" }).click();
+      });
+      assert.deepEqual(phone.errors, []);
+      await phone.ctx.close();
     });
 
     await step("in Thai the button and its message are translated", async () => {
