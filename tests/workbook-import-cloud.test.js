@@ -141,7 +141,7 @@ test("straight onto the board: the new open missions go on the chosen day with n
   assert.equal(env2.db.t("missions").length, 0);
 });
 
-test("update mode writes the file's values over the app's; a copy on another board is a new row that carries the mission's details", async () => {
+test("update mode writes the file's values over the app's, and a mission is never added a second time on another board", async () => {
   const env = setup(); await load(env);
   env.db.t("mission_register")[0].customer_code = "654321";
   env.db.t("mission_register")[0].description = "Old text";
@@ -155,21 +155,10 @@ test("update mode writes the file's values over the app's; a copy on another boa
   assert.equal(r1.customer, "New Cust");
   assert.equal(r1.customer_code, "123456");
   assert.equal(r1.description, "Old text", "an empty cell erased nothing");
-  // 2. copy: the same number on board two comes in as its own row, with the mission's details
+  // 2. the same number is never added again, whatever board is chosen: it is one mission
   await load(env);
-  const cp = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust" })], { boardId: "b2", shift: "day", copyToBoard: true });
-  assert.equal(cp.missions[0].copy, true);
-  const out = await env.cloud.applyWorkbookImport(cp, { boardId: "b2", shift: "day" });
-  assert.equal(out.failed.length, 0, JSON.stringify(out.failed));
-  assert.equal(out.created, 1);
-  const rows = env.db.t("mission_register").filter((r) => r.number === "BANGN.26.0003");
-  assert.deepEqual(plain(rows.map((r) => [r.board_id, r.shift]).sort()), [["b1", "day"], ["b2", "day"]]);
-  const copy = rows.find((r) => r.board_id === "b2");
-  assert.equal(copy.customer_code, "123456", "the mission's details are on the new row");
-  assert.equal(copy.description, "Old text");
-  assert.equal(copy.source, "list");
-  // a second run adds nothing
-  await load(env);
-  const again = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust" })], { boardId: "b2", shift: "day", copyToBoard: true });
-  assert.equal(again.missions[0].kind === "create", false, "it is on that board now");
+  const again = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust" })], { boardId: "b2", shift: "day" });
+  assert.equal(again.missions[0].kind === "create", false);
+  await env.cloud.applyWorkbookImport(again, { boardId: "b2", shift: "day" });
+  assert.equal(env.db.t("mission_register").filter((r) => r.number === "BANGN.26.0003").length, 1, "still one row");
 });

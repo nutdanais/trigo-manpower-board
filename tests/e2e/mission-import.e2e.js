@@ -115,7 +115,7 @@ async function step(name, fn) {
       assert.equal(await A.locator("input[name=wbi-place][value=board]").count(), 1, "putting them straight on the board is offered");
       assert.doesNotMatch(text, /two suffixes in one month/i, "two suffixes in one month is normal: not flagged");
       assert.equal(await A.locator("input[name=wbi-mode][value=fill]").isChecked(), true, "fill empty fields only is the default");
-      assert.equal(await A.locator("#wbi-copy").count(), 1, "adding a mission of another board as a duplicate is offered");
+      assert.equal(await A.locator("#wbi-copy").count(), 0, "no duplicate option: a mission is one mission");
       assert.equal(await A.locator("#btn-wbi-apply").isEnabled(), true);
     });
 

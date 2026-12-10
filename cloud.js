@@ -3905,25 +3905,10 @@ const cloud = {
           out.filled++;
         } else out.filled++;
         // the job details and the admin fields are once per mission; the money has its own rights
-        let details = m.details, admin = m.admin, money = m.money, fees = m.fees;
-        if (m.copy) {
-          // a copy on another board: the mission's own details come along (the file's values on top), so the new row is not empty
-          await this.loadMissionRegister();
-          const src = (this.data.register || []).filter((x) => x.number === m.number && !(x.boardId === boardId && x.shift === shift))
-            .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))[0];
-          if (src) {
-            const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
-            if (this.data.features && this.data.features.missionDetails) details = { ...pick(src, ["customerCode", "prescriber", "description", "parts", "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace", "customerContacts", "wiStatus"]), ...m.details };
-            if (this.data.features && this.data.features.missionAdmin) admin = { ...pick(src, ["dataEntry", "moStatus", "financeDocs", "financeRemark", "invoicingType", "invoiceTiming", "rateProfile", "riskAnalysis"]), ...m.admin };
-          }
-          const cur = this.missionMoneyFor(m.number) || {};
-          if (cur.customerRates || cur.pieceRates) money = { customerRates: cur.customerRates || [], pieceRates: cur.pieceRates || [], ...m.money };
-          if (cur.managementFee || cur.transport) fees = { managementFee: cur.managementFee || "", transport: cur.transport || "", ...m.fees };
-        }
-        if (details && Object.keys(details).length) await this.saveMissionDetails(m.number, details);
-        if (admin && Object.keys(admin).length) await this.saveMissionAdmin(m.number, admin);
-        if (money && Object.keys(money).length) await this.saveMissionRates(m.number, money);
-        if (fees && Object.keys(fees).length) await this.saveMissionFees(m.number, fees);
+        if (m.details && Object.keys(m.details).length) await this.saveMissionDetails(m.number, m.details);
+        if (m.admin && Object.keys(m.admin).length) await this.saveMissionAdmin(m.number, m.admin);
+        if (m.money && Object.keys(m.money).length) await this.saveMissionRates(m.number, m.money);
+        if (m.fees && Object.keys(m.fees).length) await this.saveMissionFees(m.number, m.fees);
         if (m.note) { await this.addMissionNote(m.number, m.note); out.notes++; }
         if (m.periods && m.periods.length) {
           const { error } = await sb.from("mission_suffixes").insert(m.periods.map((p) => ({

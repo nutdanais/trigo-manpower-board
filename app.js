@@ -11078,7 +11078,7 @@ function exportMissionWorkbook() {
    Needs the job details migration and the right to edit missions and to enter the Admin team's numbers (the same right that
    starts suffixes). A mission new to the app goes on the Missions LIST of the board and shift chosen in the preview, on no day. */
 const workbookImportOn = () => !!feat().missions && !!feat().missionDetails && can("missions", "edit") && can("missionadmin", "edit");
-const wbi = { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", copy: false, place: "list", boardId: "", shift: "day", date: "" } };
+const wbi = { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", place: "list", boardId: "", shift: "day", date: "" } };
 function wbiDropLabel() {
   const f = $("#wbi-file").files && $("#wbi-file").files[0];
   $("#wbi-drop").classList.toggle("has-file", !!f);
@@ -11087,7 +11087,7 @@ function wbiDropLabel() {
 }
 function openWorkbookImport() {
   if (!workbookImportOn()) { toast("Your role cannot import the workbook.", "info"); return; }
-  Object.assign(wbi, { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", copy: false, place: "list", boardId: "", shift: "day", date: "" } });
+  Object.assign(wbi, { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", place: "list", boardId: "", shift: "day", date: "" } });
   $("#wbi-file").value = "";
   wbiDropLabel();
   $("#wbi-preview").classList.add("hidden");
@@ -11101,7 +11101,7 @@ function wbiCtx() {
   const listValues = {};
   for (const k of Object.keys(kinds)) listValues[k] = (D().missionLists || cloud.data.missionLists || []).filter((l) => l.kind === k).map((l) => l.value);
   return {
-    mode: wbi.opts.mode, copyToBoard: wbi.opts.copy, boardId: wbi.opts.boardId, shift: wbi.opts.shift,
+    mode: wbi.opts.mode,
     register: (D().register || []), suffixes: cloud.data.missionSuffixes || [], history: cloud.data.numberHistory || [],
     hosts: (D().hosts || []).map((h) => h.name), engineers: engineerCandidates().map((c) => ({ id: c.engineerId, label: c.label })).filter((c) => c.id),
     listValues, today: todayStr(),
@@ -11138,7 +11138,6 @@ function renderWorkbookImport() {
   const lines = [];
   lines.push(`${jdTr("Suffixes: ")}<b>${n.periods}</b> · ${jdTr("Numbers of last year: ")}<b>${n.previous}</b> · ${jdTr("Fields to fill: ")}<b>${n.fields}</b> · ${jdTr("Notes: ")}<b>${n.notes}</b>`);
   if (n.createClosed) lines.push(`${jdTr("New missions that come in Closed: ")}<b>${n.createClosed}</b>`);
-  if (n.copies) lines.push(`${jdTr("Added here as a duplicate of a mission on another board: ")}<b>${n.copies}</b>`);
   if (wbi.opts.mode === "update") lines.push(`${jdTr("Changes to what the app has: ")}<b>${n.changes}</b> (${n.changed} ${jdTr("missions")})`);
   lines.push(`${jdTr("Rows read: ")}<b>${n.rows}</b> <span data-no-i18n>(${escapeHtml(wbi.fileName)})</span>`);
   html += `<div class="bulk-extra">${lines.join(" · ")}</div>`;
@@ -11151,11 +11150,10 @@ function renderWorkbookImport() {
     html += `<div class="bulk-step"><div class="bulk-step-head"><span class="bulk-num">2</span>How to import</div>
       ${radio("wbi-mode", "fill", o.mode === "fill", "Fill empty fields only: nothing the app already has is changed")}
       ${radio("wbi-mode", "update", o.mode === "update", "Update from the file: a different value replaces the app's (each change is listed below; an empty cell never erases anything)")}
-      <label class="bulk-create">Board <select id="wbi-board">${boards.map((b) => `<option value="${escapeHtml(b.id)}"${b.id === o.boardId ? " selected" : ""} data-no-i18n>${escapeHtml(b.name)}</option>`).join("")}</select></label>
+${n.create ? `<label class="bulk-create">Board <select id="wbi-board">${boards.map((b) => `<option value="${escapeHtml(b.id)}"${b.id === o.boardId ? " selected" : ""} data-no-i18n>${escapeHtml(b.name)}</option>`).join("")}</select></label>
       <label class="bulk-create">Shift <select id="wbi-shift"><option value="day"${o.shift === "day" ? " selected" : ""}>Day</option><option value="night"${o.shift === "night" ? " selected" : ""}>Night</option></select></label>
-      <label class="bulk-create"><input type="checkbox" id="wbi-copy"${o.copy ? " checked" : ""}> <span>A mission that is on another board comes in here as a duplicate (like a board does it)</span></label>
       ${radio("wbi-place", "list", o.place === "list", "New missions: add to the Missions list only, an Engineer brings each onto the board when needed")}
-      <label class="bulk-create"><input type="radio" name="wbi-place" value="board"${o.place === "board" ? " checked" : ""}> <span>New missions: put them straight on the board on</span> <input type="date" id="wbi-date" min="${todayStr()}" value="${escapeHtml(o.date)}"${feat().forecast ? ` max="${horizonEndFor(o.boardId)}"` : ""}> <span>(the ones that come in open, with no crew)</span></label></div>`;
+      <label class="bulk-create"><input type="radio" name="wbi-place" value="board"${o.place === "board" ? " checked" : ""}> <span>New missions: put them straight on the board on</span> <input type="date" id="wbi-date" min="${todayStr()}" value="${escapeHtml(o.date)}"${feat().forecast ? ` max="${horizonEndFor(o.boardId)}"` : ""}> <span>(the ones that come in open, with no crew)</span></label>` : ""}</div>`;
   }
   const w = plan.warnings, list = (items, max = 8) => items.slice(0, max).join(", ") + (items.length > max ? ` …+${items.length - max}` : "");
   const row = (label, count, names) => `<li>${jdTr(label)}<b>${count}</b>${names ? ` <span data-no-i18n>${escapeHtml(names)}</span>` : ""}</li>`;
@@ -11188,11 +11186,12 @@ function renderWorkbookImport() {
   el.innerHTML = html;
   const replan = () => { wbi.plan = MissionImport.buildPlan(wbi.rows, wbiCtx()); renderWorkbookImport(); };
   for (const r of el.querySelectorAll("input[name=wbi-mode]")) r.onchange = () => { wbi.opts.mode = r.value; replan(); };
-  $("#wbi-board").onchange = (e) => { wbi.opts.boardId = e.target.value; wbi.opts.date = ""; replan(); };
-  $("#wbi-shift").onchange = (e) => { wbi.opts.shift = e.target.value; replan(); };
-  $("#wbi-copy").onchange = (e) => { wbi.opts.copy = e.target.checked; replan(); };
+  if ($("#wbi-board")) {
+    $("#wbi-board").onchange = (e) => { wbi.opts.boardId = e.target.value; wbi.opts.date = ""; renderWorkbookImport(); };
+    $("#wbi-shift").onchange = (e) => { wbi.opts.shift = e.target.value; };
+    $("#wbi-date").onchange = (e) => { wbi.opts.date = e.target.value; };
+  }
   for (const r of el.querySelectorAll("input[name=wbi-place]")) r.onchange = () => { wbi.opts.place = r.value; };
-  $("#wbi-date").onchange = (e) => { wbi.opts.date = e.target.value; };
   $("#btn-wbi-apply").disabled = !(n.create || n.fill) || wbi.busy;
 }
 async function wbiApply() {

@@ -10,9 +10,9 @@
      - what it cannot use is listed (a row with no mission number, a value that cannot be read, a host or a Trigo name that
        matches nothing, a skipped month) instead of being guessed.
    Running it twice adds nothing the second time: the plan is made from what the app holds now.
-   Two options on top (ctx.mode, ctx.copyToBoard, with ctx.boardId and ctx.shift): "update" also writes a file value over a
-   different value the app has (each one is listed as old -> new, an empty cell never erases anything), and "copy to the chosen
-   board" adds a mission that is on another board as a duplicate on the chosen board, the way a board does it.
+   One option on top (ctx.mode): "update" also writes a file value over a different value the app has (each one is listed as
+   old -> new, an empty cell never erases anything). A mission is one mission: the import never adds a mission the app already has,
+   on any board (an Engineer puts a mission on as many boards as the plan needs, or none).
 
    No DOM and no database: app.js hands over the data and applies the plan. The same code runs in the browser (after ExcelJS is
    loaded) and in the node tests. Defines MissionImport. */
@@ -238,12 +238,9 @@
       const problem = (field, message) => out.problems.push({ number, field, message });
       const existingRows = regAll.filter((r) => r.number === number).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
       const main = existingRows[0] || null;
-      // on the chosen board and shift already? If not, and the copy option is on, it comes in as a duplicate there
-      const here = ctx.boardId ? existingRows.find((r) => r.boardId === ctx.boardId && r.shift === (ctx.shift || "day")) : null;
-      const copy = !!(ctx.copyToBoard && ctx.boardId && main && !here);
       const update = ctx.mode === "update";
-      const regMain = copy ? null : (here || main);   // the row the plain fields are compared with
-      const m = { number, kind: regMain ? "fill" : "create", rowNumbers: rows.map((r) => r.rowNumber), existingId: regMain ? regMain.id : null, copy, changes: [] };
+      const regMain = main;   // the row the plain fields are compared with
+      const m = { number, kind: main ? "fill" : "create", rowNumbers: rows.map((r) => r.rowNumber), existingId: main ? main.id : null, changes: [] };
 
       // ----- who, where, when
       const customer = text(pick("customer"));
@@ -457,7 +454,6 @@
     c.create = out.missions.filter((m) => m.kind === "create").length;
     c.createClosed = out.missions.filter((m) => m.kind === "create" && m.closed).length;
     c.fill = out.missions.filter((m) => m.kind === "fill").length;
-    c.copies = out.missions.filter((m) => m.copy).length;
     c.changes = out.missions.reduce((n, m) => n + m.changes.length, 0);
     c.changed = out.missions.filter((m) => m.changes.length).length;
     c.same = out.missions.filter((m) => m.kind === "same").length;

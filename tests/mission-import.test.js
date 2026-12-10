@@ -256,20 +256,10 @@ test("update mode writes a different value over the app's and lists each change 
   assert.equal(again.missions[0].kind, "same");
 });
 
-test("a mission that is on another board comes in as a copy on the chosen board when asked, with the file's values filling what the app lacks", async () => {
-  const onA = { ...HAVE_ROW };
-  const off = (await planOf([MISSION], CTX({ register: [onA], boardId: "b2", shift: "day", history: [{ newNumber: "BANGN.26.0007" }] }))).missions[0];
-  assert.equal(off.kind, "fill", "without the option it is only filled, as before");
-  const plan = await planOf([MISSION], CTX({ register: [onA], boardId: "b2", shift: "day", copyToBoard: true, history: [{ newNumber: "BANGN.26.0007" }], suffixes: [{ number: "BANGN.26.0007", suffix: "AA", month: "2026-01-01", startsOn: "2026-01-05", endsOn: null, plan: "continue" }] }));
+test("a mission that is on another board is never added again: it is one mission, filled or updated where it is", async () => {
+  const plan = await planOf([MISSION], CTX({ register: [{ ...HAVE_ROW }], boardId: "b2", shift: "day", history: [{ newNumber: "BANGN.26.0007" }] }));
   const m = plan.missions[0];
-  assert.equal(m.kind, "create");
-  assert.equal(m.copy, true);
-  assert.equal(plan.counts.copies, 1);
-  assert.equal(m.register.customer, "Thai Oil", "the new row takes the file's own plain fields");
-  assert.equal("customerCode" in m.details, false, "once-per-mission values the app has are kept (fill mode)");
-  assert.deepEqual(m.periods, [], "the suffixes are the mission's, not copied");
-  // already there on the chosen board: not a copy
-  const here = (await planOf([MISSION], CTX({ register: [onA], boardId: "b1", shift: "day", copyToBoard: true, history: [{ newNumber: "BANGN.26.0007" }] }))).missions[0];
-  assert.equal(here.kind === "create", false);
-  assert.equal(here.copy, false);
+  assert.equal(m.kind, "fill", "no duplicate on the chosen board");
+  assert.equal(m.existingId, "r1");
+  assert.equal(plan.counts.create, 0);
 });
