@@ -4683,6 +4683,17 @@ I18N.add({
   "Admin details of {a} saved.": "บันทึกข้อมูลธุรการของ {a} แล้ว",
   "{num} added, {num2} already there.": "เพิ่ม {num} รายการ มีอยู่แล้ว {num2} รายการ",
   "{num} systems · {num2} sub-systems · {num3} types · {num4} operations": "{num} ระบบ · {num2} ระบบย่อย · {num3} ประเภท · {num4} การดำเนินงาน",
+  "Workbook export": "ส่งออกตามสมุดงาน",
+  "Download the missions in the admins' workbook column order, one row per suffix, to compare with the workbook and Etraq": "ดาวน์โหลดมิชชั่นตามลำดับคอลัมน์ในสมุดงานของทีมธุรการ หนึ่งแถวต่อหนึ่งซัฟฟิกซ์ เพื่อเทียบกับสมุดงานและ Etraq",
+  "There are no missions to export. Clear the search and filters first.": "ไม่มีมิชชั่นให้ส่งออก ล้างการค้นหาและตัวกรองก่อน",
+  "Exported {num} mission in {num2} row.": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} mission in {num2} rows.": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} missions in {num2} row.": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} missions in {num2} rows.": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} mission in {num2} row": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} mission in {num2} rows": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} missions in {num2} row": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
+  "Exported {num} missions in {num2} rows": "ส่งออก {num} มิชชั่น {num2} แถวแล้ว",
 });
 
 /* Crew notes, planner side (crew-notes.js, migration-2026-12-14): the Notes step, its list, the composer and the menus. */

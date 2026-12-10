@@ -1245,6 +1245,7 @@ function render() {
   $("#missions-toolbar").classList.toggle("hidden", !msl);
   $("#missions-count").classList.toggle("hidden", !msl);
   $("#btn-missions-bulk").classList.toggle("hidden", !msl || !can("missions", "edit"));
+  $("#btn-missions-workbook").classList.toggle("hidden", !msl || !workbookExportOn());
   $("#btn-missions-newyear").classList.toggle("hidden", !msl || !can("missionadmin", "edit") || !newYearWaiting().length);
   $("#btn-missions-suffix").classList.toggle("hidden", !msl || !sxCanEdit());
   if (msl && sxCanEdit()) { const due = sxDueCount(); $("#missions-suffix-count").textContent = String(due); $("#missions-suffix-count").classList.toggle("hidden", !due); }
@@ -4325,6 +4326,7 @@ function buildPhoneMoreMenu() {
     if (shown("#btn-missions-suffix") && isMissionList()) item("Monthly suffix", "calendar", click("#btn-missions-suffix"), "tb-item-pri");
     if (shown("#btn-missions-newyear") && isMissionList()) item("New-year numbers", "calendar", click("#btn-missions-newyear"), "tb-item-pri");
     if (shown("#btn-missions-bulk") && isMissionList()) item("Bulk edit", "edit", click("#btn-missions-bulk"));
+    if (shown("#btn-missions-workbook") && isMissionList()) item("Workbook export", "list", click("#btn-missions-workbook"));
     if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
     if (shown("#btn-present")) item("Present", "present", click("#btn-present"));
     if (shown("#btn-report")) item("Report", "clipboard", click("#btn-report"));
@@ -10923,6 +10925,58 @@ function exportMissionList() {
     const rows = missionRows();
     await bulkWriteFile("missions", false, `missions_${todayStr()}`);
     toast(`Exported ${plural(rows.length, "mission", "missions")}.`, "info");
+  });
+}
+/* Export in the admins' workbook column order (mission-workbook.js): the missions the list shows now, one row per suffix.
+   Anyone who can see the Missions tab may download it; the columns a role may not read (the rates and notes, the fee and
+   transport) and the ones the database cannot supply yet are left out, and the Read me sheet says which. */
+const workbookExportOn = () => !!feat().missions && !!feat().missionDetails && can("missions", "view");
+function workbookHave() {
+  return {
+    details: !!feat().missionDetails, admin: !!feat().missionDetails && !!feat().missionAdmin, suffix: !!feat().missionSuffix,
+    rates: !!feat().missionAdmin && can("missioncommercial", "view"), fees: !!feat().missionAdmin && can("missionfees", "view"),
+  };
+}
+/* the missions behind the rows shown: one entry per mission number, with the values of its most recently changed row */
+function workbookMissions(have) {
+  const shown = new Set(missionRows().map((r) => r.number));
+  const all = (D().register || []).filter((r) => shown.has(r.number));
+  const byNumber = new Map();
+  for (const r of all) { if (!byNumber.has(r.number)) byNumber.set(r.number, []); byNumber.get(r.number).push(r); }
+  const out = [];
+  for (const [number, rows] of byNumber) {
+    rows.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+    const main = rows[0];
+    const hosts = [];
+    for (const r of rows) for (const h of (r.hosts && r.hosts.length ? r.hosts : [r.host])) if (h && !hosts.includes(h)) hosts.push(h);
+    const seen = new Set(), hostContacts = [];
+    for (const h of hosts) for (const c of jdHostContacts(h)) { const k = (c.email || c.name || "").toLowerCase(); if (k && !seen.has(k)) { seen.add(k); hostContacts.push(c); } }
+    const opened = rows.map((r) => r.openedOn).filter(Boolean).sort()[0] || "";
+    const allClosed = rows.every((r) => r.status === "closed");
+    const money = have.rates || have.fees ? cloud.missionMoneyFor(number) : null;
+    out.push({
+      ...main, number, hosts, hostContacts, openedOn: opened, status: allClosed ? "closed" : "open",
+      closedOn: allClosed ? rows.map((r) => r.closedOn).filter(Boolean).sort().pop() || "" : "",
+      engineer: engineerLabelFor((rows.find((r) => r.engineerId) || main).engineerId),
+      previousNumber: cloud.previousNumber(number) || "",
+      periods: have.suffix ? cloud.suffixesOf(number) : [],
+      customerRates: have.rates && money ? money.customerRates : [], pieceRates: have.rates && money ? money.pieceRates : [],
+      managementFee: have.fees && money ? money.managementFee : "", transport: have.fees && money ? money.transport : "",
+      notes: have.rates && money ? money.notes : [],
+    });
+  }
+  return out;
+}
+function exportMissionWorkbook() {
+  safely(async () => {
+    const have = workbookHave();
+    const missions = workbookMissions(have);
+    if (!missions.length) { toast("There are no missions to export. Clear the search and filters first.", "info"); return; }
+    const ExcelJS = await loadExcelJS();
+    const { workbook, summary } = await MissionWorkbook.buildWorkbook(ExcelJS, { missions, have, generated: todayStr() });
+    const buf = await workbook.xlsx.writeBuffer();
+    bulkSaveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `missions_workbook_${todayStr()}.xlsx`);
+    toast(`Exported ${plural(summary.missions, "mission", "missions")} in ${plural(summary.rows, "row", "rows")}.`, "info");
   });
 }
 function boardNameOf(id) {
@@ -24297,6 +24351,7 @@ function wireApp() {
   $("#btn-missions-newyear").onclick = openNewYearModal;
   bindSuffixModal();
   $("#btn-missions-bulk").onclick = () => openBulkModal("missions");
+  $("#btn-missions-workbook").onclick = exportMissionWorkbook;
   $("#missions-table thead").addEventListener("click", (e) => {
     const th = e.target.closest("th[data-sort]");
     if (!th) return;
