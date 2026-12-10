@@ -240,3 +240,44 @@ test("sameSpelling: only a mistyped spelling of the same number, never a differe
   assert.equal(same("", ""), false, "nothing is not a spelling");
   assert.equal(same(THAI, "LCBTH.26.0049"), false);
 });
+
+test("with sites in Settings -> Sites, the site code must be one of them (2 to 10 characters), and a number with another is wrong", () => {
+  try {
+    assert.equal(MN.sitesOn, false);
+    assert.equal(MN.check("BANGM.26.0001").ok, true, "no list: the length alone decides");
+    MN.setSites(["bangn", " HEVMITH ", "AB", "", null]);
+    assert.equal(MN.sitesOn, true);
+    for (const good of ["BANGN.26.0001", "hevmith.26.0001", "AB.26.0007"]) assert.equal(MN.check(good).ok, true, good);
+    const wrong = MN.check("BANGM.26.0001");
+    assert.equal(wrong.ok, false);
+    assert.match(wrong.error, /BANGM is not in the Sites list.*Settings → Sites/);
+    assert.equal(MN.check("ABC.26.0001").ok, false, "a registered length is not enough: the site has to be on the list");
+    assert.match(MN.check("108").error, /code of a site in Settings → Sites/);
+    // saved numbers: a site that is not on the list is a wrong number, a registered one is as before
+    assert.equal(MN.kindOf("BANGN.26.0001"), "real");
+    assert.equal(MN.kindOf("BANGN.26.TMP001"), "temp");
+    assert.equal(MN.kindOf("BANGM.26.0001"), "bad");
+    assert.equal(MN.kindOf("BANGM.26.TMP001"), "bad");
+    assert.equal(MN.kindOf("AB.26.0001"), "real", "a 2-character site is fine once it is on the list");
+    // the site typed for a temporary number
+    assert.deepEqual(MN.checkPrefix("hevmith"), { ok: true, prefix: "HEVMITH", error: null });
+    assert.match(MN.checkPrefix("BANGM").error, /BANGM is not in the Sites list/);
+    assert.match(MN.checkPrefix("1AB").error, /2 to 10 capital letters or digits/);
+    // the new-year and replacement checks go through the same rule
+    assert.equal(MN.checkNewYear("BANGN.26.0001", "BANGN.27.0001").ok, true);
+    assert.equal(MN.checkNewYear("BANGN.26.0001", "BANGM.27.0001").ok, false);
+    assert.equal(MN.checkReplacement("108", "BANGM.26.0001").ok, false);
+    // examples use a real site
+    assert.equal(MN.SITE_EXAMPLE, "AB");
+    assert.equal(MN.EXAMPLE, "AB.26.0007");
+    // the setting does not matter any more
+    MN.setPrefixLength(8);
+    assert.equal(MN.check("AB.26.0001").ok, true);
+    MN.setSites([]);
+    assert.equal(MN.sitesOn, false);
+    assert.equal(MN.check("AB.26.0001").ok, false, "no list again: the setting (8) decides");
+  } finally {
+    MN.setSites([]);
+    MN.setPrefixLength(5);
+  }
+});

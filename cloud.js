@@ -129,6 +129,8 @@ const FEATURE_NEEDS = {
   missionSuffix: ["mission_register", "mission_suffixes", "mission_suffixes.suffix"],
   // the fields an Engineer must fill in when opening a new mission, chosen in Settings (migration-2026-12-12)
   missionRequired: ["mission_required_fields"],
+  // the sites a mission number may start with, made in Settings -> Sites (migration-2026-12-14)
+  sites: ["sites"],
   // shared settings, e.g. the days that make someone experienced at a host (migration-2026-11-09b)
   appSettings: ["app_settings"],
   // the "my part is planned" ticks on a board's day (migration-2026-11-12)
@@ -156,6 +158,14 @@ const APP_SETTINGS = {
   crew_oc_remark:     { prop: "crewOcRemark",     min: 0, max: 1,   label: "Remark on on-call cards" },
 };
 
+/* what a refused write to the sites table says, in words (the database's own text for the rest) */
+function siteError(error, code) {
+  const m = String((error && error.message) || "");
+  if (error && error.code === "23505") return `${String(code || "").trim().toUpperCase()} is already a site.`;
+  if (error && error.code === "23514" && /sites_code_check/.test(m)) return "A site code is 2 to 10 capital letters or digits, starting with a letter.";
+  if (error && error.code === "42501") return "Your role cannot change the sites.";
+  return m || "The site could not be saved.";
+}
 /* the fields the Settings -> Required fields list can make required when an Engineer opens a new mission. The names are the
    app's own and are what mission_required_fields.field stores; app.js says where each one is on the form. */
 const REQUIRED_FIELD_KEYS = ["ppe", "remark", "customerCode", "prescriber", "customerContacts", "description", "partNumber", "partName",
@@ -421,7 +431,7 @@ const cloud = {
     this._currentDate = getCurrentDate;
     await Promise.all([this._loadIdentity(), this._loadAreas(), this._loadEngineers(), this._loadBoards(), this._loadEmployees(),
       this._loadOverrides(), this._loadLocks(), this._loadHosts(), this._loadDirectory(), this._loadFeatures()]);
-    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this._loadSettings()]);
+    await Promise.all([this.loadHoldEvents(), this._loadLoans(), this.loadMissionRegister(), this.loadMissionLists(), this.loadMissionMoney(), this.loadMissionSuffixes(), this.loadMissionRequired(), this.loadSites(), this._loadSettings()]);
     if (!this.data.activeBoardId && this.data.boards.length) this.data.activeBoardId = this.data.boards[0].id;
     this._subscribeRealtime();
   },
@@ -3301,6 +3311,45 @@ const cloud = {
     // RLS shows a role that may not change the list as "nothing changed", not as an error: say so
     if (this.isRequiredField(key) !== !!on) throw new Error("Your role cannot change the required fields.");
   },
+  /* ---------- Sites (migration-2026-12-14-sites.sql) ----------
+     The sites a mission number may start with: the code (BANGN, HEVMITH) and the full name. Everybody signed in reads the list;
+     the "Sites" right (Admin, Manager, Engineer and Site Admin to begin with) adds, renames and removes. Once there is a site,
+     the mission number rules (mission-number.js) take only the codes on the list, and so does the database. A site that a
+     mission number starts with cannot be removed. Without the table, or with no site on it, any code in the right form works. */
+  async loadSites() {
+    this.data.sites = [];
+    if (!(this.data.features && this.data.features.sites)) { if (typeof MissionNumber !== "undefined") MissionNumber.setSites([]); return; }
+    const { data, error } = await sb.from("sites").select("code, name, created_at, created_by, updated_at, updated_by").order("code");
+    if (error) throw error;
+    this.data.sites = (data || []).map((r) => ({ code: r.code, name: r.name || "", createdAt: r.created_at, createdBy: r.created_by, updatedAt: r.updated_at, updatedBy: r.updated_by }));
+    if (typeof MissionNumber !== "undefined") MissionNumber.setSites(this.data.sites.map((s) => s.code));
+  },
+  /* the sites, by code */
+  sites() { return [...(this.data.sites || [])]; },
+  siteName(code) { const s = (this.data.sites || []).find((x) => x.code === code); return s ? s.name : ""; },
+  _needSites() {
+    if (!(this.data.features && this.data.features.sites)) throw new Error("Sites need a one-time database update (migration-2026-12-14-sites.sql).");
+  },
+  async addSite(code, name) {
+    this._needSites();
+    const { error } = await sb.from("sites").insert({ code: String(code || "").trim().toUpperCase(), name: String(name || "").trim() });
+    if (error) throw new Error(siteError(error, code));
+    await this.loadSites();
+  },
+  async renameSite(code, name) {
+    this._needSites();
+    const { data, error } = await sb.from("sites").update({ name: String(name || "").trim() }).eq("code", code).select("code");
+    if (error) throw new Error(siteError(error, code));
+    if (!(data || []).length) throw new Error("Your role cannot change the sites.");
+    await this.loadSites();
+  },
+  async removeSite(code) {
+    this._needSites();
+    const { data, error } = await sb.from("sites").delete().eq("code", code).select("code");
+    if (error) throw new Error(siteError(error, code));
+    if (!(data || []).length) throw new Error("Your role cannot change the sites.");
+    await this.loadSites();
+  },
   /* ---------- The monthly suffix (migration-2026-12-11-mission-suffix.sql) ----------
      One period per suffix of a mission number: the suffix in force is the open one. Everybody signed in reads them; the
      Admin team (the missionadmin right) starts them. The crew never sees the suffix: the board keeps the yearly number. */
@@ -3774,6 +3823,9 @@ const cloud = {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_rates" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_fees" }, moneyChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "mission_notes" }, moneyChanged);
+    }
+    if (this.data.features.sites) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "sites" }, async () => { await this.loadSites(); this.notify({ sites: true }); });
     }
     if (this.data.features.missionRequired) {
       ch.on("postgres_changes", { event: "*", schema: "public", table: "mission_required_fields" }, async () => { await this.loadMissionRequired(); this.notify({ required: true }); });
