@@ -804,7 +804,7 @@ class FakeDb {
     if (!fn || (q.fn === "app_schema_has" && !this.schemaHas)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     if (this._missing({ stamp_carry: "plan_day_stamps", stamp_forecast_merge: "plan_day_stamps", set_forecast_assignment: "forecast_assignments", acknowledge_hold_events: "forecast_hold_events", record_forecast_merge: "forecast_merge_decisions",
       close_mission: "mission_register", reopen_mission: "mission_register", renumber_missions: "mission_register",
-      start_mission_suffix: "mission_suffixes", start_monthly_suffixes: "mission_suffixes" }[q.fn] || "")) {
+      start_mission_suffix: "mission_suffixes", start_monthly_suffixes: "mission_suffixes", record_previous_number: "mission_number_history" }[q.fn] || "")) {
       return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     }
     if ((!this.crew && /^crew_/.test(q.fn)) || (!this.crewNotes && /^crew_note/.test(q.fn))) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
@@ -986,6 +986,18 @@ class FakeDb {
       this._insertRow("mission_suffixes", { number, suffix: neu, month: startsOn.slice(0, 8) + "01", starts_on: startsOn,
         reason: ((reason || "").trim()) || null, created_by: email(u), updated_by: email(u) }, u);
       return neu;
+    };
+    /* mirrors public.record_previous_number (migration-2026-12-13): last year's number, for the workbook import */
+    this.rpcs.record_previous_number = (a, u) => {
+      if (!this._can(u, "missionadmin", "edit")) fail("Your role cannot enter mission numbers.", "42501");
+      const nw = String(a.p_new || "").trim().toUpperCase(), old = String(a.p_old || "").trim().toUpperCase();
+      const form = /^[A-Z][A-Z0-9]{1,9}\.[0-9]{2}\.[0-9]{4}$/;
+      if (!form.test(nw)) fail(`Mission number ${nw} is not in the form PREFIX.YY.NNNN.`, "23514");
+      if (!form.test(old)) fail(`Last year's number ${old} is not in the form PREFIX.YY.NNNN.`, "23514");
+      if (Number(old.split(".")[1]) >= Number(nw.split(".")[1])) fail(`${old} is not from an earlier year than ${nw}.`, "23514");
+      if (this.t("mission_number_history").some((h) => h.new_number === nw)) return false;
+      this._insertRow("mission_number_history", { old_number: old, new_number: nw, valid_from: `${2000 + Number(nw.split(".")[1])}-01-01`, entered_by: email(u), entered_at: this.now() }, u);
+      return true;
     };
     this.rpcs.start_mission_suffix = (a, u) => startSuffix(a.p_number, a.p_starts_on, a.p_reason, a.p_suffix, u);
     this.rpcs.start_monthly_suffixes = (a, u) => {
