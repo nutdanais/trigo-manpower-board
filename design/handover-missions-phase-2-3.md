@@ -220,6 +220,26 @@ Design constraints:
 
 **Done when**: built from the answers in section 6 (the suffix part waits for the confirmation there).
 
+### Batch C is cut in three; C1 is built
+
+On 10 Dec 2026 the user chose to build **C1 only: the admin and invoicing fields** (this PR). The other two parts follow in their own PRs.
+
+| Part | What | Status |
+|---|---|---|
+| **C1** | The admin and invoicing columns: D, V, AK, AE, AF, AG, AH, AI, AJ, AL, AM (and the Invoice timing dropdown). Migration `supabase/migration-2026-12-10-mission-admin.sql`. | **Built** |
+| C2 | The monthly suffix: periods under a mission, the monthly routine screen, the January new-year run, columns A and U | Not started. The user confirmed (10 Dec) that the suffix belongs to Phase 3 / Batch C. |
+| C3 | The one-off workbook import with a preview, and the Export in the workbook's column order | Not started |
+
+**What C1 chose, where the brief left room** (list these in the PR; change them here first if the team disagrees):
+
+- **Three places for the fields, not one `mission_commercial` table.** The plain admin fields (D, V, AK, AF, AJ, AL and the Invoice timing) are columns on `mission_register`, like the job details, and are shown and edited with the new area **`missioncommercial`** ("Mission admin and rates": Admin, Manager and Site Admin edit; Engineer and Viewer none). The rates are in `mission_rates` (one row per register row: Rate for customer AE, Rate/Piece AG), and the AM notes log in `mission_notes`; both follow the same area, so the database does not send them to a role without it.
+- **Management fee (AH) and transportation (AI) have a right of their own** (answered 10 Dec: "Engineer can see, add ability to roles setting, so can change later"). They are in `mission_fees` (one row per register row) under the new area **`missionfees`** ("Mission fee and transport"): Admin, Manager and Site Admin edit, **Engineer views**, Viewer none. Because it is its own row in Settings → Users & roles, the team can change it per role later. The Viewer's "none" is my default, since only the Engineer was named.
+- **Rates keyed by register row** (`register_id`), so a new-year renumber and a merge move them with the mission. The app reads the rates of the most recently changed row of the number and writes them for every row.
+- **Rate units** (answer to the open point 3): currency and unit are two boxes; currencies THB, USD, EUR, CNY, RMB; units per hour, per day, per piece, per month, fixed. Rate/Piece is asked for only when Invoicing type is Piece price (rows already saved are kept and still shown when reading).
+- **Lists**: Invoice timing starts with URGENT INV CASE and INV process follow customer schedule. **Management fee and Rate profile start empty**: the category sheet's values are not known here, so the team types or pastes them in Settings → Mission lists (Management fee is offered as suggestions while typing; Rate profile is a dropdown, and a Bulk edit cell takes any text while its list is empty).
+- **Bulk edit** has the admin columns, including the rates, only for a role that may change them, and the fee and transport columns only for a role with the Mission fee and transport edit right. Rates are lines such as `Inspector: 210 THB/hour`.
+- **Not in C1**: the new columns on the Missions tab list, the suffix (C2) and the import and export (C3).
+
 ---
 
 ## 6. The open points: answers of 8 Dec 2026
@@ -237,7 +257,7 @@ under "Choices made" in the PR.
 | 5 | Who keeps the lookup lists in Settings? | The suggestion | Admin and Manager (System, Sub-system, Mission type, Type of operation, Management fee, Rate profile in Etraq). |
 | 6 | Import date, the side-by-side month, the 34 missions last copied before October | The suggestion | Import after Batch C is in the admins' hands; run January's suffixes and the year-end numbers in both places; retire the workbook in February. The 34 missions are checked at import time. |
 | 7 | Export layout | The suggestion | Same column order, English headers, the five dropped columns left out, with a note on the file. |
-| 8 | Name one admin owner | The suggestion ("You name one") | **No name was given: still open.** |
+| 8 | Name one admin owner | The suggestion ("You name one") | **Supattra J.** (named 10 Dec) tries the screens and signs off the import preview. |
 | 9 | X Work Instruction status: default and old values | The suggestion | New missions start on **Waiting**; the import maps Received to **Uploaded**. |
 | 10 | AK Document sent to finance: which tick boxes | The suggestion | Four boxes (MO signed, PO, QT, Cost estimate) and one remark after them. |
 | 11 | AE and AG: how are the lines built? | "Multiple row input with its unit." | AE and AG both take several rows; each row has an amount, a currency and its unit (per hour, per piece, per day…). I read "its unit" as the unit of the rate; see "Still open". |
@@ -245,9 +265,9 @@ under "Choices made" in the PR.
 
 **Still open** (neither blocks Batch B):
 
-1. **Which phase is "the next phase" for the suffix?** Assumed Batch C (Phase 3). If it is a later phase, Batch C drops the Month (A) and Continue / Close at month end (U) columns, which only make sense with the suffix.
-2. **The name of the admin owner** to try the screens and sign off the import preview (point 8).
-3. Small, with a default: **the list of units** for AE and AG rows, and whether the currency sits in the unit (THB/hour). Default: currency and unit are two boxes, with units per hour, per day, per piece, per month, fixed.
+1. ~~**Which phase is "the next phase" for the suffix?**~~ **Answered 10 Dec: Phase 3 / Batch C** (built as C2, after C1).
+2. ~~**The name of the admin owner** to try the screens and sign off the import preview (point 8).~~ **Answered 10 Dec: Supattra J.**
+3. ~~**The list of units** for AE and AG rows.~~ **Answered 10 Dec: use the default** (currency and unit are two boxes; units per hour, per day, per piece, per month, fixed).
 
 Taken as accepted, because the team kept the column with no remark: the suggestions for E, J, G, H,
 I, L, M, N, P, Z, AA, AB, AC (section 4) and AF, AH, AI, AJ, AL, AM (section 5, including the

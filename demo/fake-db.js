@@ -38,10 +38,12 @@ const UNIQUE = {
   profiles: ["id"],
   mission_register: ["board_id", "number", "shift"],
   mission_lists: ["kind", "parent", "value"],
+  mission_rates: ["register_id"],
+  mission_fees: ["register_id"],
   app_settings: ["key"],
   plan_day_ready: ["board_id", "plan_date", "engineer_id"],
 };
-const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready"]);
+const NO_ID = new Set(["plan_days", "plan_day_stamps", "day_overrides", "role_permissions", "roles", "app_settings", "plan_day_ready", "mission_rates", "mission_fees"]);
 const FORWARD_TABLES = new Set(["plan_day_stamps", "capacity_demand", "forecast_missions", "forecast_assignments", "forecast_hold_events"]);
 const DEFAULTS = {
   missions: () => ({ start_time: "08:00:00", end_time: "17:00:00", hidden: false, ppe: null, remark: null, engineer_id: null }),
@@ -60,7 +62,13 @@ const DETAIL_DEFAULTS = () => ({ customer_code: null, prescriber: null, parts: [
   mission_type: MISSION_TYPE_DEFAULT, operation: null, breakpoint_qty: null, breakpoint_unit: null, breakpoint_tbc: false,
   agreed_pace: null, wished_pace: null, customer_contacts: [], wi_status: "Waiting" });
 const MISSION_LIST_KINDS = ["system", "subsystem", "mission_type", "operation"];
-const TIMESTAMPS = new Set(["mission_register", "mission_lists", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
+/* migration-2026-12-10: the admin and invoicing columns of a mission_register row, the lists they add, and the tables with the money */
+const ADMIN_COLS = ["data_entry", "mo_status", "finance_docs", "finance_remark", "invoicing_type", "rate_profile", "risk_analysis", "invoice_timing"];
+const ADMIN_DEFAULTS = () => ({ data_entry: null, mo_status: null, finance_docs: [], finance_remark: null, invoicing_type: null, rate_profile: null,
+  risk_analysis: "Yes: 1 audit per shift per day", invoice_timing: null });
+const ADMIN_LIST_KINDS = ["management_fee", "rate_profile", "invoice_timing"];
+const INVOICING_TYPES = ["Hourly", "Piece price", "Credit hours", "Not to be invoiced"];
+const TIMESTAMPS = new Set(["mission_register", "mission_lists", "mission_rates", "mission_fees", "missions", "assignments", "forecast_missions", "forecast_assignments", "capacity_demand", "boards", "employees", "deployment_history", "hosts", "employee_notes", "forecast_hold_events"]);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const nowIso = () => new Date(Date.now()).toISOString();
@@ -109,6 +117,9 @@ class FakeDb {
     // migration-2026-12-09 (mission_register's job details, hosts.contacts and the mission_lists table); { missionDetails: false }
     // is a database without it
     this.missionDetails = this.missions && opts.missionDetails !== false;
+    // migration-2026-12-10 (the admin and invoicing details, mission_rates and mission_notes, the missioncommercial permission);
+    // { missionAdmin: false } is a database without it
+    this.missionAdmin = this.missionDetails && opts.missionAdmin !== false;
     this.tables = {};
     this.listeners = new Set();
     this.rpcs = {};
@@ -137,6 +148,7 @@ class FakeDb {
       || (!this.loans && table === "employee_loans")
       || (!this.missions && (table === "mission_register" || table === "mission_number_history"))
       || (!this.missionDetails && table === "mission_lists")
+      || (!this.missionAdmin && (table === "mission_rates" || table === "mission_fees" || table === "mission_notes"))
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
       || (!this.crew && /^crew_/.test(table));
@@ -173,7 +185,7 @@ class FakeDb {
      and employees.oncall_terms are emulated (the others predate every test). */
   _missingColumn(q) {
     const cols = q.table === "missions" ? [].concat(this.highlight ? [] : ["highlight", "highlight_note"], this.lead ? [] : ["lead_employee_id"], this.missionHosts ? [] : ["host_unconfirmed"])
-      : q.table === "mission_register" && (!this.missionHosts || !this.missionDetails) ? [].concat(this.missionHosts ? [] : ["hosts"], this.missionDetails ? [] : DETAIL_COLS)
+      : q.table === "mission_register" && (!this.missionHosts || !this.missionDetails || !this.missionAdmin) ? [].concat(this.missionHosts ? [] : ["hosts"], this.missionDetails ? [] : DETAIL_COLS, this.missionAdmin ? [] : ADMIN_COLS)
       : q.table === "employees" ? [].concat(this.exitReason ? [] : ["exit_reason"], this.oncallTerms ? [] : ["oncall_terms"])
       : q.table === "hosts" && (!this.hostPins || !this.missionDetails) ? [].concat(this.hostPins ? [] : ["lat", "lng", "pin_source"], this.missionDetails ? [] : ["contacts"])
       : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"] : [];
@@ -221,6 +233,18 @@ class FakeDb {
           !ring(v.ring_inner_km) || !ring(v.ring_outer_km) || (v.ring_inner_km != null && v.ring_outer_km != null && v.ring_inner_km >= v.ring_outer_km)));
         if (badRing) return { data: null, error: { code: "23514", message: 'new row for relation "service_areas" violates check constraint "service_areas_rings_check"' } };
       }
+      if (q.table === "mission_rates" || q.table === "mission_fees" || q.table === "mission_notes") {
+        // row level security (migration-2026-12-10): the rates and the notes are for the roles with Mission admin and rates
+        // (public.can('missioncommercial', ...)), the management fee and the transport for those with Mission fee and transport
+        // ('missionfees'). A role without the right reads nothing; a write is refused (an update or a delete changes no
+        // rows and says nothing, as in Postgres)
+        const area = q.table === "mission_fees" ? "missionfees" : "missioncommercial";
+        if (q.op === "select") { if (!this._can(user, area, "view")) return this._finish([], q); }
+        else if (!this._can(user, area, "edit")) {
+          if (q.op === "insert" || q.op === "upsert") return { data: null, error: { code: "42501", message: `new row violates row-level security policy for table "${q.table}"` } };
+          return { data: q.returning ? [] : null, error: null };
+        }
+      }
       if (this.missionDetails && q.op !== "select" && q.op !== "delete" && q.op !== "rpc") {
         const refused = this._detailsCheck(q);
         if (refused) return { data: null, error: refused };
@@ -264,6 +288,11 @@ class FakeDb {
       for (const v of values) {
         if (v.customer_code != null && !/^([0-9]{6}|P[0-9]{9})$/.test(String(v.customer_code))) return bad("mission_register_customer_code_check", "mission_register");
         if ("wi_status" in v && !["Uploaded", "Waiting", "N/A"].includes(v.wi_status)) return bad("mission_register_wi_status_check", "mission_register");
+        if (this.missionAdmin) {
+          if (v.data_entry != null && !["IN USED", "UNUSED"].includes(v.data_entry)) return bad("mission_register_data_entry_check", "mission_register");
+          if (v.invoicing_type != null && !INVOICING_TYPES.includes(v.invoicing_type)) return bad("mission_register_invoicing_type_check", "mission_register");
+          if ("finance_docs" in v && !isArr(v.finance_docs)) return bad("mission_register_finance_docs_array", "mission_register");
+        }
         if (v.breakpoint_qty != null && Number(v.breakpoint_qty) < 0) return bad("mission_register_breakpoint_qty_check", "mission_register");
         for (const c of ["parts", "agreed_pace", "wished_pace", "customer_contacts"]) {
           if (c in v && v[c] != null && !isArr(v[c])) return bad("mission_register_details_arrays", "mission_register");
@@ -273,12 +302,18 @@ class FakeDb {
         }
       }
     }
+    if (q.table === "mission_rates") {
+      for (const v of values) for (const c of ["customer_rates", "piece_rates"]) if (c in v && !isArr(v[c])) return bad("mission_rates_arrays", "mission_rates");
+    }
+    if (q.table === "mission_notes") {
+      for (const v of values) if ("body" in v && !String(v.body || "").trim()) return bad("mission_notes_body_check", "mission_notes");
+    }
     if (q.table === "hosts") {
       for (const v of values) if ("contacts" in v && !isArr(v.contacts)) return bad("hosts_contacts_array", "hosts");
     }
     if (q.table === "mission_lists") {
       for (const v of values) {
-        if ("kind" in v && !MISSION_LIST_KINDS.includes(v.kind)) return bad("mission_lists_kind_check", "mission_lists");
+        if ("kind" in v && !MISSION_LIST_KINDS.concat(this.missionAdmin ? ADMIN_LIST_KINDS : []).includes(v.kind)) return bad("mission_lists_kind_check", "mission_lists");
         if ("value" in v && !String(v.value || "").trim()) return bad("mission_lists_value_check", "mission_lists");
         if (q.op === "insert" && v.kind !== "subsystem" && v.parent) return bad("mission_lists_parent_check", "mission_lists");
       }
@@ -377,6 +412,17 @@ class FakeDb {
     }
     if (this.missionHosts && table === "mission_register" && !("hosts" in row)) row.hosts = [];
     if (this.missionDetails && table === "mission_register") for (const [k, v] of Object.entries(DETAIL_DEFAULTS())) if (!(k in row)) row[k] = v;
+    if (this.missionAdmin && table === "mission_register") for (const [k, v] of Object.entries(ADMIN_DEFAULTS())) if (!(k in row)) row[k] = v;
+    if (this.missionAdmin && (table === "mission_rates" || table === "mission_fees")) {
+      for (const [k, v] of Object.entries(table === "mission_rates" ? { customer_rates: [], piece_rates: [], updated_by: null } : { management_fee: null, transport: null, updated_by: null })) if (!(k in row)) row[k] = v;
+      if (!row.updated_at) row.updated_at = this.now();
+      if (!this.t("mission_register").some((r) => r.id === row.register_id)) { const e = new Error('insert or update on table "' + table + '" violates foreign key constraint "' + table + '_register_id_fkey"'); e.code = "23503"; throw e; }
+    }
+    if (this.missionAdmin && table === "mission_notes") {
+      if (!row.created_at) row.created_at = this.now();
+      if (!("created_by" in row)) row.created_by = null;
+      if (!this.t("mission_register").some((r) => r.id === row.register_id)) { const e = new Error('insert or update on table "mission_notes" violates foreign key constraint "mission_notes_register_id_fkey"'); e.code = "23503"; throw e; }
+    }
     if (this.missionDetails && table === "hosts" && !("contacts" in row)) row.contacts = [];
     if (this.missionDetails && table === "mission_lists") { if (!("parent" in row)) row.parent = ""; if (!("active" in row)) row.active = true; if (!("sort" in row)) row.sort = 0; }
     if (this.hostPins && table === "hosts") for (const c of ["lat", "lng", "pin_source"]) if (!(c in row)) row[c] = null;
@@ -504,6 +550,11 @@ class FakeDb {
       cascade("forecast_assignments", (r) => r.forecast_mission_id === row.id);
       cascade("forecast_hold_events", (r) => r.from_forecast_mission_id === row.id);
       for (const r of this.t("forecast_hold_events")) if (r.to_forecast_mission_id === row.id) r.to_forecast_mission_id = null;
+    }
+    if (table === "mission_register") {
+      cascade("mission_rates", (r) => r.register_id === row.id);
+      cascade("mission_fees", (r) => r.register_id === row.id);
+      cascade("mission_notes", (r) => r.register_id === row.id);
     }
     if (table === "engineers") cascade("plan_day_ready", (r) => r.engineer_id === row.id);
     if (table === "employees") {

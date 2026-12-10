@@ -2165,6 +2165,15 @@ begin
            close_note = case when r_old.status = 'open' or r_new.status = 'open' then null else r_new.close_note end,
            updated_at = now(), updated_by = v_by
      where r.id = r_new.id;
+    -- the notes and rates of the Missions list row that goes follow the row that stays (migration-2026-12-10); the rates only
+    -- when the one that stays has none of its own
+    if to_regclass('public.mission_notes') is not null then
+      update mission_notes set register_id = r_new.id where register_id = r_old.id;
+      update mission_rates set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_rates x where x.register_id = r_new.id);
+      update mission_fees set register_id = r_new.id
+       where register_id = r_old.id and not exists (select 1 from mission_fees x where x.register_id = r_new.id);
+    end if;
     delete from mission_register where id = r_old.id;
   end loop;
 
@@ -2266,7 +2275,7 @@ alter table hosts add constraint hosts_contacts_check check (jsonb_typeof(contac
 
 create table if not exists mission_lists (
   id         uuid primary key default gen_random_uuid(),
-  kind       text not null check (kind in ('system', 'subsystem', 'mission_type', 'operation')),
+  kind       text not null check (kind in ('system', 'subsystem', 'mission_type', 'operation', 'management_fee', 'rate_profile', 'invoice_timing')),
   value      text not null check (btrim(value) <> ''),
   -- a sub-system belongs to a System (the value of a 'system' row); empty for every other kind
   parent     text not null default '',
@@ -2317,6 +2326,138 @@ create policy "mission_lists delete" on mission_lists
 do $$
 begin
   alter publication supabase_realtime add table mission_lists;
+exception when duplicate_object then null;
+end $$;
+
+-- ===== Mission admin: 1. The admin fields on the register =====
+
+alter table mission_register add column if not exists data_entry     text;
+alter table mission_register add column if not exists mo_status      text;
+alter table mission_register add column if not exists finance_docs   jsonb not null default '[]'::jsonb;
+alter table mission_register add column if not exists finance_remark text;
+alter table mission_register add column if not exists invoicing_type text;
+alter table mission_register add column if not exists rate_profile   text;
+alter table mission_register add column if not exists risk_analysis  text default 'Yes: 1 audit per shift per day';
+alter table mission_register add column if not exists invoice_timing text;
+
+alter table mission_register drop constraint if exists mission_register_data_entry_check;
+alter table mission_register add constraint mission_register_data_entry_check
+  check (data_entry is null or data_entry in ('IN USED', 'UNUSED'));
+alter table mission_register drop constraint if exists mission_register_invoicing_type_check;
+alter table mission_register add constraint mission_register_invoicing_type_check
+  check (invoicing_type is null or invoicing_type in ('Hourly', 'Piece price', 'Credit hours', 'Not to be invoiced'));
+alter table mission_register drop constraint if exists mission_register_finance_docs_check;
+alter table mission_register add constraint mission_register_finance_docs_check
+  check (jsonb_typeof(finance_docs) = 'array');
+
+-- ===== Mission admin: 2. The money, in its own table =====
+
+create table if not exists mission_rates (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  customer_rates jsonb not null default '[]'::jsonb,
+  piece_rates    jsonb not null default '[]'::jsonb,
+  updated_at     timestamptz not null default now(),
+  updated_by     text,
+  check (jsonb_typeof(customer_rates) = 'array' and jsonb_typeof(piece_rates) = 'array')
+);
+
+/* the management fee and the transportation cost: apart from the rates so that who sees them is its own setting */
+create table if not exists mission_fees (
+  register_id    uuid primary key references mission_register(id) on delete cascade,
+  management_fee text,
+  transport      text,
+  updated_at     timestamptz not null default now(),
+  updated_by     text
+);
+
+-- ===== Mission admin: 3. The notes log =====
+
+create table if not exists mission_notes (
+  id          uuid primary key default gen_random_uuid(),
+  register_id uuid not null references mission_register(id) on delete cascade,
+  body        text not null check (btrim(body) <> ''),
+  created_at  timestamptz not null default now(),
+  created_by  text
+);
+create index if not exists mission_notes_register_idx on mission_notes (register_id);
+
+-- ===== Mission admin: 4. Three more lists =====
+
+alter table mission_lists drop constraint if exists mission_lists_kind_check;
+alter table mission_lists add constraint mission_lists_kind_check
+  check (kind in ('system', 'subsystem', 'mission_type', 'operation', 'management_fee', 'rate_profile', 'invoice_timing'));
+
+insert into mission_lists (kind, value, sort) values
+  ('invoice_timing', 'URGENT INV CASE', 1),
+  ('invoice_timing', 'INV process follow customer schedule', 2)
+on conflict (kind, parent, value) do nothing;
+
+-- ===== Mission admin: 5. The permission: who sees and changes the paperwork and the money =====
+
+insert into role_permissions (role_key, area, level)
+select v.role_key, v.area, v.level from (values
+  ('admin','missioncommercial','edit'),   ('manager','missioncommercial','edit'), ('siteadmin','missioncommercial','edit'),
+  ('engineer','missioncommercial','none'), ('viewer','missioncommercial','none'),
+  ('admin','missionfees','edit'),         ('manager','missionfees','edit'),       ('siteadmin','missionfees','edit'),
+  ('engineer','missionfees','view'),      ('viewer','missionfees','none')
+) as v(role_key, area, level)
+where exists (select 1 from roles r where r.key = v.role_key)
+  and not exists (select 1 from role_permissions rp where rp.role_key = v.role_key and rp.area = v.area);
+
+-- ===== Mission admin: 6. Row Level Security and Realtime =====
+
+alter table mission_fees enable row level security;
+drop policy if exists "mission_fees read" on mission_fees;
+create policy "mission_fees read" on mission_fees
+  for select using ((select public.can('missionfees', 'view')));
+drop policy if exists "mission_fees insert" on mission_fees;
+create policy "mission_fees insert" on mission_fees
+  for insert with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees update" on mission_fees;
+create policy "mission_fees update" on mission_fees
+  for update using ((select public.can('missionfees', 'edit'))) with check ((select public.can('missionfees', 'edit')));
+drop policy if exists "mission_fees delete" on mission_fees;
+create policy "mission_fees delete" on mission_fees
+  for delete using ((select public.can('missionfees', 'edit')));
+
+alter table mission_rates enable row level security;
+drop policy if exists "mission_rates read" on mission_rates;
+create policy "mission_rates read" on mission_rates
+  for select using ((select public.can('missioncommercial', 'view')));
+drop policy if exists "mission_rates insert" on mission_rates;
+create policy "mission_rates insert" on mission_rates
+  for insert with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_rates update" on mission_rates;
+create policy "mission_rates update" on mission_rates
+  for update using ((select public.can('missioncommercial', 'edit'))) with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_rates delete" on mission_rates;
+create policy "mission_rates delete" on mission_rates
+  for delete using ((select public.can('missioncommercial', 'edit')));
+
+alter table mission_notes enable row level security;
+drop policy if exists "mission_notes read" on mission_notes;
+create policy "mission_notes read" on mission_notes
+  for select using ((select public.can('missioncommercial', 'view')));
+drop policy if exists "mission_notes insert" on mission_notes;
+create policy "mission_notes insert" on mission_notes
+  for insert with check ((select public.can('missioncommercial', 'edit')));
+drop policy if exists "mission_notes delete" on mission_notes;
+create policy "mission_notes delete" on mission_notes
+  for delete using ((select public.can('missioncommercial', 'edit')));
+
+do $$
+begin
+  alter publication supabase_realtime add table mission_rates;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table mission_fees;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table mission_notes;
 exception when duplicate_object then null;
 end $$;
 

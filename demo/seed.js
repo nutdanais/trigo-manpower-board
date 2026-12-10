@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -351,6 +351,10 @@ function seed(db) {
       if (area === "missionadmin") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
       // Settings -> Mission lists (migration-2026-12-09): Admin and Manager change them, everyone else reads
       if (area === "missionlists") level = ["admin", "manager"].includes(role) ? "edit" : "view";
+      // Mission admin and rates (migration-2026-12-10): the money and the notes are for Admin, Manager and Site Admin
+      if (area === "missioncommercial") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : "none";
+      // Mission fee and transport (migration-2026-12-10): the same, and an Engineer may read them
+      if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -431,6 +435,16 @@ function seed(db) {
     add("mission_type", "INSPECTION - final audit");
     add("mission_type", "REWORK - repair at customer site");
     for (const v of ["Sort", "Rework", "Sort & Rework", "Other"]) add("operation", v);
+    // Mission admin (migration-2026-12-10): the two standard remarks for the invoice timing; the management fee and rate profile
+    // lists start empty (the team types or pastes them in Settings)
+    if (db.missionAdmin) {
+      add("invoice_timing", "URGENT INV CASE");
+      add("invoice_timing", "INV process follow customer schedule");
+      add("management_fee", "Fee A: 1,500 THB / day");
+      add("management_fee", "Fee B: 2,200 THB / day");
+      add("rate_profile", "Standard inspector");
+      add("rate_profile", "Senior inspector");
+    }
     db.seed("mission_lists", L);
     const detail = (board, num, d) => { const r = db.t("mission_register").find((x) => x.board_id === board && x.number === num); if (r) Object.assign(r, d); };
     detail("b1", N("BANGN", "0090"), { customer_code: "100234", prescriber: "Somsak P.", description: "Seat belt buckle spring missing on a batch delivered 3 weeks ago.",
@@ -442,6 +456,24 @@ function seed(db) {
     detail("b2", N("RYGTH", "0108"), { customer_code: "100771", prescriber: "Nattaya K.", description: "Gear teeth burr after machining.", parts: [{ no: "23100-5A000", name: "Output gear", note: "" }],
       system: "Transmission", sub_system: "Gearbox", operation: "Rework", breakpoint_qty: 1200, breakpoint_unit: "pcs", wi_status: "N/A",
       customer_contacts: [{ name: "Nattaya K.", email: "" }] });
+    // Mission admin (migration-2026-12-10): two missions with their invoicing details and rates, the rest as a new mission is
+    if (db.missionAdmin) {
+      detail("b1", N("BANGN", "0090"), { data_entry: "IN USED", mo_status: "MO signed, PO to follow", finance_docs: ["MO signed", "QT"], finance_remark: "PO expected by 15 Dec",
+        invoicing_type: "Hourly", rate_profile: "Standard inspector", invoice_timing: "INV process follow customer schedule" });
+      detail("b1", N("AMATA", "0020"), { data_entry: "IN USED", invoicing_type: "Piece price", rate_profile: "Senior inspector", invoice_timing: "URGENT INV CASE" });
+      const money = (board, num, m) => {
+        for (const r of db.t("mission_register").filter((x) => x.board_id === board && x.number === num)) {
+          const { management_fee, transport, ...rates } = m;
+          db.seed("mission_rates", [{ register_id: r.id, customer_rates: [], piece_rates: [], updated_by: ME.email, ...rates }]);
+          if (management_fee || transport) db.seed("mission_fees", [{ register_id: r.id, management_fee: management_fee || null, transport: transport || null, updated_by: ME.email }]);
+        }
+      };
+      money("b1", N("BANGN", "0090"), { customer_rates: [{ label: "Inspector", amount: 210, currency: "THB", unit: "hour" }, { label: "Leader", amount: 260, currency: "THB", unit: "hour" }],
+        management_fee: "Fee A: 1,500 THB / day", transport: "Taxi 300 THB per trip" });
+      money("b1", N("AMATA", "0020"), { piece_rates: [{ label: "82111-0K020", amount: 1.8, currency: "THB", unit: "piece" }, { label: "82111-0K021", amount: 2.4, currency: "THB", unit: "piece" }] });
+      const first = db.t("mission_register").find((x) => x.board_id === "b1" && x.number === N("BANGN", "0090"));
+      if (first) db.seed("mission_notes", [{ register_id: first.id, body: "Invoice for November sent to the customer's finance team.", created_by: ME.email, created_at: "2026-12-01T09:30:00.000Z" }]);
+    }
     const hh = db.t("hosts").find((h) => h.name === "Map Ta Phut Steel");
     if (hh) hh.contacts = [{ name: "Khun Prasert", email: "prasert@mtp-steel.example" }];
   }
