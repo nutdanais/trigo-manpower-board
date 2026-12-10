@@ -213,6 +213,14 @@ function rosterOf(board) {
   return POOL_ORDER.filter((k) => need[k]).map((k) => [k, need[k]]);
 }
 
+/* the sites a mission number may start with (Settings -> Sites); the names are invented */
+const SITES = [
+  { code: "AMATA", name: "Amata City Industrial Estate (sample)" },
+  { code: "BANGN", name: "Bang Na Plant (sample)" },
+  { code: "LCBTH", name: "Laem Chabang Terminal (sample)" },
+  { code: "RYGTH", name: "Rayong Technology Hub (sample)" },
+  { code: "HEVMITH", name: "Hevmith Works (sample, no mission yet)" },
+].map((s) => ({ ...s, created_by: "demo", created_at: new Date().toISOString() }));
 const N = (prefix, n) => `${prefix}.${YY}.${n}`;   // a mission number in Etraq's form: PREFIX.YY.NNNN
 /* the same list in a fixed scrambled order, so people made one after the other (one crew) rarely share a surname */
 const scramble = (list, seed) => { const a = list.slice(); let x = seed; for (let i = a.length - 1; i > 0; i--) { x = (x * 1103515245 + 12345) % 2147483648; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -337,7 +345,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "crewnotewide"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "sites", "crewnotewide"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -357,6 +365,8 @@ function seed(db) {
       if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
       // Mission required fields (migration-2026-12-12): Admin and Manager choose them, everyone else reads
       if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
+      // Settings -> Sites (migration-2026-12-14): Admin, Manager, Engineer and Site Admin add and rename sites, the Viewer reads
+      if (area === "sites") level = role === "viewer" ? "view" : "edit";
       // Crew notes to wider groups (migration-2026-12-14): the whole board, an area, a position or a contract, Admin and Manager
       if (area === "crewnotewide") level = ["admin", "manager"].includes(role) ? "edit" : "none";
       perms.push({ role_key: role, area, level });
@@ -366,6 +376,8 @@ function seed(db) {
   db.seed("profiles", [...PROFILES, ...PENDING]);
   db.seed("service_areas", AREAS);
   db.seed("engineers", ENGINEERS);
+  // Settings -> Sites: the codes the sample missions start with, and one more (HEVMITH, 7 characters) with no mission yet
+  if (db.sites) db.seed("sites", SITES);
   db.seed("hosts", HOSTS);
   db.seed("boards", BOARDS);
   db.seed("employees", emps);
