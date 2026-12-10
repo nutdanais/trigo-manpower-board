@@ -682,6 +682,7 @@ const PERM_AREAS = [
     { key: "hostlist", label: "Host",           hint: "Sites and their records" },
     { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
+    { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
     { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
     { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
     { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
@@ -11941,6 +11942,30 @@ function renderMissionPrefixOptions(boardId) {
   const dl = $("#mission-prefix-options");
   if (dl) dl.innerHTML = knownMissionPrefixes(boardId).map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
 }
+/* With sites in Settings -> Sites the site is picked from the list first: a drop-down (sitepick) takes the place of the text
+   box (sitecode), which keeps the value everything else reads. Without sites, the text box as before. */
+function setupSitePick(form, selected) {
+  const sel = form.sitepick, box = form.sitecode, on = MissionNumber.sitesOn;
+  box.classList.toggle("hidden", on);
+  sel.classList.toggle("hidden", !on);
+  if (!on) return;
+  const sites = cloud.sites();
+  sel.innerHTML = `<option value="">${escapeHtml(trText("Pick the site…"))}</option>`
+    + sites.map(s => `<option value="${escapeHtml(s.code)}" data-no-i18n>${escapeHtml(s.name ? `${s.code} — ${s.name}` : s.code)}</option>`).join("");
+  sel.value = sites.some(s => s.code === selected) ? selected : "";
+  box.value = sel.value;
+}
+/* the site was picked: the box keeps it; a new Etraq number starts with it, to be finished with the year and four digits */
+function sitePicked(ev) {
+  const sel = ev.target, form = sel.form;
+  if (!form || sel.name !== "sitepick") return;
+  form.sitecode.value = sel.value;
+  if (form.id !== "form-mission" || state.editingMissionId || !sel.value || missionNumberMode() !== "etraq") return;
+  // keep a number already typed for this site, else start it with the site
+  if (!MissionNumber.tidy(form.number.value).startsWith(sel.value + ".")) form.number.value = sel.value + ".";
+  form.number.placeholder = `e.g. ${sel.value}.${state.date.slice(2, 4)}.0007`;
+  form.number.focus();
+}
 /* What a number needs: null for an Etraq number (or before the Missions list exists); { kind: "bad" } for a wrong
    one; { kind: "temp", days, overdue } for a temporary one, its days counted from when the mission was first
    registered (its earliest row: Day and Night, and every board, share the number). */
@@ -11983,14 +12008,19 @@ function openFixNumberModal(number) {
   $("#fix-number-what").textContent = `${boards} · ${shifts} · ${first.host || "—"} → ${first.customer || "—"}`;
   $("#fix-number-why").textContent = issue.kind === "temp"
     ? `${number} is a temporary number${issue.days ? `, made ${issue.days === 1 ? "1 day" : issue.days + " days"} ago` : ""}. Type the number Etraq gave this mission once the Site Admin has registered it.`
-    : `${number} is not an Etraq number. A mission number looks like ${MissionNumber.EXAMPLE}: the ${MissionNumber.prefixLength}-character site code, the year's two digits and four digits.`;
+    : MissionNumber.unlistedSite(number)
+      ? `${number} starts with ${MissionNumber.unlistedSite(number)}, which is not in the Sites list. If it is a real site, add it in Settings → Sites first. If it is a typo, type the right number below.`
+      : MissionNumber.sitesOn
+        ? `${number} is not an Etraq number. A mission number looks like ${MissionNumber.EXAMPLE}: the code of a site in Settings → Sites, the year's two digits and four digits.`
+        : `${number} is not an Etraq number. A mission number looks like ${MissionNumber.EXAMPLE}: the site code (${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters), the year's two digits and four digits.`;
   const form = $("#form-fix-number");
   form.reset();
   // a wrong number may become a temporary one while Etraq has none yet; a temporary one only takes the Etraq number
   $("#fix-number-mode").classList.toggle("hidden", issue.kind !== "bad");
   const prefix = MissionNumber.prefixOf(number) || knownMissionPrefixes(first.boardId)[0] || "";
   form.sitecode.value = prefix;
-  form.sitecode.maxLength = MissionNumber.prefixLength;
+  setupSitePick(form, prefix);
+  form.sitecode.maxLength = MissionNumber.PREFIX_MAX;
   form.sitecode.placeholder = `e.g. ${MissionNumber.SITE_EXAMPLE}`;
   form.number.placeholder = `e.g. ${(prefix || MissionNumber.SITE_EXAMPLE)}.${todayStr().slice(2, 4)}.0007`;
   renderMissionPrefixOptions(first.boardId);
@@ -15123,6 +15153,100 @@ function requiredPaneChange(e) {
   });
 }
 
+/* ----- Settings -> Sites: the sites a mission number may start with (migration-2026-12-14). One row per site with its
+   code and full name; a change is saved at once, like Mission lists. The code is never changed (it is inside the mission
+   numbers), the full name can be. A site that missions use is not removed. ----- */
+let siteDelete = null;
+/* how many mission numbers start with each site code (one per number, the Missions list's) */
+function siteMissionCounts() {
+  const by = new Map();
+  for (const n of new Set((D().register || []).map(r => MissionNumber.tidy(r.number)))) {
+    const m = n.match(/^([A-Z][A-Z0-9]*)\./);
+    if (m) by.set(m[1], (by.get(m[1]) || 0) + 1);
+  }
+  return by;
+}
+function renderSitesPane() {
+  const box = $("#sites-pane");
+  if (!box) return;
+  const canEdit = can("sites", "edit");
+  const sites = cloud.sites();
+  const used = siteMissionCounts();
+  const keep = box.querySelector(".site-new-code") ? [box.querySelector(".site-new-code").value, box.querySelector(".site-new-name").value] : ["", ""];
+  const rows = sites.map(s => {
+    const n = used.get(s.code) || 0;
+    return `<div class="ml-item site-item" data-code="${escapeHtml(s.code)}">`
+      + `<b class="site-code" data-no-i18n>${escapeHtml(s.code)}</b>`
+      + `<input class="ml-val site-name" value="${escapeHtml(s.name)}" placeholder="${escapeHtml(jdTr("Site full name (not set yet)"))}" aria-label="${escapeHtml(jdTr("Site full name"))}" maxlength="120" data-no-i18n${canEdit ? "" : " disabled"}>`
+      + `<span class="site-n ov-muted">${n ? escapeHtml(jdTr(n === 1 ? "1 mission" : `${n} missions`)) : escapeHtml(jdTr("No mission yet"))}</span>`
+      + (canEdit ? `<button type="button" class="lt-act ml-del site-del"${n ? " disabled" : ""} title="${escapeHtml(n ? jdTr("Missions use this site, so it cannot be removed. Change their numbers first.") : "")}">${escapeHtml(jdTr("Delete"))}</button>` : "")
+      + `</div>`;
+  }).join("");
+  box.innerHTML = `<section class="sv-card ml-card site-card"><h2>${escapeHtml(jdTr("Sites"))} <small class="ov-muted">${sites.length}</small></h2>`
+    + `<p class="import-note">${escapeHtml(jdTr("A mission number starts with the code of one of these sites (BANGN in BANGN.26.0001). Add a site here first, with its full name, before an engineer can use its code in a mission number. A code is 2 to 10 capital letters or digits, starting with a letter."))}</p>`
+    + (sites.length ? "" : `<p class="import-note">${escapeHtml(jdTr("No site yet, so any site code in the right form works. From the first site on, only the sites in this list do."))}</p>`)
+    + `<div class="ml-items">${rows}</div>`
+    + (canEdit ? `<div class="ml-addrow"><input class="ml-new site-new-code" maxlength="10" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(jdTr("Code, like BANGN"))}" aria-label="${escapeHtml(jdTr("Site code"))}" style="flex:0 1 150px;text-transform:uppercase" data-no-i18n>`
+      + `<input class="ml-new site-new-name" maxlength="120" autocomplete="off" placeholder="${escapeHtml(jdTr("Site full name"))}" aria-label="${escapeHtml(jdTr("Site full name"))}">`
+      + `<button type="button" class="btn btn-small site-add">${escapeHtml(jdTr("Add site"))}</button></div>` : "")
+    + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Sites right changes it."))}</p>`)
+    + `</section>`;
+  if (canEdit) { box.querySelector(".site-new-code").value = keep[0]; box.querySelector(".site-new-name").value = keep[1]; }
+}
+/* a change to the list moves every rule that reads it: redraw the board and the open Settings page */
+async function sitesChanged() { await refreshAndRender(); renderSitesPane(); }
+function sitesPaneInput(e) {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains("site-new-code")) return;
+  const v = el.value, up = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (v !== up) el.value = up;
+}
+function sitesPaneKey(e) {
+  if (e.key === "Enter" && e.target.closest(".site-new-code, .site-new-name")) { e.preventDefault(); addSiteFromPane(); }
+}
+function addSiteFromPane() {
+  const box = $("#sites-pane"), codeEl = box.querySelector(".site-new-code"), nameEl = box.querySelector(".site-new-name");
+  const code = MissionNumber.tidy(codeEl.value), name = nameEl.value.trim();
+  if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) { toast("A site code is 2 to 10 capital letters or digits, starting with a letter.", "warn"); codeEl.focus(); return; }
+  if (!name) { toast("Type the site's full name too.", "warn"); nameEl.focus(); return; }
+  if (cloud.sites().some(s => s.code === code)) { toast(`${code} is already a site.`, "info"); codeEl.focus(); return; }
+  safely(async () => {
+    await cloud.addSite(code, name);
+    codeEl.value = ""; nameEl.value = "";
+    toast(`${code} is now a site. A mission number can start with it.`, "info");
+    await sitesChanged();
+  });
+}
+function sitesPaneClick(e) {
+  if (e.target.closest(".site-add")) { addSiteFromPane(); return; }
+  const del = e.target.closest(".site-del");
+  if (!del || del.disabled) return;
+  const code = del.closest(".site-item").dataset.code;
+  if (siteDelete !== code) {
+    siteDelete = code; del.textContent = jdTr("Really delete?");
+    setTimeout(() => { if (siteDelete === code) { siteDelete = null; if (del.isConnected) del.textContent = jdTr("Delete"); } }, 4000);
+    return;
+  }
+  siteDelete = null;
+  safely(async () => {
+    try { await cloud.removeSite(code); toast(`${code} is no longer a site.`, "info"); }
+    finally { await sitesChanged(); }
+  });
+}
+function sitesPaneChange(e) {
+  const input = e.target.closest(".site-name");
+  if (!input) return;
+  const code = input.closest(".site-item").dataset.code, row = cloud.sites().find(s => s.code === code);
+  if (!row) return;
+  const v = input.value.trim();
+  if (v === row.name) { input.value = row.name; return; }
+  safely(async () => {
+    try { await cloud.renameSite(code, v); toast(`${code} is now named ${v || "(no name)"}.`, "info"); }
+    catch (err) { input.value = row.name; throw err; }
+    renderSitesPane();
+  });
+}
+
 /* the job details a new mission is asked for, from what the register already has for its number (a second shift, or a copy) */
 const reqHasIn = (key, r) => {
   if (!r) return false;
@@ -15476,8 +15600,9 @@ function fillMissionForm(src, missionId, opts = {}) {
   const newOne = !missionId && missionsOn();
   $("#mission-number-mode").classList.toggle("hidden", !newOne);
   form.sitecode.value = newOne ? (knownMissionPrefixes(D().activeBoardId)[0] || "") : "";
+  setupSitePick(form, "");   // with sites: nothing picked yet, the site comes first
   // the examples follow the site code length (Settings -> Mission numbers)
-  form.sitecode.maxLength = MissionNumber.prefixLength;
+  form.sitecode.maxLength = MissionNumber.PREFIX_MAX;
   form.sitecode.placeholder = `e.g. ${MissionNumber.SITE_EXAMPLE}`;
   form.number.placeholder = `e.g. ${MissionNumber.EXAMPLE}`;
   renderMissionPrefixOptions(D().activeBoardId);
@@ -15536,10 +15661,13 @@ function missionNumberMode() {
 function updateMissionNumberMode() {
   const form = $("#form-mission");
   const temp = missionNumberMode() === "temp";
+  // with sites a new mission picks its site first, for an Etraq number as well as a temporary one
+  const pickSite = MissionNumber.sitesOn && !$("#mission-number-mode").classList.contains("hidden");
   $("#mission-number-row").classList.toggle("hidden", temp);
-  $("#mission-prefix-row").classList.toggle("hidden", !temp);
+  $("#mission-prefix-row").classList.toggle("hidden", !(temp || pickSite));
   form.number.required = !temp;
-  form.sitecode.required = temp;
+  form.sitecode.required = temp && !MissionNumber.sitesOn;
+  form.sitepick.required = pickSite && temp;   // a temporary number needs the site; an Etraq number may be typed whole
   updateMissionNumberNote();
 }
 /* under the number: the temporary number it will get, what is wrong with what is typed, or (editing a wrong or
@@ -15554,8 +15682,13 @@ function updateMissionNumberNote() {
       const pc = MissionNumber.checkPrefix(form.sitecode.value);
       const t = pc.ok ? MissionNumber.nextTemp(pc.prefix, state.date, knownMissionNumbers()) : null;
       text = t ? `It gets the temporary number ${t}. Change it to the Etraq number once the Site Admin has registered the mission.`
-        : form.sitecode.value.trim() ? pc.error : `Type the site code: the first part of the mission number, like ${MissionNumber.SITE_EXAMPLE}.`;
+        : form.sitecode.value.trim() ? pc.error : MissionNumber.sitesOn ? "Pick the site the mission is at." : `Type the site code: the first part of the mission number, like ${MissionNumber.SITE_EXAMPLE}.`;
       bad = !t && !!form.sitecode.value.trim();
+    } else if (!editing && MissionNumber.sitesOn) {
+      // a new Etraq number: the site first, then the rest
+      const site = form.sitecode.value, typed = MissionNumber.tidy(form.number.value), starts = typed.split(".")[0];
+      if (!site) text = "Pick the site first, then type the rest of the number: the year and four digits, like 26.0007.";
+      else if (typed.includes(".") && starts !== site) { text = `This number starts with ${starts}, but the site picked is ${site}. Pick ${starts} as the site, or change the number.`; bad = true; }
     } else if (editing && MissionNumber.kindOf(editing.number) !== "real" && !isForecastView()) {
       const changed = MissionNumber.tidy(form.number.value) !== MissionNumber.tidy(editing.number);
       text = MissionNumber.kindOf(editing.number) === "temp"
@@ -15861,6 +15994,11 @@ function saveMission(ev) {
     const c = MissionNumber.check(vals.number);
     if (!c.ok) { toast(c.error, "warn"); return; }
     vals.number = c.number;
+    // a new mission picked its site first: the number is that site's
+    if (!editing && MissionNumber.sitesOn && form.sitecode.value && c.number.split(".")[0] !== form.sitecode.value) {
+      toast(`This number starts with ${c.number.split(".")[0]}, but the site picked is ${form.sitecode.value}. Pick ${c.number.split(".")[0]} as the site, or change the number.`, "warn");
+      return;
+    }
   }
   // a wrong or temporary number changed in the form is corrected on every day of the mission, not this day only
   const fixFrom = numberRules && editing && newNumber && !isForecastView() && MissionNumber.kindOf(editing.number) !== "real"
@@ -16207,7 +16345,8 @@ const SETTINGS_SECTIONS = {
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
   missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A tick is saved at once." },
-  missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "How many characters the site code at the start of a mission number has." },
+  sites:     { label: "Sites",               group: "Board setup",    hint: "The sites a mission number may start with, each with its full name. A change is saved at once." },
+  missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
   roles:     { label: "Roles & permissions", group: "Administration", hint: "Review what each role can see and change." },
@@ -16225,6 +16364,8 @@ function settingsTabAllowed(btn) {
   if (btn.dataset.tab === "crew" && !feat().crew) return false;
   // Mission lists exist once migration-2026-12-09 has run
   if (btn.dataset.tab === "missionlists" && !feat().missionDetails) return false;
+  // Sites exist once migration-2026-12-14 has run
+  if (btn.dataset.tab === "sites" && !feat().sites) return false;
   // Required fields exist once migration-2026-12-12 has run
   if (btn.dataset.tab === "missionrequired" && !feat().missionRequired) return false;
   if (area === "users-edit") return can("users", "edit");
@@ -16392,6 +16533,7 @@ function applySettingsTab() {
   if (state.settingsTab === "missionnum") renderMissionNumPane();
   if (state.settingsTab === "missionlists") renderMissionListsPane();
   if (state.settingsTab === "missionrequired") renderRequiredPane();
+  if (state.settingsTab === "sites") renderSitesPane();
   if (state.settingsTab === "crew") renderCrewSettingsPane();
   renderRailMeta();
   renderSettingsFooter();
@@ -16515,8 +16657,10 @@ function svHomeMeta(tab) {
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
+  if (tab === "sites") { const k = cloud.sites().length; return { sub: k ? `${k} ${k === 1 ? "site" : "sites"}` : "No site yet: any site code works" }; }
   if (tab === "missionrequired") { const k = cloud.requiredFields().length; return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" }; }
-  if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} characters (${MissionNumber.EXAMPLE})` };
+  if (tab === "missionnum" && MissionNumber.sitesOn) return { sub: "Site codes come from Sites" };
+  if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters (${MissionNumber.EXAMPLE})` };
   if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
   if (tab === "hostexp") return { sub: `${hostExperiencedDays()}+ ${hostExperiencedDays() === 1 ? "day" : "days"} at a host · at risk at ${hostAtRiskMax()} or fewer` };
   if (tab === "users") {
@@ -23133,17 +23277,17 @@ function renderCrewSettingsPane() {
   }
 }
 
-/* ----- Settings -> Mission numbers: how many characters a mission number's site code has (mission-number.js,
-   app_settings 'mission_prefix_length'). One number, a draft like Host experience's; the note says what a number
-   then looks like and how many open missions it would flag as wrong. ----- */
+/* ----- Settings -> Mission numbers: the shortest site code a mission number may start with (mission-number.js,
+   app_settings 'mission_prefix_length'; the longest is always 10). One number, a draft like Host experience's; the
+   note says what a number then looks like and how many open missions it would flag as wrong. ----- */
 const MISSIONNUM_FIELD = {
   input: "#missionnum-length", note: "#missionnum-note", draft: "length",
   min: () => MissionNumber.PREFIX_MIN, max: () => MissionNumber.PREFIX_MAX, saved: () => MissionNumber.prefixLength,
-  label: "Site code length", errorName: "The site code length", save: (n) => cloud.saveMissionPrefixLength(n),
+  label: "Shortest site code", errorName: "The shortest site code", save: (n) => cloud.saveMissionPrefixLength(n),
 };
-/* how many open missions (one per number) have a wrong number with a site code of `len` characters */
+/* how many open missions (one per number) have a wrong number when the site code must have at least `len` characters */
 function wrongNumbersAtLength(len) {
-  const re = new RegExp(`^[A-Z][A-Z0-9]{${len - 1}}\\.[0-9]{2}\\.([0-9]{4}|TMP[0-9]{3})$`);
+  const re = new RegExp(`^[A-Z][A-Z0-9]{${len - 1},${MissionNumber.PREFIX_MAX - 1}}\\.[0-9]{2}\\.([0-9]{4}|TMP[0-9]{3})$`);
   return new Set((D().register || []).filter(r => r.status === "open" && !re.test(MissionNumber.tidy(r.number))).map(r => r.number)).size;
 }
 function renderMissionNumPane() {
@@ -23153,7 +23297,14 @@ function renderMissionNumPane() {
   $("#missionnum-migrate").classList.toggle("hidden", ready);
   const shown = sdVal("missionnum", f.draft, String(f.saved()));
   if (input.value !== String(shown)) input.value = shown;
-  input.disabled = !ready;
+  const bySites = MissionNumber.sitesOn;   // once there are sites the list decides, not this value
+  input.disabled = !ready || bySites;
+  if (bySites) {
+    $(f.note).textContent = "Site codes now come from Settings → Sites, so this value is not used while there is a site.";
+    $("#missionnum-effect").textContent = "";
+    input.setAttribute("aria-invalid", "false");
+    return;
+  }
   const n = parseWholeNumber(shown, f.min(), f.max());
   input.setAttribute("aria-invalid", n === null ? "true" : "false");
   const site = "BANGN12345".slice(0, n || 5);
@@ -24051,6 +24202,8 @@ function wireApp() {
   $("#form-pick-host").onsubmit = submitPickHost;
   // the number: the Etraq one, or a temporary one from the site code (missionNumberMode)
   for (const r of $$("#form-mission [name=numMode]")) r.onchange = updateMissionNumberMode;
+  // with sites: the site picked from the list comes first
+  $("#form-mission [name=sitepick]").addEventListener("change", (ev) => { sitePicked(ev); updateMissionNumberNote(); });
   // a mission number and a site code are capitals: typed (or pasted) lower case turns into capitals in place,
   // before the note under the field reads it (the database does the same, migration-2026-11-12b)
   for (const f of ["sitecode", "number"]) {
@@ -24097,6 +24250,10 @@ function wireApp() {
   $("#missionlists-pane").addEventListener("click", missionListsClick);
   $("#missionlists-pane").addEventListener("change", missionListsChange);
   $("#missionrequired-pane").addEventListener("change", requiredPaneChange);
+  $("#sites-pane").addEventListener("click", sitesPaneClick);
+  $("#sites-pane").addEventListener("change", sitesPaneChange);
+  $("#sites-pane").addEventListener("keydown", sitesPaneKey);
+  $("#sites-pane").addEventListener("input", sitesPaneInput);
   $("#btn-add-engineer").onclick = openAddEngineerModal;
   $("#form-add-engineer").onsubmit = addEngineerFromModal;
   // back to Settings rather than closing everything: the pane it was opened
@@ -24347,6 +24504,7 @@ function wireApp() {
   $("#form-close-mission").onsubmit = submitCloseMission;
   $("#form-fix-number").onsubmit = submitFixNumber;
   $("#form-fix-number").addEventListener("input", capitalsAsTyped);
+  $("#form-fix-number").addEventListener("change", sitePicked);
   $("#form-fix-number").addEventListener("input", updateFixNumberState);
   $("#form-fix-number").addEventListener("change", updateFixNumberState);
   $("#close-mission-date").addEventListener("input", updateCloseMissionEffect);

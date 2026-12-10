@@ -200,6 +200,12 @@
       const t = text(raw);
       if (!t) { out.bad.push({ rowNumber: rec.rowNumber, message: "No mission number." }); continue; }
       const sp = MN.splitSuffix(t);
+      const unlisted = MN.unlistedSite ? MN.unlistedSite(sp.number) : null;
+      if (unlisted && !MN.isTemp(sp.number)) {
+        // once Settings -> Sites has sites, a number must start with one of them (the database refuses it otherwise)
+        out.bad.push({ rowNumber: rec.rowNumber, message: `${MN.tidy(t)}: the site ${unlisted} is not in Settings → Sites. Add it there first, then import again.` });
+        continue;
+      }
       if (MN.kindOf(sp.number) !== "real") {
         out.bad.push({ rowNumber: rec.rowNumber, message: `${MN.tidy(t)} is not a mission number in the form ${MN.EXAMPLE}${MN.isTemp(sp.number) ? " (a temporary number is left out)" : ""}.` });
         continue;

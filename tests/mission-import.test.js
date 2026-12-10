@@ -198,3 +198,16 @@ test("documents sent to finance: the ticks are found, a leftover becomes the rem
   assert.equal(I.parseFinance("QT; cost estimate").docs.join(","), "QT,Cost estimate");
   assert.deepEqual(I.parseFinance("MO signed, PO — PO to follow"), { docs: ["MO signed", "PO"], remark: "PO to follow" }, "what Workbook export writes");
 });
+
+test("once Settings → Sites has sites, a number whose site is not on the list is skipped and says so", async () => {
+  const MN = require("../mission-number.js");
+  const other = { ...MISSION, number: "ZZZZZ.26.0001", previousNumber: "", periods: [] };
+  MN.setSites(["BANGN"]);
+  try {
+    const plan = await planOf([MISSION, other]);
+    assert.deepEqual(plan.missions.map((m) => m.number), ["BANGN.26.0007"]);
+    const bad = plan.bad.filter((b) => /ZZZZZ/.test(b.message));
+    assert.ok(bad.length >= 1);
+    assert.match(bad[0].message, /site ZZZZZ is not in Settings → Sites/);
+  } finally { MN.setSites([]); }
+});
