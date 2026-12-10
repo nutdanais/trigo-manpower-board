@@ -114,6 +114,8 @@ class FakeDb {
     this.numberCaps = this.missions && opts.numberCaps !== false;
     // migration-2026-12-02b (the crew mission link: crew_* tables and functions, boards.crew_link); { crew: false } is a database without it
     this.crew = opts.crew !== false;
+    // migration-2026-12-14 (crew notes: crew_notes, crew_note_reads and their functions); { crewNotes: false } is a database without it
+    this.crewNotes = this.crew && opts.crewNotes !== false;
     // migration-2026-12-03 (app_schema_has: which optional tables and columns there are, in one call); { schemaHas: false } is a
     // database without it, where the app reads each one instead
     this.schemaHas = opts.schemaHas !== false;
@@ -166,7 +168,8 @@ class FakeDb {
       || (!this.sites && table === "sites")
       || (!this.appSettings && table === "app_settings")
       || (!this.ready && table === "plan_day_ready")
-      || (!this.crew && /^crew_/.test(table));
+      || (!this.crew && /^crew_/.test(table))
+      || (!this.crewNotes && /^crew_note/.test(table));
   }
 
   /* plan_day_ready's row level security (migration-2026-11-12, public.can_tick_ready): ticking or
@@ -772,7 +775,7 @@ class FakeDb {
       start_mission_suffix: "mission_suffixes", start_monthly_suffixes: "mission_suffixes" }[q.fn] || "")) {
       return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     }
-    if (!this.crew && /^crew_/.test(q.fn)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
+    if ((!this.crew && /^crew_/.test(q.fn)) || (!this.crewNotes && /^crew_note/.test(q.fn))) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${q.fn} in the schema cache` } };
     try {
       return { data: fn(q.args || {}, user), error: null };
     } catch (e) {
@@ -1384,6 +1387,130 @@ class FakeDb {
       const s = opens[0] && this.t("crew_sends").find((x) => x.id === opens[0].send_id);
       return { phones: phones(a.p_employee), first_set_up: mine.map((p) => p.created_at).sort()[0] || null,
         last_open: opens[0] ? { at: opens[0].at, date: s ? s.plan_date : null } : null, last_confirm: confs[0] ? confs[0].at : null };
+    };
+
+    /* ---------- crew notes (migration-2026-12-14): who a note reaches on a day, worked out from the plan as it is ---------- */
+    const WIDE = ["board", "area", "position", "contract"];
+    const notePeople = (n, day) => {
+      if (!n || day < n.date_from || day > n.date_to) return [];
+      const live = this.t("employees").filter((e) => (!e.added_on || e.added_on <= day) && onRoster(e, day));
+      if (n.audience === "people") return live.filter((e) => (n.people || []).includes(e.id)).map((e) => e.id);
+      const rows = (e) => this.t("assignments").filter((x) => x.employee_id === e.id && x.plan_date === day);
+      const onM = (e, test) => rows(e).some((x) => { const m = x.mission_id && this.t("missions").find((y) => y.id === x.mission_id); return !!m && m.board_id === n.board_id && test(m); });
+      return live.filter((e) => effBoard(e, day) === n.board_id).filter((e) => {
+        switch (n.audience) {
+          case "board": return true;
+          case "mission": return onM(e, (m) => String(m.number || "").trim().toUpperCase() === String(n.mission_number || "").trim().toUpperCase());
+          case "engineer": return onM(e, (m) => m.engineer_id === n.engineer_id);
+          case "leave": return rows(e).some((x) => x.zone);
+          case "standby": return !rows(e).length;
+          case "area": return String(e.area_id || "") === String(n.value || "");
+          case "position": return e.position === n.value;
+          case "contract": return e.contract === n.value;
+          default: return false;
+        }
+      }).map((e) => e.id);
+    };
+    const noteRead = (noteId, emp, kind) => this.t("crew_note_reads").find((r) => r.note_id === noteId && r.employee_id === emp && r.kind === kind) || null;
+    const noteJson = (n) => {
+      const author = this.t("profiles").find((p) => p.id === n.author_id) || null;
+      const en = n.engineer_id && this.t("engineers").find((x) => x.id === n.engineer_id);
+      const enProf = en && en.profile_id && this.t("profiles").find((p) => p.id === en.profile_id);
+      const authorEng = author && this.t("engineers").find((x) => x.profile_id === author.id);
+      const area = n.audience === "area" && this.t("service_areas").find((x) => String(x.id) === String(n.value));
+      return { id: n.id, board_id: n.board_id, date_from: n.date_from, date_to: n.date_to, body: n.body, must_read: !!n.must_read, audience: n.audience,
+        mission_number: n.mission_number || null, engineer_id: n.engineer_id || null, value: n.value || null, board: boardOf(n.board_id).name || null,
+        engineer: en ? ((enProf && (enProf.display_name || "").trim()) || en.name) : null, area: area ? area.name : null,
+        author: author ? { name: (author.display_name || "").trim() || (author.full_name || "").trim() || String(author.email || "").split("@")[0],
+          phone: (author.phone || "").trim() || (authorEng && (authorEng.phone || "").trim()) || null } : null,
+        created_at: n.created_at, edited_at: n.edited_at || null };
+    };
+    const myProfile = (u) => (u && this.t("profiles").find((p) => p.id === u.id)) || null;
+    this.rpcs.crew_notes_for = (a) => {
+      const emp = owner(a.p_token);
+      if (!emp) return { error: "signedout" };
+      const e = this.t("employees").find((x) => x.id === emp);
+      if (!boardOf(e.board_id).crew_link) return { error: "off" };
+      const t0 = today(), last = addDays(t0, 14);
+      const out = [];
+      for (const n of this.t("crew_notes")) {
+        if (n.withdrawn_at || n.date_to < t0 || n.date_from > last) continue;
+        const days = [];
+        for (let d = n.date_from < t0 ? t0 : n.date_from; d <= n.date_to; d = addDays(d, 1)) if (notePeople(n, d).includes(emp)) days.push(d);
+        if (!days.length) continue;
+        if (!noteRead(n.id, emp, "open")) this._insertRow("crew_note_reads", { note_id: n.id, employee_id: emp, kind: "open", at: this.now() }, null);
+        const c = noteRead(n.id, emp, "confirm");
+        out.push(Object.assign(noteJson(n), { days, confirmed_at: c ? c.at : null }));
+      }
+      out.sort((x, y) => (x.must_read !== y.must_read ? (x.must_read ? -1 : 1) : (x.created_at < y.created_at ? 1 : -1)));
+      return { notes: out, today: t0 };
+    };
+    this.rpcs.crew_note_confirm = (a) => {
+      const emp = owner(a.p_token);
+      if (!emp) return { error: "signedout" };
+      const n = this.t("crew_notes").find((x) => x.id === a.p_note && !x.withdrawn_at && x.must_read);
+      let reaches = false;
+      if (n) for (let d = n.date_from < today() ? today() : n.date_from; d <= n.date_to && !reaches; d = addDays(d, 1)) reaches = notePeople(n, d).includes(emp);
+      if (!reaches) return { error: "nothing" };
+      if (!noteRead(n.id, emp, "confirm")) this._insertRow("crew_note_reads", { note_id: n.id, employee_id: emp, kind: "confirm", at: this.now() }, null);
+      return { ok: true, at: noteRead(n.id, emp, "confirm").at };
+    };
+    this.rpcs.crew_note_save = (a, u) => {
+      if (!this._can(u, "board", "edit")) throw err("42501", "Writing a crew note needs Edit on the Board.");
+      const wide = this._can(u, "crewnotewide", "edit");
+      if (WIDE.includes(a.p_audience) && !wide) throw err("42501", "Your role cannot write a crew note to that group. Ask a Manager or an Admin.");
+      const body = String(a.p_body || "").trim();
+      if (!body) throw err("22023", "Write the note first.");
+      if ([...body].length > 300) throw err("22023", "A crew note is at most 300 characters.");
+      if (!a.p_from || !a.p_to || a.p_to < a.p_from) throw err("22023", "Check the note's dates.");
+      if (addDays(a.p_from, 13) < a.p_to) throw err("22023", "A crew note runs for 14 days at most.");
+      if (a.p_to < today()) throw err("22023", "That note's last day has passed.");
+      const ok = { people: () => (a.p_people || []).length > 0, mission: () => String(a.p_mission || "").trim() !== "", engineer: () => !!a.p_engineer,
+        area: () => !!a.p_value, position: () => ["inspector", "senior_inspector", "technician", "team_leader", "assistant_site_engineer"].includes(a.p_value),
+        contract: () => ["permanent", "oncall"].includes(a.p_value) }[a.p_audience];
+      if (!["people", "mission", "engineer", "leave", "standby", "board", "area", "position", "contract"].includes(a.p_audience) || (ok && !ok()))
+        throw err("23514", 'new row for relation "crew_notes" violates check constraint');
+      const me = myProfile(u);
+      const fields = { date_from: a.p_from, date_to: a.p_to, body, must_read: !!a.p_must, audience: a.p_audience,
+        people: a.p_audience === "people" ? [...a.p_people] : null, mission_number: a.p_audience === "mission" ? String(a.p_mission).trim().toUpperCase() : null,
+        engineer_id: a.p_audience === "engineer" ? a.p_engineer : null, value: ["area", "position", "contract"].includes(a.p_audience) ? String(a.p_value) : null };
+      // old notes go: 90 days after their last day, with who read them
+      const gone = new Set(this.t("crew_notes").filter((n) => n.date_to < addDays(today(), -90)).map((n) => n.id));
+      if (gone.size) { this.tables.crew_notes = this.t("crew_notes").filter((n) => !gone.has(n.id)); this.tables.crew_note_reads = this.t("crew_note_reads").filter((r) => !gone.has(r.note_id)); }
+      if (!a.p_id) {
+        return this._insertRow("crew_notes", Object.assign({ id: uuid(), board_id: a.p_board }, fields,
+          { author_id: me ? me.id : null, created_by: email(u), created_at: this.now(), edited_at: null, withdrawn_at: null, withdrawn_by: null }), null).id;
+      }
+      const old = this.t("crew_notes").find((n) => n.id === a.p_id);
+      if (!old || old.withdrawn_at) throw err("P0002", "That note has been withdrawn.");
+      if (old.author_id !== (me && me.id) && !wide) throw err("42501", "Only the person who wrote a crew note, a Manager or an Admin can change it.");
+      if (WIDE.includes(old.audience) && !wide) throw err("42501", "Your role cannot write a crew note to that group. Ask a Manager or an Admin.");
+      const prev = clone(old);
+      const changed = body !== old.body || !!a.p_must !== !!old.must_read;
+      if (a.p_must && (body !== old.body || !old.must_read)) this.tables.crew_note_reads = this.t("crew_note_reads").filter((r) => !(r.note_id === old.id && r.kind === "confirm"));
+      Object.assign(old, fields, { edited_at: changed ? this.now() : old.edited_at || null });
+      this._emit("crew_notes", "UPDATE", old, prev);
+      return old.id;
+    };
+    this.rpcs.crew_note_withdraw = (a, u) => {
+      const n = this.t("crew_notes").find((x) => x.id === a.p_id);
+      if (!n) return null;
+      const me = myProfile(u);
+      if (!this._can(u, "board", "edit") || (n.author_id !== (me && me.id) && !this._can(u, "crewnotewide", "edit")))
+        throw err("42501", "Only the person who wrote a crew note, a Manager or an Admin can withdraw it.");
+      if (!n.withdrawn_at) { const prev = clone(n); n.withdrawn_at = this.now(); n.withdrawn_by = email(u); this._emit("crew_notes", "UPDATE", n, prev); }
+      return null;
+    };
+    this.rpcs.crew_notes_status = (a, u) => {
+      if (!active(u)) return null;
+      const me = myProfile(u), wide = this._can(u, "crewnotewide", "edit"), edit = this._can(u, "board", "edit");
+      return this.t("crew_notes").filter((n) => n.board_id === a.p_board && n.date_from <= a.p_date && a.p_date <= n.date_to && !n.withdrawn_at)
+        .sort((x, y) => (x.created_at < y.created_at ? -1 : 1))
+        .map((n) => Object.assign(noteJson(n), {
+          mine: !!me && n.author_id === me.id, people_ids: n.people ? [...n.people] : [],
+          can_edit: edit && (n.author_id === (me && me.id) || wide) && (wide || !WIDE.includes(n.audience)),
+          people: notePeople(n, a.p_date).sort().map((id) => { const o = noteRead(n.id, id, "open"), c = noteRead(n.id, id, "confirm");
+            return { employee_id: id, opened_at: o ? o.at : null, confirmed_at: c ? c.at : null }; }) }));
     };
   }
 }
