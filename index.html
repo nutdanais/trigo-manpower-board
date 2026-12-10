@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-10l">
+<link rel="stylesheet" href="styles.css?v=2026-12-10n">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-10l"></script>
+<script src="version.js?v=2026-12-10n"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -698,6 +698,9 @@
           <option value="closed">Closed</option>
           <option value="all">All</option>
         </select>
+        <!-- Group by: the list under a header per value (kept on this device) -->
+        <label class="ml-group-pick" title="Put the list under a header for each site, board, host or customer"><span>Group by</span>
+          <select id="missions-group" aria-label="Group by"><option value="">No grouping</option><option value="site">Site</option><option value="board">Board</option><option value="host">Host</option><option value="customer">Customer</option></select></label>
         <!-- Filters: the same drawer as Manpower's and Host's -->
         <div id="missions-filter-dd" class="tb-dd">
           <button type="button" id="btn-missions-filter-pop" class="btn" aria-haspopup="true" aria-expanded="false" title="Filter the list"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg> Filters<span id="missions-filter-count" class="fcount hidden"></span></button>
@@ -982,6 +985,8 @@
       <button type="button" class="btn btn-small" id="missions-bulk-clear">Clear selection</button>
     </div>
     <!-- The list's top strip, as on Manpower and Host, with only the filters that are on (no views here) -->
+    <!-- saved views: a button for each (migration-2026-12-16); empty until the database has them -->
+    <div id="missions-views" class="mv-bar hidden" aria-label="Saved views"></div>
     <div id="missions-viewbar" class="lv-strip">
       <div id="missions-active-filters" class="lf-active hidden" aria-label="Filters that are on"></div>
     </div>
@@ -1011,6 +1016,27 @@
             <th data-sort="operation" data-col="operation" title="What is done on the parts: Sort, Rework, Sort &amp; Rework or Other.">Type of operation</th>
             <th data-col="suffix" title="The Etraq suffix in force (.AA, .AB ...). The board and the crew keep the yearly number.">Suffix</th>
             <th data-col="monthPlan" title="Continue or Close at month end, for the suffix in force.">Continue / Close at month end</th>
+            <th data-sort="site" data-col="site" title="The site the mission number starts with (BANGN.26.0007 is the BANGN site).">Site</th>
+            <th data-sort="system" data-col="system">System</th>
+            <th data-sort="subSystem" data-col="subSystem">Sub-system</th>
+            <th data-sort="missionType" data-col="missionType">Mission type</th>
+            <th data-sort="breakpoint" data-col="breakpoint" title="The quantity at which the job is reviewed, or TBC.">Breakpoint</th>
+            <th data-sort="agreedPace" data-col="agreedPace" title="Pieces per hour agreed with the customer.">Agreed pace</th>
+            <th data-sort="wishedPace" data-col="wishedPace" title="Pieces per hour the customer wishes.">Wished pace</th>
+            <th data-sort="wiStatus" data-col="wiStatus" title="Uploaded, Waiting or N/A.">Work Instruction</th>
+            <th data-sort="prescriber" data-col="prescriber" title="Who prescribed the job; empty means the customer.">Prescriber</th>
+            <th data-sort="description" data-col="description">Problem / activity</th>
+            <th data-sort="dataEntry" data-col="dataEntry">Data entry</th>
+            <th data-sort="moStatus" data-col="moStatus">MO / PO / QT status</th>
+            <th data-sort="financeDocs" data-col="financeDocs">Documents sent to finance</th>
+            <th data-sort="invoicingType" data-col="invoicingType">Invoicing type</th>
+            <th data-sort="invoiceTiming" data-col="invoiceTiming">Invoice timing</th>
+            <th data-sort="rateProfile" data-col="rateProfile">Rate profile in ETRAQ</th>
+            <th data-sort="riskAnalysis" data-col="riskAnalysis">Risk analysis</th>
+            <th data-sort="customerRates" data-col="customerRates" title="Shown only to roles with Mission admin and rates.">Rate for customer</th>
+            <th data-sort="pieceRates" data-col="pieceRates" title="Shown only to roles with Mission admin and rates.">Rate/Piece</th>
+            <th data-sort="managementFee" data-col="managementFee" title="Shown only to roles with Mission fee and transport.">Management fee</th>
+            <th data-sort="transport" data-col="transport" title="Shown only to roles with Mission fee and transport.">Transportation and additional cost</th>
             <th class="ml-actions-h" data-col="actions" data-keep aria-label="Actions"></th>
           </tr>
         </thead>
@@ -1941,6 +1967,40 @@
     </form>
   </div>
 
+  <!-- Saved Missions view: its name, columns in order, what it shows, group and sort -->
+  <div class="modal hidden" id="modal-mission-view" role="dialog" aria-modal="true" aria-labelledby="mv-title">
+    <h3><span id="mv-title">New view</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <form id="form-mission-view">
+      <label>Name <input name="name" id="mv-name" maxlength="60" autocomplete="off" required placeholder="e.g. Invoicing, BANGN"></label>
+      <div class="mv-sec">
+        <div class="mv-sec-h"><b>Columns</b> <small id="mv-cols-count"></small></div>
+        <input type="search" id="mv-find" class="mv-find" placeholder="Find a column…" autocomplete="off" aria-label="Find a column">
+        <div class="mv-sets" id="mv-sets"></div>
+        <p class="mv-note" id="mv-sets-note" role="status" aria-live="polite"></p>
+        <p class="import-note" id="mv-fixed-note">Mission and Status are always shown.</p>
+        <div class="mv-cols" id="mv-cols"></div>
+      </div>
+      <div class="mv-sec">
+        <div class="mv-sec-h"><b>Conditions</b> <small>the view shows only the missions that match all of them</small></div>
+        <div class="mv-conds" id="mv-conds"></div>
+        <select id="mv-addfilter" class="mv-addfilter" aria-label="Add a condition"></select>
+        <label>Open or closed <select id="mv-status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select></label>
+      </div>
+      <div class="mv-three">
+        <label>Group by <select id="mv-group"><option value="">No grouping</option><option value="site">Site</option><option value="board">Board</option><option value="host">Host</option><option value="customer">Customer</option></select></label>
+        <label>Sort by <select id="mv-sort"></select></label>
+        <label>Order <select id="mv-dir"><option value="1">A to Z</option><option value="-1">Z to A</option></select></label>
+      </div>
+      <label class="mv-check"><input type="checkbox" id="mv-default"> Open this view first</label>
+      <p class="settings-error hidden" id="mv-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger hidden" id="mv-delete">Delete view</button>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="mv-save">Save view</button>
+      </div>
+    </form>
+  </div>
+
   <!-- New-year numbers: one box per mission still on last year's number. Typed, or pasted as a
        column from Excel; checked, then saved in one go (cloud.renumberMissions). -->
   <div class="modal hidden" id="modal-newyear" role="dialog" aria-modal="true" aria-labelledby="newyear-title">
@@ -2134,28 +2194,28 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-10l"></script>
-<script src="planning.js?v=2026-12-10l"></script>
-<script src="employee-id.js?v=2026-12-10l"></script>
-<script src="mission-number.js?v=2026-12-10l"></script>
-<script src="mission-activity.js?v=2026-12-10l"></script>
-<script src="host-pin.js?v=2026-12-10l"></script>
-<script src="area-map.js?v=2026-12-10l"></script>
-<script src="host-map.js?v=2026-12-10l"></script>
+<script src="i18n.js?v=2026-12-10n"></script>
+<script src="planning.js?v=2026-12-10n"></script>
+<script src="employee-id.js?v=2026-12-10n"></script>
+<script src="mission-number.js?v=2026-12-10n"></script>
+<script src="mission-activity.js?v=2026-12-10n"></script>
+<script src="host-pin.js?v=2026-12-10n"></script>
+<script src="area-map.js?v=2026-12-10n"></script>
+<script src="host-map.js?v=2026-12-10n"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-10l"></script>
-<script src="cloud.js?v=2026-12-10l"></script>
-<script src="charts.js?v=2026-12-10l"></script>
-<script src="xlsx-export.js?v=2026-12-10l"></script>
-<script src="orgchart-pptx.js?v=2026-12-10l"></script>
-<script src="bulk-edit.js?v=2026-12-10l"></script>
-<script src="mission-workbook.js?v=2026-12-10l"></script>
-<script src="mission-import.js?v=2026-12-10l"></script>
-<script src="crew-notes.js?v=2026-12-10l"></script>
-<script src="app.js?v=2026-12-10l"></script>
-<script src="report.js?v=2026-12-10l"></script>
-<script src="present.js?v=2026-12-10l"></script>
-<script src="crew-planner.js?v=2026-12-10l"></script>
+<script src="demo/demo-gate.js?v=2026-12-10n"></script>
+<script src="cloud.js?v=2026-12-10n"></script>
+<script src="charts.js?v=2026-12-10n"></script>
+<script src="xlsx-export.js?v=2026-12-10n"></script>
+<script src="orgchart-pptx.js?v=2026-12-10n"></script>
+<script src="bulk-edit.js?v=2026-12-10n"></script>
+<script src="mission-workbook.js?v=2026-12-10n"></script>
+<script src="mission-import.js?v=2026-12-10n"></script>
+<script src="crew-notes.js?v=2026-12-10n"></script>
+<script src="app.js?v=2026-12-10n"></script>
+<script src="report.js?v=2026-12-10n"></script>
+<script src="present.js?v=2026-12-10n"></script>
+<script src="crew-planner.js?v=2026-12-10n"></script>
 </body>
 </html>

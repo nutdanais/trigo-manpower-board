@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saved quick views for Missions: options</title>
+<meta name="claude:search" content="A design proposal page for saved quick views on a Missions list. It compares three directions for view buttons, shows a view editor, grouping by site, sharing and role rules, and a phone layout, with an interactive sample table. Similar to SharePoint list views.">
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap">
+<style>
+/* Design collateral, not loaded by the app. Light only, in the app's palette (styles.css). */
+:root{color-scheme:light;
+  --bg:#eef1f4;--panel:#fff;--panel-2:#f7f9fb;--line:#d8dde4;--line-2:#e6eaef;
+  --text:#1f2937;--text-2:#4b5563;--muted:#6b7280;
+  --navy:#003a66;--navy-tint:#e8f0f7;--navy-line:#b9cfe3;--green:#a8c855;
+  --ok-s:#f7faef;--ok-l:#cfdcae;--ok-t:#4d6810;--warn-s:#fdf8ef;--warn-l:#e0c9a4;--warn-t:#8a4f10;
+  --bad-s:#fdf1f0;--bad-l:#efc3bf;--bad-t:#9a2a20;
+  --shadow:0 1px 2px rgba(0,42,74,.08),0 10px 28px -12px rgba(0,42,74,.25);
+  --font:"Geist",Arial,sans-serif;--mono:"Geist Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 96px}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.7px;margin:0 0 10px;font-weight:650}
+h2{font-size:21px;letter-spacing:-.3px;margin:0;font-weight:650}
+h3{font-size:15px;margin:0 0 6px;font-weight:650}
+p{margin:0 0 10px;color:var(--text-2);max-width:72ch}
+p b,li b{color:var(--text);font-weight:600}
+ul{margin:6px 0 0;padding-left:20px;color:var(--text-2)}li{margin:3px 0}
+a{color:var(--navy)}
+.eyebrow{font:600 12px/1 var(--font);letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:0 0 10px}
+section{margin-top:52px}
+.tag{display:inline-flex;font:600 11.5px/1 var(--font);padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--text-2);background:var(--panel-2);white-space:nowrap}
+.tag.rec{background:var(--ok-s);border-color:var(--ok-l);color:var(--ok-t)}
+.tag.warn{background:var(--warn-s);border-color:var(--warn-l);color:var(--warn-t)}
+.tag.nav{background:var(--navy-tint);border-color:var(--navy-line);color:var(--navy)}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:26px 0 6px}
+.id{font:600 12px/1 var(--mono);color:var(--navy);background:var(--navy-tint);border:1px solid var(--navy-line);border-radius:5px;padding:4px 6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+@media(max-width:700px){.pc{grid-template-columns:1fr}}
+.pc>div{border-radius:8px;padding:9px 11px;font-size:13px}
+.pro{background:var(--ok-s);border:1px solid var(--ok-l)}.con{background:var(--warn-s);border:1px solid var(--warn-l)}
+.pc b{display:block;font:600 11px/1 var(--font);letter-spacing:.4px;text-transform:uppercase;margin-bottom:4px}
+.pro b{color:var(--ok-t)}.con b{color:var(--warn-t)}
+.pc ul{margin:0;padding-left:16px}
+
+/* ---- the mock of the Missions tab ---- */
+.mock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#eef1f4;box-shadow:var(--shadow);margin-top:12px}
+.m-top{background:var(--panel);padding:10px 14px;border-bottom:1px solid var(--line-2);display:grid;gap:9px}
+.m-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.m-btn{font:500 12.5px/1 var(--font);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);white-space:nowrap;display:inline-flex;gap:6px;align-items:center;cursor:default}
+.m-btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.m-search{flex:0 1 200px;font:12.5px var(--font);color:var(--muted);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.sp{flex:1}
+.chip{font:500 12.5px/1 var(--font);padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--text-2);cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.chip:hover{border-color:var(--navy-line)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.chip .lk{font-size:10.5px;opacity:.75}
+.chip.add{border-style:dashed;color:var(--navy);background:var(--navy-tint);border-color:var(--navy-line)}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:#e8692e}
+.lab{font:600 11px/1 var(--font);letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.sitechip{font:600 12px/1 var(--mono);padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text-2);cursor:pointer}
+.sitechip.on{background:var(--navy-tint);border-color:var(--navy);color:var(--navy)}
+.tw{overflow-x:auto;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{text-align:left;font:600 11.5px/1.2 var(--font);color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel-2);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line-2);white-space:nowrap;vertical-align:top}
+td small{display:block;color:var(--muted);font-size:11.5px}
+td b.num{font-family:var(--mono);font-weight:600;color:var(--navy)}
+tr.grp td{background:var(--navy-tint);color:var(--navy);font-weight:650;padding:7px 12px;border-bottom:1px solid var(--navy-line)}
+.pill{font:600 11px/1 var(--font);padding:3px 6px;border-radius:5px;background:var(--ok-s);border:1px solid var(--ok-l);color:var(--ok-t)}
+.lockcol{color:var(--warn-t);font-weight:500}
+.note{font-size:12px;color:var(--warn-t);background:var(--warn-s);border-top:1px solid var(--warn-l);padding:7px 14px}
+.cap{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0 0;font-size:12.5px;color:var(--text-2)}
+.ctl select{font:500 12.5px var(--font);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.ctl label{display:inline-flex;gap:5px;align-items:center}
+
+/* editor drawer */
+.drawer{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;max-width:560px}
+.dr-h{padding:12px 16px;border-bottom:1px solid var(--line-2);display:flex;justify-content:space-between;align-items:center}
+.dr-h b{font-size:15px}
+.dr-b{padding:14px 16px;display:grid;gap:12px}
+.dr-f{padding:11px 16px;border-top:1px solid var(--line-2);display:flex;gap:8px;justify-content:flex-end;background:var(--panel-2)}
+.fld{display:grid;gap:5px}.fld>span{font:600 12px/1 var(--font);color:var(--text-2)}
+.inp{font:13px var(--font);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text)}
+.cols{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cg{background:var(--panel-2);padding:6px 10px;font:600 11px/1 var(--font);letter-spacing:.4px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;border-top:1px solid var(--line-2)}
+.cg:first-child{border-top:0}
+.ci{display:flex;gap:9px;align-items:center;padding:6px 10px;border-top:1px solid var(--line-2);font-size:13px}
+.ci .h{color:#9aa4b2;cursor:grab;letter-spacing:-2px}
+.ci.lock{color:var(--muted);background:#fbfbfb}
+.ci .r{margin-left:auto;font-size:11.5px;color:var(--warn-t)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg span{padding:6px 10px;font:500 12.5px var(--font);border-right:1px solid var(--line);background:#fff}
+.seg span:last-child{border:0}.seg .on{background:var(--navy);color:#fff}
+.mod{display:flex;align-items:center;gap:10px;background:var(--warn-s);border:1px solid var(--warn-l);border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--warn-t)}
+
+/* phone */
+.phones{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px}
+.phone{width:290px;border:8px solid #1f2937;border-radius:30px;background:#eef1f4;overflow:hidden;box-shadow:var(--shadow)}
+.ph-h{background:var(--navy);color:#fff;padding:10px 12px;font-weight:600;font-size:13px}
+.ph-b{padding:10px;display:grid;gap:8px;min-height:380px;align-content:start}
+.ph-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.ph-chips .chip{padding:6px 10px;font-size:12px}
+.mc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:12px}
+.mc b.num{font-family:var(--mono);color:var(--navy)}
+.mc .kv{display:flex;justify-content:space-between;gap:8px;color:var(--text-2);margin-top:3px}
+.mc .kv span:first-child{color:var(--muted)}
+.ph-gh{font:650 11.5px var(--font);color:var(--navy);background:var(--navy-tint);border:1px solid var(--navy-line);border-radius:6px;padding:5px 8px}
+.sheet{background:#fff;border-radius:14px 14px 0 0;border:1px solid var(--line);padding:10px;margin:0 -10px -10px;display:grid;gap:6px;box-shadow:0 -8px 20px -10px rgba(0,0,0,.25)}
+.sheet .it{display:flex;justify-content:space-between;padding:9px 10px;border:1px solid var(--line-2);border-radius:8px;font-size:13px}
+.sheet .it.on{border-color:var(--navy);background:var(--navy-tint);font-weight:600}
+
+table.cmp{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table.cmp td,table.cmp th{white-space:normal;font-size:13px}
+table.cmp td:first-child{font-weight:600}
+.rowrec td{background:var(--ok-s)}
+ol.steps{margin:6px 0 0;padding-left:20px;color:var(--text-2)}
+</style>
+</head>
+<body><main>
+
+<p class="eyebrow">Proposal · Missions tab · nothing is built yet</p>
+<h1>Saved quick views for Missions</h1>
+<p>Site admins work by site, not by board. They want to save a named view (the columns they pick, optionally a site and other filters), and have it appear as a button above the Missions list, like views in a SharePoint list. This page shows what the app has today, what the best tools do, three directions for where the buttons live, the view editor, grouping by site, sharing and role rules, and the phone. A recommendation is at the end.</p>
+
+<div class="card" style="margin-top:18px">
+<h3>Decisions already made</h3>
+<ul>
+<li><b>Views can be shared</b> with other people, not only kept personal.</li>
+<li><b>Role-restricted columns stay restricted.</b> Rates, notes, fee and transport stay hidden from roles that cannot read them, even inside a shared view.</li>
+</ul>
+</div>
+
+<section>
+<p class="eyebrow">1 · What the app does today</p>
+<h2>A good base, but nothing a person can name, save or share</h2>
+<div class="grid3">
+<div class="card"><h3>Columns button</h3><p>Switches columns on and off, but only 22 are offered. The <b>Job details</b> (system, sub-system, mission type, breakpoint, paces, work instruction) and <b>Admin &amp; invoicing</b> fields (invoicing type, timing, rate profile, rates, fee, documents) exist in the mission panel but <b>cannot be shown as columns</b> yet, except Customer code, Part numbers and Type of operation.</p><p>The choice is kept <b>on one device</b> in the browser. It is not named, not shareable, and not on the phone (cards show every field).</p></div>
+<div class="card"><h3>Filters button</h3><p>Service area, Shift, Trigo responsible, Customer, Host, Board status, Alerts. Open / Closed / All and the By-area chips sit above the table. They reset when the tab is reopened.</p><p><b>There is no Site filter and no grouping.</b> The site is the first part of the mission number (BANGN.26.0007), and Settings › Sites already lists them, so a Site filter is easy to add and is the key piece for this request.</p></div>
+<div class="card"><h3>Roles and rights</h3><p>Settings › Users &amp; roles already has the rights this feature needs: <b>Mission admin and rates</b> (rates and notes), <b>Mission fee and transport</b>, and a Viewer sees neither. The database does not send those values to a role without the right, so a hidden column is hidden for real, not just visually.</p><p>Views must follow that same rule.</p></div>
+</div>
+</section>
+
+<section>
+<p class="eyebrow">2 · What the best tools do</p>
+<h2>Eight practices worth copying</h2>
+<div class="grid3">
+<div class="card"><h3>1 · A view is a saved bundle, not only columns</h3><p>SharePoint views keep columns, column widths, sort, filter and group. Notion and Airtable do the same. A "BANGN invoicing" view that remembers only columns would still need the site picked every time.</p></div>
+<div class="card"><h3>2 · Personal and shared, with a clear owner</h3><p>SharePoint has Personal (only you) and Public (everyone, needs permission to create). Airtable has Personal, Collaborative and Locked. Jira filters are Private, Project, Group or Open, and <b>only the owner edits</b> a shared one.</p></div>
+<div class="card"><h3>3 · Editing a view should not surprise others</h3><p>Notion keeps filters and sorts <b>personal by default</b> and asks "Save for everyone" explicitly. Airtable lets an owner lock a view. Best practice: show an unsaved "modified" state with <b>Save</b>, <b>Save as new</b> and <b>Reset</b>.</p></div>
+<div class="card"><h3>4 · Always a default, and a view that cannot be deleted</h3><p>SharePoint has "Make this the default view". Airtable requires every table to keep at least one collaborative grid view. Keep a built-in <b>All missions</b>.</p></div>
+<div class="card"><h3>5 · Columns picked from a grouped, searchable list, reordered by dragging</h3><p>SharePoint's Edit view lists every column with a tick and a position number; grids let you drag. Group the list by section so a person can switch a whole set on at once.</p></div>
+<div class="card"><h3>6 · Group by one field, with collapsible headers and counts</h3><p>Notion and SharePoint group by a field, show a count, and let you collapse a group. Site is the obvious field here.</p></div>
+<div class="card"><h3>7 · A view hides, permissions protect</h3><p>Airtable's own documentation treats hiding a field as view configuration, not security. Here the database already withholds rates, so a view stores only column keys and each viewer sees the columns they may read.</p></div>
+<div class="card"><h3>8 · Views should travel to the phone</h3><p>Airtable's mobile app shows the same views. SharePoint's article does not cover mobile at all, which is a known gap. Here the phone gets the view button row plus cards that follow the view's columns.</p></div>
+</div>
+<p class="cap" style="margin-top:12px">Sources: Microsoft Support "Create, change, or delete a view of a list or library"; Airtable Support "Getting started with Airtable views"; Notion Help "Views, filters, sorts &amp; groups"; Atlassian "Managing shared filters". Monday.com's board views follow the same pattern; I did not re-read their pages, so I treat them as background, not evidence.</p>
+</section>
+
+<section>
+<p class="eyebrow">3 · Where the views live</p>
+<h2>Three directions for the buttons</h2>
+<p>Try Direction A: the buttons change the columns, the site chips filter, and the role switch shows what a role without the rates right sees. All data is invented.</p>
+
+<div class="head"><span class="id">A</span><h3 style="margin:0;font-size:17px">View buttons above the list</h3><span class="tag rec">Recommended</span></div>
+<p>What you described: each saved view is a button. A site picker sits beside the buttons and applies on top of any view, so three sites and four views are not twelve buttons.</p>
+<div class="mock" id="mockA">
+  <div class="m-top">
+    <div class="m-row"><span class="m-btn primary">+ Mission</span><span class="m-search">Search missions…</span><span class="m-btn">Board: All ▾</span><span class="sp"></span><span class="m-btn">Filters</span><span class="m-btn">Columns</span><span class="m-btn">Workbook export</span></div>
+    <div class="m-row" id="aChips"></div>
+    <div class="m-row"><span class="lab">Site</span><span id="aSites"></span></div>
+  </div>
+  <div class="tw"><table id="aTable"></table></div>
+  <div class="note" id="aNote" style="display:none"></div>
+</div>
+<div class="ctl">
+  <label>Viewing as <select id="aRole"><option value="sa">Site Admin (rates, fee)</option><option value="eng">Engineer (fee only, no rates)</option><option value="view">Viewer (neither)</option></select></label>
+  <label><input type="checkbox" id="aGroup"> Group by site</label>
+</div>
+<div class="pc"><div class="pro"><b>Good</b><ul><li>Exactly the SharePoint-like feel you asked for.</li><li>One click to a saved lens, always visible, no hunting in menus.</li><li>Site is separate from the lens, so views stay few.</li></ul></div>
+<div class="con"><b>Trade-off</b><ul><li>Takes a row of space; with many views it needs an overflow "More ▾".</li><li>The separate site picker is a new idea to explain.</li></ul></div></div>
+
+<div class="head"><span class="id">B</span><h3 style="margin:0;font-size:17px">One "Views" dropdown</h3><span class="tag">Alternative</span></div>
+<p>A single button shows the current view's name; a menu lists Personal and Shared views. It is SharePoint's own pattern and it scales to dozens of views.</p>
+<div class="mock"><div class="m-top">
+  <div class="m-row"><span class="m-btn primary">+ Mission</span><span class="m-search">Search missions…</span><span class="m-btn" style="border-color:var(--navy);color:var(--navy);font-weight:600">▤ Invoicing · BANGN ▾</span><span class="sp"></span><span class="m-btn">Filters</span><span class="m-btn">Columns</span></div>
+  <div style="position:relative;height:210px">
+    <div class="drawer" style="position:absolute;left:150px;top:0;width:290px;max-width:none;padding:6px 0">
+      <div class="cg" style="border:0">Pinned</div>
+      <div class="ci">★ <b>All missions</b><span class="r" style="color:var(--muted)">Built-in</span></div>
+      <div class="ci">▤ Invoicing · BANGN<span class="r" style="color:var(--ok-t)">Shared</span></div>
+      <div class="cg">Mine</div>
+      <div class="ci">▤ My night missions</div>
+      <div class="cg">Shared with me</div>
+      <div class="ci">▤ Job details · all sites<span class="r" style="color:var(--ok-t)">Shared</span></div>
+      <div class="ci" style="color:var(--navy);font-weight:600">+ New view…</div>
+    </div>
+  </div>
+</div></div>
+<div class="pc"><div class="pro"><b>Good</b><ul><li>Tiny footprint, scales to many views.</li><li>Same pattern as SharePoint's View options.</li></ul></div>
+<div class="con"><b>Trade-off</b><ul><li>It is not "a button": two clicks, and views are hidden until opened.</li><li>Site admins who live in 2 or 3 views gain nothing over A.</li></ul></div></div>
+
+<div class="head"><span class="id">C</span><h3 style="margin:0;font-size:17px">Site first: site tabs, then lens</h3><span class="tag">Alternative</span></div>
+<p>For people who work one site at a time. The site is the main navigation (tabs with counts), and the lens buttons sit under it. A site admin who looks after BANGN lands on BANGN.</p>
+<div class="mock"><div class="m-top">
+  <div class="m-row"><span class="m-btn primary">+ Mission</span><span class="m-search">Search missions…</span><span class="sp"></span><span class="m-btn">Filters</span><span class="m-btn">Columns</span></div>
+  <div class="m-row" style="border-bottom:1px solid var(--line);padding-bottom:0;gap:2px">
+    <span style="padding:8px 12px;font-weight:500;color:var(--muted)">All sites <small>· 42</small></span>
+    <span style="padding:8px 12px;font-weight:650;color:var(--navy);border-bottom:3px solid var(--navy)">BANGN <small>· 12</small></span>
+    <span style="padding:8px 12px;font-weight:500;color:var(--muted)">AMATA <small>· 17</small></span>
+    <span style="padding:8px 12px;font-weight:500;color:var(--muted)">LCBTH <small>· 13</small></span>
+  </div>
+  <div class="m-row"><span class="chip">All fields</span><span class="chip on">Invoicing</span><span class="chip">Job details</span><span class="chip">Crew &amp; board</span><span class="chip add">+ Save view</span></div>
+</div></div>
+<div class="pc"><div class="pro"><b>Good</b><ul><li>Matches how site admins think: site, then topic.</li><li>No grouping needed because only one site shows.</li></ul></div>
+<div class="con"><b>Trade-off</b><ul><li>Hurts people who work across sites (managers).</li><li>The site list is built from Settings › Sites and changes as sites are added.</li><li>Biggest change to the tab's look.</li></ul></div></div>
+</section>
+
+<section>
+<p class="eyebrow">4 · Building a view</p>
+<h2>Two ways in, one editor</h2>
+<p>People can start in either place and land in the same state. <b>1.</b> Change Columns or Filters as today, and a "modified" bar offers to save. <b>2.</b> Press <b>+ New view</b> and use the editor, which also edits an existing view. Recommended: both, with the editor as the single source of truth.</p>
+
+<div class="head"><span class="id">1</span><h3 style="margin:0;font-size:17px">The "modified" bar after changing columns</h3></div>
+<div class="mock"><div class="m-top">
+  <div class="m-row"><span class="chip">All missions</span><span class="chip on">Invoicing <span class="dot"></span></span><span class="chip">Job details</span><span class="chip add">+ New view</span></div>
+  <div class="mod">You changed this view (added <b>&nbsp;Rate profile</b>, moved <b>&nbsp;Documents sent</b>). Only you see the change until you save.<span class="sp"></span><span class="m-btn">Reset</span><span class="m-btn">Save as new…</span><span class="m-btn primary">Save view</span></div>
+</div></div>
+<p class="cap">Like Notion's "Save for everyone": a shared view is never altered by accident. A non-owner sees <b>Save as my copy</b> instead of <b>Save view</b>.</p>
+
+<div class="head"><span class="id">2</span><h3 style="margin:0;font-size:17px">The view editor</h3><span class="tag rec">Recommended</span></div>
+<div class="two">
+<div class="drawer">
+  <div class="dr-h"><b>New view</b><span style="color:var(--muted)">✕</span></div>
+  <div class="dr-b">
+    <div class="fld"><span>Name</span><div class="inp">Invoicing · BANGN</div></div>
+    <div class="fld"><span>Columns · 7 shown, drag to reorder</span>
+      <div class="cols">
+        <div class="cg"><span>Mission</span><span>all · none</span></div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Mission number<span class="r" style="color:var(--muted)">always shown</span></div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Customer</div>
+        <div class="ci"><span class="h">⋮⋮</span>☐ Host</div>
+        <div class="cg"><span>Admin &amp; invoicing</span><span>all · none</span></div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Invoicing type</div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Invoice timing</div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Documents sent to finance</div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Rate for customer<span class="r">Needs "Mission admin and rates"</span></div>
+        <div class="ci"><span class="h">⋮⋮</span>☑ Management fee<span class="r">Needs "Mission fee and transport"</span></div>
+        <div class="cg"><span>Job details</span><span>all · none</span></div>
+        <div class="ci"><span class="h">⋮⋮</span>☐ System · Sub-system</div>
+        <div class="ci"><span class="h">⋮⋮</span>☐ Type of operation</div>
+      </div></div>
+  </div>
+</div>
+<div class="drawer">
+  <div class="dr-b" style="padding-top:16px">
+    <div class="fld"><span>Show only</span>
+      <div class="m-row"><span class="chip on">Site: BANGN ✕</span><span class="chip">Shift ▾</span><span class="chip">Host ▾</span><span class="chip add">+ Filter</span></div></div>
+    <div class="fld"><span>Open / Closed</span><div class="seg"><span class="on">Open</span><span>Closed</span><span>All</span></div></div>
+    <div class="fld"><span>Group by</span><div class="inp">Site ▾ &nbsp;<span style="color:var(--muted)">(none · Site · Board · Host · Customer · Status)</span></div></div>
+    <div class="fld"><span>Sort by</span><div class="inp">Mission number ↑</div></div>
+    <div class="fld"><span>Who can see it</span>
+      <div class="seg"><span>Only me</span><span class="on">People I choose</span><span>Everyone</span></div>
+      <div class="inp" style="margin-top:4px">Site Admins · Managers ▾</div></div>
+    <div class="fld"><label style="font-size:13px;color:var(--text-2)">☐ Make this my default view</label></div>
+  </div>
+  <div class="dr-f"><span class="m-btn">Cancel</span><span class="m-btn primary">Save view</span></div>
+</div>
+</div>
+<div class="pc"><div class="pro"><b>Good</b><ul><li>Whole sets switch on at once ("all" in Job details).</li><li>A column the person's role cannot read is not offered at all.</li><li>The same editor handles filters, group, sort and sharing.</li></ul></div>
+<div class="con"><b>Trade-off</b><ul><li>More to build than "save what I see".</li><li>Needs the column list extended with the job and admin fields, which is also the biggest value for invoicing views.</li></ul></div></div>
+</section>
+
+<section>
+<p class="eyebrow">5 · Grouping by site</p>
+<h2>Group headers, with counts, collapsible</h2>
+<div class="mock"><div class="tw"><table>
+<tr><th>Mission</th><th>Customer</th><th>Shift</th><th>Crew</th><th>Invoicing</th></tr>
+<tr class="grp"><td colspan="5">▾ BANGN · Bang Na &nbsp;<span style="font-weight:500">2 missions</span></td></tr>
+<tr><td><b class="num">BANGN.26.0007</b></td><td>Thai Brake</td><td>Day</td><td>5</td><td>Hourly · monthly</td></tr>
+<tr><td><b class="num">BANGN.26.0030</b></td><td>Sunrise Plastics</td><td>Day</td><td>2</td><td>Credit hours · quarterly</td></tr>
+<tr class="grp"><td colspan="5">▾ AMATA · Amata City &nbsp;<span style="font-weight:500">2 missions</span></td></tr>
+<tr><td><b class="num">AMATA.26.0004</b></td><td>Nippon Seat</td><td>Day</td><td>4</td><td>Hourly · monthly</td></tr>
+<tr><td><b class="num">AMATA.26.0011</b></td><td>Kanto Wheels</td><td>Night</td><td>3</td><td>Piece price · on completion</td></tr>
+<tr class="grp"><td colspan="5">▸ LCBTH · Laem Chabang &nbsp;<span style="font-weight:500">2 missions · folded</span></td></tr>
+</table></div></div>
+<p class="cap">The group name comes from Settings › Sites (code and full name). The Site filter and grouping would be new for the whole tab, so they work in any view, not only saved ones.</p>
+</section>
+
+<section>
+<p class="eyebrow">6 · Sharing and permissions</p>
+<h2>Sharing like Jira, protecting like the database</h2>
+<div class="grid3">
+<div class="card"><h3>Who sees a view</h3><ul><li><b>Only me</b>: personal, anyone with Missions access can make one.</li><li><b>People I choose</b>: pick roles (Site Admin, Manager…) or named people.</li><li><b>Everyone</b> with the Missions tab.</li></ul></div>
+<div class="card"><h3>Who edits a view</h3><ul><li>Its <b>owner</b> and an Admin.</li><li>Everyone else gets <b>Save as my copy</b>.</li><li>Sharing needs a new right in Settings › Users &amp; roles ("Share mission views"). Suggested: Admin, Manager and Site Admin; Engineer and Viewer keep personal views.</li></ul></div>
+<div class="card"><h3>What a role cannot read</h3><ul><li>A view stores <b>column keys only</b>, never values.</li><li>A viewer without the right does not see the column, and a note says <i>"1 column hidden for your role"</i>.</li><li>The database still withholds the data, so this is safe even if the screen is wrong.</li><li>You cannot add a column you cannot read.</li></ul></div>
+</div>
+<p style="margin-top:12px">Try it in Direction A above: switch <b>Viewing as</b> to Engineer, then Viewer, while on Invoicing.</p>
+</section>
+
+<section>
+<p class="eyebrow">7 · Phone</p>
+<h2>Same views, as a scrollable button row</h2>
+<p>Today a phone's mission cards show every field. With views, the card shows the fields of the chosen view, with the first as the title. Grouping becomes sticky headers. Creating and editing a view opens full screen with Save pinned at the bottom, like the other record dialogs.</p>
+<div class="phones">
+ <div><div class="phone"><div class="ph-h">Missions</div><div class="ph-b">
+   <div class="ph-chips"><span class="chip">All</span><span class="chip on">Invoicing</span><span class="chip">Job details</span><span class="chip">Crew</span><span class="chip add">＋</span></div>
+   <div style="font-size:12px;color:var(--muted)">Site: <b style="color:var(--navy)">BANGN ▾</b> · 2 missions</div>
+   <div class="ph-gh">BANGN · Bang Na</div>
+   <div class="mc"><b class="num">BANGN.26.0007</b> · Thai Brake<div class="kv"><span>Invoicing</span><span>Hourly · monthly</span></div><div class="kv"><span>Docs sent</span><span>MO</span></div><div class="kv"><span>Rate</span><span>฿410/h</span></div></div>
+   <div class="mc"><b class="num">BANGN.26.0030</b> · Sunrise Plastics<div class="kv"><span>Invoicing</span><span>Credit hours · quarterly</span></div><div class="kv"><span>Docs sent</span><span>PO</span></div><div class="kv"><span>Rate</span><span>฿395/h</span></div></div>
+ </div></div><p class="cap">Direction A on a phone: button row scrolls sideways.</p></div>
+ <div><div class="phone"><div class="ph-h">Missions</div><div class="ph-b">
+   <div class="m-row"><span class="m-btn" style="border-color:var(--navy);color:var(--navy);font-weight:600">▤ Invoicing ▾</span><span class="m-btn">Site ▾</span></div>
+   <div class="mc"><b class="num">BANGN.26.0007</b> · Thai Brake<div class="kv"><span>Invoicing</span><span>Hourly</span></div></div>
+   <div class="sheet" style="margin-top:80px"><div style="font:650 13px var(--font);padding:2px 4px">Views</div>
+     <div class="it">All missions</div><div class="it on">Invoicing <span>★ shared</span></div><div class="it">Job details</div><div class="it">My night missions</div><div class="it" style="color:var(--navy);font-weight:600">＋ New view</div></div>
+ </div></div><p class="cap">Direction B on a phone: bottom sheet of views.</p></div>
+</div>
+</section>
+
+<section>
+<p class="eyebrow">8 · Recommendation</p>
+<h2>Direction A, one editor, shared views, role rules from the database</h2>
+<table class="cmp"><tr><th></th><th>Where</th><th>Create</th><th>Share</th><th>Best for</th></tr>
+<tr class="rowrec"><td>Recommended</td><td>A · buttons plus a site picker</td><td>Editor and "modified" bar</td><td>Only me, people I choose, everyone</td><td>Site admins with 2 to 6 views</td></tr>
+<tr><td>Lighter</td><td>B · one dropdown</td><td>Editor only</td><td>Same</td><td>Many views per person</td></tr>
+<tr><td>Bolder</td><td>C · site tabs then lens</td><td>Editor and "modified" bar</td><td>Same</td><td>People who work one site all day</td></tr></table>
+
+<h3 style="margin-top:18px">Why A</h3>
+<ul>
+<li>It is what you asked for: a saved view becomes a button.</li>
+<li>Keeping <b>site separate from the lens</b> avoids "BANGN invoicing", "AMATA invoicing", "LCBTH invoicing" button sprawl, and a view can still pin a site when someone wants that.</li>
+<li>The "modified" bar protects shared views, as Notion and Airtable do.</li>
+<li>Views save only column keys, and the database already withholds rates and fees, so a shared view is safe for every role.</li>
+</ul>
+
+<h3 style="margin-top:18px">Suggested build order</h3>
+<ol class="steps">
+<li><b>Foundation:</b> add the job-details and admin &amp; invoicing fields to the column list (hidden when the role cannot read them), a <b>Site filter</b> and <b>Group by</b>. Useful even before saving.</li>
+<li><b>Personal views:</b> a <code>mission_views</code> table (owner, name, columns in order, filters, sort, group, default flag), the button row, the editor, the modified bar, a built-in All missions. Also in the demo (<code>/?demo</code>).</li>
+<li><b>Sharing:</b> share with roles or people, the "Share mission views" right, starter shared views (Invoicing, Job details, Crew &amp; board) that an Admin can edit.</li>
+<li><b>Phone:</b> the button row, cards that follow the view, the full-screen editor.</li>
+<li><b>Later, if wanted:</b> export the current view to Excel, pin or reorder buttons, per-person default site.</li>
+</ol>
+
+<h3 style="margin-top:18px">Open questions for you</h3>
+<ul>
+<li><b>Which direction</b>: A, B or C? (My pick: A.)</li>
+<li><b>Who may share a view</b>: Admin, Manager and Site Admin only, or any role? (My pick: those three.)</li>
+<li><b>Starter views</b>: should I seed Invoicing, Job details and Crew &amp; board for everyone, or start empty?</li>
+<li><b>A site admin's own sites</b>: should a user be tied to some sites so their Site picker starts there, or is it always their choice? (My pick: their choice, remembered per person.)</li>
+<li><b>Export</b>: should Workbook export follow the current view, or stay the fixed 36 workbook columns? (My pick: stay fixed.)</li>
+</ul>
+<p class="cap">Honest limits: this is a design proposal with invented data. Nothing is saved, the shared storage and its row-level security need the real database, and live sync between people cannot be shown in a mockup.</p>
+</section>
+</main>
+
+<script>
+const ROWS=[
+ {n:"AMATA.26.0004",site:"AMATA",cust:"Nippon Seat",host:"Plant 2",shift:"Day",crew:4,sys:"Seating",op:"Sorting",inv:"Hourly",tim:"Monthly",docs:"MO · PO",rate:"฿420/h",fee:"5%"},
+ {n:"AMATA.26.0011",site:"AMATA",cust:"Kanto Wheels",host:"Hall B",shift:"Night",crew:3,sys:"Wheels",op:"Rework",inv:"Piece price",tim:"On completion",docs:"MO · PO · QT",rate:"฿18/pc",fee:"3%"},
+ {n:"BANGN.26.0007",site:"BANGN",cust:"Thai Brake",host:"Line 3",shift:"Day",crew:5,sys:"Brakes",op:"Sorting",inv:"Hourly",tim:"Monthly",docs:"MO",rate:"฿410/h",fee:"5%"},
+ {n:"BANGN.26.0030",site:"BANGN",cust:"Sunrise Plastics",host:"Warehouse 1",shift:"Day",crew:2,sys:"Interior",op:"Reflash",inv:"Credit hours",tim:"Quarterly",docs:"PO",rate:"฿395/h",fee:"—"},
+ {n:"LCBTH.26.0087",site:"LCBTH",cust:"Eastern Steel",host:"Port yard",shift:"Night",crew:6,sys:"Chassis",op:"Containment",inv:"Hourly",tim:"Monthly",docs:"MO · PO",rate:"฿430/h",fee:"4%"},
+ {n:"LCBTH.26.0091",site:"LCBTH",cust:"Eastern Steel",host:"Port yard",shift:"Day",crew:3,sys:"Chassis",op:"Sorting",inv:"Hourly",tim:"Monthly",docs:"MO",rate:"฿430/h",fee:"4%"}];
+const COLS={n:"Mission",cust:"Customer",host:"Host",shift:"Shift",crew:"Crew",sys:"System",op:"Type of operation",inv:"Invoicing type",tim:"Invoice timing",docs:"Documents sent",rate:"Rate for customer",fee:"Management fee"};
+const NEED={rate:"rates",fee:"fees"};
+const VIEWS={all:{l:"All missions",c:["n","cust","host","shift","crew"]},
+ inv:{l:"Invoicing",c:["n","cust","inv","tim","docs","rate","fee"]},
+ job:{l:"Job details",c:["n","cust","sys","op","host"]},
+ crew:{l:"Crew & board",c:["n","host","shift","crew"]}};
+const SITES=["All","AMATA","BANGN","LCBTH"];
+let v="inv",site="All";
+const can={sa:{rates:1,fees:1},eng:{fees:1},view:{}};
+const $=s=>document.querySelector(s);
+function draw(){
+ $("#aChips").innerHTML=Object.entries(VIEWS).map(([k,o])=>`<span class="chip${k===v?" on":""}" data-v="${k}">${o.l}</span>`).join("")+'<span class="chip add">+ New view</span>';
+ $("#aSites").innerHTML=SITES.map(s=>`<span class="sitechip${s===site?" on":""}" data-s="${s}">${s==="All"?"All sites":s}</span>`).join(" ");
+ const role=$("#aRole").value,r=can[role];
+ const all=VIEWS[v].c,cols=all.filter(c=>!NEED[c]||r[NEED[c]]),hidden=all.length-cols.length;
+ const rows=ROWS.filter(x=>site==="All"||x.site===site);
+ let h="<tr>"+cols.map(c=>`<th>${COLS[c]}</th>`).join("")+"</tr>";
+ const cell=(x,c)=>c==="n"?`<b class="num">${x.n}</b>`:c==="shift"&&x.shift==="Night"?"Night ☾":x[c==="tim"?"tim":c]??"";
+ const g=$("#aGroup").checked;let last="";
+ for(const x of rows){ if(g&&x.site!==last){last=x.site;h+=`<tr class="grp"><td colspan="${cols.length}">▾ ${x.site} <span style="font-weight:500">· ${rows.filter(y=>y.site===x.site).length} missions</span></td></tr>`}
+  h+="<tr>"+cols.map(c=>`<td>${cell(x,c)}</td>`).join("")+"</tr>"}
+ $("#aTable").innerHTML=h;
+ const n=$("#aNote");n.style.display=hidden?"block":"none";
+ n.textContent=hidden?`${hidden} column${hidden>1?"s":""} in this view ${hidden>1?"are":"is"} hidden for your role (${all.filter(c=>NEED[c]&&!r[NEED[c]]).map(c=>COLS[c]).join(", ")}).`:"";
+}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-v]"),s=e.target.closest("[data-s]");
+ if(c&&c.closest("#aChips")){v=c.dataset.v;draw()} if(s){site=s.dataset.s;draw()}});
+$("#aRole").onchange=draw;$("#aGroup").onchange=draw;draw();
+</script>
+</body></html>

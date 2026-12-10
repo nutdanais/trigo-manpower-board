@@ -527,8 +527,14 @@ const state = {
     boardId: "",               // "" = all boards
     status: "open",            // "open" | "closed" | "all"
     earlier: false,            // the "from earlier years" chip: also list the missions that ended before this year
-    filters: { areaId: [], shift: [], engineerId: [], customer: [], host: [], placement: [], alerts: [] },   // behind the Filters button, like Host's; areaId is the host's service area, also the By area chips
+    filters: { site: [], areaId: [], shift: [], engineerId: [], customer: [], host: [], placement: [], alerts: [] },   // behind the Filters button, like Host's; areaId is the host's service area, also the By area chips
     sort: { key: "number", dir: 1 },
+    group: missionsGroupSaved(),   // "" | "site" | "board" | "host" | "customer": the list under a header per value, remembered per device
+    folded: new Set(),         // the group headers folded shut (not remembered)
+    viewId: "",                // the saved view on screen ("" = All missions: this device's own columns and no filters)
+    viewInit: false,           // the person's default view is applied once, when the tab first draws
+    colOrder: null,            // the column order of the view on screen (null = the tab's own)
+    viewMenu: false, viewDeleteArm: false,
     activity: null,            // cloud.getMissionActivity(): how each mission was staffed in the last six weeks
     activityKey: null,         // what it was read for; cleared by every realtime change, like the Host directory
   },
@@ -4170,6 +4176,25 @@ function fmtMonYear(iso) {
 /* Columns: which of a table's columns show. A fixed column cannot be switched off; an optional one (opt) is one of
    the facts that now sit on a second line, offered as a column of its own, off until it is chosen. The choice is
    kept on this device, per tab: { column key: shown (true) or hidden (false) } for the columns the person changed. */
+/* the Missions columns that read a mission's details: key, name, the database feature it needs and the right that shows it */
+const MISSION_EXTRA_COLS = [
+  { k: "system", l: "System", needs: "missionDetails" }, { k: "subSystem", l: "Sub-system", needs: "missionDetails" },
+  { k: "missionType", l: "Mission type", needs: "missionDetails" }, { k: "breakpoint", l: "Breakpoint", needs: "missionDetails" },
+  { k: "agreedPace", l: "Agreed pace", needs: "missionDetails" }, { k: "wishedPace", l: "Wished pace", needs: "missionDetails" },
+  { k: "wiStatus", l: "Work Instruction", needs: "missionDetails" }, { k: "prescriber", l: "Prescriber", needs: "missionDetails" },
+  { k: "description", l: "Problem / activity", needs: "missionDetails" },
+  { k: "dataEntry", l: "Data entry", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "moStatus", l: "MO / PO / QT status", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "financeDocs", l: "Documents sent to finance", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "invoicingType", l: "Invoicing type", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "invoiceTiming", l: "Invoice timing", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "rateProfile", l: "Rate profile in ETRAQ", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "riskAnalysis", l: "Risk analysis", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "customerRates", l: "Rate for customer", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "pieceRates", l: "Rate/Piece", needs: "missionAdmin", right: "missioncommercial" },
+  { k: "managementFee", l: "Management fee", needs: "missionAdmin", right: "missionfees" },
+  { k: "transport", l: "Transportation and additional cost", needs: "missionAdmin", right: "missionfees" },
+];
 const LIST_COLS = {
   emplist: {
     table: "#emplist-table", key: "manpower.emplistCols", noun: "people", render: () => renderEmployeeRows(),
@@ -4194,7 +4219,11 @@ const LIST_COLS = {
       { k: "customerCode", l: "Customer code", opt: 1, needs: "missionDetails" }, { k: "parts", l: "Part numbers", opt: 1, needs: "missionDetails" },
       { k: "operation", l: "Type of operation", opt: 1, needs: "missionDetails" },
       // the monthly suffix (migration-2026-12-11)
-      { k: "suffix", l: "Suffix", opt: 1, needs: "missionSuffix" }, { k: "monthPlan", l: "Continue / Close at month end", opt: 1, needs: "missionSuffix" }],
+      { k: "suffix", l: "Suffix", opt: 1, needs: "missionSuffix" }, { k: "monthPlan", l: "Continue / Close at month end", opt: 1, needs: "missionSuffix" },
+      // the site (the start of the mission number), and every field of the mission panel's Job details and Admin & invoicing tabs.
+      // `right`: a column a role may not read is not offered to it (the database does not send the values either)
+      { k: "site", l: "Site", opt: 1 },
+      ...MISSION_EXTRA_COLS.map(c => ({ k: c.k, l: c.l, opt: 1, needs: c.needs, ...(c.right ? { right: c.right } : {}) }))],
   },
 };
 /* what an earlier release kept for Missions: the keys of the hidden columns. Those that still exist as a column are
@@ -4218,12 +4247,14 @@ function loadListColumns() {
   } catch (e) { /* nothing to carry over */ }
 }
 function saveListColumns(tab) {
+  if (tab === "missions" && state.missions && state.missions.viewId) return;   // a saved view's columns belong to the view, not to this device
   try { localStorage.setItem(LIST_COLS[tab].key, JSON.stringify(state.listCols[tab])); } catch (e) { /* remembering is a courtesy */ }
 }
 function listColShown(tab, k) {
   const c = LIST_COLS[tab].cols.find(x => x.k === k);
   if (!c) return true;
   if (c.needs && !feat()[c.needs]) return false;
+  if (c.right && !can(c.right)) return false;
   const o = state.listCols[tab][k];
   return c.fixed ? true : o !== undefined ? o : !c.opt;
 }
@@ -4231,7 +4262,7 @@ function listColShown(tab, k) {
    button and its list up to date. A phone's cards ignore this and show every field. */
 function renderListColumns(tab) {
   const cfg = LIST_COLS[tab], table = $(cfg.table), over = state.listCols[tab];
-  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()) && (!c.needs || feat()[c.needs]));
+  const usable = cfg.cols.filter(c => !c.fixed && (!c.wl || emplistShowsWl()) && (!c.needs || feat()[c.needs]) && (!c.right || can(c.right)));
   for (const c of cfg.cols) {
     const off = !listColShown(tab, c.k);
     for (const el of table.querySelectorAll(`[data-col="${c.k}"]`)) el.classList.toggle("lt-col-off", off);
@@ -8742,7 +8773,7 @@ const LIST_FILTERS = {
   missions: {
     box: "#missions-filters", pop: "#missions-filter-pop", btn: "#btn-missions-filter-pop", badge: "#missions-filter-count", chips: "#missions-active-filters",
     st: () => state.missions, labels: () => MISSION_FILTER_LABELS,
-    order: ["shift", "placement", "alerts", "areaId", "engineerId", "customer", "host"],
+    order: ["site", "shift", "placement", "alerts", "areaId", "engineerId", "customer", "host"],
     options: (k) => missionFilterOptions(k), defaults: {}, long: ["engineerId", "customer", "host"],
     rows: () => missionRowsFiltered().length, noun: (n) => plural(n, "mission", "missions"),
     redraw: () => { renderMissionList(); renderStats(); },
@@ -11383,7 +11414,7 @@ function missionAlertsHtml(r, info) {
 /* The Filters button on the Missions tab (the same pattern as Host's): Shift, Trigo responsible,
    Customer, Host and "On the board". The Board picker and Open / Closed / All stay beside the
    search, so a filter's choices are built from the rows they leave on screen. */
-const MISSION_FILTER_LABELS = { areaId: "Service area", shift: "Shift", engineerId: "Trigo responsible", customer: "Customer", host: "Host", placement: "Board status", alerts: "Alerts" };
+const MISSION_FILTER_LABELS = { site: "Site", areaId: "Service area", shift: "Shift", engineerId: "Trigo responsible", customer: "Customer", host: "Host", placement: "Board status", alerts: "Alerts" };
 const MISSION_NONE = "__none__";
 const missionText = (s) => String(s || "").trim();
 /* The list is this year's missions (MissionNumber.runsInYear: every open one, and the closed ones whose last working
@@ -11402,6 +11433,7 @@ function missionAreaKey(r) {
   return a ? a.id : MISSION_NONE;
 }
 function missionRowMatchesFilters(r, f) {
+  if (f.site && f.site.length && !f.site.includes(missionSite(r) || MISSION_NONE)) return false;
   if (f.areaId.length && !f.areaId.includes(missionAreaKey(r))) return false;
   if (f.shift.length && !f.shift.includes(r.shift)) return false;
   if (f.engineerId.length && !f.engineerId.includes(r.engineerId || MISSION_NONE)) return false;
@@ -11416,6 +11448,14 @@ function missionRowMatchesFilters(r, f) {
   return true;
 }
 function missionFilterOptions(key) {
+  if (key === "site") {
+    const names = new Map(cloud.sites().map(x => [x.code, x.name]));
+    const codes = new Set(missionScopeRows().map(missionSite).filter(Boolean));
+    for (const v of state.missions.filters.site) if (v !== MISSION_NONE) codes.add(v);   // a ticked choice stays listed
+    const out = [...codes].sort().map(c => ({ value: c, label: names.get(c) ? `${c} · ${names.get(c)}` : c }));
+    if (missionScopeRows().some(r => !missionSite(r)) || state.missions.filters.site.includes(MISSION_NONE)) out.push({ value: MISSION_NONE, label: "— none —" });
+    return out;
+  }
   if (key === "areaId") return [...D().areas.map(a => ({ value: a.id, label: a.name })), { value: MISSION_NONE, label: "— none —" }];
   if (key === "shift") return [{ value: "day", label: "Day" }, { value: "night", label: "Night" }];
   if (key === "placement") return [{ value: "on", label: "On board" }, { value: "hidden", label: "Hidden" }, { value: "off", label: "Off the board" }, { value: "notstarted", label: "Not started" }];
@@ -11459,10 +11499,46 @@ function missionRowsFiltered() {
   }
   return rows;
 }
+/* the site of a mission: the start of its number (BANGN.26.0007), "" for a number that has none */
+function missionSite(r) {
+  const m = String(r.number || "").match(/^([A-Z][A-Z0-9]*)\./);
+  return m ? m[1] : "";
+}
+function missionsGroupSaved() {
+  try { const v = localStorage.getItem("manpower.missionsGroup"); return ["site", "board", "host", "customer"].includes(v) ? v : ""; } catch (e) { return ""; }
+}
+const MISSION_GROUPS = { site: "Site", board: "Board", host: "Host", customer: "Customer" };
+/* the value a group header is made for ("" = none) and its words */
+function missionGroupKey(r, g) {
+  return g === "site" ? missionSite(r) : g === "board" ? boardNameOf(r.boardId) : g === "host" ? missionText(r.host) : g === "customer" ? missionText(r.customer) : "";
+}
+function missionGroupLabel(g, key) {
+  if (!key) return g === "site" ? "No site" : g === "board" ? "No board" : g === "host" ? "No host" : "No customer";
+  if (g === "site") { const s = cloud.sites().find(x => x.code === key); return s && s.name ? `${key} · ${s.name}` : key; }
+  return key;
+}
+const missionRatesText = (list) => (list || []).map(x => `${x.label ? x.label + ": " : ""}${typeof x.amount === "number" ? x.amount.toLocaleString("en-US") : x.amount}${x.currency ? " " + x.currency : ""}${x.unit ? "/" + x.unit : ""}`).join("\n");
+/* the plain text of a details column for one mission (the cell, the sort and the tooltip read it); several lines are joined with a newline */
+function missionCellText(r, key, money) {
+  switch (key) {
+    case "site": return missionSite(r);
+    case "breakpoint": return jdBreakpointText(r.breakpoint);
+    case "agreedPace": case "wishedPace": return (r[key] || []).map(p => `${p.for ? p.for + ": " : ""}${jdPaceText(p)}`).join("\n");
+    case "financeDocs": return (r.financeDocs || []).join(", ");
+    case "customerRates": return missionRatesText(money && money.customerRates);
+    case "pieceRates": return missionRatesText(money && money.pieceRates);
+    case "managementFee": return money ? money.managementFee || "" : "";
+    case "transport": return money ? money.transport || "" : "";
+    default: return r[key] == null ? "" : String(r[key]);
+  }
+}
+const MISSION_MONEY_COLS = new Set(["customerRates", "pieceRates", "managementFee", "transport"]);
 function missionRows() {
   const st = state.missions;
   const rows = missionRowsFiltered();
   const key = st.sort.key, dir = st.sort.dir;
+  const extra = MISSION_EXTRA_COLS.some(c => c.k === key) || key === "site";
+  const moneyOf = (r) => MISSION_MONEY_COLS.has(key) && feat().missionAdmin ? cloud.missionMoneyFor(r.number) : null;
   // the crew and alert columns sort as zero-padded text, so a number sorts as a number
   const info = (r) => missionInfo(r);
   const val = (r) => key === "board" ? boardNameOf(r.boardId) : key === "engineer" ? engineerLabelFor(r.engineerId)
@@ -11471,8 +11547,18 @@ function missionRows() {
     : key === "crew" ? (info(r).day ? String(info(r).day.hidden ? 0 : info(r).day.crew + 1).padStart(4, "0") : "")
     : key === "alerts" ? String(info(r).worst + 1) + String(info(r).alerts.length).padStart(2, "0")
     : key === "parts" ? ((r.parts && r.parts[0] && r.parts[0].no) || "")
+    : extra ? missionCellText(r, key, moneyOf(r))
     : (r[key] || "");
-  return rows.slice().sort((a, b) => String(val(a)).localeCompare(String(val(b))) * dir || a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
+  // each value is worked out once, not at every comparison
+  const memo = new Map(rows.map(r => [r, String(val(r))]));
+  const sorted = rows.slice().sort((a, b) => memo.get(a).localeCompare(memo.get(b)) * dir || a.number.localeCompare(b.number) || a.shift.localeCompare(b.shift));
+  if (!st.group) return sorted;
+  // grouped: the headers in order (the ones with no value last), the chosen sort inside each
+  const gk = new Map(sorted.map(r => [r, missionGroupKey(r, st.group)]));
+  return sorted.map((r, i) => [r, i]).sort((a, b) => {
+    const x = gk.get(a[0]), y = gk.get(b[0]);
+    return (x === y ? 0 : !x ? 1 : !y ? -1 : x.localeCompare(y)) || a[1] - b[1];
+  }).map(p => p[0]);
 }
 function renderMissionStats(bar) {
   // The tiles, the switch and the list count the same missions: this year's (missionYearRows), or every year's
@@ -11554,6 +11640,426 @@ function renderMissionStats(bar) {
   }
 }
 /* the parts of a mission in one cell: the first number, and how many more */
+/* a Site or details cell: one line with the whole text as the tooltip (several lines joined with " · "); a column the role
+   may not read gets nothing, and the money is looked up once for the row */
+function missionExtraTd(r, c, haveMoney) {
+  const allowed = (!c.right || can(c.right)) && (!c.needs || feat()[c.needs]);
+  const money = allowed && MISSION_MONEY_COLS.has(c.k) && haveMoney ? cloud.missionMoneyFor(r.number) : null;
+  const text = allowed ? missionCellText(r, c.k, money) : "";
+  const one = text.split("\n").filter(Boolean).join(" · ");
+  const label = escapeHtml(window.I18N ? I18N.t(c.l) : c.l);
+  const val = !one ? emptyCell() : c.k === "site" ? `<span class="mono" data-no-i18n>${escapeHtml(one)}</span>`
+    : `<span class="ml-clamp lt-l1" title="${escapeHtml(text)}" data-no-i18n>${escapeHtml(one)}</span>`;
+  return `<td data-label="${label}" data-col="${c.k}" class="ml-text lt-opt${one ? "" : " ml-x-empty"}">${val}</td>`;
+}
+/* ---------- Saved Missions views (migration-2026-12-16-mission-views.sql) ----------
+   A person's own views of the Missions tab, each a button above the list: a name and a definition (the columns shown, in
+   order, the filters, Open / Closed / All, the group, the sort, the board). Picking one sets the tab to it; changing the tab
+   afterwards marks the view as changed, with Reset, Save as new and Save view. "All missions" is the tab as this device has it
+   (Columns kept on the device, no filters). A view stores column keys and choices, never mission values, so a column the role
+   may not read is simply not drawn. */
+const MV_FILTER_KEYS = ["site", "areaId", "shift", "engineerId", "customer", "host", "placement", "alerts"];
+const MV_SORTS = { number: "Mission number", status: "Status", board: "Board", host: "Host", shift: "Shift", openedOn: "Start date", lastOn: "Last on board",
+  crew: "Crew", customer: "Customer", engineer: "Trigo responsible", site: "Site", ppe: "PPE", remark: "Remark", customerCode: "Customer code", parts: "Part numbers",
+  operation: "Type of operation", avgCrew: "Avg crew", startTime: "Time" };
+const mvOn = () => !!feat().missionViews && missionsOn();
+const mvTr = (t) => (window.I18N ? I18N.t(t) : t);
+/* the columns a view may hold: not the two fixed ones, and only those the database has and the role may read */
+const mvUsableCols = () => LIST_COLS.missions.cols.filter(c => !c.fixed && (!c.needs || feat()[c.needs]) && (!c.right || can(c.right)));
+/* every column's place: the view's order first, the others in the tab's own order */
+function mvColOrder() {
+  const all = LIST_COLS.missions.cols.filter(c => !c.fixed).map(c => c.k);
+  const first = (state.missions.colOrder || []).filter(k => all.includes(k));
+  return [...first, ...all.filter(k => !first.includes(k))];
+}
+function mvColGroup(c) {
+  if (c.right === "missionfees") return "Fee and transport";
+  if (c.right === "missioncommercial") return "Admin & invoicing";
+  if (c.needs === "missionDetails" || ["customerCode", "parts", "operation"].includes(c.k)) return "Job details";
+  if (c.k === "suffix" || c.k === "monthPlan") return "Monthly suffix";
+  return "Mission list";
+}
+/* a definition from the database (or from the tab), made safe: only known columns, valid choices, sorted filter lists */
+function mvNorm(def) {
+  def = def && typeof def === "object" ? def : {};
+  const usable = new Set(mvUsableCols().map(c => c.k));
+  const f = def.filters && typeof def.filters === "object" ? def.filters : {};
+  const filters = {};
+  for (const k of MV_FILTER_KEYS) filters[k] = (Array.isArray(f[k]) ? f[k] : []).map(String).sort();
+  const sortKey = def.sort && typeof def.sort.key === "string" && (MV_SORTS[def.sort.key] || usable.has(def.sort.key)) ? def.sort.key : "number";
+  return {
+    v: 1, cols: (Array.isArray(def.cols) ? def.cols : []).filter((k, i, a) => usable.has(k) && a.indexOf(k) === i),
+    status: ["open", "closed", "all"].includes(def.status) ? def.status : "open",
+    group: ["site", "board", "host", "customer"].includes(def.group) ? def.group : "",
+    sort: { key: sortKey, dir: def.sort && def.sort.dir === -1 ? -1 : 1 },
+    filters, boardId: typeof def.boardId === "string" ? def.boardId : "",
+  };
+}
+const mvSame = (a, b) => JSON.stringify(mvNorm(a)) === JSON.stringify(mvNorm(b));
+/* what the tab shows now, as a definition */
+function mvCurrentDef() {
+  const st = state.missions;
+  const filters = {};
+  for (const k of MV_FILTER_KEYS) filters[k] = (st.filters[k] || []).slice();
+  return mvNorm({ cols: mvColOrder().filter(k => listColShown("missions", k)), status: st.status, group: st.group, sort: st.sort, filters, boardId: st.boardId });
+}
+function mvApply(def) {
+  const st = state.missions, d = mvNorm(def);
+  const over = {};
+  for (const c of LIST_COLS.missions.cols) if (!c.fixed) over[c.k] = d.cols.includes(c.k);
+  state.listCols.missions = over;
+  st.colOrder = d.cols.slice();
+  st.status = d.status; st.group = d.group; st.sort = { key: d.sort.key, dir: d.sort.dir };
+  for (const k of MV_FILTER_KEYS) if (k !== "site" || d.filters.site.length) st.filters[k] = d.filters[k].slice();   // a view that pins no site leaves the Site picker as it is
+  st.boardId = D().boards.some(b => b.id === d.boardId) ? d.boardId : "";
+  st.folded.clear();
+}
+function mvSelect(id) {
+  const st = state.missions;
+  st.viewMenu = false; st.viewDeleteArm = false;
+  if (!id) {
+    // All missions: the tab as this device keeps it, with no filters
+    st.viewId = ""; st.colOrder = null; loadListColumns();
+    st.status = "open"; st.group = missionsGroupSaved(); st.sort = { key: "number", dir: 1 }; st.boardId = ""; st.folded.clear();
+    for (const k of MV_FILTER_KEYS) if (k !== "site") st.filters[k] = [];   // the Site picker stays
+  } else {
+    const v = cloud.missionViews().find(x => x.id === id);
+    if (!v) return;
+    st.viewId = id; mvApply(v.definition);
+  }
+  renderMissionList(); renderStats();
+}
+/* the first time the tab draws: the person's default view, if they made one */
+function mvInit() {
+  const st = state.missions;
+  if (!mvOn()) return;
+  if (!st.viewInit) {
+    st.viewInit = true;
+    const d = cloud.missionViews().find(v => v.isDefault);
+    if (d) { st.viewId = d.id; mvApply(d.definition); }
+  }
+  if (st.viewId && !cloud.missionViews().some(v => v.id === st.viewId)) st.viewId = "";   // it was deleted somewhere else
+}
+/* the tab as it is now, as a definition; the Site is left out when the view pins none (the picker is on top of any view) */
+function mvDefForView(v) {
+  const d = mvCurrentDef();
+  if (!mvNorm(v.definition).filters.site.length) d.filters.site = [];
+  return d;
+}
+const mvChanged = (v) => !mvSame(mvDefForView(v), v.definition);
+/* what differs between the saved view and the tab now, in words: columns added or removed, the order, the conditions, the rest */
+function mvDiffText(v) {
+  const a = mvNorm(v.definition), b = mvDefForView(v), parts = [];
+  const lab = (k) => { const c = LIST_COLS.missions.cols.find(x => x.k === k); return mvTr(c ? c.l : k); };
+  const list = (ks) => ks.slice(0, 3).map(lab).join(", ") + (ks.length > 3 ? ` +${ks.length - 3}` : "");
+  const added = b.cols.filter(k => !a.cols.includes(k)), removed = a.cols.filter(k => !b.cols.includes(k));
+  if (added.length) parts.push(`${mvTr("Added columns:")} ${list(added)}`);
+  if (removed.length) parts.push(`${mvTr("Removed columns:")} ${list(removed)}`);
+  if (JSON.stringify(a.cols.filter(k => b.cols.includes(k))) !== JSON.stringify(b.cols.filter(k => a.cols.includes(k)))) parts.push(mvTr("Column order"));
+  const fk = MV_FILTER_KEYS.filter(k => JSON.stringify(a.filters[k]) !== JSON.stringify(b.filters[k]) && (k !== "site" || a.filters.site.length));
+  if (fk.length) parts.push(`${mvTr("Conditions:")} ${fk.map(k => mvTr(MISSION_FILTER_LABELS[k])).join(", ")}`);
+  if (a.status !== b.status) parts.push(mvTr("Open or closed"));
+  if (a.group !== b.group) parts.push(mvTr("Group by"));
+  if (a.sort.key !== b.sort.key || a.sort.dir !== b.sort.dir) parts.push(mvTr("Sort by"));
+  if (a.boardId !== b.boardId) parts.push(mvTr("Board"));
+  return parts;
+}
+function renderMissionViews() {
+  const bar = $("#missions-views");
+  if (!mvOn()) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+  bar.classList.remove("hidden");
+  const st = state.missions, views = cloud.missionViews(), cur = views.find(v => v.id === st.viewId) || null;
+  const dirty = !!cur && mvChanged(cur);
+  let h = `<div class="mv-row"><button type="button" class="mv-chip${cur ? "" : " on"}" data-view="" aria-pressed="${!cur}">${escapeHtml(mvTr("All missions"))}</button>`;
+  for (const v of views) {
+    const on = !!cur && cur.id === v.id;
+    h += `<span class="mv-wrap${on ? " on" : ""}"><button type="button" class="mv-chip${on ? " on" : ""}" data-view="${escapeHtml(v.id)}" aria-pressed="${on}">`
+      + `<span data-no-i18n>${escapeHtml(v.name)}</span>${v.isDefault ? `<span class="mv-star" title="${escapeHtml(mvTr("Opens first"))}">★</span>` : ""}${on && dirty ? `<span class="mv-dot" title="${escapeHtml(mvTr("Changed, not saved"))}"></span>` : ""}</button>`
+      + (on ? `<button type="button" class="mv-more" data-view-menu aria-haspopup="menu" aria-expanded="${!!st.viewMenu}" aria-label="${escapeHtml(mvTr("View options"))}" title="${escapeHtml(mvTr("View options"))}">⋯</button>` : "")
+      + `</span>`;
+  }
+  h += `<button type="button" class="mv-chip mv-add" data-view-new>${escapeHtml(mvTr("+ New view"))}</button></div>`;
+  // the Site picker: on top of any view (a view that pins sites sets it; one that pins none leaves it as it is)
+  const codes = [...new Set(missionScopeRows().map(missionSite).filter(Boolean))].sort();
+  for (const c of st.filters.site) if (c !== MISSION_NONE && !codes.includes(c)) codes.push(c);
+  if (codes.length) {
+    const none = !st.filters.site.length, names = new Map(cloud.sites().map(x => [x.code, x.name]));
+    h += `<div class="mv-row mv-siterow" role="group" aria-label="${escapeHtml(mvTr("Site"))}"><span class="mv-lab">${escapeHtml(mvTr("Site"))}</span>`
+      + `<button type="button" class="mv-site-chip${none ? " on" : ""}" data-site="" aria-pressed="${none}">${escapeHtml(mvTr("All sites"))}</button>`
+      + codes.map(c => {
+        const on = st.filters.site.includes(c), n = missionScopeRows().filter(r => missionSite(r) === c).length;
+        return `<button type="button" class="mv-site-chip${on ? " on" : ""}" data-site="${escapeHtml(c)}" aria-pressed="${on}" title="${escapeHtml(names.get(c) || "")}"><span data-no-i18n>${escapeHtml(c)}</span> <small>${n}</small></button>`;
+      }).join("") + `</div>`;
+  }
+  if (cur && st.viewMenu) {
+    h += `<div class="mv-menu" role="menu"><button type="button" role="menuitem" data-mv="edit">${escapeHtml(mvTr("Edit view…"))}</button>`
+      + `<button type="button" role="menuitem" data-mv="default">${escapeHtml(mvTr(cur.isDefault ? "Do not open this first" : "Open this view first"))}</button>`
+      + `<button type="button" role="menuitem" data-mv="duplicate">${escapeHtml(mvTr("Duplicate"))}</button>`
+      + `<button type="button" role="menuitem" class="mv-del" data-mv="delete">${escapeHtml(mvTr(st.viewDeleteArm ? "Really delete?" : "Delete view"))}</button></div>`;
+  }
+  if (dirty) {
+    const parts = mvDiffText(cur);
+    h += `<div class="mv-mod" role="status"><span>` + (parts.length
+      ? `<b>${escapeHtml(mvTr("You changed this view:"))}</b> <span class="mv-diff">${escapeHtml(parts.join(" · "))}</span> ${escapeHtml(mvTr("Save it to keep the change."))}`
+      : escapeHtml(mvTr("You changed this view. Save it to keep the change."))) + `</span>`
+      + `<button type="button" class="btn btn-small" data-mv="reset">${escapeHtml(mvTr("Reset"))}</button>`
+      + `<button type="button" class="btn btn-small" data-mv="saveas">${escapeHtml(mvTr("Save as new…"))}</button>`
+      + `<button type="button" class="btn btn-small btn-primary" data-mv="save">${escapeHtml(mvTr("Save view"))}</button></div>`;
+  }
+  bar.innerHTML = h;
+}
+/* the table's header and cells follow the view's column order; the tick box stays first, then Mission and Status, the actions last */
+function applyMissionColumnOrder() {
+  const table = $("#missions-table");
+  const ths = [...table.querySelectorAll("thead th")];
+  const want = ["check", ...LIST_COLS.missions.cols.filter(c => c.fixed).map(c => c.k), ...mvColOrder(), "actions"];
+  const sameOrder = (cells) => cells.every((c, i) => c.dataset.col === (want.filter(k => cells.some(x => x.dataset.col === k))[i]));
+  for (const tr of table.querySelectorAll("thead tr, tbody tr")) {
+    if (tr.children.length !== ths.length) continue;
+    const cells = [...tr.children];
+    if (sameOrder(cells)) continue;
+    const by = new Map(cells.map(c => [c.dataset.col, c]));
+    for (const k of want) if (by.has(k)) tr.appendChild(by.get(k));
+  }
+}
+let mvDraft = null;
+function openMissionViewEditor({ id = null, def = null, name = "" } = {}) {
+  const usable = mvUsableCols(), keys = usable.map(c => c.k);
+  const d = mvNorm(def || mvCurrentDef());
+  const order = [...d.cols, ...mvColOrder().filter(k => keys.includes(k) && !d.cols.includes(k))];
+  const filters = {};
+  for (const k of MV_FILTER_KEYS) filters[k] = d.filters[k].slice();
+  // a view pins a site only when asked to: a new one starts with none, so the Site picker stays on top of it
+  if (!id) filters.site = [];
+  mvDraft = { id, order, on: new Set(d.cols), filters, cond: MV_FILTER_KEYS.filter(k => filters[k].length), boardId: d.boardId, status: d.status, group: d.group, sortKey: d.sort.key, dir: d.sort.dir };
+  const cur = id ? cloud.missionViews().find(v => v.id === id) : null;
+  $("#mv-title").textContent = id ? "Edit view" : "New view";
+  $("#mv-name").value = name || (cur ? cur.name : "");
+  $("#mv-find").value = ""; $("#mv-sets-note").textContent = "";
+  $("#mv-status").value = d.status; $("#mv-group").value = d.group; $("#mv-dir").value = String(d.sort.dir);
+  $("#mv-default").checked = !!(cur && cur.isDefault);
+  $("#mv-delete").classList.toggle("hidden", !id); $("#mv-delete").textContent = "Delete view";
+  $("#mv-error").classList.add("hidden");
+  const sortKeys = [...new Set([...Object.keys(MV_SORTS), ...keys.filter(k => MISSION_EXTRA_COLS.some(c => c.k === k))])];
+  if (!sortKeys.includes(d.sort.key)) sortKeys.push(d.sort.key);
+  $("#mv-sort").innerHTML = sortKeys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(mvTr(MV_SORTS[k] || (LIST_COLS.missions.cols.find(c => c.k === k) || {}).l || k))}</option>`).join("");
+  $("#mv-sort").value = d.sort.key;
+  renderMissionViewConds();
+  renderMissionViewCols();
+  openModal("#modal-mission-view");
+  $("#mv-name").focus();
+}
+/* the conditions: one row per filter the view holds, each with its choices as ticks; "+ Filter" adds a row */
+function renderMissionViewConds() {
+  const dr = mvDraft;
+  const hint = { site: "optional: leave empty to use the Site buttons above the list" };
+  $("#mv-conds").innerHTML = dr.cond.length ? dr.cond.map(k => {
+    const opts = missionFilterOptions(k).slice();
+    for (const v of dr.filters[k]) if (!opts.some(o => o.value === v)) opts.push({ value: v, label: v });
+    return `<div class="mv-cond" data-key="${escapeHtml(k)}"><div class="mv-cond-h"><b>${escapeHtml(mvTr(MISSION_FILTER_LABELS[k]))}</b>`
+      + (hint[k] ? `<small>${escapeHtml(mvTr(hint[k]))}</small>` : "")
+      + `<button type="button" class="mv-cond-x" data-cond-x aria-label="${escapeHtml(mvTr("Remove this condition"))}" title="${escapeHtml(mvTr("Remove this condition"))}">&times;</button></div>`
+      + `<div class="mv-chips mv-opts">${opts.map(o => `<label class="mv-site${k === "site" ? "" : " mv-opt"}"><input type="checkbox" value="${escapeHtml(o.value)}"${dr.filters[k].includes(o.value) ? " checked" : ""}>`
+        + (k === "site" ? `<span data-no-i18n>${escapeHtml(o.value === MISSION_NONE ? mvTr("— none —") : o.value)}</span>` : `<span>${escapeHtml(mvTr(o.label))}</span>`) + `</label>`).join("") || `<span class="ov-muted">${escapeHtml(mvTr("Nothing to pick yet"))}</span>`}</div></div>`;
+  }).join("") : `<p class="import-note">${escapeHtml(mvTr("No conditions: the view shows every mission."))}</p>`;
+  const left = MV_FILTER_KEYS.filter(k => !dr.cond.includes(k));
+  const sel = $("#mv-addfilter");
+  sel.innerHTML = `<option value="">${escapeHtml(mvTr("+ Filter"))}</option>` + left.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(mvTr(MISSION_FILTER_LABELS[k]))}</option>`).join("");
+  sel.classList.toggle("hidden", !left.length);
+}
+function renderMissionViewCols() {
+  const dr = mvDraft, usable = new Map(mvUsableCols().map(c => [c.k, c]));
+  const sets = ["Job details", "Admin & invoicing", "Fee and transport"].filter(g => [...usable.values()].some(c => mvColGroup(c) === g));
+  // each pill says whether its columns are all ticked (filled, with a tick), some (half, with a dash) or none, and how many
+  const pill = (set, label, keys) => {
+    const n = keys.filter(k => dr.on.has(k)).length;
+    const st = keys.length && n === keys.length ? "all" : n ? "some" : "none";
+    const count = set.startsWith("*") ? "" : ` <small>${n}/${keys.length}</small>`;
+    return `<button type="button" class="mv-set ${st === "all" ? "on" : st === "some" ? "part" : ""}" data-set="${escapeHtml(set)}" aria-pressed="${st === "all" ? "true" : st === "some" ? "mixed" : "false"}">`
+      + `<span class="mv-set-ic" aria-hidden="true">${st === "all" ? "✓" : st === "some" ? "–" : ""}</span>${escapeHtml(mvTr(label))}${count}</button>`;
+  };
+  const allKeys = [...usable.keys()];
+  const noneOn = allKeys.every(k => !dr.on.has(k));
+  $("#mv-sets").innerHTML = `<button type="button" class="mv-set${allKeys.length && allKeys.every(k => dr.on.has(k)) ? " on" : ""}" data-set="*all" aria-pressed="${allKeys.every(k => dr.on.has(k))}"><span class="mv-set-ic" aria-hidden="true">${allKeys.length && allKeys.every(k => dr.on.has(k)) ? "✓" : ""}</span>${escapeHtml(mvTr("All"))}</button>`
+    + `<button type="button" class="mv-set${noneOn ? " on" : ""}" data-set="*none" aria-pressed="${noneOn}"><span class="mv-set-ic" aria-hidden="true">${noneOn ? "✓" : ""}</span>${escapeHtml(mvTr("None"))}</button>`
+    + sets.map(g => pill(g, g, [...usable.values()].filter(c => mvColGroup(c) === g).map(c => c.k))).join("");
+  $("#mv-cols").innerHTML = dr.order.filter(k => usable.has(k)).map((k, i, a) => {
+    const c = usable.get(k), on = dr.on.has(k);
+    return `<div class="mv-col${on ? " on" : ""}" data-k="${escapeHtml(k)}"><span class="mv-grip" title="${escapeHtml(mvTr("Drag to reorder"))}" aria-hidden="true">⋮⋮</span><label><input type="checkbox"${on ? " checked" : ""}><span>${escapeHtml(mvTr(c.l))}</span></label>`
+      + `<small>${escapeHtml(mvTr(mvColGroup(c)))}</small>`
+      + `<button type="button" class="mv-mv" data-move="-1" aria-label="${escapeHtml(mvTr("Move up"))}" title="${escapeHtml(mvTr("Move up"))}"${i === 0 ? " disabled" : ""}>▲</button>`
+      + `<button type="button" class="mv-mv" data-move="1" aria-label="${escapeHtml(mvTr("Move down"))}" title="${escapeHtml(mvTr("Move down"))}"${i === a.length - 1 ? " disabled" : ""}>▼</button></div>`;
+  }).join("");
+  $("#mv-cols-count").textContent = `${dr.order.filter(k => usable.has(k) && dr.on.has(k)).length} / ${usable.size}`;
+  mvApplyFind();
+}
+/* the box above the list narrows it to the columns whose name has the typed text (the order and the ticks are untouched) */
+function mvApplyFind() {
+  const q = $("#mv-find").value.trim().toLowerCase();
+  for (const r of $("#mv-cols").querySelectorAll(".mv-col")) r.classList.toggle("hidden", !!q && !r.textContent.toLowerCase().includes(q));
+}
+/* the editor's choices, as a definition */
+function mvDraftDef() {
+  const dr = mvDraft, usable = new Set(mvUsableCols().map(c => c.k));
+  return mvNorm({ cols: dr.order.filter(k => usable.has(k) && dr.on.has(k)), status: $("#mv-status").value, group: $("#mv-group").value,
+    sort: { key: $("#mv-sort").value, dir: Number($("#mv-dir").value) === -1 ? -1 : 1 }, filters: dr.filters, boardId: dr.boardId });
+}
+function mvShowError(msg) { const e = $("#mv-error"); e.textContent = msg; e.classList.remove("hidden"); }
+async function mvSaveFromEditor(ev) {
+  ev.preventDefault();
+  const name = $("#mv-name").value.trim();
+  if (!name) { mvShowError("Give the view a name."); $("#mv-name").focus(); return; }
+  const def = mvDraftDef();
+  try {
+    const id = await cloud.saveMissionView({ id: mvDraft.id, name, definition: def, isDefault: $("#mv-default").checked });
+    closeModal();
+    state.missions.viewId = id; mvApply(def);
+    renderMissionList(); renderStats();
+    toast(`Saved the view ${name}.`, "info");
+  } catch (e) { mvShowError(e.message || String(e)); }
+}
+async function mvSaveActive() {
+  const cur = cloud.missionViews().find(v => v.id === state.missions.viewId);
+  if (!cur) return;
+  await cloud.saveMissionView({ id: cur.id, name: cur.name, definition: mvDefForView(cur) });
+  renderMissionList();
+  toast(`Saved the view ${cur.name}.`, "info");
+}
+function setupMissionViews() {
+  const bar = $("#missions-views");
+  bar.addEventListener("click", (e) => {
+    const st = state.missions;
+    const pick = e.target.closest("[data-view]");
+    if (pick) { mvSelect(pick.dataset.view); return; }
+    const site = e.target.closest("[data-site]");
+    if (site) {
+      const c = site.dataset.site, cur = st.filters.site;
+      st.filters.site = !c || (cur.length === 1 && cur[0] === c) ? [] : [c];   // one site at a time here; the Filters drawer takes several
+      renderMissionList(); renderStats();
+      return;
+    }
+    if (e.target.closest("[data-view-new]")) { openMissionViewEditor(); return; }
+    if (e.target.closest("[data-view-menu]")) { st.viewMenu = !st.viewMenu; st.viewDeleteArm = false; renderMissionViews(); return; }
+    const act = e.target.closest("[data-mv]");
+    if (!act) return;
+    const cur = cloud.missionViews().find(v => v.id === st.viewId);
+    if (!cur) return;
+    const a = act.dataset.mv;
+    if (a === "reset") { mvApply(cur.definition); renderMissionList(); renderStats(); }
+    else if (a === "save") safely(mvSaveActive);
+    else if (a === "saveas") openMissionViewEditor({ def: mvCurrentDef() });
+    else if (a === "edit") { st.viewMenu = false; openMissionViewEditor({ id: cur.id, def: cur.definition }); }
+    else if (a === "default") safely(async () => { st.viewMenu = false; await cloud.setDefaultMissionView(cur.isDefault ? null : cur.id); renderMissionViews(); });
+    else if (a === "duplicate") safely(async () => {
+      st.viewMenu = false;
+      const taken = new Set(cloud.missionViews().map(v => v.name.toLowerCase()));
+      let n = `${cur.name} copy`, i = 2;
+      while (taken.has(n.toLowerCase())) n = `${cur.name} copy ${i++}`;
+      const id = await cloud.saveMissionView({ name: n, definition: cur.definition });
+      st.viewId = id; mvApply(cur.definition); renderMissionList(); renderStats();
+    });
+    else if (a === "delete") {
+      if (!st.viewDeleteArm) { st.viewDeleteArm = true; renderMissionViews(); return; }
+      safely(async () => { await cloud.deleteMissionView(cur.id); mvSelect(""); });
+    }
+  });
+  // (composedPath: a button the bar has just redrawn is no longer inside it)
+  document.addEventListener("click", (e) => {
+    if (state.missions.viewMenu && !e.composedPath().includes(bar)) { state.missions.viewMenu = false; state.missions.viewDeleteArm = false; renderMissionViews(); }
+  });
+  $("#form-mission-view").onsubmit = mvSaveFromEditor;
+  $("#mv-find").addEventListener("input", mvApplyFind);
+  $("#mv-addfilter").addEventListener("change", (e) => {
+    const k = e.target.value;
+    if (k && MV_FILTER_KEYS.includes(k) && !mvDraft.cond.includes(k)) mvDraft.cond.push(k);
+    renderMissionViewConds();
+    const row = $("#mv-conds").querySelector(`.mv-cond[data-key="${k}"] input`);
+    if (row) row.focus();
+  });
+  $("#mv-conds").addEventListener("change", (e) => {
+    const row = e.target.closest(".mv-cond");
+    if (!row || e.target.type !== "checkbox") return;
+    const k = row.dataset.key, set = new Set(mvDraft.filters[k]);
+    e.target.checked ? set.add(e.target.value) : set.delete(e.target.value);
+    mvDraft.filters[k] = [...set].sort();
+  });
+  $("#mv-conds").addEventListener("click", (e) => {
+    const x = e.target.closest("[data-cond-x]"), row = e.target.closest(".mv-cond");
+    if (!x || !row) return;
+    mvDraft.cond = mvDraft.cond.filter(k => k !== row.dataset.key);
+    mvDraft.filters[row.dataset.key] = [];
+    renderMissionViewConds();
+  });
+  $("#mv-delete").onclick = () => {
+    const b = $("#mv-delete");
+    if (b.textContent !== "Really delete?") { b.textContent = mvTr("Really delete?"); return; }
+    safely(async () => { await cloud.deleteMissionView(mvDraft.id); closeModal(); mvSelect(""); });
+  };
+  $("#mv-cols").addEventListener("change", (e) => {
+    const row = e.target.closest(".mv-col");
+    if (!row) return;
+    e.target.checked ? mvDraft.on.add(row.dataset.k) : mvDraft.on.delete(row.dataset.k);
+    renderMissionViewCols();
+  });
+  $("#mv-cols").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-move]"), row = e.target.closest(".mv-col");
+    if (!b || !row) return;
+    const usable = new Set(mvUsableCols().map(c => c.k)), shown = mvDraft.order.filter(k => usable.has(k));
+    const i = shown.indexOf(row.dataset.k), j = i + Number(b.dataset.move);
+    if (j < 0 || j >= shown.length) return;
+    const a = mvDraft.order.indexOf(shown[i]), c = mvDraft.order.indexOf(shown[j]);
+    [mvDraft.order[a], mvDraft.order[c]] = [mvDraft.order[c], mvDraft.order[a]];
+    renderMissionViewCols();
+    const again = $("#mv-cols").querySelector(`.mv-col[data-k="${row.dataset.k}"] [data-move="${b.dataset.move}"]`);
+    if (again && !again.disabled) again.focus();
+  });
+  // drag and drop: hold a row's grip (mouse, pen or finger) and move it; the list reorders as you go; ▲ ▼ stay for the keyboard
+  const list = $("#mv-cols");
+  let drag = null;
+  list.addEventListener("pointerdown", (e) => {
+    const grip = e.target.closest(".mv-grip"), row = grip && grip.closest(".mv-col");
+    if (!row || e.button > 0) return;
+    e.preventDefault();
+    drag = { row, id: e.pointerId };
+    row.classList.add("dragging");
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* the move events still reach the list */ }
+  });
+  list.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const box = list.getBoundingClientRect();
+    if (e.clientY < box.top + 24) list.scrollTop -= 12; else if (e.clientY > box.bottom - 24) list.scrollTop += 12;   // near an edge, the list scrolls
+    const others = [...list.querySelectorAll(".mv-col")].filter(r => r !== drag.row);
+    const next = others.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (next) { if (drag.row.nextElementSibling !== next) list.insertBefore(drag.row, next); }
+    else if (list.lastElementChild !== drag.row) list.appendChild(drag.row);
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const row = drag.row; drag = null;
+    row.classList.remove("dragging");
+    const keys = [...list.querySelectorAll(".mv-col")].map(r => r.dataset.k);
+    mvDraft.order = [...keys, ...mvDraft.order.filter(k => !keys.includes(k))];
+    renderMissionViewCols();
+  };
+  list.addEventListener("pointerup", endDrag);
+  list.addEventListener("pointercancel", endDrag);
+  $("#mv-sets").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-set]");
+    if (!b) return;
+    const usable = mvUsableCols(), set = b.dataset.set;
+    const keys = set === "*all" || set === "*none" ? usable.map(c => c.k) : usable.filter(c => mvColGroup(c) === set).map(c => c.k);
+    const turnOn = set === "*all" ? true : set === "*none" ? false : !keys.every(k => mvDraft.on.has(k));
+    const changed = keys.filter(k => mvDraft.on.has(k) !== turnOn);
+    for (const k of keys) turnOn ? mvDraft.on.add(k) : mvDraft.on.delete(k);
+    renderMissionViewCols();
+    // show what the pill did: the rows it switched flash, and the list scrolls to the first of them
+    const rows = changed.map(k => $("#mv-cols").querySelector(`.mv-col[data-k="${k}"]`)).filter(Boolean);
+    for (const r of rows) r.classList.add("flash");
+    if (rows[0]) rows[0].scrollIntoView({ block: "nearest" });
+    $("#mv-sets-note").textContent = changed.length ? `${changed.length} ${turnOn ? "switched on" : "switched off"}` : "";
+  });
+}
+
 function missionPartsCell(parts) {
   const list = Array.isArray(parts) ? parts.filter(p => p && p.no) : [];
   if (!list.length) return emptyCell();
@@ -11562,6 +12068,8 @@ function missionPartsCell(parts) {
 }
 function renderMissionList() {
   const st = state.missions;
+  mvInit();
+  renderMissionViews();
   // the Board picker: All boards, then each board
   const sel = $("#missions-board");
   const opts = [["", "All boards"]].concat(D().boards.map(b => [b.id, b.name]));
@@ -11572,6 +12080,7 @@ function renderMissionList() {
   if (!D().boards.some(b => b.id === st.boardId)) st.boardId = "";
   sel.value = st.boardId;
   $("#missions-status").value = st.status;
+  $("#missions-group").value = st.group;
   syncSegmented(document);
   if ($("#missions-search").value !== st.search) $("#missions-search").value = st.search;
   renderMissionFilterOptions();
@@ -11630,7 +12139,21 @@ function renderMissionList() {
   // a ticked mission that a search or filter now hides is no longer ticked: Close… acts on what the list shows
   const known = new Set(rows.map(r => r.id));
   for (const id of [...state.selectedMissions]) if (!known.has(id)) state.selectedMissions.delete(id);
+  // the Site and details columns, in the order of the table's headers (every one is drawn so the row matches the header;
+  // one the role may not read, or the database cannot supply yet, is left empty and switched off by Columns)
+  const xcols = [{ k: "site", l: "Site" }, ...MISSION_EXTRA_COLS];
+  const haveMoney = !!feat().missionAdmin && (can("missioncommercial") || can("missionfees"));
+  const group = st.group;
+  let lastGroup = null;
   body.innerHTML = rows.map(r => {
+    const gKey = group ? missionGroupKey(r, group) : null;
+    let head = "";
+    if (group && gKey !== lastGroup) {
+      lastGroup = gKey;
+      const n = rows.filter(x => missionGroupKey(x, group) === gKey).length, fold = `${group}:${gKey}`, folded = st.folded.has(fold);
+      head = `<tr class="ml-group" data-group="${escapeHtml(fold)}"><td colspan="60"><button type="button" class="ml-group-btn" aria-expanded="${!folded}" data-fold="${escapeHtml(fold)}"><span class="ml-group-caret">${folded ? "▸" : "▾"}</span>${gKey ? `<b data-no-i18n>${escapeHtml(missionGroupLabel(group, gKey))}</b>` : `<b>${escapeHtml(missionGroupLabel(group, gKey))}</b>`}<span class="ml-group-n">${escapeHtml(plural(n, "mission", "missions"))}</span></button></td></tr>`;
+    }
+    if (group && st.folded.has(`${group}:${gKey}`)) return head;
     const prev = cloud.previousNumber(r.number);
     const info = missionInfo(r);
     // quiet until the row is hovered or focused (always there on a phone and on a touch screen): Close…, Reopen, Add to board and the ⋯ menu
@@ -11668,7 +12191,7 @@ function renderMissionList() {
     const timeText = r.startTime && r.endTime ? `${escapeHtml(r.startTime)}–${escapeHtml(r.endTime)}` : "";
     const mine = can("missions", "edit") && state.selectedMissions.has(r.id);
     // data-label: the phone shows each row as a card with these as its field names; data-col names the column for Columns
-    return `<tr data-id="${r.id}" class="${r.status === "closed" ? "ml-row-closed" : ""}${mine ? " selected" : ""}">
+    const rowHtml = `<tr data-id="${r.id}" class="${r.status === "closed" ? "ml-row-closed" : ""}${mine ? " selected" : ""}">
       <td class="el-check" data-col="check">${canClose ? `<input type="checkbox" ${mine ? "checked" : ""} aria-label="${lbl("Select")}">` : ""}</td>
       <td data-col="mission" class="ml-first">${ltCell(`${star}${numMark}<b class="ml-num${numFix ? " ml-num-fix" : ""}">${escapeHtml(r.number)}</b>`, r.customer ? escapeHtml(r.customer) : emptyCell(), { title: prev ? `was ${prev}` : "" })}${prev ? `<small class="ml-was">was ${escapeHtml(prev)}</small>` : ""}</td>
       <td data-label="${lbl("Status")}" data-col="status" class="ml-status">${ltCell(missionStatusHtml(r, info.p), missionAlertsHtml(r, info), { keep: true })}</td>
@@ -11691,10 +12214,14 @@ function renderMissionList() {
       <td data-label="${lbl("Type of operation")}" data-col="operation" class="ml-text lt-opt">${r.operation ? `<span data-no-i18n>${escapeHtml(r.operation)}</span>` : emptyCell()}</td>
       <td data-label="${lbl("Suffix")}" data-col="suffix" class="ml-code lt-opt">${sxCell(r)}</td>
       <td data-label="${lbl("Continue / Close at month end")}" data-col="monthPlan" class="ml-text lt-opt">${sxPlanCell(r)}</td>
+      ${xcols.map(c => missionExtraTd(r, c, haveMoney)).join("")}
       <td class="ml-actions" data-col="actions">${acts.join("")}</td></tr>`;
+    return head + rowHtml;
   }).join("");
   $("#missions-crew-date").textContent = fmtDayMon(state.date);
   renderListColumns("missions");
+  $("#missions-table").classList.toggle("mv-on", !!st.viewId);   // on a phone the cards follow a saved view's columns
+  applyMissionColumnOrder();   // before quietTable, which pairs each header with its cells by position
   quietTable("#missions-table");
   const canSelect = can("missions", "edit");
   $("#missions-select-all").classList.toggle("hidden", !canSelect);
@@ -24918,6 +25445,21 @@ function wireApp() {
     if (!th) return;
     const s = state.missions.sort;
     if (s.key === th.dataset.sort) s.dir = -s.dir; else { s.key = th.dataset.sort; s.dir = 1; }
+    renderMissionList();
+  });
+  setupMissionViews();
+  // Group by, and a group header folds its missions shut or open
+  $("#missions-group").onchange = (e) => {
+    state.missions.group = e.target.value;
+    state.missions.folded.clear();
+    if (!state.missions.viewId) try { localStorage.setItem("manpower.missionsGroup", e.target.value); } catch (err) { /* remembering is a courtesy */ }
+    renderMissionList();
+  };
+  $("#missions-body").addEventListener("click", (e) => {
+    const f = e.target.closest("button[data-fold]");
+    if (!f) return;
+    const k = f.dataset.fold, set = state.missions.folded;
+    set.has(k) ? set.delete(k) : set.add(k);
     renderMissionList();
   });
   $("#missions-body").addEventListener("click", (e) => {
