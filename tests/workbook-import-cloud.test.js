@@ -34,14 +34,14 @@ const MISSION = (n, o = {}) => ({
   pieceRates: [], managementFee: "Standard", transport: "", invoiceTiming: "", notes: [{ body: "Check the audit", createdAt: "2026-02-03T09:00:00Z", createdBy: "Nok" }],
   periods: [{ suffix: "AA", month: "2026-01-01", plan: "continue" }, { suffix: "AB", month: "2026-02-01", plan: "continue" }], ...o,
 });
-async function planFor(env, missions) {
+async function planFor(env, missions, opts = {}) {
   const { workbook } = await W.buildWorkbook(ExcelJS, { missions, have: { details: true, admin: true, suffix: true, rates: true, fees: true }, generated: "x" });
   const buf = await workbook.xlsx.writeBuffer();
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
   const c = env.cloud;
   const have = { details: true, admin: true, suffix: true, rates: true, fees: true, history: true };
   return I.buildPlan(I.readSheet(wb).rows, {
-    register: plain(c.data.register), suffixes: plain(c.data.missionSuffixes), history: plain(c.data.numberHistory), hosts: ["Rayong"], engineers: [], have, today: "2026-12-10",
+    register: plain(c.data.register), suffixes: plain(c.data.missionSuffixes), history: plain(c.data.numberHistory), hosts: ["Rayong"], engineers: [], have, today: "2026-12-10", ...opts,
     notesOf: (n) => c.missionMoneyFor(n).notes.map((x) => x.body), moneyOf: (n) => plain(c.missionMoneyFor(n)),
   });
 }
@@ -139,4 +139,37 @@ test("straight onto the board: the new open missions go on the chosen day with n
   const out2 = await env2.cloud.applyWorkbookImport(plan2, { boardId: "b1", shift: "day" });
   assert.equal(out2.onBoard, undefined);
   assert.equal(env2.db.t("missions").length, 0);
+});
+
+test("update mode writes the file's values over the app's; a copy on another board is a new row that carries the mission's details", async () => {
+  const env = setup(); await load(env);
+  env.db.t("mission_register")[0].customer_code = "654321";
+  env.db.t("mission_register")[0].description = "Old text";
+  await load(env);
+  // 1. update: the customer and the customer code of the mission already there are replaced
+  const up = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust", customerCode: "123456", description: "" })], { mode: "update", boardId: "b1", shift: "day" });
+  const m0 = up.missions[0];
+  assert.equal(m0.changes.some((c) => c.field === "customerCode" && c.from === "654321" && c.to === "123456"), true);
+  await env.cloud.applyWorkbookImport(up, { boardId: "b1", shift: "day" });
+  const r1 = env.db.t("mission_register").find((r) => r.id === "r1");
+  assert.equal(r1.customer, "New Cust");
+  assert.equal(r1.customer_code, "123456");
+  assert.equal(r1.description, "Old text", "an empty cell erased nothing");
+  // 2. copy: the same number on board two comes in as its own row, with the mission's details
+  await load(env);
+  const cp = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust" })], { boardId: "b2", shift: "day", copyToBoard: true });
+  assert.equal(cp.missions[0].copy, true);
+  const out = await env.cloud.applyWorkbookImport(cp, { boardId: "b2", shift: "day" });
+  assert.equal(out.failed.length, 0, JSON.stringify(out.failed));
+  assert.equal(out.created, 1);
+  const rows = env.db.t("mission_register").filter((r) => r.number === "BANGN.26.0003");
+  assert.deepEqual(plain(rows.map((r) => [r.board_id, r.shift]).sort()), [["b1", "day"], ["b2", "day"]]);
+  const copy = rows.find((r) => r.board_id === "b2");
+  assert.equal(copy.customer_code, "123456", "the mission's details are on the new row");
+  assert.equal(copy.description, "Old text");
+  assert.equal(copy.source, "list");
+  // a second run adds nothing
+  await load(env);
+  const again = await planFor(env, [MISSION("BANGN.26.0003", { customer: "New Cust" })], { boardId: "b2", shift: "day", copyToBoard: true });
+  assert.equal(again.missions[0].kind === "create", false, "it is on that board now");
 });
