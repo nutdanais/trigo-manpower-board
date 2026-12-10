@@ -92,7 +92,36 @@ const FEATURE_NEEDS = {
   ready: ["plan_day_ready"],
   // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
   crew: ["crew_sends", "boards.crew_link"],
+  // split days (migration-2026-12-10): a morning and an afternoon on a date, each a mission or a leave
+  splitDay: ["assignments.part", "deployment_history.part"],
 };
+
+/* A person's day, as setAssignment takes it and currentAssignmentOf gives it:
+     null                      nothing (Standby, or off on a holiday)
+     { missionId } | { zone }  the whole day
+     { split: { am, pm, amStart, amEnd, pmStart, pmEnd } }
+                               a split day: am and pm are each { missionId } | { zone } | null (that half free);
+                               the times are "HH:MM" or null (the default hours, SPLIT_AT)
+   normalizeDay folds a split whose halves are the same, or both empty, back into the plain shape. */
+const SPLIT_AT = { amEnd: "12:00", pmStart: "13:00" };
+function samePlace(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (a.missionId || null) === (b.missionId || null) && (a.zone || null) === (b.zone || null);
+}
+function normalizeDay(day) {
+  if (!day || !day.split) return day && (day.missionId || day.zone) ? day : null;
+  const { am, pm } = day.split;
+  if (!am && !pm) return null;
+  if (samePlace(am, pm)) return am.missionId ? { missionId: am.missionId } : { zone: am.zone };
+  return day;
+}
+/* the hours of a half on a mission: its own, else the mission's start to 12:00 (morning) or 13:00 to its end */
+function halfHours(part, mission, start, end) {
+  const ms = (mission && mission.startTime) || "08:00", me = (mission && mission.endTime) || "17:00";
+  if (part === "am") return [start || ms, end || (me < SPLIT_AT.amEnd ? me : SPLIT_AT.amEnd)];
+  return [start || (ms > SPLIT_AT.pmStart ? ms : SPLIT_AT.pmStart), end || me];
+}
 
 /* the settings app_settings holds (migration-2026-11-09b): the key, where it lands in data.settings, and the
    whole numbers it may take (the database's check constraint says the same) */
@@ -748,7 +777,7 @@ const cloud = {
     // elsewhere, plus anyone lent to it (boardOn)
     const boardEmpIds = new Set(this.data.employees.filter((e) => this.boardOn(e, date) === boardId).map((e) => e.id));
 
-    const plan = { missions: [], zones: emptyZones(), updatedAt: null };
+    const plan = { missions: [], zones: emptyZones(), halves: {}, updatedAt: null };
     const missionMap = {};
     for (const m of missionRows || []) {
       const obj = {
@@ -765,13 +794,46 @@ const cloud = {
     let latest = null;
     for (const a of assignRows) {
       if (!boardEmpIds.has(a.employee_id)) continue;
-      if (a.mission_id && missionMap[a.mission_id]) missionMap[a.mission_id].members.push(a.employee_id);
-      else if (a.zone && plan.zones[a.zone]) plan.zones[a.zone].push(a.employee_id);
+      this._placeRow(plan, missionMap, a);
       if (!latest || a.updated_at > latest) latest = a.updated_at;
     }
+    this._settleHalves(plan, missionMap);
     for (const m of missionRows || []) if (!latest || m.updated_at > latest) latest = m.updated_at;
     plan.updatedAt = latest;
     return plan;
+  },
+
+  /* One assignment row onto a plan being built. A half (part 'am' / 'pm', migration-2026-12-10) puts the person
+     on its mission's members (or its leave tab) like a whole day, and also into plan.halves[empId], which says what
+     each half is; a person with both halves on one mission is listed there once. */
+  _placeRow(plan, missionMap, a) {
+    const emp = a.employee_id;
+    const part = a.part === "am" || a.part === "pm" ? a.part : null;
+    const place = a.mission_id && missionMap[a.mission_id] ? { missionId: a.mission_id } : a.zone && plan.zones[a.zone] ? { zone: a.zone } : null;
+    if (!place) return;
+    const list = place.missionId ? missionMap[place.missionId].members : plan.zones[place.zone];
+    if (!list.includes(emp)) list.push(emp);
+    if (!part) return;
+    if (!plan.halves) plan.halves = {};
+    const h = plan.halves[emp] || (plan.halves[emp] = { am: null, pm: null, amStart: null, amEnd: null, pmStart: null, pmEnd: null });
+    h[part] = place;
+    h[part + "Start"] = (a.start_time ? hhmm(a.start_time) : null);
+    h[part + "End"] = (a.end_time ? hhmm(a.end_time) : null);
+  },
+  /* After every row is placed: a split whose halves are the same place is a whole day after all (merging two
+     mission numbers can do that), and each mission and leave tab learns which of its people are there for a half
+     (mission.halfOf / plan.zoneHalf: { [empId]: "am" | "pm" }). */
+  _settleHalves(plan, missionMap) {
+    plan.zoneHalf = {};
+    for (const m of Object.values(missionMap)) m.halfOf = {};
+    for (const [emp, h] of Object.entries(plan.halves || {})) {
+      if (samePlace(h.am, h.pm)) { delete plan.halves[emp]; continue; }
+      for (const part of ["am", "pm"]) {
+        const p = h[part];
+        if (p && p.missionId && missionMap[p.missionId]) missionMap[p.missionId].halfOf[emp] = part;
+        else if (p && p.zone) plan.zoneHalf[emp] = part;
+      }
+    }
   },
 
   /* True when an error means the plan_days table isn't there yet (migration not
@@ -890,12 +952,19 @@ const cloud = {
       if (a.mission_id) {
         const mapped = idMap[a.mission_id];
         if (!mapped) continue;   // that mission isn't on the destination day → leave the employee on standby
-        out.push({ employeeId: a.employee_id, missionId: mapped, zone: null, srcMission: srcMissionById[a.mission_id] || null });
+        out.push({ employeeId: a.employee_id, missionId: mapped, zone: null, srcMission: srcMissionById[a.mission_id] || null, ...this._carryPart(a) });
       } else if (a.zone) {
-        out.push({ employeeId: a.employee_id, missionId: null, zone: a.zone, srcMission: null });
+        out.push({ employeeId: a.employee_id, missionId: null, zone: a.zone, srcMission: null, ...this._carryPart(a) });
       }
     }
     return out;
+  },
+
+  /* the half a source row is, carried as it is (migration-2026-12-10); nothing for a whole day, so a carry
+     without split days is the same, row for row, as before them */
+  _carryPart(a) {
+    if (a.part !== "am" && a.part !== "pm") return {};
+    return { part: a.part, startTime: a.start_time ? hhmm(a.start_time) : null, endTime: a.end_time ? hhmm(a.end_time) : null };
   },
 
   /* What "Carry over" from srcDate would put on an EMPTY day — same shape as
@@ -903,7 +972,7 @@ const cloud = {
      ("preview:<number>|<shift>|<host>"); PlanDiff matches by number+shift (+host for a mission twice on a day). */
   async buildCarryPreview(boardId, srcDate, destDate) {
     const { srcMissions, srcAssignments } = await this._carrySource(boardId, srcDate, destDate);
-    const plan = { missions: [], zones: emptyZones(), updatedAt: null, sourceDate: srcDate };
+    const plan = { missions: [], zones: emptyZones(), halves: {}, updatedAt: null, sourceDate: srcDate };
     const byId = {};
     const previewId = (m) => "preview:" + m.number + "|" + m.shift + "|" + m.host;
     const virtualDest = srcMissions.map((m) => ({ id: previewId(m), number: m.number, shift: m.shift, host: m.host }));
@@ -922,9 +991,10 @@ const cloud = {
     }
     const placements = this._carryPlacements(boardId, srcMissions, srcAssignments, virtualDest, destDate);
     for (const p of placements) {
-      if (p.missionId) byId[p.missionId].members.push(p.employeeId);
-      else if (plan.zones[p.zone]) plan.zones[p.zone].push(p.employeeId);
+      this._placeRow(plan, byId, { employee_id: p.employeeId, mission_id: p.missionId, zone: p.zone, part: p.part || "day",
+        start_time: p.startTime || null, end_time: p.endTime || null });
     }
+    this._settleHalves(plan, byId);
     for (const [missionId, empId] of this._carryLeads(placements)) byId[missionId].leadId = empId;
     return plan;
   },
@@ -964,29 +1034,36 @@ const cloud = {
 
     const assignInserts = [];
     const historyInserts = [];
+    const split = !!(this.data.features && this.data.features.splitDay);
     const placements = this._carryPlacements(boardId, srcMissions, srcAssignments, destMissions, destDate);
     for (const p of placements) {
-      assignInserts.push({ employee_id: p.employeeId, plan_date: destDate, mission_id: p.missionId, zone: p.zone, updated_by: updatedBy });
+      const row = { employee_id: p.employeeId, plan_date: destDate, mission_id: p.missionId, zone: p.zone, updated_by: updatedBy };
+      // every row names the part once the database has split days: in a batch PostgREST writes NULL for a column
+      // some rows leave out, and part is NOT NULL
+      if (split) Object.assign(row, { part: p.part || "day", start_time: p.part ? p.startTime : null, end_time: p.part ? p.endTime : null });
+      assignInserts.push(row);
       // same content as the source mission (it was just cloned onto destDate),
       // so no extra lookup needed — see cloud.js's _writeDeploymentHistory for
       // why this is a plain-text snapshot rather than a mission_id FK
       const sm = p.srcMission;
-      if (p.missionId && sm) historyInserts.push({ employee_id: p.employeeId, plan_date: destDate, mission_number: sm.number, host: sm.host, customer: sm.customer, board_id: boardId });
+      if (p.missionId && sm) historyInserts.push({ employee_id: p.employeeId, plan_date: destDate, mission_number: sm.number, host: sm.host, customer: sm.customer, board_id: boardId,
+        ...(split ? { part: p.part || "day" } : {}) });
     }
     if (assignInserts.length) {
       // insert-only (never overwrite): the caller already guarantees the target
       // day has no assignments, and ignoreDuplicates keeps a racing/duplicate
       // copy from clobbering a plan someone just made.
-      let { error } = await sb.from("assignments").upsert(assignInserts, { onConflict: "employee_id,plan_date", ignoreDuplicates: true });
+      const key = split ? "employee_id,plan_date,part" : "employee_id,plan_date";
+      let { error } = await sb.from("assignments").upsert(assignInserts, { onConflict: key, ignoreDuplicates: true });
       if (error && this._missingColumnFromError(error) === "updated_by") {
         const stripped = assignInserts.map(({ updated_by, ...rest }) => rest);
-        ({ error } = await sb.from("assignments").upsert(stripped, { onConflict: "employee_id,plan_date", ignoreDuplicates: true }));
+        ({ error } = await sb.from("assignments").upsert(stripped, { onConflict: key, ignoreDuplicates: true }));
       }
       if (error) throw error;
     }
     if (historyInserts.length) {
       // best-effort, same as _writeDeploymentHistory: never block carry-over on this
-      const { error } = await sb.from("deployment_history").upsert(historyInserts, { onConflict: "employee_id,plan_date" });
+      const { error } = await sb.from("deployment_history").upsert(historyInserts, { onConflict: split ? "employee_id,plan_date,part" : "employee_id,plan_date" });
       if (error) console.error("deployment_history bulk write failed (Host Record may be missing these entries):", error);
     }
     // the Leader comes across with the crew: once they are placed (the database
@@ -1051,19 +1128,50 @@ const cloud = {
     return srcDate;
   },
 
+  /* Where someone is on a date: null (Standby), { missionId } or { zone } for the whole day, or
+     { split: { am, pm, ... } } for a morning and an afternoon (see normalizeDay at the top of this file). A split
+     needs migration-2026-12-10; a whole day replaces any halves the person had, and a split replaces a whole day. */
   async setAssignment(employeeId, date, target) {
+    target = normalizeDay(target);
+    const split = !!(this.data.features && this.data.features.splitDay);
+    if (target && target.split && !split) throw new Error("Split day needs supabase/migration-2026-12-10-split-day.sql to be run first.");
+    const mine = () => sb.from("assignments").delete().eq("employee_id", employeeId).eq("plan_date", date);
     if (!target) {
-      const { error } = await sb.from("assignments").delete().eq("employee_id", employeeId).eq("plan_date", date);
+      const { error } = await mine();
       if (error) throw error;
-    } else {
-      const row = { employee_id: employeeId, plan_date: date, mission_id: target.missionId || null, zone: target.zone || null };
-      const updatedBy = await this._currentEmail();
-      let { error } = await sb.from("assignments").upsert({ ...row, updated_by: updatedBy }, { onConflict: "employee_id,plan_date" });
+      this._invalidatePlans();
+      return;
+    }
+    const updatedBy = await this._currentEmail();
+    const upsert = async (row) => {
+      const key = split ? "employee_id,plan_date,part" : "employee_id,plan_date";
+      let { error } = await sb.from("assignments").upsert({ ...row, updated_by: updatedBy }, { onConflict: key });
       if (error && this._missingColumnFromError(error) === "updated_by") {
-        ({ error } = await sb.from("assignments").upsert(row, { onConflict: "employee_id,plan_date" }));
+        ({ error } = await sb.from("assignments").upsert(row, { onConflict: key }));
       }
       if (error) throw error;
-      if (target.missionId) await this._writeDeploymentHistory(employeeId, date, target.missionId);
+    };
+    const place = (p) => ({ mission_id: (p && p.missionId) || null, zone: (p && p.zone) || null });
+    if (!target.split) {
+      // the halves go first: the database refuses a whole day next to a half (assignments_part_check)
+      if (split) {
+        const { error } = await mine().neq("part", "day");
+        if (error) throw error;
+      }
+      await upsert({ employee_id: employeeId, plan_date: date, ...place(target), ...(split ? { part: "day", start_time: null, end_time: null } : {}) });
+      if (target.missionId) await this._writeDeploymentHistory(employeeId, date, target.missionId, split ? "day" : null);
+    } else {
+      const s = target.split;
+      // the whole day first, for the same reason, and any half the new day leaves empty
+      const drop = ["day", ...["am", "pm"].filter((k) => !s[k])];
+      const { error } = await mine().in("part", drop);
+      if (error) throw error;
+      for (const k of ["am", "pm"]) {
+        if (!s[k]) continue;
+        await upsert({ employee_id: employeeId, plan_date: date, part: k, ...place(s[k]),
+          start_time: s[k + "Start"] || null, end_time: s[k + "End"] || null });
+      }
+      for (const k of ["am", "pm"]) if (s[k] && s[k].missionId) await this._writeDeploymentHistory(employeeId, date, s[k].missionId, k);
     }
     this._invalidatePlans();
   },
@@ -1078,7 +1186,7 @@ const cloud = {
      direct lookup otherwise. Never throws — an audit-log write must not block
      or error out the actual assignment, including on a DB that hasn't run the
      migration yet (relation-does-not-exist), so failures are just logged. */
-  async _writeDeploymentHistory(employeeId, date, missionId) {
+  async _writeDeploymentHistory(employeeId, date, missionId, part = null) {
     try {
       const emp = this.data.employees.find((e) => e.id === employeeId);
       let boardId = emp && this.boardOn(emp, date);   // the board they worked on that day
@@ -1090,10 +1198,16 @@ const cloud = {
         mission = data;
         boardId = boardId || data.board_id;
       }
+      // with split days (part set) the record is one row per part: a whole day replaces the halves of that date
+      // and a half replaces the whole day, so the date says where they worked as it was last planned
+      if (part) {
+        const other = part === "day" ? ["am", "pm"] : ["day"];
+        await sb.from("deployment_history").delete().eq("employee_id", employeeId).eq("plan_date", date).in("part", other);
+      }
       const { error } = await sb.from("deployment_history").upsert({
         employee_id: employeeId, plan_date: date, mission_number: mission.number,
-        host: mission.host, customer: mission.customer, board_id: boardId,
-      }, { onConflict: "employee_id,plan_date" });
+        host: mission.host, customer: mission.customer, board_id: boardId, ...(part ? { part } : {}),
+      }, { onConflict: part ? "employee_id,plan_date,part" : "employee_id,plan_date" });
       if (error) console.error("deployment_history write failed (Host Record may be missing this entry):", error);
     } catch (e) {
       console.error("deployment_history write failed (Host Record may be missing this entry):", e);
@@ -1855,9 +1969,16 @@ const cloud = {
       const bucket = result[m.board_id] && result[m.board_id][m.plan_date];
       if (bucket) bucket.missions++;
     }
-    for (const a of assignRows) {
+    // A split day (migration-2026-12-10) is two rows for one person and date: the person still counts once, as on a
+    // mission if either half is on a (non-hidden) mission, else as on leave. Mission rows go first so they win.
+    const counted = new Set();
+    const onMission = (a) => !!a.mission_id && !missionHidden.has(a.mission_id);
+    const rowsInOrder = [...assignRows].sort((x, y) => Number(!onMission(x)) - Number(!onMission(y)));
+    for (const a of rowsInOrder) {
       if (!isCounted(a.employee_id, a.plan_date)) continue;   // keep the numerator consistent with the headcount denominator above
       const isOncall = empContract.get(a.employee_id) === "oncall";
+      const once = a.employee_id + "|" + a.plan_date;
+      const again = counted.has(once);
       if (a.mission_id) {
         // Bucket by the MISSION's own board, not the employee's current one —
         // a mission that ran on Rayong on this date belongs to Rayong's trend
@@ -1870,12 +1991,15 @@ const cloud = {
         const boardId = missionBoard.get(a.mission_id);
         const bucket = boardId && result[boardId] && result[boardId][a.plan_date];
         if (!bucket) continue;
-        bucket.assigned++;
+        if (!again) bucket.assigned++;
+        counted.add(once);
         bucket.workEmp[a.employee_id] = 1;
-        if (missionHost.get(a.mission_id)) bucket.hostEmp[a.employee_id] = missionHost.get(a.mission_id);
+        if (missionHost.get(a.mission_id) && !bucket.hostEmp[a.employee_id]) bucket.hostEmp[a.employee_id] = missionHost.get(a.mission_id);
         if (missionNight.has(a.mission_id)) bucket.nightEmp[a.employee_id] = 1;
-        if (isOncall) { bucket.oncallAssigned++; bucket.oncallEmp[a.employee_id] = 1; }
+        if (isOncall) { if (!again) bucket.oncallAssigned++; bucket.oncallEmp[a.employee_id] = 1; }
       } else if (a.zone && ZONES.includes(a.zone)) {
+        if (again) continue;   // the other half is on a mission, or is the leave already counted
+        counted.add(once);
         // A leave/zone entry isn't tied to a mission, so its board comes from
         // the employee: the board they worked on that day (a loan), else their
         // CURRENT board (permanent board moves aren't tracked historically here).
@@ -1993,6 +2117,10 @@ const cloud = {
         r.leaveZone.set(a.plan_date, a.zone);
         if (a.zone === "exchange") r.exchangeDates.add(a.plan_date);
       }
+    }
+    // a split day (migration-2026-12-10) with a leave half and a mission half is a day worked, as Overview counts it
+    for (const r of Object.values(people)) {
+      for (const d of r.workedDates) if (r.leaveDates.delete(d)) { r.leaveZone.delete(d); r.exchangeDates.delete(d); }
     }
     return { people, planned };
   },
