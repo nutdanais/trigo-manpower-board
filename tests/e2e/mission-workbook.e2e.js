@@ -56,7 +56,7 @@ async function step(name, fn) {
   const toMissions = async (page) => { await page.evaluate(() => { D().activeBoardId = MISSIONS_ID; return refreshAndRender(); }); await page.locator("#missions-panel:not(.hidden)").waitFor(); };
   const lastToast = (page) => page.evaluate(() => { const t = [...document.querySelectorAll("#toast-stack .toast-msg")]; return t.length ? t[t.length - 1].textContent : ""; });
   const download = async (page) => {
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btn-missions-workbook")]);
+    const [dl] = await Promise.all([page.waitForEvent("download"), (async () => { await page.click("#btn-export"); await page.locator("#modal-missions-export:not(.hidden)").waitFor(); await page.check("input[name=missions-export-layout][value=workbook]"); await page.click("#btn-missions-export-go"); })()]);
     const file = await dl.path();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(fs.readFileSync(file));
@@ -71,7 +71,8 @@ async function step(name, fn) {
     let adminHeaders;
 
     await step("Workbook export downloads the missions in the workbook's order, the dropped columns left out, with a Read me", async () => {
-      assert.equal(await A.locator("#btn-missions-workbook").isVisible(), true, "the button is on the Missions toolbar");
+      assert.equal(await A.locator("#btn-missions-workbook").count(), 0, "no separate Workbook export button any more");
+      assert.equal(await A.locator("#btn-export").isVisible(), true, "the one Export button is on the Missions toolbar");
       const { name, ws, readme } = await download(A);
       assert.match(name, /^missions_workbook_\d{4}-\d{2}-\d{2}\.xlsx$/);
       adminHeaders = headers(ws);
@@ -122,11 +123,30 @@ async function step(name, fn) {
       await view.ctx.close();
     });
 
+    await step("the same Export button also offers the editable list (Bulk edit's template), and remembers the choice", async () => {
+      await A.click("#btn-export");
+      await A.locator("#modal-missions-export:not(.hidden)").waitFor();
+      assert.equal(await A.locator("input[name=missions-export-layout]:checked").getAttribute("value"), "workbook", "the workbook layout is the first choice");
+      await A.check("input[name=missions-export-layout][value=edit]");
+      const [dl] = await Promise.all([A.waitForEvent("download"), A.click("#btn-missions-export-go")]);
+      assert.match(dl.suggestedFilename(), /^missions_\d{4}-\d{2}-\d{2}\.xlsx$/, "the editable list keeps its old file name");
+      const wb = new ExcelJS.Workbook(); await wb.xlsx.load(fs.readFileSync(await dl.path()));
+      const h = wb.worksheets[0].getRow(1).values.slice(1).map(String);
+      assert.ok(h.some((x) => /^ID$/i.test(x)) || h.some((x) => /board/i.test(x)), "it is the Bulk edit layout: " + h.slice(0, 6));
+      await A.click("#btn-export");
+      await A.locator("#modal-missions-export:not(.hidden)").waitFor();
+      assert.equal(await A.locator("input[name=missions-export-layout]:checked").getAttribute("value"), "edit", "the last choice is remembered");
+      await A.check("input[name=missions-export-layout][value=workbook]");
+      await A.click("#modal-missions-export [data-close].btn");
+    });
+
     await step("in Thai the button and its message are translated", async () => {
       await A.evaluate(() => I18N.setLang("th"));
-      const label = (await A.locator("#btn-missions-workbook").innerText()).trim();
-      assert.ok(/[\u0E00-\u0E7F]/.test(label) && !/[A-Za-z]{3}/.test(label), "the button is in Thai: " + label);
-      assert.ok(/[\u0E00-\u0E7F]/.test(await A.locator("#btn-missions-workbook").getAttribute("title")), "and its hint");
+      await A.click("#btn-export");
+      await A.locator("#modal-missions-export:not(.hidden)").waitFor();
+      const dlg = (await A.locator("#modal-missions-export").innerText()).replace(/Export|Read me|ID|Etraq|Bulk edit|Excel|\(|\)/g, "");
+      assert.ok(/[\u0E00-\u0E7F]/.test(dlg) && !/[A-Za-z]{3}/.test(dlg), "the dialog is in Thai: " + dlg);
+      await A.click("#modal-missions-export [data-close].btn");
       await download(A);
       const t = await lastToast(A);
       assert.ok(/[\u0E00-\u0E7F]/.test(t) && !/Exported/.test(t), "the message is in Thai: " + t);
