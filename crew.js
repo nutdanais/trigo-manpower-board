@@ -42,6 +42,7 @@
     revised: "กำลังแก้ไขแผน", revisedSub: "ตรวจอีกครั้งภายหลัง · วิศวกรจะแจ้งในกลุ่ม",
     notMeTitle: (n) => "โทรศัพท์นี้ตั้งไว้ให้ " + n, notMeBody: "หนึ่งเครื่องเปิดได้หนึ่งคน ถ้านี่ไม่ใช่โทรศัพท์ของคุณ ให้วิศวกรล้างการตั้งค่าโทรศัพท์นี้ แล้วเข้าสู่ระบบด้วยรหัสของคุณ",
     back: "กลับ", newPhone: (n, p) => "ติดต่อ " + n + (p ? " " + p : ""),
+    am: "ช่วงเช้า", pm: "ช่วงบ่าย", splitDay: "แบ่งครึ่งวัน", moveTo: (h) => "ช่วงบ่ายย้ายไป " + h, lunch: (a, b) => "พักเที่ยง " + a + "–" + b, free: "ว่าง · วิศวกรอาจโทรหา",
     dow: ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"],
     mon: ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
   };
@@ -75,6 +76,7 @@
     revised: "Plan being revised", revisedSub: "Check again later. Your engineer will tell the group.",
     notMeTitle: (n) => "This phone is set up for " + n, notMeBody: "Each phone opens one person. If this isn't your phone, ask your engineer to clear it, then sign in with your own ID.",
     back: "Back", newPhone: (n, p) => "Contact " + n + (p ? " " + p : ""),
+    am: "Morning", pm: "Afternoon", splitDay: "Split day", moveTo: (h) => "Afternoon: move to " + h, lunch: (a, b) => "Lunch " + a + "–" + b, free: "Free · your engineer may call",
     dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   };
@@ -94,14 +96,20 @@
   }
   /* when a card's shift ends: a day shift at its end time, a night shift (end before start) the
      next morning; leave, Standby and a withdrawn day at the end of their date */
+  /* a split day (migration-2026-12-10) is timed by its parts on a mission: the first start, the last end */
+  function timed(card) {
+    if (!card || card.kind !== "split") return card;
+    const ms = (card.parts || []).filter((p) => p.kind === "mission" && p.start);
+    return ms.length ? { kind: "mission", shift: "day", start: ms[0].start, end: ms[ms.length - 1].end } : card;
+  }
   function cardEnd(c) {
-    const card = c.card;
+    const card = timed(c.card);
     if (!card || card.kind !== "mission" || !card.end) return new Date(addDays(c.date, 1) + "T00:00:00");
     const endDay = card.start && card.end <= card.start ? addDays(c.date, 1) : c.date;
     return new Date(endDay + "T" + card.end + ":00");
   }
   function cardStart(c) {
-    const card = c.card;
+    const card = timed(c.card);
     return new Date(c.date + "T" + (card && card.kind === "mission" && card.start ? card.start : "00:00") + ":00");
   }
   /* the cards still to come or still running, first to start first */
@@ -122,7 +130,7 @@
   }
   function hm(ts) { const d = new Date(ts); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 
-  const api = { normId, cardsToShow, cardEnd, dayWord, shortDate, TH, EN };
+  const api = { normId, cardsToShow, cardEnd, dayWord, shortDate, timed, TH, EN };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.CrewPage = api;
 
@@ -291,7 +299,18 @@
   function changeRows(w, card) {
     if (!w || !card) return [];
     const isM = (x) => x.kind === "mission";
-    const state = (x) => (isM(x) ? x.host : x.kind === "leave" ? L.leave[x.zone] || x.zone : L.standby);
+    const one = (x) => (isM(x) ? x.host : x.kind === "leave" ? L.leave[x.zone] || x.zone : L.standby);
+    const state = (x) => (x.kind === "split" ? (x.parts || []).map((p) => L[p.part] + " " + one(p)).join(" · ") : one(x));
+    // a split day: the rows of each half that changed, named by its half (key "am:place", "pm:time" mark that part)
+    if (w.kind === "split" && card.kind === "split") {
+      const out = [];
+      for (const p of card.parts || []) {
+        const wp = (w.parts || []).find((x) => x.part === p.part) || { kind: "none" };
+        for (const r of changeRows(wp, p)) out.push({ ...r, key: p.part + ":" + r.key, k: L[p.part] + " · " + r.k });
+      }
+      return out;
+    }
+    if (w.kind === "split" || card.kind === "split") return state(w) === state(card) ? [] : [{ key: "place", k: L.what, was: state(w), now: state(card) }];
     if (!isM(w) || !isM(card)) return state(w) === state(card) ? [] : [{ key: "place", k: L.what, was: state(w), now: state(card) }];
     const rows = [];
     if (w.host !== card.host || (w.number || null) !== (card.number || null))
@@ -342,6 +361,7 @@
       </div>${foot}`;
     };
     if (c.withdrawn) return plain("wait", "edit", L.revised, L.revisedSub);
+    if (card.kind === "split") return top + splitHtml(c, now, rows, foot);
     if (card.kind === "leave") return top + plain("leave", "cal", L.leave[card.zone] || card.zone, L.leaveSub);
     if (card.kind !== "mission") return top + plain("sb", "phone", L.standby, L.standbySub);
     const night = card.shift === "night";
@@ -387,6 +407,60 @@
       <a class="cr-btn map" href="${esc(mapUrl(card))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
     </div>`;
   }
+  /* A split day (design/split-day-options.html, phone P1): one ticket, the morning then the afternoon, each with its
+     hours, where, and (on a mission) the engineer's call and the map; between them the move to the afternoon's place.
+     A part that changed (a major change) is marked like the rest of the ticket. */
+  function splitHtml(c, now, rows, foot) {
+    const card = c.card;
+    const parts = card.parts || [];
+    const t = timed(card);
+    const word = dayWord(c, now, L), date = shortDate(c.date, L);
+    const changed = (part) => rows.some((r) => r.key.startsWith(part + ":")) || rows.some((r) => !r.key.includes(":"));
+    const partHtml = (p) => {
+      const mk = changed(p.part) ? (c.confirmed_at ? " cr-chg seen" : " cr-chg") : "";
+      const tag = `<span class="cr-part-tag ${p.part}">${esc(L[p.part])}</span>`;
+      if (p.kind === "leave") {
+        return `<section class="cr-part cr-part-${p.part} leave${mk}">${tag}<div class="cr-part-big leave">${ic("cal")}${esc(L.leave[p.zone] || p.zone)}</div></section>`;
+      }
+      if (p.kind !== "mission") {
+        return `<section class="cr-part cr-part-${p.part} sb${mk}">${tag}<div class="cr-part-big sb">${ic("phone")}${esc(L.standby)}</div><span class="cr-note">${esc(L.free)}</span></section>`;
+      }
+      const eng = p.engineer || {};
+      const tel = eng.phone ? "tel:" + String(eng.phone).replace(/[^\d+]/g, "") : "";
+      const names = Array.isArray(p.crew) ? p.crew.map(nm).filter(Boolean) : null;
+      const count = names && names.length ? names.length : p.crew_count || 0;
+      const facts = [p.number ? `<span class="cr-no">${esc(p.number)}</span>` : "", p.customer ? `<span>${esc(p.customer)}</span>` : "",
+        count && !(names && names.length) ? `<span>${esc(L.crew)} ${esc(L.people(count))}</span>` : "", p.leader ? `<span>${ic("crown")} ${esc(nm(p.leader))}</span>` : ""].filter(Boolean);
+      return `<section class="cr-part cr-part-${p.part}${mk}">
+        <div class="cr-part-head">${tag}<span class="cr-part-time">${esc(p.start)}–${esc(p.end)}</span></div>
+        <div class="cr-host">${esc(p.host)}</div>${p.location ? `<div class="cr-loc">${esc(p.location)}</div>` : ""}
+        ${facts.length ? `<div class="cr-part-facts">${facts.join("")}</div>` : ""}
+        ${p.ppe ? `<div class="cr-ppe">${ic("shield")}<span><small>${esc(L.ppeRemind)}</small><b>${esc(String(p.ppe).split(/\s*[,،、]\s*/).filter(Boolean).join(" · "))}</b></span></div>` : ""}
+        ${p.remark ? `<div class="cr-part-remark"><small>${esc(L.remark)}</small> ${esc(p.remark)}</div>` : ""}
+        ${names && names.length ? `<details class="cr-team"><summary><span>${esc(L.crew)} · ${esc(L.people(count))}</span>${ic("chev")}</summary><span class="cr-crew">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</span></details>` : ""}
+        <div class="cr-part-acts">
+          ${tel ? `<a class="cr-btn call sm" href="${esc(tel)}" aria-label="${esc(L.callEng + " " + (eng.name || "") + " " + eng.phone)}">${ic("phone")}<b>${esc(eng.name || L.callEng)}</b></a>` : eng.name ? `<span class="cr-part-eng">${esc(L.engineer)} ${esc(eng.name)}</span>` : ""}
+          <a class="cr-btn map sm" href="${esc(mapUrl(p))}" target="_blank" rel="noopener">${ic("map")}${esc(L.openMap)}</a>
+        </div>
+      </section>`;
+    };
+    // the move between the halves: where the afternoon is, and the break between the morning's end and its start
+    const [am, pm] = [parts.find((p) => p.part === "am"), parts.find((p) => p.part === "pm")];
+    const move = pm && pm.kind === "mission" && (!am || am.kind !== "mission" || am.host !== pm.host)
+      ? `<div class="cr-move" aria-hidden="false">${ic("down")}<span><b>${esc(L.moveTo(pm.host))}</b>${am && am.kind === "mission" && am.end && pm.start ? `<small>${esc(L.lunch(am.end, pm.start))}</small>` : ""}</span></div>`
+      : `<div class="cr-perf" aria-hidden="true"><i></i></div>`;
+    return `<article class="cr-card cr-split">
+      <div class="cr-top">
+        <div class="cr-when"><span class="cr-wl">${word === date ? "" : `<b class="cr-dayword">${esc(word)}</b>`}<span class="cr-tags"><span class="cr-chip split">${esc(L.splitDay)}</span></span></span>
+          <span class="cr-date"><small>${esc(date.split(" ")[0])}</small><b>${esc(date.split(" ").slice(1).join(" "))}</b></span></div>
+        ${t && t.kind === "mission" ? `<div class="cr-time"><div><small>${esc(L.start)}</small><b>${esc(t.start)}</b></div><span class="cr-arrow">${ic("arrow")}</span><div class="to"><small>${esc(L.end)}</small><b>${esc(t.end)}</b></div></div>` : ""}
+      </div>
+      <div class="cr-perf" aria-hidden="true"><i></i></div>
+      ${am ? partHtml(am) : ""}
+      ${move}
+      ${pm ? partHtml(pm) : ""}
+    </article>${foot}`;
+  }
   function cardsHtml() {
     const d = state.data || {};
     const now = new Date();
@@ -406,7 +480,7 @@
     let pick = show.find((c) => keyOf(c) === state.pick) || show[0];
     if (show.length > 1) {
       out += `<div class="cr-days" role="group">${show.map((c) => {
-        const card = c.card;
+        const card = timed(c.card);
         const sub = card && card.kind === "mission" ? shortDate(c.date, L).split(" ")[0] + " " + card.start : shortDate(c.date, L);
         return `<button type="button" data-pick="${esc(keyOf(c))}" aria-pressed="${c === pick}">${esc(dayWord(c, now, L))}<small>${esc(sub)}</small></button>`;
       }).join("")}</div>`;

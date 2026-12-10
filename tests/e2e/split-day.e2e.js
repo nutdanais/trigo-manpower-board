@@ -135,7 +135,46 @@ async function step(name, fn) {
         return { sum: st.assigned + st.leave + st.standby + st.onHoliday + st.oncallAvailable, total: st.total };
       });
       assert.equal(s.sum, s.total, "assigned + leave + standby + free on-call = total");
+    });
+
+    await step("in Thai the half marks, the count and the Split day dialog are Thai", async () => {
+      await page.evaluate(() => I18N.setLang("th"));
+      await page.waitForFunction(() => document.documentElement.lang === "th");
+      await page.waitForTimeout(400);
+      assert.match(await card(who.am, "am").locator(".emp-half").innerText(), /^เช้า/);
+      assert.match((await page.locator(".m-count-split").allInnerTexts()).join(" "), /ครึ่งวัน/);
+      await card(who.am, "am").click({ button: "right" });
+      await page.locator("#context-menu .ctx-item", { hasText: "แบ่งครึ่งวัน…" }).click();
+      await page.locator("#modal-split:not(.hidden)").waitFor();
+      await page.waitForTimeout(400);
+      const mine = /Split day|Morning|Afternoon|\bAM\b|\bPM\b|\bhalf\b|Free \(/;
+      const left = await page.evaluate(() => I18N.missing());
+      assert.deepEqual(left.filter((s) => mine.test(s)), [], "English left in Thai");
+      assert.equal(await page.locator("#modal-split .split-am .split-tag").innerText(), "ช่วงเช้า");
+      await page.locator("#modal-split [data-close]").first().click();
+      await page.evaluate(() => I18N.setLang("en"));
       assert.deepEqual(errors, [], "page errors");
+    });
+
+    await step("the crew page shows the split day as one ticket in two parts, with the move between them", async () => {
+      const tid = await page.evaluate((id) => D().employees.find((e) => e.id === id).trigoId, who.id);
+      // a context of its own: the seed again, with the copy the planner sent (the board's changes above are not sent)
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 900 } });
+      const ph = await c2.newPage();
+      await ph.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+      await ph.goto(base + "crew.html?demo");
+      await ph.click("#cr-lang-en");
+      await ph.fill("#cr-id", tid);
+      await ph.fill("#cr-pin", "4821");
+      await ph.click("#cr-form button[type=submit]");
+      await ph.waitForSelector(".cr-card.cr-split", { timeout: 10000 });
+      assert.deepEqual(await ph.locator(".cr-part .cr-part-tag").allInnerTexts(), ["Morning", "Afternoon"]);
+      assert.deepEqual(await ph.locator(".cr-part-time").allInnerTexts(), ["08:00–12:00", "13:00–17:00"]);
+      assert.match(await ph.locator(".cr-move").innerText(), /Afternoon: move to .+\s+Lunch 12:00–13:00/);
+      assert.equal(await ph.locator(".cr-part .cr-btn.map").count(), 2, "a map for each half");
+      await ph.click("#cr-lang-th");
+      assert.deepEqual(await ph.locator(".cr-part .cr-part-tag").allInnerTexts(), ["ช่วงเช้า", "ช่วงบ่าย"]);
+      await c2.close();
     });
   } catch (e) {
     failed = true;

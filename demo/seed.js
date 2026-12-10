@@ -431,7 +431,8 @@ function seed(db) {
       const hist = (a) => history.find((h) => h.employee_id === a.employee_id && h.plan_date === date);
       const b1 = dayMs("b1");
       const m0 = b1.find((m) => crewOf(m).length >= 2 && permRow(m));
-      const m1 = b1.find((m) => m !== m0);
+      // the afternoon on a mission that already has a crew, so the board's other examples keep their missions
+      const m1 = b1.find((m) => m !== m0 && crewOf(m).length >= 2);
       const a = m0 && m1 && permRow(m0);
       if (a) {
         a.part = "am";

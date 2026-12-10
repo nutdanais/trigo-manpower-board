@@ -156,3 +156,19 @@ test("crew card: a split day is one card in two parts with the hours of each hal
   assert.equal(cc.change, "major");
   assert.deepEqual(cc.was.parts.map((p) => [p.part, p.host]), [["am", "Host A"], ["pm", "Host B"]]);
 });
+
+test("crew page: a split day starts at its morning's start and ends at its afternoon's end, so it shows until then", () => {
+  const Crew = require("../crew.js");
+  const split = (am, pm) => ({ date: "2026-12-11", card: { kind: "split", parts: [{ part: "am", ...am }, { part: "pm", ...pm }] } });
+  const mission = (start, end) => ({ kind: "mission", shift: "day", start, end });
+  const both = split(mission("08:00", "12:00"), mission("13:00", "17:30"));
+  assert.deepEqual(plain(Crew.timed(both.card)), { kind: "mission", shift: "day", start: "08:00", end: "17:30" });
+  assert.equal(Crew.cardsToShow([both], new Date("2026-12-11T17:00:00")).length, 1, "still running at 17:00");
+  assert.equal(Crew.cardsToShow([both], new Date("2026-12-11T17:31:00")).length, 0, "over at 17:31");
+  // a morning on leave: timed by the afternoon alone
+  const leaveAm = split({ kind: "leave", zone: "annual" }, mission("13:00", "17:00"));
+  assert.equal(plain(Crew.timed(leaveAm.card)).start, "13:00");
+  // no mission in either half: the whole date, like leave
+  const noMission = split({ kind: "leave", zone: "annual" }, { kind: "none" });
+  assert.equal(Crew.cardEnd(noMission).getTime(), new Date("2026-12-12T00:00:00").getTime());
+});

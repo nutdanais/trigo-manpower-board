@@ -2475,9 +2475,10 @@ function empCard(emp, opts = {}) {
       hm.appendChild(t);
     }
     card.appendChild(hm);
+    // " · " between the pieces: the Thai translates a tooltip piece by piece
     card.title += opts.free
-      ? `\n${part === "am" ? "Free in the morning" : "Free in the afternoon"}: drop on a mission to fill that half`
-      : `\n${part === "am" ? "Morning" : "Afternoon"} only${opts.halfTime ? " " + opts.halfTime : ""} · drag to move this half · right-click → Split day…`;
+      ? ` · ${part === "am" ? "Free in the morning" : "Free in the afternoon"} · drop on a mission to fill that half`
+      : ` · ${part === "am" ? "Morning" : "Afternoon"} only${opts.halfTime ? " " + opts.halfTime : ""} · drag to move this half · right-click → Split day…`;
   }
   // Find crew: this person's days at the host the people panel is sorted by
   if (opts.hostDays != null) {
@@ -13016,13 +13017,14 @@ function assignEmployeesTo(empIds, payload) {
       gone = { missionId: left[0].prior.missionId, n: left.length, name: (D().employees.find(x => x.id === left[0].empId) || {}).name || "1 person" };
     }
   }
-  if (!forecast) { run(); return; }
+  // the save, so a caller can wait for it (the board is redrawn when it settles)
+  if (!forecast) return run();
   /* D3: taking someone out of ANOTHER engineer's forecast is allowed, but not
      silently — say whose hold it is first; the database records the loss and
      flags their mission until they acknowledge it. */
   const plan = getPlan();
   const taken = entries.filter(e => e.prior && isOthersHold(plan.holds && plan.holds[e.empId]));
-  if (!taken.length) { run(); return; }
+  if (!taken.length) return run();
   openTakeHeld(taken, entries.length - taken.length, payload, (keep) => {
     // the people left unticked stay where they were: only the ticked held people and the unheld ones move
     const drop = new Set(taken.filter(e => !keep.has(e.empId)).map(e => e.empId));
@@ -23623,7 +23625,7 @@ function wireUpdateCheck() {
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
 // a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map;
 // 2026-12c: the area card, the period day by day, areas at one base, Engineers over a period; 2026-12d: the crew link)
-const WHATS_NEW = { id: "2026-12e", url: "design/december-2026-updates/index.html" };
+const WHATS_NEW = { id: "2026-12f", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;

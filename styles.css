@@ -9066,7 +9066,8 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 /* the Split day dialog */
 #modal-split { max-width: 520px; }
 .split-rows { display: grid; gap: 10px; margin: 12px 0 6px; }
-.split-row { display: grid; grid-template-columns: 84px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
+.split-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
+.split-row .split-hours { grid-column: 2; }
 .split-row.split-am { border-left: 4px solid #3b82f6; }
 .split-row.split-pm { border-left: 4px solid #8b5cf6; }
 .split-tag { font-weight: 700; font-size: 13px; }
@@ -9078,5 +9079,6 @@ body:has(.ov-map-sec.is-max) { overflow: hidden; }
 .split-hours.off { opacity: .4; }
 @media (max-width: 560px) {
   .split-row { grid-template-columns: 1fr; }
+  .split-row .split-hours { grid-column: 1; }
   .split-hours input { width: auto; flex: 1; }
 }
