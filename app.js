@@ -689,6 +689,7 @@ const PERM_AREAS = [
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
     { key: "settings", label: "Settings",       hint: "Engineers, service areas, board weekends" },
+    { key: "crewnotewide", label: "Crew notes to wider groups", hint: "A crew note to the whole board, a service area, a position or on-call staff (Edit on the Board writes to people, crews, leave and Standby)", allowOnly: true },
     { key: "boarddelete", label: "Rename & delete boards", hint: "Settings → Board: rename a board, or remove it and all its missions", allowOnly: true },
     { key: "users",    label: "Users & roles",  hint: "This screen, and who may sign in" },
   ]},
@@ -1121,7 +1122,9 @@ async function refreshData() {
       await cloud.ensurePlanLoaded(boardId, date);
       await Promise.all([refreshPlanSignals(boardId, date), cloud.ensureReadyLoaded(boardId, date),
         // the crew link's four steps (crew-planner.js); the preview only for someone who can send
-        cloud.ensureCrewLoaded(boardId, date, { preview: can("board", "edit") })]);
+        cloud.ensureCrewLoaded(boardId, date, { preview: can("board", "edit") }),
+        // crew notes of the day, with who has read them (crew-notes.js)
+        cloud.ensureNotesLoaded(boardId, date)]);
     }
   }
 }
@@ -2804,6 +2807,10 @@ function renderEmpCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep }) 
     addTitle(many ? `${ids.length} employees selected` : emp.name);
     // the person's Profile: everything about them, and where they are edited (roster data, so no day lock)
     if (!many) addItem("Profile", () => openEmployeeModal(emp.id), null, "person");
+    // a crew note to this person or the selection (crew-notes.js): on their phones, kept apart from the profile's own notes
+    if (placeable && window.CrewNotes && CrewNotes.canWrite(menuBoardId)) {
+      addItem(many ? `Note to these ${ids.length}…` : `Note to ${splitFullName(emp.name)[0]}…`, () => CrewNotes.compose({ audience: "people", people: ids }, menuBoardId), null, "note");
+    }
     // the head of the crew: one person on a mission of the confirmed board, for a
     // role that may edit the board, once the database has the column (migration-2026-11-16)
     const leadMission = current && current.missionId && !isForecastView() && feat().lead && can("board", "edit")
@@ -2926,6 +2933,8 @@ function renderMissionCtxMenu(view, { addTitle, addItem, addSub, addBack, addSep
       // database has the columns (migration-2026-10-28)
       if (!fc && feat().highlight) addSub("Highlight", "highlight", "star");
     }
+    // a crew note to this mission's crew (crew-notes.js): on their phones as soon as it is posted
+    if (!fc && window.CrewNotes && CrewNotes.canWrite()) addItem("Note to crew…", () => CrewNotes.compose({ audience: "mission", missionNumber: m.number }), null, "note");
     addItem("Copy as text", () => copyMissionText(m), null, "clipboard");
     addItem("Open host location", () => openHostLocation(m.host), null, "pin");
     if (canEdit) {
@@ -3360,6 +3369,9 @@ function renderMissions() {
         + `<span class="m-num-tag">Confirm host</span><span class="m-num-text" data-no-i18n>${escapeHtml(m.host)}?</span>`
         + (can("board", "edit") ? `<button type="button" class="m-host-confirm">Confirm host</button>` : "") + `</div>`
       : "";
+    // crew notes to this mission's crew today (crew-notes.js): a yellow tag that opens the Notes step
+    const noteN = !fcView && window.CrewNotes ? CrewNotes.missionCount(m) : 0;
+    const noteTag = noteN ? `<button type="button" class="m-note-tag" title="${noteN === 1 ? "A crew note goes to this crew today" : noteN + " crew notes go to this crew today"}">${icon("note")}<span>${noteN}</span></button>` : "";
     header.innerHTML = `${hlTag}${wasLine}${numLine}${hostFlag}
       <div class="m-line1">
         <span class="m-number">${escapeHtml(m.number)}</span>
@@ -3378,6 +3390,7 @@ function renderMissions() {
         <span class="m-eng">${eng ? escapeHtml(eng.name) : "?"}</span>
         ${eng && eng.phone ? telLink(eng.phone) : ""}
         <span class="m-count">${memberEmps.length}</span>
+        ${noteTag}
       </div>
       ${ppeLine}`;
     // double-click, like a person's card, a Manpower row, a Host row and a Missions row; a long press (or a
@@ -3387,6 +3400,11 @@ function renderMissions() {
     if (fixBtn) {
       fixBtn.onclick = (ev) => { ev.stopPropagation(); openFixNumberModal(m.number); };
       fixBtn.ondblclick = (ev) => ev.stopPropagation();
+    }
+    const noteBtn = header.querySelector(".m-note-tag");
+    if (noteBtn) {
+      noteBtn.onclick = (ev) => { ev.stopPropagation(); if (window.CrewPlanner && CrewPlanner.openStep) CrewPlanner.openStep("notes"); };
+      noteBtn.ondblclick = (ev) => ev.stopPropagation();
     }
     const hostBtn = header.querySelector(".m-host-confirm");
     if (hostBtn) {
@@ -24464,7 +24482,7 @@ function wireUpdateCheck() {
    next month's page shows again. A browser driven by a test (navigator.webdriver) only sees it with ?whatsnew. */
 // a new id shows the page again to everyone, also to those who ticked "Don't show this again" (2026-12b: the Manpower map;
 // 2026-12c: the area card, the period day by day, areas at one base, Engineers over a period; 2026-12d: the crew link)
-const WHATS_NEW = { id: "2026-12e", url: "design/december-2026-updates/index.html" };
+const WHATS_NEW = { id: "2026-12g", url: "design/december-2026-updates/index.html" };
 function whatsNewKey() { return `manpower.whatsnew.${String(state.myEmail || "anyone").toLowerCase()}`; }
 function maybeShowWhatsNew(force = false) {
   if (!WHATS_NEW || !WHATS_NEW.url) return;

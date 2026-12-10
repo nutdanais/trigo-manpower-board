@@ -9135,3 +9135,60 @@ textarea.jd-in { resize: vertical; }
 .ml-paste.hidden { display: none; }
 .ml-paste-text { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 9px; border: 1px solid var(--border, var(--line)); border-radius: 6px; background: var(--panel); color: inherit; resize: vertical; }
 .ml-code .mono { font-variant-numeric: tabular-nums; }
+
+/* ===== Crew notes (crew-notes.js, migration-2026-12-14): the fifth crew-link step, its list, the composer and the
+   mission card's tag. A note is yellow, like the slip on the crew's phone; a must-read note has a red edge. ===== */
+.cs-wrap, #modal-crew-note { --cn-note: #fff6c7; --cn-note-bd: #ecd77a; --cn-note-ink: #4a3900; --cn-must: #e5484d; }
+.cn-h { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cn-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.cn-acts .ic { width: 14px; height: 14px; }
+.cn-list { display: grid; gap: 8px; }
+.cn-item { background: var(--cn-note); border: 1px solid var(--cn-note-bd); border-radius: 10px; padding: 9px 11px; display: grid; gap: 5px; color: var(--cn-note-ink); }
+.cn-item.must { background: var(--panel); border: 2px solid var(--cn-must); color: var(--text); }
+.cn-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.cn-to { display: inline-flex; gap: 5px; align-items: center; font-weight: 700; min-width: 0; }
+.cn-to .ic { width: 14px; height: 14px; flex: none; }
+.cn-flag { background: var(--cn-must); color: #fff; border-radius: 999px; padding: 0 8px; font-size: 11.5px; font-weight: 700; }
+.cn-days { margin-left: auto; white-space: nowrap; opacity: .85; }
+.cn-body { margin: 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.cn-foot { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+.cn-by { opacity: .85; }
+.cn-count { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; }
+.cn-count .ic { width: 13px; height: 13px; }
+.cn-count.warn { color: var(--cs-warn); }
+.cn-count.ok { color: var(--cs-ok); }
+.cn-foot .btn { margin-left: auto; }
+.cn-foot .btn .ic { width: 13px; height: 13px; }
+.cn-who { display: grid; gap: 2px; background: var(--panel); border-radius: 8px; padding: 6px 9px; border: 1px solid var(--border); }
+.cn-row { display: flex; gap: 8px; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cn-row:last-child { border-bottom: 0; }
+.cn-op { color: var(--muted); }
+/* the composer */
+#modal-crew-note { width: min(560px, calc(100vw - 24px)); }
+.cn-form { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px 12px; align-items: start; margin: 6px 0 2px; }
+.cn-l { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 8px; }
+.cn-to-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.cn-to-row select { font: inherit; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: inherit; max-width: 100%; min-width: 0; }
+.cn-to-row select.hidden { display: none; }
+.cn-reach { grid-column: 2; margin: -4px 0 0; font-size: 12.5px; color: var(--muted); }
+#cn-body { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; line-height: 1.45; padding: 9px 10px; border: 1px solid var(--cn-note-bd); border-radius: 8px; background: var(--cn-note); color: #2b2100; resize: vertical; }
+.cn-lim { font-size: 12px; color: var(--muted); text-align: right; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.cn-days-row { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.cn-days-row label { display: inline-flex; gap: 6px; align-items: center; }
+.cn-days-row input { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: inherit; }
+#modal-crew-note .cn-must { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; font-weight: 400; cursor: pointer; margin: 0; }
+#modal-crew-note .cn-must input { width: 16px; height: 16px; margin: 2px 0 0; padding: 0; accent-color: var(--cn-must); }
+#modal-crew-note .cn-must span { font-weight: 400; color: var(--text); }
+#modal-crew-note .cn-days-row label { font-weight: 400; margin: 0; }
+.cn-err { grid-column: 1 / -1; margin: 0; color: var(--cs-bad, #b42318); font-size: 13px; min-height: 1em; }
+.cn-err:empty { display: none; }
+#modal-crew-note .modal-actions { display: flex; gap: 8px; align-items: center; }
+.cn-grow { flex: 1; }
+@media (max-width: 520px) {
+  .cn-form { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .cn-l { padding-top: 4px; }
+  .cn-reach { grid-column: 1; }
+}
+/* the mission card's tag: notes to this crew today */
+.m-note-tag { display: inline-flex; gap: 3px; align-items: center; background: #fff6c7; border: 1px solid #ecd77a; color: #4a3900; border-radius: 999px; padding: 0 7px 0 5px; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 18px; cursor: pointer; }
+.m-note-tag .ic { width: 12px; height: 12px; }

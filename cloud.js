@@ -135,6 +135,8 @@ const FEATURE_NEEDS = {
   ready: ["plan_day_ready"],
   // the crew mission link (migration-2026-12-02b): Send to crew and the four steps on the board
   crew: ["crew_sends", "boards.crew_link"],
+  // crew notes (migration-2026-12-14): a note from an engineer that shows on the crew's own phone
+  crewNotes: ["crew_sends", "boards.crew_link", "crew_notes", "crew_note_reads"],
 };
 
 /* the settings app_settings holds (migration-2026-11-09b): the key, where it lands in data.settings, and the
@@ -3063,6 +3065,49 @@ const cloud = {
     for (const [k, v] of Object.entries(this.data.crew || {})) if (k.startsWith(boardId + "|") && v) v.pin_set = true;
     for (const [k, v] of Object.entries(this.data.crewPreview || {})) if (k.startsWith(boardId + "|") && v) v.pin_set = true;
   },
+  /* ---------- crew notes (migration-2026-12-14-crew-notes.sql) ----------
+     The notes of a board's day, each with who it reaches that day and who has read it (crew_notes_status), read per board
+     and day and dropped when Realtime says a note or a read changed, or when the day's missions or crew change (a group is
+     worked out from the plan). Written through crew_note_save and crew_note_withdraw. */
+  notesOnBoard(boardId) { return !!(this.data.features.crewNotes && this.crewOnBoard(boardId)); },
+  async ensureNotesLoaded(boardId, date) {
+    if (!this.notesOnBoard(boardId) || !date) return;
+    const key = boardId + "|" + date;
+    const busy = this._notesBusy || (this._notesBusy = {});
+    // one read at a time: a second caller waits for the read already under way; a read that Realtime dropped while it
+    // was under way (a note or a read changed meanwhile) is done again
+    for (let i = 0; i < 3; i++) {
+      const nt = this.data.notes || (this.data.notes = {});
+      if (key in nt) return;
+      if (!busy[key]) {
+        busy[key] = sb.rpc("crew_notes_status", { p_board: boardId, p_date: date }).then(({ data, error }) => {
+          if (error) console.warn("crew_notes_status unavailable:", error.message || error);
+          if (this.data.notes === nt) nt[key] = error ? null : Array.isArray(data) ? data : [];
+        }).finally(() => { delete busy[key]; });
+      }
+      await busy[key];
+    }
+  },
+  notesOn(boardId, date) { const v = (this.data.notes || {})[boardId + "|" + date]; return Array.isArray(v) ? v : null; },
+  _notesForget(boardId) {
+    if (!this.data.notes) return;
+    if (!boardId) { this.data.notes = {}; return; }
+    for (const k of Object.keys(this.data.notes)) if (k.startsWith(boardId + "|")) delete this.data.notes[k];
+  },
+  /* post (no id) or change a note: { id, boardId, from, to, body, mustRead, audience, people, missionNumber, engineerId, value } */
+  async saveCrewNote(n) {
+    const id = await this._crewRpc("crew_note_save", {
+      p_id: n.id || null, p_board: n.boardId, p_from: n.from, p_to: n.to, p_body: n.body, p_must: !!n.mustRead,
+      p_audience: n.audience, p_people: n.audience === "people" ? n.people : null,
+      p_mission: n.audience === "mission" ? n.missionNumber : null, p_engineer: n.audience === "engineer" ? n.engineerId : null,
+      p_value: ["area", "position", "contract"].includes(n.audience) ? n.value : null });
+    this._notesForget(n.boardId);
+    return id;
+  },
+  async withdrawCrewNote(id, boardId) {
+    await this._crewRpc("crew_note_withdraw", { p_id: id });
+    this._notesForget(boardId);
+  },
   crewClearPhone(employeeId) { return this._crewRpc("crew_clear_phone", { p_employee: employeeId }); },
   crewPerson(employeeId) { return this._crewRpc("crew_person", { p_employee: employeeId }); },
   /* Settings -> Boards: the crew link switch and the reminder time ("HH:MM") */
@@ -3732,6 +3777,7 @@ const cloud = {
     const refreshPlanAndNotify = async (payload) => {
       this.data.plans = {};
       this.data.crewPreview = {};   // what Send to crew would send has changed with the board
+      this.data.notes = {};         // a group note reaches whoever is in the group now
       this.notify(this._attributionFromPayload(payload));
     };
     const ch = sb.channel("db-changes");
@@ -3790,6 +3836,12 @@ const cloud = {
       const crewChanged = () => { this.data.crew = {}; this.data.crewPreview = {}; this.notify({ crew: true }); };
       ch.on("postgres_changes", { event: "*", schema: "public", table: "crew_sends" }, crewChanged)
         .on("postgres_changes", { event: "*", schema: "public", table: "crew_views" }, crewChanged);
+    }
+    if (this.data.features.crewNotes) {
+      // a note posted, changed or withdrawn, someone opening it or pressing Got it: the day's notes are read again
+      const notesChanged = () => { this.data.notes = {}; this.notify({ notes: true }); };
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "crew_notes" }, notesChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "crew_note_reads" }, notesChanged);
     }
     if (this.data.features.ready) {
       // somebody ticked or unticked: drop what was read, the day on screen is read again

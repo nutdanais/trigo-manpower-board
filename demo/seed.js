@@ -337,7 +337,7 @@ function seed(db) {
   ]);
   const AREAS_P = ["board", "overview", "orgchart", "emplist", "hostlist", "settings", "users", "capacity", "forecast", "loans",
     "ov.status", "ov.kpi", "ov.actionQueue", "ov.byBoard", "ov.history", "ov.byEngineer", "ov.dayNight", "ov.hostRisk", "ov.byArea", "ov.leave", "ov.loans",
-    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired"];
+    "missions", "missionadmin", "missionlists", "missioncommercial", "missionfees", "missionrequired", "crewnotewide"];
   const perms = [];
   for (const role of ["admin", "manager", "engineer", "siteadmin", "viewer"]) {
     // the Site Admin starts as a Viewer, plus the Missions tab (migration-2026-11-09)
@@ -357,6 +357,8 @@ function seed(db) {
       if (area === "missionfees") level = ["admin", "manager", "siteadmin"].includes(role) ? "edit" : role === "engineer" ? "view" : "none";
       // Mission required fields (migration-2026-12-12): Admin and Manager choose them, everyone else reads
       if (area === "missionrequired") level = ["admin", "manager"].includes(role) ? "edit" : "view";
+      // Crew notes to wider groups (migration-2026-12-14): the whole board, an area, a position or a contract, Admin and Manager
+      if (area === "crewnotewide") level = ["admin", "manager"].includes(role) ? "edit" : "none";
       perms.push({ role_key: role, area, level });
     }
   }
@@ -526,6 +528,7 @@ function seed(db) {
   db.seed("plan_day_ready", [{ board_id: "b1", plan_date: NEXT, engineer_id: "eng-1", ticked_by: PROFILES[1].email,
     ticked_at: new Date(Date.now() - 40 * 60e3).toISOString() }]);
   const crew = db.crew && db.rpcs.crew_send ? seedCrew(db, emps) : null;
+  if (crew && db.crewNotes && db.rpcs.crew_note_save) seedNotes(db, crew);
   return { emps, crew };
 }
 
@@ -573,6 +576,39 @@ function seedCrew(db, emps) {
   }
   const p = empOf(perm.employee_id), o = oc && empOf(oc.employee_id);
   return { id: p.trigo_id, pin: "4821", oc: o ? o.phone : null, permId: p.id, ocId: o ? o.id : null };
+}
+
+/* Crew notes (migration-2026-12-14) on Non-Rayong's next working day, so ?demo and crew.html?demo show them: the engineer's
+   note to the crew of the mission the suggested person is on, a note to that person alone, and the board's must-read
+   safety note from the Admin that about half have read and a third have pressed Got it on (the suggested person not yet). */
+function seedNotes(db, crew) {
+  const card = (db.t("crew_cards").filter((c) => c.employee_id === crew.permId && c.card && c.card.kind === "mission").pop() || {}).card;
+  const m = card && db.t("missions").find((x) => x.board_id === "b1" && x.plan_date === NEXT && x.number === card.number);
+  const eng = m && db.t("engineers").find((e) => e.id === m.engineer_id);
+  const prof = eng && PROFILES.find((p) => p.id === eng.profile_id);
+  const by = prof ? { id: prof.id, email: prof.email } : { id: ME.id, email: ME.email };
+  const me = { id: ME.id, email: ME.email };
+  const save = (u, o) => db.rpcs.crew_note_save(Object.assign({ p_id: null, p_board: "b1", p_from: NEXT, p_to: NEXT, p_must: false,
+    p_people: null, p_mission: null, p_engineer: null, p_value: null }, o), u);
+  const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  const safety = save(me, { p_from: TODAY <= NEXT ? TODAY : NEXT, p_body: "สัปดาห์ความปลอดภัย: ประชุม Toolbox 07:45 ทุกเช้า · ไม่สวม PPE ครบ ห้ามเข้าพื้นที่", p_must: true, p_audience: "board" });
+  const ids = [];
+  if (m) {
+    const gate = save(by, { p_body: "ประตู 3 ปิดซ่อม ให้เข้าทางประตู 5 และแลกบัตรที่ป้อมยามก่อน 07:50", p_audience: "mission", p_mission: m.number });
+    ids.push(gate);
+  }
+  save(by, { p_body: "พี่ฝากนำบัตร Safety Passport มาด้วยนะครับ ลูกค้าจะตรวจที่หน้าประตู", p_audience: "people", p_people: [crew.permId] });
+  // who has read the board's note: about half opened it, a third pressed Got it (never the suggested person)
+  const people = db.rpcs.crew_notes_status({ p_board: "b1", p_date: NEXT }, me).find((n) => n.id === safety).people.map((x) => x.employee_id).filter((id) => id !== crew.permId);
+  people.forEach((id, i) => {
+    if (i % 2) return;
+    db.seed("crew_note_reads", [{ note_id: safety, employee_id: id, kind: "open", at: ago(90 - i) }]);
+    if (i % 3 === 0) db.seed("crew_note_reads", [{ note_id: safety, employee_id: id, kind: "confirm", at: ago(85 - i) }]);
+  });
+  for (const id of ids) {
+    const st = db.rpcs.crew_notes_status({ p_board: "b1", p_date: NEXT }, me).find((n) => n.id === id);
+    st.people.filter((x) => x.employee_id !== crew.permId).slice(0, 2).forEach((x, i) => db.seed("crew_note_reads", [{ note_id: id, employee_id: x.employee_id, kind: "open", at: ago(40 - i) }]));
+  }
 }
 
 const api = { seed, ME, PROFILES, TODAY, NEXT, FORECAST, BOARDS };
