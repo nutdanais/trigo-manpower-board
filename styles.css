@@ -9463,3 +9463,23 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
 .mv-site-chip.on { background: var(--hover-tint); border-color: var(--primary); color: var(--primary-text); box-shadow: inset 0 0 0 1px var(--primary); }
 .mv-find { width: 100%; }
 .mv-col.hidden { display: none; }
+
+/* the view editor's conditions: a row per filter, its choices as ticks */
+.mv-conds { display: grid; gap: 8px; }
+.mv-cond { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); }
+.mv-cond-h { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.mv-cond-h small { color: var(--muted); }
+.mv-cond-x { margin-left: auto; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
+.mv-cond-x:hover { color: var(--danger); border-color: var(--danger); }
+.mv-opts { max-height: 132px; overflow-y: auto; }
+#modal-mission-view .mv-opt { font-family: inherit; }
+#modal-mission-view .mv-addfilter { width: auto; justify-self: start; }
+.mv-diff { font-weight: 600; }
+/* phone: the editor fills the screen and Cancel / Save stay pinned at the bottom while the rest scrolls */
+@media (max-width: 640px) {
+  #modal-mission-view { width: 100vw; max-width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+  #modal-mission-view .modal-actions { position: sticky; bottom: -20px; z-index: 3; flex-wrap: wrap; padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px)); }
+  #modal-mission-view .modal-actions .btn { min-height: 44px; }
+  #modal-mission-view .modal-actions .btn-primary { flex: 1 1 auto; }
+  #modal-mission-view .mv-cols { max-height: 38dvh; }
+}

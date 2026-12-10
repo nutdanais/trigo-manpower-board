@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-10m">
+<link rel="stylesheet" href="styles.css?v=2026-12-10n">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-10m"></script>
+<script src="version.js?v=2026-12-10n"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -1981,10 +1981,10 @@
         <div class="mv-cols" id="mv-cols"></div>
       </div>
       <div class="mv-sec">
-        <div class="mv-sec-h"><b>Pin to a site</b> <small>optional: leave empty to use the Site buttons above the list</small></div>
-        <div class="mv-chips" id="mv-sites" role="group" aria-label="Site"></div>
+        <div class="mv-sec-h"><b>Conditions</b> <small>the view shows only the missions that match all of them</small></div>
+        <div class="mv-conds" id="mv-conds"></div>
+        <select id="mv-addfilter" class="mv-addfilter" aria-label="Add a condition"></select>
         <label>Open or closed <select id="mv-status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select></label>
-        <p class="import-note" id="mv-filters-note"></p>
       </div>
       <div class="mv-three">
         <label>Group by <select id="mv-group"><option value="">No grouping</option><option value="site">Site</option><option value="board">Board</option><option value="host">Host</option><option value="customer">Customer</option></select></label>
@@ -2194,28 +2194,28 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-10m"></script>
-<script src="planning.js?v=2026-12-10m"></script>
-<script src="employee-id.js?v=2026-12-10m"></script>
-<script src="mission-number.js?v=2026-12-10m"></script>
-<script src="mission-activity.js?v=2026-12-10m"></script>
-<script src="host-pin.js?v=2026-12-10m"></script>
-<script src="area-map.js?v=2026-12-10m"></script>
-<script src="host-map.js?v=2026-12-10m"></script>
+<script src="i18n.js?v=2026-12-10n"></script>
+<script src="planning.js?v=2026-12-10n"></script>
+<script src="employee-id.js?v=2026-12-10n"></script>
+<script src="mission-number.js?v=2026-12-10n"></script>
+<script src="mission-activity.js?v=2026-12-10n"></script>
+<script src="host-pin.js?v=2026-12-10n"></script>
+<script src="area-map.js?v=2026-12-10n"></script>
+<script src="host-map.js?v=2026-12-10n"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-10m"></script>
-<script src="cloud.js?v=2026-12-10m"></script>
-<script src="charts.js?v=2026-12-10m"></script>
-<script src="xlsx-export.js?v=2026-12-10m"></script>
-<script src="orgchart-pptx.js?v=2026-12-10m"></script>
-<script src="bulk-edit.js?v=2026-12-10m"></script>
-<script src="mission-workbook.js?v=2026-12-10m"></script>
-<script src="mission-import.js?v=2026-12-10m"></script>
-<script src="crew-notes.js?v=2026-12-10m"></script>
-<script src="app.js?v=2026-12-10m"></script>
-<script src="report.js?v=2026-12-10m"></script>
-<script src="present.js?v=2026-12-10m"></script>
-<script src="crew-planner.js?v=2026-12-10m"></script>
+<script src="demo/demo-gate.js?v=2026-12-10n"></script>
+<script src="cloud.js?v=2026-12-10n"></script>
+<script src="charts.js?v=2026-12-10n"></script>
+<script src="xlsx-export.js?v=2026-12-10n"></script>
+<script src="orgchart-pptx.js?v=2026-12-10n"></script>
+<script src="bulk-edit.js?v=2026-12-10n"></script>
+<script src="mission-workbook.js?v=2026-12-10n"></script>
+<script src="mission-import.js?v=2026-12-10n"></script>
+<script src="crew-notes.js?v=2026-12-10n"></script>
+<script src="app.js?v=2026-12-10n"></script>
+<script src="report.js?v=2026-12-10n"></script>
+<script src="present.js?v=2026-12-10n"></script>
+<script src="crew-planner.js?v=2026-12-10n"></script>
 </body>
 </html>

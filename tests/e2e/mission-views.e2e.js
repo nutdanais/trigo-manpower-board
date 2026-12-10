@@ -80,7 +80,8 @@ async function step(name, fn) {
       for (let i = 0; i < 6; i++) await page.locator("#mv-cols .mv-col[data-k=invoicingType] [data-move='-1']").click();
       const order = await page.locator("#mv-cols .mv-col").evaluateAll((els) => els.map((e) => e.dataset.k));
       assert.ok(order.indexOf("invoicingType") < order.indexOf("dataEntry"), order.slice(0, 30).join(","));
-      await page.locator("#mv-sites input[value=BANGN]").check();
+      await page.selectOption("#mv-addfilter", "site");
+      await page.locator("#mv-conds [data-key=site] input[value=BANGN]").check();
       await page.selectOption("#mv-group", "site");
       await page.selectOption("#mv-status", "all");
       await page.click("#mv-save");
@@ -251,6 +252,54 @@ async function step(name, fn) {
       assert.ok(await page.locator("#missions-views").isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, "no sideways scroll");
       assert.ok(await page.evaluate(() => { const r = document.querySelector("#missions-views .mv-row"); return r.scrollWidth > r.clientWidth; }), "the row scrolls");
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    await step("the editor's conditions: + Filter adds a row, ticks narrow the list, × removes it; the changed bar lists what changed", async () => {
+      const { ctx, page, errors } = await open("?demo");
+      await toMissions(page);
+      await page.click("#missions-views [data-view-new]");
+      await page.locator("#modal-mission-view:not(.hidden)").waitFor();
+      assert.equal(await page.locator("#mv-conds .mv-cond").count(), 0, "a new view has no condition");
+      await page.selectOption("#mv-addfilter", "shift");
+      assert.equal(await page.locator("#mv-conds .mv-cond[data-key=shift]").count(), 1);
+      assert.ok(!(await page.locator("#mv-addfilter option[value=shift]").count()), "a used filter is no longer offered");
+      await page.locator("#mv-conds [data-key=shift] input[value=night]").check();
+      await page.selectOption("#mv-addfilter", "customer");
+      await page.locator("#mv-conds [data-key=customer] .mv-cond-x").click();
+      assert.equal(await page.locator("#mv-conds .mv-cond[data-key=customer]").count(), 0, "× removes the row");
+      await page.fill("#mv-name", "Nights");
+      await page.click("#mv-save");
+      await page.locator("#modal-mission-view").waitFor({ state: "hidden" });
+      const nights = await page.evaluate(() => missionRows().map((r) => r.shift));
+      assert.ok(nights.length && nights.every((t) => t === "night"), "the condition filters the list");
+      assert.deepEqual(await page.evaluate(() => cloud.missionViews()[0].definition.filters.shift), ["night"]);
+      await page.click("#missions-views [data-view-menu]");
+      await page.click("#missions-views [data-mv=edit]");
+      await page.locator("#mv-conds [data-key=shift] input[value=night]:checked").waitFor();
+      await page.click("#modal-mission-view .modal-actions [data-close]");
+      await page.evaluate(() => { state.missions.filters.shift = []; state.missions.group = "site"; state.listCols.missions.crew = false; renderMissionList(); });
+      const bar = await page.locator("#missions-views .mv-mod").innerText();
+      assert.match(bar, /Conditions: Shift/, bar);
+      assert.match(bar, /Group by/, bar);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+    await step("on a phone the editor fills the screen and Save stays in view while the form scrolls", async () => {
+      const { ctx, page, errors } = await open("?demo", { viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
+      await toMissions(page);
+      await page.evaluate(() => openMissionViewEditor());
+      await page.locator("#modal-mission-view:not(.hidden)").waitFor();
+      const box = await page.locator("#modal-mission-view").boundingBox();
+      assert.ok(box.width >= 389 && box.height >= 699, "full screen: " + JSON.stringify(box));
+      await page.evaluate(() => { document.querySelector("#modal-mission-view").scrollTop = 0; });
+      const save = await page.locator("#mv-save").boundingBox();
+      assert.ok(save.y + save.height <= 701 && save.y > 400, "Save pinned at the bottom before scrolling: " + JSON.stringify(save));
+      await page.evaluate(() => { document.querySelector("#modal-mission-view").scrollTop = 99999; });
+      const end = await page.locator("#mv-save").boundingBox();
+      assert.ok(end.y + end.height <= 701 && end.y > 400, "and at the end: " + JSON.stringify(end));
       assert.deepEqual(errors, []);
       await ctx.close();
     });
