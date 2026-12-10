@@ -163,7 +163,7 @@ The columns (letters are the workbook's; full evidence per column is in the guid
 | L | System | dropdown (Settings list) | Engineer | |
 | M | Sub-system | dropdown that depends on System | Engineer | 70 System / Sub-system pairs |
 | N | Mission type | dropdown, default "INSPECTION - corrective sorting & basic rework / containment" | Engineer | same value in 333 / 338 |
-| P | Type of operation | dropdown: Sort, Rework, Sort & Rework, Other (Reflash counts as Rework) | Engineer | |
+| P | Type of operation | dropdown: Sort, Rework, Sort & Rework, Other, and Reflash as its own value (answer of 10 Dec: follow the workbook's list) | Engineer | |
 | O | Breakpoint | quantity + unit, or TBC | Engineer | 179 / 338 were TBC. **Once per mission** (answer 3 of 8 Dec); when the suffix comes, the Admin may edit it per suffix |
 | Z | Agreed pace (pcs/hr) | number or N/A; allow one per part | Engineer | some cells held two paces |
 | AA | Wished pace (pcs/hr) | same | Engineer | |

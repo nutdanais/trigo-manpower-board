@@ -4553,7 +4553,7 @@ I18N.add({
   "The system a defect is in, for example Engine.": "ระบบที่พบข้อบกพร่อง เช่น เครื่องยนต์",
   "Each belongs to a System. Paste lines as System > Sub-system.": "แต่ละรายการอยู่ภายใต้ระบบหนึ่ง วางเป็นบรรทัดในรูปแบบ ระบบ > ระบบย่อย",
   "What kind of job it is. The first one is the usual one.": "ลักษณะของงาน ตัวแรกคือแบบที่ใช้บ่อยที่สุด",
-  "What is done on the parts. Reflash counts as Rework.": "สิ่งที่ทำกับชิ้นส่วน การ Reflash นับเป็นงานซ่อม (Rework)",
+  "What is done on the parts, for example Sort, Rework or Reflash.": "สิ่งที่ทำกับชิ้นส่วน เช่น คัดแยก (Sort) งานซ่อม (Rework) หรือ Reflash",
   "Add a System": "เพิ่มระบบ",
   "Add a Sub-system": "เพิ่มระบบย่อย",
   "Add a Mission type": "เพิ่มประเภทมิชชั่น",

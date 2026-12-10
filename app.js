@@ -15704,7 +15704,7 @@ const MISSION_LIST_KINDS = [
   { kind: "system", title: "Systems", one: "System", help: "The system a defect is in, for example Engine.", add: "Add a System" },
   { kind: "subsystem", title: "Sub-systems", one: "Sub-system", help: "Each belongs to a System. Paste lines as System > Sub-system.", add: "Add a Sub-system" },
   { kind: "mission_type", title: "Mission types", one: "Mission type", help: "What kind of job it is. The first one is the usual one.", add: "Add a Mission type" },
-  { kind: "operation", title: "Types of operation", one: "Type of operation", help: "What is done on the parts. Reflash counts as Rework.", add: "Add a Type of operation" },
+  { kind: "operation", title: "Types of operation", one: "Type of operation", help: "What is done on the parts, for example Sort, Rework or Reflash.", add: "Add a Type of operation" },
   // the admin and invoicing choices (migration-2026-12-10); they are shown only once that migration has run
   { kind: "invoice_timing", title: "Invoice timing", one: "Invoice timing", help: "When the customer is invoiced, for example URGENT INV CASE.", add: "Add an Invoice timing", needs: "missionAdmin" },
   { kind: "management_fee", title: "Management fees", one: "Management fee", help: "The usual management fees, offered when a mission's fee is typed.", add: "Add a Management fee", needs: "missionAdmin" },
