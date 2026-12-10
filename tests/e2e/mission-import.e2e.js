@@ -111,9 +111,11 @@ async function step(name, fn) {
       assert.match(text, /Nowhere Plant/, "the host that is not in the Host list is named");
       assert.match(text, /NOT-A-NUMBER/, "the bad row is named");
       assert.equal(await A.locator("#wbi-board option").count() > 0, true, "the board of the new missions is asked for");
-      assert.equal(await A.locator("#wbi-mode-list").isChecked(), true, "the Missions list only is the default");
-      assert.equal(await A.locator("#wbi-mode-board").count(), 1, "putting them straight on the board is offered");
+      assert.equal(await A.locator("input[name=wbi-place][value=list]").isChecked(), true, "the Missions list only is the default");
+      assert.equal(await A.locator("input[name=wbi-place][value=board]").count(), 1, "putting them straight on the board is offered");
       assert.doesNotMatch(text, /two suffixes in one month/i, "two suffixes in one month is normal: not flagged");
+      assert.equal(await A.locator("input[name=wbi-mode][value=fill]").isChecked(), true, "fill empty fields only is the default");
+      assert.equal(await A.locator("#wbi-copy").count(), 0, "no duplicate option: a mission is one mission");
       assert.equal(await A.locator("#btn-wbi-apply").isEnabled(), true);
     });
 
@@ -161,7 +163,7 @@ async function step(name, fn) {
       await A.setInputFiles("#wbi-file", []);
       await A.setInputFiles("#wbi-file", book2);
       await A.locator("#wbi-preview .bulk-chips").waitFor();
-      await A.check("#wbi-mode-board");
+      await A.check("input[name=wbi-place][value=board]");
       const board = await A.locator("#wbi-board").inputValue();
       const day = await A.locator("#wbi-date").inputValue();
       await A.click("#btn-wbi-apply");
@@ -169,6 +171,21 @@ async function step(name, fn) {
       assert.match(await A.locator("#wbi-preview").innerText(), /Put on the board:\s*1/);
       const on = await A.evaluate(async (a) => (await cloud.getMissionsForDate(a.board, a.day)).filter((m) => m.number === a.n).length, { board, day, n: N("9003") });
       assert.equal(on, 1, "the mission is on the board on the chosen day");
+    });
+
+    await step("Update from the file lists each change as old -> new and replaces the app's value", async () => {
+      const book3 = await writeBook(path.join(dir, "book3.xlsx"), [mission(existing.number, { customer: "Changed By Update", notes: [] })]);
+      await A.setInputFiles("#wbi-file", []);
+      await A.setInputFiles("#wbi-file", book3);
+      await A.locator("#wbi-preview .bulk-chips").waitFor();
+      await A.check("input[name=wbi-mode][value=update]");
+      await A.locator("#wbi-preview", { hasText: "What would change" }).waitFor();
+      const text = await A.locator("#wbi-preview").innerText();
+      assert.match(text, /Customer:[^\n]*Changed By Update/, "the change is listed old to new");
+      assert.match(text, /To update:\s*1/);
+      await A.click("#btn-wbi-apply");
+      await A.locator("#wbi-preview", { hasText: "Imported." }).waitFor();
+      assert.equal(await A.evaluate((n) => D().register.find((x) => x.number === n).customer, existing.number), "Changed By Update");
     });
 
     await step("a file that is not the workbook is refused in plain words", async () => {
