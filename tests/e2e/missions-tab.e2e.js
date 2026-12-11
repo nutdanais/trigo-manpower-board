@@ -974,6 +974,11 @@ async function step(name, fn) {
       await p.click(".bulk-choice[data-mode=add]");
       assert.equal(await p.locator("#bulk-place").isVisible(), true, "missions offer list or board");
       assert.equal(await p.locator("input[name=bulk-place][value=list]").isChecked(), true, "the Missions list by default");
+      // a role that can add missions but not plan the board (a Site Admin to begin with) is not offered the board
+      await p.evaluate(() => { D().perms[D().me.roleKey].board = "view"; bulkChooseMode("add"); });
+      assert.equal(await p.locator("#bulk-place").isVisible(), false, "no board option without Edit on the Board");
+      await p.evaluate(() => { D().perms[D().me.roleKey].board = "edit"; bulkChooseMode("add"); });
+      assert.equal(await p.locator("#bulk-place").isVisible(), true);
       const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
       assert.match(dl.suggestedFilename(), /^new_missions_template_\d{4}-\d{2}-\d{2}\.xlsx$/);
       const file = path.join(TMP, "new-missions.xlsx");
