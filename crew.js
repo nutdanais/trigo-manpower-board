@@ -32,7 +32,7 @@
     customer: "ลูกค้า", number: "หมายเลขมิชชั่น", ppe: "PPE", ppeRemind: "อย่าลืม PPE", remark: "หมายเหตุ", leader: "หัวหน้าทีม", crew: "ทีมงาน", engineer: "วิศวกร",
     people: (n) => n + " คน",
     sent: (t) => "ส่งให้ทีมงาน " + t, sentAgain: (t) => "ส่งใหม่ " + t, notMe: "นี่ไม่ใช่ฉัน",
-    notSent: "แผนพรุ่งนี้ยังไม่ได้ส่ง", notSentNext: "แผนวันทำงานถัดไปยังไม่ได้ส่ง", notSentSub: "ปกติภายใน 17:30", checkAgain: "ตรวจอีกครั้ง",
+    notSent: "แผนพรุ่งนี้ยังไม่ได้ส่ง", notSentNext: (d) => "แผนวัน" + d + " ยังไม่ได้ส่ง", notSentSub: (t) => "ปกติภายใน " + t, checkAgain: "ตรวจอีกครั้ง",
     nothingSent: "ยังไม่มีแผนที่ส่ง", nothingSentSub: "วิศวกรจะส่งแผนเมื่อพร้อม · เปิดลิงก์นี้อีกครั้งภายหลัง",
     changed: (t) => "มิชชั่นของคุณเปลี่ยนเมื่อ " + t, was: (s) => "เดิม " + s, now: (s) => "ตอนนี้ " + s, gotIt: "รับทราบ",
     confirmed: (t) => "คุณรับทราบการเปลี่ยนแปลงเมื่อ " + t, wasTag: "เดิม", nowTag: "ใหม่", newMark: "ใหม่", timeMark: "เวลาใหม่", what: "งาน", detailsChanged: "รายละเอียดเปลี่ยน · ดูการ์ดด้านล่าง", updated: (t) => "อัปเดต " + t,
@@ -70,7 +70,7 @@
     customer: "Customer", number: "Mission no.", ppe: "PPE", ppeRemind: "Don't forget PPE", remark: "Remark", leader: "Leader", crew: "Crew", engineer: "Engineer",
     people: (n) => n + (n === 1 ? " person" : " people"),
     sent: (t) => "Sent to crew " + t, sentAgain: (t) => "Sent again " + t, notMe: "This isn't me",
-    notSent: "Tomorrow's plan isn't sent yet", notSentNext: "The next working day's plan isn't sent yet", notSentSub: "Usually by 17:30.", checkAgain: "Check again",
+    notSent: "Tomorrow's plan isn't sent yet", notSentNext: (d) => d + " plan isn't sent yet", notSentSub: (t) => "Usually by " + t + ".", checkAgain: "Check again",
     nothingSent: "No plan has been sent yet", nothingSentSub: "Your engineer sends it when it's ready. Open this link again later.",
     changed: (t) => "Your mission changed at " + t, was: (s) => "Was " + s + ".", now: (s) => "Now " + s + ".", gotIt: "Got it",
     confirmed: (t) => "You confirmed the change at " + t, wasTag: "Was", nowTag: "Now", newMark: "New", timeMark: "New time", what: "Plan", detailsChanged: "Details changed. See the card below.", updated: (t) => "Updated " + t,
@@ -135,6 +135,12 @@
     if (c.date === addDays(today, 1)) return L.tomorrow;
     return shortDate(c.date, L);
   }
+  /* "Tomorrow's plan isn't sent yet", or, when the next working day is later (a Friday evening), "Mon 14 Dec plan isn't sent yet" */
+  function notSentWord(d, now, L) {
+    const next = d.next_day;
+    if (!next || next === addDays(isoOf(now), 1)) return L.notSent;
+    return L.notSentNext(shortDate(next, L));
+  }
   function shortDate(iso, L) {
     const d = new Date(iso + "T00:00:00");
     return L.dow[d.getDay()] + " " + d.getDate() + " " + L.mon[d.getMonth()];
@@ -162,7 +168,7 @@
     }).join("");
   }
 
-  const api = { normId, cardsToShow, cardEnd, dayWord, shortDate, timed, notesForDay, looseNotes, linkify, TH, EN };
+  const api = { normId, cardsToShow, notSentWord, cardEnd, dayWord, shortDate, timed, notesForDay, looseNotes, linkify, TH, EN };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.CrewPage = api;
 
@@ -560,8 +566,10 @@
     if (!show.length) {
       return out + notesHtml(looseNotes(notes, []), true) + `<div class="cr-banner info"><div class="row"><b>${esc(L.nothingSent)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.nothingSentSub)}</span></div>`;
     }
-    if (!show.some((c) => c.date > today)) {
-      out += `<div class="cr-banner info"><div class="row"><b>${esc(L.notSent)}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.notSentSub)}</span></div>`;
+    // a day still to come counts as sent even when its card is a day off the page leaves out (migration-2026-12-18);
+    // the banner names the next working day of the person's board (next_day, migration-2026-12-19), and its reminder time
+    if (!(d.cards || []).some((c) => c.date > today && !c.withdrawn)) {
+      out += `<div class="cr-banner info"><div class="row"><b>${esc(notSentWord(d, now, L))}</b><button type="button" class="cr-link" data-refresh>${ic("refresh")}${esc(L.checkAgain)}</button></div><span>${esc(L.notSentSub(d.reminder || "17:00"))}</span></div>`;
     }
     // notes for a day that has no card yet (tomorrow, not sent): under the banner, with their days
     out += notesHtml(looseNotes(notes, show.map((c) => c.date)), true);

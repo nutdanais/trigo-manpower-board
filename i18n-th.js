@@ -4849,6 +4849,8 @@ I18N.add({
   "Save note": "บันทึกโน้ต",
   "Post note": "โพสต์โน้ต",
   "Nobody in this group on": "ไม่มีใครในกลุ่มนี้ใน",
+  "Nobody is on Standby on": "ไม่มีใครสแตนด์บายใน",
+  "It's a day off for this board, so the people with nothing on are off. On a working day of the note, it reaches Standby as usual.": "เป็นวันหยุดของบอร์ดนี้ คนที่ไม่มีงานจึงหยุด ในวันทำงานของโน้ต จะถึงคนที่สแตนด์บายตามปกติ",
   "A group is worked out on each day of the note, so people placed later still get it.": "กลุ่มจะคิดใหม่ทุกวันของโน้ต คนที่จัดเข้าทีหลังก็ได้รับโน้ตด้วย",
   "Write the note first.": "เขียนโน้ตก่อน",
   "Check the days: the last one can't be before the first.": "ตรวจวันที่: วันสุดท้ายต้องไม่ก่อนวันแรก",

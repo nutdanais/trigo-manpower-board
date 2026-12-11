@@ -72,7 +72,8 @@
       case "mission": ids = onM((m) => String(m.number).trim().toUpperCase() === String(a.missionNumber || "").trim().toUpperCase()); break;
       case "engineer": ids = onM((m) => m.engineerId === a.engineerId); break;
       case "leave": ids = onLeave; break;
-      case "standby": return roster.filter((e) => !placed.has(e.id));
+      // nobody is on Standby on a non-working day: the people with nothing on are off (migration-2026-12-19)
+      case "standby": return isNonWorkingDate(state.date, boardId) ? [] : roster.filter((e) => !placed.has(e.id));
       case "board": return roster;
       case "area": return roster.filter((e) => e.areaId === a.value);
       case "position": return roster.filter((e) => e.position === a.value);
@@ -165,6 +166,11 @@
   function defaultAudience(boardId) {
     const me = myEngineer();
     if (me && peekPlan(boardId).missions.some((m) => !m.hidden && m.engineerId === me.id)) return { audience: "engineer", engineerId: me.id };
+    // a non-working day has no Standby: start with the crew of the first mission, or everyone on leave
+    if (isNonWorkingDate(state.date, boardId)) {
+      const m = peekPlan(boardId).missions.find((x) => !x.hidden);
+      return m ? { audience: "mission", missionNumber: m.number } : { audience: "leave" };
+    }
     return { audience: "standby" };
   }
 
@@ -255,7 +261,9 @@
       const who = reach(boardId, current());
       const oc = who.filter((e) => e.contract === "oncall").length;
       const day = `${fmtDow(state.date)} ${fmtDayMon(state.date)}`;
-      $m("#cn-reach").innerHTML = !who.length ? `Nobody in this group on ${dspan(day)}<br><span>A group is worked out on each day of the note, so people placed later still get it.</span>`
+      $m("#cn-reach").innerHTML = !who.length && aud.value === "standby" && isNonWorkingDate(state.date, boardId)
+        ? `Nobody is on Standby on ${dspan(day)}<br><span>It's a day off for this board, so the people with nothing on are off. On a working day of the note, it reaches Standby as usual.</span>`
+        : !who.length ? `Nobody in this group on ${dspan(day)}<br><span>A group is worked out on each day of the note, so people placed later still get it.</span>`
         : `Reaches ${plural(who.length, "person", "people")} on ${dspan(day)}` +
           (aud.value === "people" ? `: ${span(who.slice(0, 4).map((e) => e.name).join(", "))}${who.length > 4 ? ` +${who.length - 4}` : ""}` : "") +
           (oc ? `<br><span>${plural(oc, "is on-call", "are on-call")}: they see the note in full, whatever Settings → Crew link leaves off their card.</span>` : "");
