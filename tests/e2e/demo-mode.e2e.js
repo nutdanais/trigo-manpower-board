@@ -170,6 +170,31 @@ async function step(name, fn) {
       await ctx.close();
     });
 
+    await step("?demo&role=engineer: My account picks the engineer's own colour, and their cards follow", async () => {
+      const { ctx, page, errors } = await open("?demo&role=engineer");
+      await board(page);
+      await page.waitForTimeout(600);
+      await page.evaluate(() => openSettingsView());
+      await page.click("#settings-tabs [data-tab=account]");
+      await page.waitForSelector("#account-colour:not(.hidden)");
+      await page.click("#account-colour-pick input[type=color]");
+      await page.waitForSelector(".cf-pop");
+      await page.fill(".cf-pop .cf-hex input", "00897b");
+      await page.press(".cf-pop .cf-hex input", "Enter");
+      await page.click("#btn-sv-save");
+      await page.waitForFunction(() => !anySettingsDirty() && myEngineer() && myEngineer().color === "#00897b");
+      await page.click("#btn-settings-back");
+      const id = await page.evaluate(() => myEngineer().id);
+      const tops = await page.evaluate(() => [...document.querySelectorAll(".mission-card")]
+        .map((c) => ({ id: c.dataset.missionId, top: getComputedStyle(c).borderTopColor })));
+      const mineIds = await page.evaluate((e) => peekPlan(D().activeBoardId).missions.filter((m) => m.engineerId === e).map((m) => String(m.id)), id);
+      const mine = tops.filter((t) => mineIds.includes(t.id));
+      assert.ok(mine.length, "the demo engineer has a mission card on the board");
+      for (const t of mine) assert.equal(t.top, "rgb(0, 137, 123)");
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
     await step("Settings → Host experience works in the demo: lowering the days makes more people experienced, raising the at-risk number flags more hosts, and a reload starts again at 5 and 2", async () => {
       const { ctx, page, errors } = await open("?demo");
       await board(page);

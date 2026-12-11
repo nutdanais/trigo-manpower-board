@@ -900,6 +900,27 @@ class FakeDb {
         }))
         .sort((x, y) => x.display_name.localeCompare(y.display_name));
     };
+    /* set_my_engineer_color(p_color) (migration-2026-12-20): Settings -> My account. Changes only the engineers row
+       linked to the caller; an Engineer by role with no row yet gets one; anyone else is refused. */
+    this.rpcs.set_my_engineer_color = (a, u) => {
+      const refuse = (message, code = "42501") => { throw Object.assign(new Error(message), { code, message }); };
+      const me = this.t("profiles").find((p) => u && p.id === u.id);
+      if (!me || (me.status || "active") !== "active") refuse("Only an active account can choose a colour.");
+      const color = String(a.p_color || "").trim().toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(color)) refuse("That is not a colour (use one like #2a78d6).", "23514");
+      const rec = this.t("engineers").find((e) => e.profile_id === me.id);
+      if (rec) {
+        const prev = clone(rec);
+        rec.color = color;
+        this._afterWrite("engineers", "UPDATE", rec, prev, u);
+        return rec.id;
+      }
+      if (me.role_key !== "engineer") refuse("You are not on the Engineers list. An admin can add you under Settings -> Engineers.");
+      return this._insertRow("engineers", {
+        name: (me.display_name || "").trim() || me.full_name || String(me.email || "").split("@")[0],
+        phone: "", color, profile_id: me.id,
+      }, u).id;
+    };
     this.rpcs.touch_last_seen = () => null;
     this.rpcs.clear_must_change_password = () => null;
     this.rpcs.stamp_carry = (a) => {
