@@ -17650,14 +17650,14 @@ function saveEmployee(ev) {
    kept and named, and the page never claims a rollback it cannot do. */
 const SETTINGS_SECTIONS = {
   account:   { label: "My account",          group: "Personal",       hint: "Your profile and sign-in details." },
-  engineers: { label: "Engineers",           group: "Board setup",    hint: "Who can run a mission, and the colour of their mission cards." },
-  areas:     { label: "Service areas",       group: "Board setup",    hint: "Labels used across people, missions and hosts." },
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
-  hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
-  missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
-  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
+  areas:     { label: "Service areas",       group: "Board setup",    hint: "Labels used across people, missions and hosts." },
   sites:     { label: "Sites",               group: "Board setup",    hint: "The sites a mission number may start with, each with its full name. A change is saved at once." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
+  missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
+  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
+  engineers: { label: "Engineers",           group: "Board setup",    hint: "Who can run a mission, and the colour of their mission cards. Engineers can also pick their own colour under My account." },
+  hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
   roles:     { label: "Roles & permissions", group: "Administration", hint: "Review what each role can see and change." },
@@ -17974,7 +17974,7 @@ function svAtHome() { return !!(state.settingsOpen && state.svHome && svIsPhone(
 
 function svHomeMeta(tab) {
   const n = (one, many, c) => `${c} ${c === 1 ? one : many}`;
-  if (tab === "account") return { sub: "Name, mobile number, password" };
+  if (tab === "account") return { sub: myColourShown() ? "Name, mobile number, colour, password" : "Name, mobile number, password" };
   if (tab === "engineers") return { count: engineerPaneRows().length, sub: n("person", "people", engineerPaneRows().length) };
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
@@ -18111,8 +18111,14 @@ function settingsSaveOps(section) {
 
   if (section === "account") {
     const me = D().me || {};
-    ops.push({
-      keys: Object.keys(d), label: "Profile",
+    const profileKeys = Object.keys(d).filter(k => k !== "color");
+    if (d.color) {
+      const color = d.color.after;
+      if (!/^#[0-9a-f]{6}$/i.test(color || "")) errors.push("Pick a colour from the palette.");
+      else ops.push({ keys: ["color"], label: "My colour", run: () => cloud.setMyEngineerColor(color) });
+    }
+    if (profileKeys.length) ops.push({
+      keys: profileKeys, label: "Profile",
       // The full name is an admin's record of who somebody is (Users), not
       // something to edit here, so it goes back unchanged — update_my_profile
       // writes the whole row and would otherwise blank it. A blank display name
@@ -24708,6 +24714,56 @@ function renderAccountPane() {
   if (form.phone.value !== shown.phone) form.phone.value = shown.phone;
   // what the box would fill in by itself if it were left empty
   form.displayName.placeholder = autoDisplayName(me.fullName, me.email) || "e.g. Somchai.P";
+  renderAccountColour();
+}
+
+/* My colour on the board (migration-2026-12-20): someone on the Engineers list picks the colour of their own mission
+   cards. An Engineer by role who has no record yet (nobody has put them on a mission) gets one when they save. */
+function myColourShown() {
+  const me = D().me;
+  return !!(me && !me.legacy && me.status === "active" && (myEngineer() || me.roleKey === "engineer"));
+}
+function myColourSaved() { const e = myEngineer(); return e ? e.color : DEFAULT_ENGINEER_COLOR; }
+/* the other engineers' colours, by name, for the palette's dots and the "looks like" note */
+function myColourOthers() {
+  const mine = myEngineer(), me = D().me || {};
+  return engineerPaneRows()
+    .filter(r => !(mine && r.engineer && r.engineer.id === mine.id) && !(r.profile && r.profile.id === me.id))
+    .map(r => ({ color: r.color, name: r.name }));
+}
+function renderAccountColour() {
+  const card = $("#account-colour");
+  if (!card) return;
+  const on = myColourShown();
+  card.classList.toggle("hidden", !on);
+  const slot = $("#account-colour-pick");
+  if (!on) { slot.innerHTML = ""; return; }
+  const cur = sdVal("account", "color", myColourSaved());
+  let input = slot.querySelector("input[type=color]");
+  if (!input) {
+    slot.innerHTML = "";
+    const pick = svColourPick(cur, "My colour on the board", (v) => {
+      sdSet("account", "color", v.toLowerCase(), "My colour", () => myColourSaved().toLowerCase());
+      accountColourClash(v);
+    });
+    slot.appendChild(pick);
+    input = pick.querySelector("input");
+  } else if (input.value.toLowerCase() !== String(cur).toLowerCase()) {
+    input.value = cur;
+    input.closest(".sw-pick").querySelector("b").textContent = swHex(cur);
+  }
+  input.dataset.taken = JSON.stringify(myColourOthers().map(o => ({ c: o.color, n: o.name })));
+  accountColourClash(cur);
+}
+/* "Looks almost the same as Narin.K's on cards" */
+function accountColourClash(c) {
+  const note = $("#account-colour-clash");
+  if (!note) return;
+  const near = myColourOthers().filter(o => coloursNear(o.color, c)).map(o => o.name);
+  note.classList.toggle("hidden", !near.length);
+  note.innerHTML = near.length
+    ? `${icon("alert")} <span>Looks almost the same as</span> <b data-no-i18n>${escapeHtml(near.join(", "))}</b><span>'s colour on cards.</span>`
+    : "";
 }
 
 /* The same rule the database uses (derive_display_name), for the placeholder

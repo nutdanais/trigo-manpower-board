@@ -1133,7 +1133,7 @@ I18N.add({
   "Which service area this host sits in. The same pill shows on every mission card for the host.": "พื้นที่บริการที่โฮสต์นี้อยู่ ป้ายเดียวกันจะแสดงบนการ์ดมิชชั่นทุกใบของโฮสต์",
   "Who": "ใคร",
   "Who can edit my account?": "ใครแก้ไขบัญชีของฉันได้?",
-  "Who can run a mission, and the colour of their mission cards.": "ใครรันมิชชั่นได้ และสีของการ์ดมิชชั่นของเขา",
+  "Who can run a mission, and the colour of their mission cards. Engineers can also pick their own colour under My account.": "ใครรันมิชชั่นได้ และสีของการ์ดมิชชั่นของเขา วิศวกรเลือกสีของตัวเองได้ที่ บัญชีของฉัน",
   "Who is running Thu 15-Oct-2026's missions, and how many people they have out — across all boards. Click a row to open the board filtered to that engineer.": "ใครรันมิชชั่นของ Thu 15-Oct-2026 และมีกี่คนที่ออกปฏิบัติงาน — ในทุกบอร์ด คลิกแถวเพื่อเปิดบอร์ดที่กรองตามวิศวกรคนนั้น",
   "Will add": "จะเพิ่ม",
   "Will unhide": "จะแสดง",
@@ -1144,7 +1144,7 @@ I18N.add({
   "Years of service: All": "อายุงาน: ทั้งหมด",
   "Yes": "ใช่",
   "You can't change your own role or status — ask another admin.": "คุณเปลี่ยนบทบาทหรือสถานะของตัวเองไม่ได้ — ขอให้ผู้ดูแลระบบคนอื่นทำให้",
-  "You own your display name and phone number. An administrator controls your role and account status.": "ชื่อที่แสดงและเบอร์โทรศัพท์เป็นของคุณ ผู้ดูแลระบบควบคุมบทบาทและสถานะบัญชีของคุณ",
+  "You own your display name, phone number and colour. An administrator controls your role and account status.": "ชื่อที่แสดง เบอร์โทรศัพท์ และสีเป็นของคุณ ผู้ดูแลระบบควบคุมบทบาทและสถานะบัญชีของคุณ",
   "You'll see the new one on the next screen — it is shown once, so pass it on before you close it.": "คุณจะเห็นรหัสใหม่ในหน้าจอถัดไป ซึ่งแสดงเพียงครั้งเดียว ให้ส่งต่อให้เขาก่อนปิด",
   "Your access to this app has been switched off. Ask an admin if you think that's a mistake.": "สิทธิ์เข้าใช้แอปนี้ของคุณถูกปิดแล้ว หากคิดว่าผิดพลาด ให้ถามผู้ดูแลระบบ",
   "Your forecast alerts": "การแจ้งเตือนแผนคาดการณ์ของคุณ",
@@ -1778,6 +1778,7 @@ I18N.add({
   "No unsaved changes": "ไม่มีการเปลี่ยนแปลงที่ยังไม่บันทึก",
   "Back to Settings": "กลับไปที่การตั้งค่า",
   "Name, mobile number, password": "ชื่อ เบอร์มือถือ รหัสผ่าน",
+  "Name, mobile number, colour, password": "ชื่อ เบอร์มือถือ สี รหัสผ่าน",
   "What each role can see and change": "สิ่งที่แต่ละบทบาทดูและแก้ไขได้",
   "Adding engineers by account needs the one-time database update (migration-2026-09-06-display-names.sql).": "การเพิ่มวิศวกรจากบัญชีต้องอัปเดตฐานข้อมูลหนึ่งครั้ง (migration-2026-09-06-display-names.sql)"
 }, {
@@ -5241,4 +5242,10 @@ I18N.add({
   "Row {num} is itself \"Same mission as\" another row: point to that first row": "แถว {num} เองก็เป็น \"Same mission as\" ของแถวอื่น: ให้ชี้ไปที่แถวแรกนั้น",
   "Same mission as row \"{a}\" is not the number of another row in this file": "Same mission as row \"{a}\" ไม่ใช่หมายเลขแถวอื่นในไฟล์นี้",
   "Site code: {a}": "รหัสไซต์: {a}",
+  "My colour on the board": "สีของฉันบนบอร์ด",
+  "Used for your mission cards and your dot in Filter & sort. Pick one that stands apart from the other engineers'.": "ใช้กับการ์ดมิชชั่นของคุณ และจุดสีของคุณใน กรองและเรียง เลือกสีที่ต่างจากวิศวกรคนอื่นอย่างชัดเจน",
+  "Looks almost the same as": "ดูเกือบเหมือนกับสีของ",
+  "'s colour on cards.": "บนการ์ด",
+  "My colour": "สีของฉัน",
+  "Pick a colour from the palette.": "เลือกสีจากจานสี",
 });
