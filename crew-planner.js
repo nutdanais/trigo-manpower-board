@@ -21,11 +21,31 @@
   const EARLY = "08:00";      // a not-opened person who starts before this is someone to call
 
   /* ---------- when the steps show ---------- */
+  /* a non-working day (the board's weekend, or the Holiday switch) shows them once it has missions, or was sent, and
+     only once the database gives a day off its own card (crew_status says day_off: migration-2026-12-18), so a
+     holiday is never sent with Standby cards for the people who are off */
   function stepsOn(boardId) {
     if (!boardId || !cloud.crewOnBoard(boardId) || isForecastView()) return false;
-    if (state.date < todayStr() || isNonWorkingDate(state.date, boardId)) return false;
-    return !!cloud.crewStatusOn(boardId, state.date);
+    if (state.date < todayStr()) return false;
+    const st = cloud.crewStatusOn(boardId, state.date);
+    if (!st) return false;
+    return !isNonWorkingDate(state.date, boardId) || st.sent || ("day_off" in st && plannedHoliday(boardId, state.date));
   }
+  /* a non-working day with missions on its plan (only a loaded plan counts) */
+  function plannedHoliday(boardId, date) {
+    if (!isNonWorkingDate(date, boardId)) return false;
+    const plan = D().plans[boardId] && D().plans[boardId][date];
+    return !!(plan && plan.missions.some((m) => !m.hidden));
+  }
+  /* the days the crew link reminds about: the next working day, and tomorrow when it is a planned holiday */
+  function dueDates(boardId) {
+    const tomorrow = addDays(todayStr(), 1);
+    const next = nextWorkingDates(boardId, todayStr(), 1)[0];
+    const st = cloud.crewStatusOn(boardId, tomorrow);
+    const holiday = plannedHoliday(boardId, tomorrow) && !!st && "day_off" in st;
+    return [...new Set([holiday ? tomorrow : null, next].filter(Boolean))];
+  }
+  CP.dueDates = dueDates;
   CP.stepsOn = stepsOn;
 
   const hm = (ts) => { const d = new Date(ts); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
@@ -43,7 +63,8 @@
     const ticks = cloud.readyOn(boardId, date) || {};
     const ticked = engs.filter((e) => ticks[e.id]).length;
     const board = D().boards.find((b) => b.id === boardId) || {};
-    const people = st.people || [];
+    // a person who is off on a holiday (card 'off') counts only when that is a change they are asked to confirm
+    const people = (st.people || []).filter((p) => p.kind !== "off" || p.change_send);
     const reach = people.filter((p) => !p.cannot);
     const opened = reach.filter((p) => p.opened_at);
     const notOpened = reach.filter((p) => !p.opened_at);
@@ -54,8 +75,7 @@
     const openedUnconf = opened.filter((p) => unconfirmed.includes(p));
     const nothing = opened.filter((p) => !unconfirmed.includes(p));
     const pending = pv && st.sent ? (pv.changes || []) : [];
-    const next = nextWorkingDates(boardId, todayStr(), 1)[0];
-    const late = !st.sent && (date === todayStr() || (date === next && nowHM() >= (board.crewReminder || "17:00")));
+    const late = !st.sent && (date === todayStr() || (dueDates(boardId).includes(date) && nowHM() >= (board.crewReminder || "17:00")));
     return { st, pv, engs, ticks, ticked, planDone: engs.length > 0 && ticked === engs.length, board, people, reach, opened, notOpened, early, later,
       changed, unconfirmed, openedUnconf, nothing, pending, late, toCall: openedUnconf.length + early.length };
   }
@@ -294,7 +314,7 @@
   function placeWord(w) {
     if (!w) return "—";
     if (w.kind === "split") return (w.parts || []).map((p) => (p.part === "am" ? "AM " : "PM ") + placeWord(p)).join(" · ");
-    return w.kind === "mission" ? (w.host || "?") : w.kind === "leave" ? "Leave" : "Standby";
+    return w.kind === "mission" ? (w.host || "?") : w.kind === "leave" ? "Leave" : w.kind === "off" ? "Day off" : "Standby";
   }
   function changesPopHtml(m) {
     if (!m.changed.length) return `<p class="cs-note">No changes since the first send. When someone's host, mission, shift, hours, Leader, leave or PPE changes and you send again, they are asked to press Got it, and this shows who did.</p>`;
@@ -304,7 +324,7 @@
       m.changed.slice().sort((a, b) => (a.confirmed_at ? 1 : 0) - (b.confirmed_at ? 1 : 0)).map((p) => {
         const e = empOf(p.employee_id) || {};
         const was = placeWord(p.was);
-        const now = p.kind === "split" ? "Split day" : p.host || (p.kind === "leave" ? "Leave" : "Standby");
+        const now = p.kind === "split" ? "Split day" : p.host || (p.kind === "leave" ? "Leave" : p.kind === "off" ? "Day off" : "Standby");
         return `<div class="cs-call"><time>${escapeHtml(p.start || "—")}</time><span>${personLink(p.employee_id)} · <span data-no-i18n>${escapeHtml(was)}</span> → <span data-no-i18n>${escapeHtml(now)}</span>` +
           `${!p.confirmed_at && p.opened_at ? ` · opened ${hm(p.opened_at)}` : ""}</span>` +
           (p.confirmed_at ? `<span class="cs-ok">${icon("check")} ${hm(p.confirmed_at)}</span>` : e.phone ? telLink(e.phone, "cs-tel") : `<small class="cs-muted">no number</small>`) + `</div>`;
@@ -469,8 +489,10 @@
     const changed = pinChangedAt[boardId];
     let body, foot;
     if (!again) {
-      const parts = [["mission", c.mission, "On a mission", "var(--primary)"], ["leave", c.leave, "Leave", "#7a3fb0"], ["none", c.none, "Standby", "var(--cs-warn)"]];
-      body = `<div class="cs-stack">${parts.filter((p) => p[1]).map(([k, n, , col]) => `<i style="flex:${n};background:${col}">${k === "mission" ? `${n} on a mission` : n}</i>`).join("")}</div>` +
+      // a holiday (migration-2026-12-18) also counts the people who are off (in the legend only: the bar is who has something on)
+      const parts = [["mission", c.mission, "On a mission", "var(--primary)"], ["leave", c.leave, "Leave", "#7a3fb0"], ["none", c.none, "Standby", "var(--cs-warn)"],
+        ...(c.off ? [["off", c.off, "Day off", "var(--border)"]] : [])];
+      body = `<div class="cs-stack">${parts.filter((p) => p[1] && p[0] !== "off").map(([k, n, , col]) => `<i style="flex:${n};background:${col}">${k === "mission" ? `${n} on a mission` : n}</i>`).join("")}</div>` +
         `<div class="cs-legend">${parts.map(([, n, l, col]) => `<span><i style="background:${col}"></i>${l} ${n || 0}</span>`).join("")}</div>` +
         pinRow + ticksHtml + cannotHtml +
         `<label class="cs-check"><input type="checkbox" id="crew-incl-pin" ${changed ? "checked" : ""}> Put the board PIN in the group message</label>` +
@@ -479,7 +501,7 @@
     } else {
       const majors = (pv.changes || []).filter((x) => x.change === "major"), minors = (pv.changes || []).filter((x) => x.change === "minor");
       const place = (w) => (!w ? "Not on the plan" : w.kind === "mission" ? `${escapeHtml(w.host)}<small>${escapeHtml(w.number || "")}</small>`
-        : w.kind === "split" ? escapeHtml(placeWord(w)) : w.kind === "leave" ? "Leave" : "Standby");
+        : w.kind === "split" ? escapeHtml(placeWord(w)) : w.kind === "leave" ? "Leave" : w.kind === "off" ? "Day off" : "Standby");
       body = (majors.length ? majors.map((x) => `<div class="cs-pair"><span class="cs-who">${personLink(x.employee_id)}${x.opened_at ? ` <small>· opened the old plan at ${hm(x.opened_at)}</small>` : ""}</span>` +
           `<span class="cs-from" data-no-i18n>${place(x.was)}</span>${icon("arrow-right")}<span class="cs-to" data-no-i18n>${place(x.now)}</span></div>`).join("")
         : `<p class="cs-note">No one's host, mission, shift, hours, Leader, leave or PPE changed.</p>`) +
@@ -571,12 +593,11 @@
   /* Overview's attention card: the boards whose next working day is past its reminder time and not sent */
   CP.lateBoards = function (boards) {
     if (!feat().crew) return [];
-    return boards.filter((b) => cloud.crewOnBoard(b.id)).map((b) => {
-      const date = nextWorkingDates(b.id, todayStr(), 1)[0];
+    return boards.filter((b) => cloud.crewOnBoard(b.id)).flatMap((b) => dueDates(b.id).map((date) => {
       const st = cloud.crewStatusOn(b.id, date);
       const board = D().boards.find((x) => x.id === b.id) || b;
       return st && !st.sent && nowHM() >= (board.crewReminder || "17:00") ? { board, date } : null;
-    }).filter(Boolean);
+    })).filter(Boolean);
   };
 
   /* one of the facts on top of the Profile's Overview, filled in once crew_person answers */

@@ -1106,7 +1106,13 @@ async function refreshData() {
       can("ov.history") ? ensureHistoryLoaded() : Promise.resolve(),
       can("ov.history") ? ensureHistoryLastYearLoaded() : Promise.resolve(),
       // the crew link: has each board's next working day been sent? (the attention card's reminder line)
-      ...D().boards.map(b => cloud.ensureCrewLoaded(b.id, nextWorkingDates(b.id, todayStr(), 1)[0])),
+      // Tomorrow too when it is a non-working day: its plan says whether it is a planned holiday (crew-planner.js dueDates)
+      ...D().boards.map(async b => {
+        if (!cloud.crewOnBoard(b.id)) return;
+        const tomorrow = addDays(todayStr(), 1);
+        if (isNonWorkingDate(tomorrow, b.id)) await Promise.all([cloud.ensurePlanLoaded(b.id, tomorrow), cloud.ensureCrewLoaded(b.id, tomorrow)]);
+        await cloud.ensureCrewLoaded(b.id, nextWorkingDates(b.id, todayStr(), 1)[0]);
+      }),
     ]);
   } else if (isOrgChart()) {
     // the org chart is today's snapshot across every board, same read the

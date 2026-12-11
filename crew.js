@@ -40,6 +40,7 @@
     leave: { annual: "ลาพักร้อน", sick: "ลาป่วย", business: "ลากิจ", unpaid: "ลาไม่รับค่าจ้าง", exchange: "สลับวันหยุด" },
     leaveSub: "วันทำงานถัดไปจะแสดงเมื่อส่งแผนแล้ว",
     standby: "สแตนด์บาย", standbySub: "ยังไม่มีมิชชั่น · เปิดโทรศัพท์ไว้ วิศวกรอาจโทรหา",
+    dayOff: "วันหยุด", dayOffSub: "วันนั้นคุณไม่มีงาน",
     revised: "กำลังแก้ไขแผน", revisedSub: "ตรวจอีกครั้งภายหลัง · วิศวกรจะแจ้งในกลุ่ม",
     notMeTitle: (n) => "โทรศัพท์นี้ตั้งไว้ให้ " + n, notMeBody: "หนึ่งเครื่องเปิดได้หนึ่งคน ถ้านี่ไม่ใช่โทรศัพท์ของคุณ ให้วิศวกรล้างการตั้งค่าโทรศัพท์นี้ แล้วเข้าสู่ระบบด้วยรหัสของคุณ",
     back: "กลับ", newPhone: (n, p) => "ติดต่อ " + n + (p ? " " + p : ""),
@@ -77,6 +78,7 @@
     leave: { annual: "Annual Leave", sick: "Sick Leave", business: "Business Leave", unpaid: "Unpaid Leave", exchange: "Exchange Working Day" },
     leaveSub: "Your next working day after that shows once it's sent.",
     standby: "Standby", standbySub: "No mission yet. Keep your phone on; your engineer may call.",
+    dayOff: "Day off", dayOffSub: "You're not working that day.",
     revised: "Plan being revised", revisedSub: "Check again later. Your engineer will tell the group.",
     notMeTitle: (n) => "This phone is set up for " + n, notMeBody: "Each phone opens one person. If this isn't your phone, ask your engineer to clear it, then sign in with your own ID.",
     back: "Back", newPhone: (n, p) => "Contact " + n + (p ? " " + p : ""),
@@ -119,9 +121,11 @@
     const card = timed(c.card);
     return new Date(c.date + "T" + (card && card.kind === "mission" && card.start ? card.start : "00:00") + ":00");
   }
-  /* the cards still to come or still running, first to start first */
+  /* the cards still to come or still running, first to start first. A day off on a holiday (kind 'off',
+     migration-2026-12-18) shows only when it is a change, for someone taken off that day's plan */
   function cardsToShow(cards, now) {
-    return (cards || []).filter((c) => cardEnd(c) > now).sort((a, b) => cardStart(a) - cardStart(b));
+    return (cards || []).filter((c) => cardEnd(c) > now && !(c.card && c.card.kind === "off" && !c.change))
+      .sort((a, b) => cardStart(a) - cardStart(b));
   }
   /* "Today" / "Tonight" / "Tomorrow" / "Mon 7 Dec" */
   function dayWord(c, now, L) {
@@ -342,7 +346,7 @@
   function changeRows(w, card) {
     if (!w || !card) return [];
     const isM = (x) => x.kind === "mission";
-    const one = (x) => (isM(x) ? x.host : x.kind === "leave" ? L.leave[x.zone] || x.zone : L.standby);
+    const one = (x) => (isM(x) ? x.host : x.kind === "leave" ? L.leave[x.zone] || x.zone : x.kind === "off" ? L.dayOff : L.standby);
     const state = (x) => (x.kind === "split" ? (x.parts || []).map((p) => L[p.part] + " " + one(p)).join(" · ") : one(x));
     // a split day: the rows of each half that changed, named by its half (key "am:place", "pm:time" mark that part)
     if (w.kind === "split" && card.kind === "split") {
@@ -406,6 +410,7 @@
     if (c.withdrawn) return plain("wait", "edit", L.revised, L.revisedSub);
     if (card.kind === "split") return top + splitHtml(c, now, rows, foot);
     if (card.kind === "leave") return top + plain("leave", "cal", L.leave[card.zone] || card.zone, L.leaveSub);
+    if (card.kind === "off") return top + plain("off", "cal", L.dayOff, L.dayOffSub);
     if (card.kind !== "mission") return top + plain("sb", "phone", L.standby, L.standbySub);
     const night = card.shift === "night";
     const endDate = card.end && card.start && card.end <= card.start ? addDays(c.date, 1) : c.date;
