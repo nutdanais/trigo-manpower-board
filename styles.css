@@ -8455,6 +8455,9 @@ body.lf-drawer-open #toolbar-row1 { z-index: 101; }
 .sv-move-in .grow { flex: 1; }
 .sv-clash { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 12px 4px; padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: var(--r); background: var(--warn-surface); color: var(--warn-text); font-size: 13px; }
 .sv-clash > .ic { width: 15px; height: 15px; flex: none; }
+/* My account: "Looks almost the same as Narin.K's colour on cards" */
+.acct-colour-clash { color: var(--warn-text); margin-top: 6px; }
+.acct-colour-clash > .ic { width: 14px; height: 14px; vertical-align: -2px; }
 .sv-clash > span { flex: 1 1 240px; }
 /* the palette: a preset another engineer or area already uses */
 .cf-sw.cf-taken { position: relative; }

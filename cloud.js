@@ -1883,6 +1883,20 @@ const cloud = {
     await this._loadEngineers();
     await this._loadDirectory();
   },
+  /* Settings -> My account: the signed-in engineer's own colour (migration-2026-12-20). The function changes only the
+     record linked to this account, so it works for an Engineer whose role cannot edit Settings; an Engineer by role
+     with no record yet gets one. */
+  async setMyEngineerColor(color) {
+    const { error } = await sb.rpc("set_my_engineer_color", { p_color: color });
+    if (error) {
+      if (error.code === "PGRST202" || /could not find the function/i.test(error.message || "")) {
+        throw new Error("The database needs a one-time update before you can pick your colour: run supabase/migration-2026-12-20-my-engineer-colour.sql in the Supabase SQL Editor.");
+      }
+      throw error;
+    }
+    await this._loadEngineers();
+    await this._loadDirectory();
+  },
   /* Adding an engineer means naming an account: everyone with the Engineer role
      is on the list already, and this is for the manager or admin who also runs
      missions of their own. ensureEngineerForProfile is idempotent, so adding
