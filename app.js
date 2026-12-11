@@ -464,7 +464,7 @@ const state = {
   // restoreViewState() once cloud.init() has loaded both — that's the real value.
   date: defaultPlanningDate(),   // land on the next working day's plan, not today
   myEmail: null,   // set once at boot from cloud.getSession() — who to NOT toast about
-  filters: { engineer: [], host: [], customer: [], shift: [], highlight: [] },   // multi-select; [] = All. highlight: ["on"] = Highlighted only
+  filters: { site: [], engineer: [], host: [], customer: [], shift: [], highlight: [] },   // multi-select; [] = All. highlight: ["on"] = Highlighted only. site: the start of the number (missionSite)
   sort: "number",                // default: sort by mission number on every board
   unlockedDates: new Set(),   // past/today dates the user confirmed they want to edit
   editingMissionId: null,
@@ -3343,6 +3343,7 @@ function applySearchHighlight() {
 
 function missionMatchesFilters(m) {
   const f = state.filters;
+  if (f.site.length && !f.site.includes(missionSite(m) || MISSION_NONE)) return false;
   if (f.engineer.length && !f.engineer.includes(m.engineerId)) return false;
   if (f.host.length && !f.host.includes(m.host)) return false;
   if (f.customer.length && !f.customer.includes(m.customer)) return false;
@@ -8964,12 +8965,22 @@ function renderOverview() {
   Charts.wireChartTooltips(panel);
 }
 
-const FILTER_LABELS = { engineer: "Engineer", host: "Host", customer: "Customer", shift: "Shift" };
+const FILTER_LABELS = { site: "Site", engineer: "Engineer", host: "Host", customer: "Customer", shift: "Shift" };
 
 function filterOptions(key) {
   const plan = getPlan();
   if (key === "engineer") return D().engineers.map(e => ({ value: e.id, label: e.name }));
   if (key === "shift") return [{ value: "day", label: "Day" }, { value: "night", label: "Night" }];
+  if (key === "site") {
+    // the start of the mission numbers on this board (BANGN.26.0001), with the name Settings -> Sites gives it
+    const names = new Map(cloud.sites().map(x => [x.code, x.name]));
+    const shown = plan.missions.filter(m => !m.hidden);
+    const codes = new Set(shown.map(missionSite).filter(Boolean));
+    for (const v of state.filters.site) if (v !== MISSION_NONE) codes.add(v);   // a ticked choice stays listed
+    const out = [...codes].sort().map(c => ({ value: c, label: names.get(c) ? `${c} · ${names.get(c)}` : c }));
+    if (shown.some(m => !missionSite(m)) || state.filters.site.includes(MISSION_NONE)) out.push({ value: MISSION_NONE, label: "— none —" });
+    return out;
+  }
   const vals = [...new Set(plan.missions.filter(m => !m.hidden).map(m => m[key]))].sort();
   return vals.map(v => ({ value: v, label: v }));
 }
@@ -9033,12 +9044,16 @@ const LIST_FILTERS = {
   },
 };
 /* The board's Filter & sort uses the same drawer. Its filters fade the cards that don't match
-   rather than hide them, so its button says how many match; Highlighted only, Sort by and the
-   names stay below the filters (index.html). */
+   rather than hide them, so its button says how many match. Names on cards, Sort by and
+   Highlighted only are controls of their own (index.html) that the drawer moves in among the
+   filters (layout, slots); Host and Customer start folded to one line (fold). */
 LIST_FILTERS.board = {
   box: "#board-filters", pop: "#filter-pop", btn: "#btn-filter-pop", badge: "#filter-count", chips: null,
   st: () => state, labels: () => FILTER_LABELS,
-  order: ["shift", "engineer", "host", "customer"],
+  order: ["site", "engineer", "host", "customer", "shift"],
+  layout: ["names", "sort", "site", "engineer", "host", "customer", "highlight", "shift"],
+  slots: { names: "#filter-names", sort: "#filter-sort", highlight: "#filter-hl" },
+  fold: ["host", "customer"],
   options: (k) => filterOptions(k), defaults: {}, long: ["host", "customer"],
   rows: () => getPlan().missions.filter(m => !m.hidden && missionMatchesFilters(m)).length,
   noun: (n) => plural(n, "mission", "missions"), show: (n) => `Done · ${n} match`,
@@ -9060,6 +9075,7 @@ LIST_FILTERS.orgchart = {
   redraw: () => orgApplyFilters(),
 };
 const lfQuery = { emplist: {}, hostlist: {}, missions: {}, board: {}, orgchart: {} };   // what is typed in a long list's search box
+const lfOpen = { emplist: {}, hostlist: {}, missions: {}, board: {}, orgchart: {} };    // a folded topic (cfg.fold) opened with a click
 const LF_SEG_MAX = 4, LF_SEG_LABEL = 18;
 
 /* rows the list would show with these filters in place of the current ones */
@@ -9126,34 +9142,34 @@ function renderListFilterDrawer(tab) {
   const focusKey = act && act.matches && act.matches(`${cfg.box} input[data-q]`) ? act.dataset.q : null;
   const caret = focusKey ? act.selectionStart : 0;
   const scroll = box.scrollTop;
+  // controls of their own placed among the topics (the board's Sort by...): held while the drawer is redrawn
+  const slots = {};
+  for (const [k, sel] of Object.entries(cfg.slots || {})) slots[k] = $(sel);
   let html = "";
-  for (const k of cfg.order) {
+  for (const k of cfg.layout || cfg.order) {
+    if (slots[k]) { html += `<section class="lf-sec lf-slot" data-slot="${k}"></section>`; continue; }
     const opts = cfg.options(k);
     const sel = f[k] || [];
     const count = (v) => (cfg.count ? cfg.count(k, v, f) : lfCount(cfg, { ...f, [k]: [v] }));
-    const head = `<div class="lf-sec-head"><b>${escapeHtml(labels[k])}</b>` +
-      (sel.length ? `<span class="lf-on"><span>${sel.length} on</span> · <button type="button" class="lf-link" data-rm="${k}">Clear</button></span>` : "") + `</div>`;
-    const dot = (o) => { const c = cfg.color ? cfg.color(k, o.value) : k === "areaId" ? lfAreaColor(o.value) : ""; return c ? `<i class="lf-dot" style="background:${escapeHtml(c)}"></i>` : ""; };
-    let body;
-    if (cfg.long.includes(k)) {
-      const term = (q[k] || "").trim().toLowerCase();
-      const list = opts.filter(o => !term || o.label.toLowerCase().includes(term) || sel.includes(o.value));
-      body = `<input type="search" class="lf-search" data-q="${k}" value="${escapeHtml(q[k] || "")}" placeholder="Search ${escapeHtml(labels[k].toLowerCase())}…" aria-label="Search ${escapeHtml(labels[k])}" autocomplete="off">` +
-        `<div class="lf-list" role="group" aria-label="${escapeHtml(labels[k])}">` +
-        (list.length ? list.map(o => { const n = count(o.value), on = sel.includes(o.value);
-          return `<label class="lf-cb${!n && !on ? " lf-zero" : ""}"><input type="checkbox" data-k="${k}" value="${escapeHtml(o.value)}"${on ? " checked" : ""}>` +
-            `<span data-no-i18n>${escapeHtml(o.label)}</span><small>${n}</small></label>`; }).join("")
-          : `<p class="lf-none">No match</p>`) + `</div>`;
-    } else {
-      const seg = opts.length <= LF_SEG_MAX && opts.every(o => o.label.length <= LF_SEG_LABEL);
-      body = `<div class="${seg ? "lf-seg" : "lf-chips"}" role="group" aria-label="${escapeHtml(labels[k])}">` +
-        opts.map(o => { const n = count(o.value), on = sel.includes(o.value);
-          return `<button type="button" class="lf-opt${!n && !on ? " lf-zero" : ""}" data-k="${k}" data-v="${escapeHtml(o.value)}" aria-pressed="${on}">` +
-            `${dot(o)}<span${lfIsData(cfg, k) ? " data-no-i18n" : ""}>${escapeHtml(o.label)}</span><small>${n}</small></button>`; }).join("") + `</div>`;
+    const onBit = sel.length ? `<span class="lf-on"><span>${sel.length} on</span> · <button type="button" class="lf-link" data-rm="${k}">Clear</button></span>` : "";
+    // a folded topic is one line: its name and what is ticked ("All · 14" when nothing is); a click opens it
+    const folded = cfg.fold && cfg.fold.includes(k) && !lfOpen[tab][k];
+    if (cfg.fold && cfg.fold.includes(k)) {
+      const names = sel.map(v => (opts.find(o => o.value === v) || { label: v === MISSION_NONE ? "— none —" : v }).label);
+      const sum = !folded ? "" : names.length
+        ? `<span class="lf-sum" data-no-i18n>${escapeHtml(names.length > 2 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", "))}</span>`
+        : `<span class="lf-sum"><span>All</span> · ${opts.length}</span>`;
+      const fhead = `<div class="lf-sec-head"><button type="button" class="lf-fold" data-fold="${k}" aria-expanded="${!folded}">${icon("chevron-down")}<b>${escapeHtml(labels[k])}</b>${sum}</button>` +
+        (folded ? (sel.length ? `<button type="button" class="lf-link" data-rm="${k}">Clear</button>` : "") : onBit) + `</div>`;
+      if (folded) { html += `<section class="lf-sec lf-folded" data-filter="${k}">${fhead}</section>`; continue; }
+      html += `<section class="lf-sec lf-foldable" data-filter="${k}">${fhead}${lfBody(cfg, k, opts, sel, count, q, labels)}</section>`;
+      continue;
     }
-    html += `<section class="lf-sec" data-filter="${k}">${head}${body}</section>`;
+    const head = `<div class="lf-sec-head"><b>${escapeHtml(labels[k])}</b>` + onBit + `</div>`;
+    html += `<section class="lf-sec" data-filter="${k}">${head}${lfBody(cfg, k, opts, sel, count, q, labels)}</section>`;
   }
   box.innerHTML = html;
+  for (const [k, el] of Object.entries(slots)) { const slot = box.querySelector(`.lf-slot[data-slot="${k}"]`); if (el && slot) slot.append(el); }
   box.scrollTop = scroll;
   if (focusKey) { const inp = box.querySelector(`input[data-q="${focusKey}"]`); if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); } }
   const pop = $(cfg.pop);
@@ -9161,6 +9177,28 @@ function renderListFilterDrawer(tab) {
   if (show) show.textContent = cfg.show ? cfg.show(cfg.rows()) : "Show " + cfg.noun(cfg.rows());
   const reset = pop.querySelector(".lf-reset");
   if (reset) reset.disabled = lfIsDefault(cfg);
+}
+/* a topic's choices: a search box over tick boxes for a long list of names, else a button group or chips */
+function lfBody(cfg, k, opts, sel, count, q, labels) {
+  const dot = (o) => { const c = cfg.color ? cfg.color(k, o.value) : k === "areaId" ? lfAreaColor(o.value) : ""; return c ? `<i class="lf-dot" style="background:${escapeHtml(c)}"></i>` : ""; };
+  let body;
+  if (cfg.long.includes(k)) {
+    const term = (q[k] || "").trim().toLowerCase();
+    const list = opts.filter(o => !term || o.label.toLowerCase().includes(term) || sel.includes(o.value));
+    body = `<input type="search" class="lf-search" data-q="${k}" value="${escapeHtml(q[k] || "")}" placeholder="Search ${escapeHtml(labels[k].toLowerCase())}…" aria-label="Search ${escapeHtml(labels[k])}" autocomplete="off">` +
+      `<div class="lf-list" role="group" aria-label="${escapeHtml(labels[k])}">` +
+      (list.length ? list.map(o => { const n = count(o.value), on = sel.includes(o.value);
+        return `<label class="lf-cb${!n && !on ? " lf-zero" : ""}"><input type="checkbox" data-k="${k}" value="${escapeHtml(o.value)}"${on ? " checked" : ""}>` +
+          `<span data-no-i18n>${escapeHtml(o.label)}</span><small>${n}</small></label>`; }).join("")
+        : `<p class="lf-none">No match</p>`) + `</div>`;
+  } else {
+    const seg = opts.length <= LF_SEG_MAX && opts.every(o => o.label.length <= LF_SEG_LABEL);
+    body = `<div class="${seg ? "lf-seg" : "lf-chips"}" role="group" aria-label="${escapeHtml(labels[k])}">` +
+      opts.map(o => { const n = count(o.value), on = sel.includes(o.value);
+        return `<button type="button" class="lf-opt${!n && !on ? " lf-zero" : ""}" data-k="${k}" data-v="${escapeHtml(o.value)}" aria-pressed="${on}">` +
+          `${dot(o)}<span${lfIsData(cfg, k) ? " data-no-i18n" : ""}>${escapeHtml(o.label)}</span><small>${n}</small></button>`; }).join("") + `</div>`;
+  }
+  return body;
 }
 
 /* one set of handlers per tab, on the drawer and on the chip row */
@@ -9170,11 +9208,15 @@ function wireListFilters() {
     const change = () => cfg.redraw();
     const box = $(cfg.box), pop = $(cfg.pop);
     box.addEventListener("click", (ev) => {
+      // a control of its own (Sort by, Names on cards, Highlighted only) handles its clicks as it did outside the drawer
+      if (ev.target.closest(".lf-slot")) return;
       // the drawer is redrawn under the click: keep the click from reaching the
       // page's "click outside closes the menu" handler with a detached target
       ev.stopPropagation();
       const opt = ev.target.closest(".lf-opt");
       const rm = ev.target.closest("[data-rm]");
+      const fold = ev.target.closest("[data-fold]");
+      if (fold) { lfOpen[tab][fold.dataset.fold] = !lfOpen[tab][fold.dataset.fold]; renderListFilterDrawer(tab); return; }
       if (opt) {
         const f = lfFilters(cfg), set = new Set(f[opt.dataset.k]);
         set.has(opt.dataset.v) ? set.delete(opt.dataset.v) : set.add(opt.dataset.v);
