@@ -349,7 +349,7 @@ I18N.add({
   "Engineer:": "วิศวกร:",
   "Engineer: All": "วิศวกร: ทั้งหมด",
   "Engineers": "วิศวกร",
-  "Settings → Engineers, Service areas, Boards and their working days, Host experience, and Crew link (Sites has its own row, below)": "ตั้งค่า → วิศวกร พื้นที่บริการ บอร์ดและวันทำงานของบอร์ด ความชำนาญหน้างาน และลิงก์ทีมงาน (สถานที่มีแถวของตัวเอง อยู่ด้านล่าง)",
+  "Settings → Boards and their working days, Service areas, Engineers, Host experience, and Crew link (Sites has its own row, below)": "ตั้งค่า → บอร์ดและวันทำงานของบอร์ด พื้นที่บริการ วิศวกร ความชำนาญหน้างาน และลิงก์ทีมงาน (สถานที่มีแถวของตัวเอง อยู่ด้านล่าง)",
   "Engineers:": "วิศวกร:",
   "English": "อังกฤษ",
   "English name": "ชื่อภาษาอังกฤษ",

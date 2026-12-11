@@ -699,7 +699,7 @@ const PERM_AREAS = [
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
     { key: "crewnotewide", label: "Crew notes to wider groups", hint: "A crew note to the whole board, a service area, a position or on-call staff (Edit on the Board writes to people, crews, leave and Standby)", allowOnly: true },
-    { key: "settings", label: "Settings",       hint: "Settings → Engineers, Service areas, Boards and their working days, Host experience, and Crew link (Sites has its own row, below)" },
+    { key: "settings", label: "Settings",       hint: "Settings → Boards and their working days, Service areas, Engineers, Host experience, and Crew link (Sites has its own row, below)" },
     { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
     { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },

@@ -393,7 +393,7 @@ async function step(name, fn) {
       const at = areas.indexOf("Settings");
       assert.deepEqual(areas.slice(at, at + 5), ["Settings", "Sites", "Mission lists", "Mission required fields", "Rename & delete boards"]);
       const settingsHint = await p.locator("#roles-matrix tbody tr.rm-row").nth(at).locator("small").innerText();
-      assert.match(settingsHint, /Engineers, Service areas, Boards and their working days, Host experience, and Crew link \(Sites has its own row, below\)/);
+      assert.match(settingsHint, /Boards and their working days, Service areas, Engineers, Host experience, and Crew link \(Sites has its own row, below\)/);
       assert.match(await p.locator("#roles-matrix tbody tr.rm-row").nth(areas.indexOf("Host")).locator("small").innerText(), /^Hosts and their records/, "Host no longer says Sites");
       // Loans today has no row in this database: it shows (and works) as By board does
       assert.equal(await p.locator('#roles-matrix [aria-label^="Loans today for Viewer:"]').innerText(), "View");
