@@ -9634,7 +9634,9 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 #missions-cols-pop .mc-acts { flex-wrap: wrap; }
 
 /* ===== Required within N days (migration-2026-12-21): Settings' three-way choice, the To do bell, the phone's count ===== */
-.rq-row3 { cursor: default; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; padding-bottom: 8px; }
+.rq-cards:has(.rq-row3) { grid-template-columns: 1fr; max-width: 760px; }
+.rq-row3 { cursor: default; flex-wrap: nowrap; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+.rq-row3 .rq-name { flex: 1 1 0; min-width: 0; line-height: 1.35; }
 .rq-row3:hover { background: none; }
 .rq-name small.rq-note { display: block; font-size: 12px; color: var(--muted); }
 .rq-seg { margin-top: 0; flex: none; }
@@ -9643,9 +9645,10 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .rq-seg button[aria-pressed="true"]:disabled { opacity: 1; }
 .rq-later .rq-seg button[aria-pressed="true"] { color: #8a4f10; }
 .rq-who { margin: 0; padding: 8px 18px; border-top: 1px solid var(--sv-line, #eceff3); }
-.rq-days { margin-bottom: 14px; }
+.rq-days { margin-bottom: 14px; max-width: 760px; }
 .rq-days #rq-days { width: 72px; }
 @media (max-width: 640px) {
+  .rq-row3 { flex-wrap: wrap; gap: 8px 12px; }
   .rq-row3 .rq-name { flex-basis: 100%; }
   .rq-seg { width: 100%; }
   .rq-seg button { flex: 1; padding: 0 4px; }
