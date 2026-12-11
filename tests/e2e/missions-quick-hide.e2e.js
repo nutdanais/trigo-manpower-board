@@ -106,6 +106,7 @@ async function step(name, fn) {
       const shown = await page.locator("#missions-cols-pop .ms-opt:visible span").allInnerTexts();
       assert.deepEqual(shown, ["Agreed pace", "Wished pace"]);
       assert.equal(await page.locator("#missions-cols-pop .mc-group:visible").count(), 1);
+      assert.equal(await page.locator("#missions-cols-pop .mc-group:visible").evaluate((g) => getComputedStyle(g).borderTopStyle), "none", "no divider above the only group left");
       await page.fill("#missions-cols-pop .mc-find", "zzz");
       assert.equal(await page.locator("#missions-cols-pop .mc-none").isVisible(), true, "says when nothing matches");
       await page.fill("#missions-cols-pop .mc-find", "");
