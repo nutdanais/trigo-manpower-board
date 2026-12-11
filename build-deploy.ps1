@@ -30,7 +30,6 @@ Copy-Item (Join-Path $root "employee-id.js") $deploy -Force
 Copy-Item (Join-Path $root "mission-number.js") $deploy -Force
 Copy-Item (Join-Path $root "mission-activity.js") $deploy -Force
 Copy-Item (Join-Path $root "mission-workbook.js") $deploy -Force
-Copy-Item (Join-Path $root "mission-import.js") $deploy -Force
 Copy-Item (Join-Path $root "host-pin.js") $deploy -Force
 Copy-Item (Join-Path $root "area-map.js") $deploy -Force
 Copy-Item (Join-Path $root "host-map.js") $deploy -Force
