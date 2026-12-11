@@ -1392,16 +1392,20 @@ class FakeDb {
       const e = this.t("employees").find((x) => x.id === emp);
       if (!boardOf(e.board_id).crew_link) return { error: "off" };
       const from = addDays(today(), -1);
+      // each board's latest send of a day that ever had a card for the person, its card if it still has one
+      // (migration-2026-12-19: someone moved or lent away stops seeing the old board's card once it sends again)
+      const days = new Set(this.t("crew_sends").filter((s) => s.plan_date >= from && this.t("crew_cards").some((c) => c.send_id === s.id && c.employee_id === emp))
+        .map((s) => s.board_id + "|" + s.plan_date));
       const latest = new Map();
       for (const s of this.t("crew_sends")) {
-        if (s.plan_date < from || !this.t("crew_cards").some((c) => c.send_id === s.id && c.employee_id === emp)) continue;
         const k = s.board_id + "|" + s.plan_date;
+        if (!days.has(k)) continue;
         if (!latest.has(k) || latest.get(k).seq < s.seq) latest.set(k, s);
       }
       const cards = [];
       for (const s of [...latest.values()].sort((x, y) => (x.plan_date < y.plan_date ? -1 : 1))) {
         const c = this.t("crew_cards").find((x) => x.send_id === s.id && x.employee_id === emp);
-        if (!c && !s.withdrawn_at) continue;
+        if (!c) continue;
         if (!s.withdrawn_at && c && !view(emp, s.id, "open")) this._insertRow("crew_views", { employee_id: emp, send_id: s.id, kind: "open", at: this.now() }, null);
         const conf = view(emp, s.id, "confirm");
         cards.push({ send_id: s.id, date: s.plan_date, seq: s.seq, sent_at: s.sent_at, withdrawn: !!s.withdrawn_at,
@@ -1409,8 +1413,10 @@ class FakeDb {
           changed_at: c && c.change ? s.sent_at : null, confirmed_at: conf ? conf.at : null });
       }
       const onBoard = effBoard(e, addDays(today(), 1));
+      let next = addDays(today(), 1);
+      for (let i = 0; i < 60 && dayOff(effBoard(e, next), next); i++) next = addDays(next, 1);
       return { person: { name_th: e.name_th, name_en: nameEn(e), trigo_id: e.trigo_id || null, contract: e.contract },
-        board: boardOf(onBoard).name || null, today: today(), cards };
+        board: boardOf(onBoard).name || null, today: today(), next_day: next, reminder: String(boardOf(onBoard).crew_reminder || "17:00").slice(0, 5), cards };
     };
 
     this.rpcs.crew_confirm = (a) => {
@@ -1458,7 +1464,9 @@ class FakeDb {
           const o = old.get(n.employee_id) || null;
           const op = this.t("crew_views").filter((v) => v.employee_id === n.employee_id && v.send_id === last.id && v.kind === "open").map((v) => v.at).sort()[0] || null;
           return { employee_id: n.employee_id, change: !o || major(o) !== major(n.card) ? "major" : "minor", was: was(o), now: was(n.card), opened_at: op };
-        }) };
+        }).concat([...old.entries()].filter(([id, card]) => card.kind !== "off" && !now.some((n) => n.employee_id === id)).map(([id, card]) => ({   // left the board's day (migration-2026-12-19)
+          employee_id: id, change: "major", was: was(card), now: null,
+          opened_at: this.t("crew_views").filter((v) => v.employee_id === id && v.send_id === last.id && v.kind === "open").map((v) => v.at).sort()[0] || null }))) };
     };
 
     this.rpcs.crew_send = (a, u) => {
@@ -1528,7 +1536,7 @@ class FakeDb {
           case "mission": return onM(e, (m) => String(m.number || "").trim().toUpperCase() === String(n.mission_number || "").trim().toUpperCase());
           case "engineer": return onM(e, (m) => m.engineer_id === n.engineer_id);
           case "leave": return rows(e).some((x) => x.zone);
-          case "standby": return !rows(e).length;
+          case "standby": return !rows(e).length && !dayOff(n.board_id, day);   // nobody is on Standby on a non-working day (migration-2026-12-19)
           case "area": return String(e.area_id || "") === String(n.value || "");
           case "position": return e.position === n.value;
           case "contract": return e.contract === n.value;
