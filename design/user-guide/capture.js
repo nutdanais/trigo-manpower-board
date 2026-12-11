@@ -198,6 +198,35 @@ const SHOTS = {
     await p.click("[data-view-new]"); await p.waitForSelector("#modal-mission-view:not(.hidden)"); await settle(p, 700);
     return { el: "#modal-mission-view" };
   }),
+  // Bulk edit (the guide's "Bulk edit with Excel" section): the first question, then the review of a filled template
+  "bulk-choose": both("desk", async (p) => {
+    await tab(p, "missions"); await settle(p, 1200);
+    await p.click("#btn-missions-bulk"); await p.waitForSelector("#modal-bulk:not(.hidden)"); await settle(p, 700);
+    const m = await p.locator("#modal-bulk").boundingBox(), c = await p.locator(".bulk-choice[data-mode=change]").boundingBox();
+    return { clip: { x: m.x, y: m.y, width: m.width, height: c.y + c.height + 20 - m.y } };
+  }),
+  "bulk-review": both("desk", async (p) => {
+    await tab(p, "missions"); await settle(p, 1200);
+    await p.click("#btn-missions-bulk"); await p.waitForSelector("#modal-bulk:not(.hidden)");
+    await p.click(".bulk-choice[data-mode=add]");
+    const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
+    const ExcelJS = require("../../vendor/exceljs.min.js");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(fs.readFileSync(await dl.path()));
+    const ws = wb.getWorksheet("Missions");
+    const head = ws.getRow(1).values.slice(1).map(String);
+    const put = (r, vals) => { for (const [k, v] of Object.entries(vals)) { const c = head.indexOf(k); if (c < 0) throw new Error("no column " + k); ws.getCell(r, c + 1).value = v; } };
+    const yy = String(new Date().getFullYear()).slice(2);
+    put(2, { "Board *": "Rayong", "Etraq number? *": "Not in Etraq yet", "Site code": "RYGTH", "Shift *": "Day", "Customer *": "Wolfen Electric", "Host *": "TTKM" });
+    put(3, { "Board *": "Rayong", "Etraq number? *": "Not in Etraq yet", "Same mission as row": 2, "Shift *": "Night", "Customer *": "Wolfen Electric", "Host *": "TTKM" });
+    put(4, { "Board *": "Rayong", "Etraq number? *": "I have it", "Mission number": `RYGTH.${yy}.0950`, "Shift *": "Day", "Customer *": "Siam Parts", "Host *": "Siam Parts (Plant 2)" });
+    put(5, { "Board *": "Rayong", "Etraq number? *": "I have it", "Mission number": `RYGTH.${yy}.0951`, "Customer *": "Hoshino High-Tech", "Host *": "TTKM" });
+    const file = path.join(require("os").tmpdir(), "guide-bulk-review.xlsx");
+    fs.writeFileSync(file, Buffer.from(await wb.xlsx.writeBuffer()));
+    await p.setInputFiles("#bulk-file", file);
+    await p.locator("#bulk-preview:not(.hidden)").waitFor(); await settle(p, 700);
+    return { el: "#modal-bulk" };
+  }),
   "settings-lists": both("desk", async (p) => {
     await p.click("#btn-avatar"); await p.click("#btn-settings");
     await p.waitForSelector("#settings-view:not(.hidden)");
