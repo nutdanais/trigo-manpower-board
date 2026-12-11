@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Required-later fields and reminders</title>
+<meta name="claude:search" content="A design proposal for the Manpower Board: letting Engineers see and fill in a mission's rates and fee, a second tier of required fields that must be filled within a set number of days, and how the responsible engineer is reminded (a bell in the top bar, the account menu, the Missions tab, a daily nudge, email or LINE). Includes Settings, top bar, panel and mission mockups, a comparison and a recommendation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a design review for the app's owner: finding first, calm, exact.
+   PICTURE: the app's own Settings pane, top bar and mission panel, redrawn for each option.
+   COLOUR and TYPE: the app's light tokens (styles.css), navy top bar, TRIGO green, Geist. Light mode only, like the app. */
+:root {
+  --bg: #eef1f4; --panel: #fff; --border: #d8dde4; --text: #1f2937; --muted: #6b7280;
+  --navy: #003a66; --navy-soft: #eef3fb; --bg-soft: #eef1f5; --green: #a8c855; --ok: #4d6810; --ok-bg: #f1f7e4;
+  --warn-bg: #fdf8ef; --warn-line: #e0c9a4; --warn: #8a4f10; --bad-bg: #fef2f2; --bad-line: #e6c2be; --bad: #a3271f;
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--font); overflow-x: clip; }
+main { max-width: 1240px; margin: 0 auto; padding: 32px 16px 80px; display: grid; gap: 36px; }
+h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); line-height: 1.06; letter-spacing: -.6px; text-wrap: balance; }
+h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.2px; text-wrap: balance; }
+h3 { margin: 20px 0 6px; font-size: 16px; }
+p { margin: 0 0 8px; max-width: 74ch; text-wrap: pretty; }
+.lede { font-size: 17px; color: #374151; max-width: 78ch; margin-top: 10px; }
+.muted { color: var(--muted); } .small { font-size: 13px; }
+.nav { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; margin-top: 16px; }
+.nav a { color: var(--navy); }
+section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: clamp(18px, 3vw, 28px); }
+section.rec { border: 2px solid var(--navy); }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 6px; background: var(--navy); color: #fff; vertical-align: 3px; margin-left: 8px; white-space: nowrap; }
+.badge.alt { background: var(--bg-soft); color: var(--text); border: 1px solid var(--border); }
+.badge.no { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-line); }
+ul.plain, ol.plain { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; max-width: 82ch; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.scroll { overflow-x: auto; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 28px; margin-top: 12px; }
+.pro b { color: var(--ok); } .con b { color: var(--bad); }
+.yes { color: var(--ok); font-weight: 600; } .nope { color: var(--bad); font-weight: 600; } .meh { color: var(--warn); font-weight: 600; }
+.hero { background: var(--navy); color: #fff; border: 0; display: grid; gap: 18px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; }
+.hero h1 { color: #fff; } .hero .lede { color: #dbe6f2; } .hero .nav a { color: #cfe39a; }
+@media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.ask { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 14px 16px; }
+.ask ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.fact { background: var(--ok-bg); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-top: 10px; }
+.caution { background: var(--bad-bg); border: 1px solid var(--bad-line); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-top: 10px; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.steps li { counter-increment: s; padding-left: 32px; position: relative; max-width: 82ch; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+/* ---- app pieces ---- */
+.frame { border: 1px solid var(--border); border-radius: 10px; background: #f4f6f9; overflow-x: auto; margin-top: 12px; }
+.app { min-width: 720px; padding: 14px; position: relative; }
+.app.narrow { min-width: 0; }
+.ic { width: 16px; height: 16px; flex: none; }
+.tb { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 54px; border-radius: 8px 8px 0 0; font-size: 13px; }
+.tb > * { white-space: nowrap; }
+@media (max-width: 600px) { .hero .tb .tab:not(.on), .hero .tb .pill { display: none; } }
+.tb .tab { padding: 5px 10px; border-radius: 7px; color: #cdd9e6; }
+.tb .tab.on { background: rgba(255,255,255,.14); color: #fff; font-weight: 600; }
+.tb .grow { flex: 1; }
+.tb .pill { background: #e7f0d1; color: #33450a; font-weight: 600; font-size: 11.5px; padding: 3px 9px; border-radius: 99px; }
+.tb .date { border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 5px 10px; }
+.av { width: 32px; height: 32px; border-radius: 9px; background: var(--green); color: #1d2c05; font-weight: 700; font-size: 12px; display: grid; place-items: center; position: relative; flex: none; }
+.bell { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; position: relative; color: #fff; flex: none; }
+.bell.open { background: rgba(255,255,255,.16); }
+.cnt { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #d93a2b; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--navy); }
+.dot { position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #d93a2b; border: 2px solid var(--navy); }
+.pop { position: absolute; background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,38,70,.18); width: 380px; max-width: calc(100% - 20px); z-index: 2; overflow: hidden; }
+.pop .hd { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 8px; }
+.pop .hd b { font-size: 15px; } .pop .hd span { color: var(--muted); font-size: 12.5px; }
+.pop .grp { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 14px 4px; background: #fafbfc; border-top: 1px solid var(--border); }
+.pop .grp.late { color: var(--bad); }
+.it { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 14px; border-top: 1px solid #eef0f3; font-size: 13px; }
+.it .num { font-weight: 600; }
+.it .miss { color: var(--muted); font-size: 12.5px; grid-column: 1; }
+.it .when { font-size: 12px; font-weight: 600; grid-row: 1; grid-column: 2; white-space: nowrap; }
+.it .when.late { color: var(--bad); } .it .when.soon { color: var(--warn); }
+.it .go { grid-column: 2; grid-row: 2; color: var(--navy); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.pop .ft { border-top: 1px solid var(--border); padding: 10px 14px; font-size: 12.5px; color: var(--navy); font-weight: 600; display: flex; justify-content: space-between; }
+.menu { position: absolute; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,38,70,.16); padding: 6px; width: 250px; z-index: 2; font-size: 13px; }
+.menu .who { padding: 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.menu .who small { display: block; color: var(--muted); }
+.menu .mi { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 7px; }
+.menu .mi.hl { background: var(--navy-soft); font-weight: 600; }
+.menu .mi i { margin-left: auto; font-style: normal; background: #d93a2b; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.body { background: #fff; border-radius: 0 0 8px 8px; min-height: 330px; padding: 16px; color: var(--muted); font-size: 13px; }
+
+/* settings pane */
+.sp { background: #f0f1f8; border-radius: 10px; padding: 18px; }
+.sp h4 { margin: 0; font-size: 22px; } .sp .sub { color: var(--muted); font-size: 13.5px; margin: 4px 0 12px; }
+.daysbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
+.daysbar input { width: 64px; height: 34px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 16px; text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; align-items: start; }
+.card { background: #fff; border-radius: 10px; overflow: hidden; }
+.card .ch { display: flex; justify-content: space-between; padding: 12px 16px; font-weight: 700; border-bottom: 1px solid var(--border); font-size: 15px; }
+.card .ch span { font-weight: 500; color: var(--muted); font-size: 13px; }
+.card .cn { padding: 8px 16px; font-size: 12.5px; color: var(--muted); background: #fafbfc; border-bottom: 1px solid var(--border); }
+.rw { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid #eef0f3; font-size: 14px; }
+.rw:last-child { border-bottom: 0; }
+.rw .nm { flex: 1; } .rw .nm small { display: block; color: var(--muted); font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: none; font-size: 12.5px; }
+.seg span { padding: 5px 9px; border-left: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--navy); color: #fff; font-weight: 600; }
+.seg span.on.l { background: #b45f06; }
+.seg span.off { color: #c3c8cf; background: #fafbfc; }
+.sw { width: 40px; height: 22px; border-radius: 99px; background: #c9cdd6; position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.sw.on { background: var(--navy); } .sw.on::after { left: 21px; } .sw.on.l { background: #b45f06; }
+.colhd { display: flex; gap: 10px; padding: 6px 16px; font-size: 11.5px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+.colhd span:first-child { flex: 1; } .colhd span { width: 64px; text-align: center; }
+.rw .cell { width: 64px; display: grid; place-items: center; }
+.dd { height: 30px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; background: #fff; white-space: nowrap; }
+
+/* mission panel */
+.mp { background: #fff; border-radius: 10px; border: 1px solid var(--border); max-width: 560px; }
+.mp .mh { padding: 14px 16px 0; }
+.mp .mh b { font-size: 17px; } .mp .mh small { color: var(--muted); display: block; }
+.tabs { display: flex; gap: 2px; padding: 10px 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; overflow-x: auto; }
+.tabs span { padding: 7px 10px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.tabs span.on { color: var(--navy); border-color: var(--navy); font-weight: 600; }
+.tabs i { font-style: normal; background: #fbe9d3; color: #8a4f10; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 99px; }
+.banner { margin: 12px 16px 0; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #5c3a10; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.banner b { color: var(--warn); }
+.banner .btnx { margin-left: auto; }
+.fl { padding: 10px 16px; display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; font-size: 13.5px; }
+.fl .k { color: var(--muted); }
+.fl .need { color: var(--warn); font-weight: 600; }
+.btnx { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; white-space: nowrap; }
+.btnx.pri { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+/* missions list */
+.ml { background: #fff; border-radius: 10px; border: 1px solid var(--border); }
+.chips { display: flex; gap: 6px; padding: 10px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.chips span { border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; }
+.chips span.on { background: var(--navy-soft); border-color: #9fb6d3; font-weight: 600; color: var(--navy); }
+.chips b { color: var(--bad); }
+.ml table { font-size: 13px; } .ml td, .ml th { padding: 8px 12px; }
+.flag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.flag.late { background: var(--bad-bg); color: var(--bad); } .flag.soon { background: #fbe9d3; color: #8a4f10; }
+
+/* phone */
+.phone { width: 300px; border: 8px solid #1b2430; border-radius: 30px; overflow: hidden; background: #f4f6f9; margin: 12px auto 0; }
+.phone .ph { background: var(--navy); color: #fff; padding: 12px; font-size: 13px; }
+.phone .sheet { background: #fff; border-radius: 14px 14px 0 0; margin-top: 10px; padding: 10px 0 4px; font-size: 13.5px; }
+.phone .sheet .row { display: flex; align-items: center; gap: 10px; padding: 11px 16px; }
+.phone .sheet .row i { margin-left: auto; font-style: normal; background: #d93a2b; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.phone .bar { background: var(--navy); color: #cdd9e6; display: grid; grid-template-columns: repeat(5, 1fr); font-size: 10.5px; text-align: center; padding: 8px 0 10px; }
+.phone .bar span { position: relative; display: grid; justify-items: center; gap: 2px; }
+.phone .bar .me { width: 24px; height: 24px; border-radius: 7px; background: var(--green); color: #1d2c05; font-weight: 700; font-size: 10px; display: grid; place-items: center; position: relative; }
+.phone .bar .me .dot { top: -4px; right: -4px; }
+.email { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px; font-size: 13.5px; max-width: 520px; }
+.email .eh { color: var(--muted); font-size: 12.5px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px; }
+.cap { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+</svg>
+<main>
+
+<section class="hero">
+  <div>
+    <h1>Required-later fields and reminders</h1>
+    <p class="lede">My recommendation: give each field in <b>Settings → Required fields</b> three choices, <b>Optional</b>, <b>When opening</b> and <b>Within N days</b>, with one N for the team. A mission still missing a "within N days" field shows up for its engineer under a <b>bell in the top bar</b>, next to the avatar, not inside the menu. For rates and fee, split the current permission so Engineers get the <b>rates and fee</b> without also getting the finance paperwork.</p>
+    <nav class="nav" aria-label="Sections">
+      <a href="#today">What the app does today</a><a href="#rates">1 · Rates and fee for Engineers</a><a href="#tier">2 · Required within N days</a><a href="#remind">3 · How to remind</a><a href="#compare">Comparison</a><a href="#plan">Recommendation and build plan</a><a href="#decide">Your decisions</a>
+    </nav>
+  </div>
+  <div class="frame" style="margin:0;border:0;background:transparent">
+    <div class="app narrow" style="padding:0">
+      <div class="tb"><span class="tab on">Non-Rayong</span><span class="tab">Rayong</span><span class="grow"></span><span class="pill">Planned</span><span class="date">Fri 11 Dec</span>
+        <span class="bell open" aria-label="To do, 3"><svg class="ic" style="width:19px;height:19px"><use href="#i-bell"/></svg><span class="cnt">3</span></span>
+        <span class="av">SP</span></div>
+      <div class="body" style="min-height:390px;position:relative">
+        <div class="pop" style="right:10px;top:-4px">
+          <div class="hd"><b>To do</b><span>3 missions need details</span></div>
+          <div class="grp late">Overdue</div>
+          <div class="it"><span class="num">BANGN.26.0031</span><span class="when late">2 days late</span><span class="miss">Rate for customer, Management fee</span><span class="go">Fill in</span></div>
+          <div class="grp">Due soon</div>
+          <div class="it"><span class="num">AMATA.26.0004</span><span class="when soon">Due tomorrow</span><span class="miss">Part number, Agreed pace</span><span class="go">Fill in</span></div>
+          <div class="it"><span class="num">LCBTH.26.0087</span><span class="when soon">Due in 2 days</span><span class="miss">Customer contact</span><span class="go">Fill in</span></div>
+          <div class="ft"><span>Show all in the Missions tab</span><span class="muted" style="font-weight:500">Only your missions</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>How I read your ask</h2>
+  <ol class="plain">
+    <li><b>Rates and fee.</b> Engineers can see a mission's rate and fee details and fill them in. Today the rates are hidden from them, and Settings → Required fields says so.</li>
+    <li><b>A second tier.</b> "Required when opening" keeps working as now: the New mission form can't be saved without those fields. A new kind, "required within N days", lets the mission be saved empty but must be filled within N days, with N set in Settings. When it isn't, the mission's responsible engineer is reminded. You asked whether a bell in the profile menu is the right place for that.</li>
+  </ol>
+  <p class="small muted" style="margin-top:10px">Sample mission numbers and names on this page are invented, in the style of the demo.</p>
+</section>
+
+<section id="today">
+  <h2>What the app does today</h2>
+  <p>Checked in the code on <b>main</b> (release of 11 Dec, after PR 213). These facts shape every option below.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Part of a mission</th><th>Where it is kept</th><th>Permission (Settings → Roles &amp; permissions)</th><th>Engineer to begin with</th></tr></thead>
+    <tbody>
+      <tr><td>Rate for customer, Rate/Piece</td><td>its own table, <code>mission_rates</code></td><td>Mission admin and rates</td><td><span class="nope">None</span>: can't see</td></tr>
+      <tr><td>Notes log</td><td><code>mission_notes</code></td><td>Mission admin and rates</td><td><span class="nope">None</span></td></tr>
+      <tr><td>Status and invoicing: DATA ENTRY, MO/PO/QT status, documents sent to finance, finance remark, invoicing type, invoice timing, rate profile, risk analysis</td><td>columns on the Missions list row</td><td>Mission admin and rates <i>and</i> Missions: Edit</td><td><span class="nope">None</span>: the tab hides them</td></tr>
+      <tr><td>Management fee, Transportation and additional cost</td><td>its own table, <code>mission_fees</code></td><td>Mission fee and transport</td><td><span class="meh">View</span>: can read, can't change (since 10 Dec)</td></tr>
+      <tr><td>Required fields list</td><td><code>mission_required_fields</code>, one row per field</td><td>Mission required fields</td><td>None (Admin and Manager change it)</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="plain" style="margin-top:12px">
+    <li><b>Required fields only stop a new mission on the New mission form.</b> Editing a mission, Bulk edit and the Missions list never ask for them, and missions already open aren't checked.</li>
+    <li><b>The 15 fields it offers today</b> are PPE, Remark and 13 job details. No rate, fee or invoicing field is in the list.</li>
+    <li><b>A mission knows its responsible engineer.</b> The Missions list row keeps <code>engineer_id</code>, and an engineer is linked to a sign-in account (<code>engineers.profile_id</code>), so the app can tell whose mission it is. An engineer with no account can't be reminded in the app.</li>
+    <li><b>The app has no notification centre and sends no email.</b> The nearest patterns are the crew link's <b>17:00 reminder</b> (worked out when the page is drawn: past that time and not sent, the planner and Overview's attention card say so) and the <b>"someone took your hold"</b> notice on forecast days (a stored event that you acknowledge). The server functions are <code>admin-users</code> and <code>resolve-map-link</code> only.</li>
+  </ul>
+  <div class="caution"><b>Something I found on the way, not part of your ask.</b> The status and invoicing columns sit on the Missions list row. The database lets anyone with Missions: Edit change that row, Engineers included, so today only the app keeps Engineers out of those fields. That doesn't matter if you give Engineers those fields anyway (option 1A). If they should stay Admin-only (1B), a small database guard can close the gap in the same change.</div>
+</section>
+
+<section id="rates">
+  <h2>1 · Rates and fee for Engineers</h2>
+  <p>"Rate and fee" covers two permissions today. The fee is already readable by Engineers; the rates are not. Three ways to open them up:</p>
+
+  <h3>1A · Change two settings, no code <span class="badge alt">works today</span></h3>
+  <p>In Settings → Roles &amp; permissions, set Engineer to <b>Edit</b> on <i>Mission admin and rates</i> and on <i>Mission fee and transport</i>.</p>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Done in a minute, by an Admin, and can be changed back.</li><li>The database already follows it.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>It's all or nothing. Engineers also get the finance paperwork (documents sent to finance, MO/PO/QT status, invoicing type) and the notes log, and can change them.</li><li>Required fields still can't make rates required; that needs the work in part 2 either way.</li></ul></div>
+  </div>
+
+  <h3>1B · Split the permission: "Mission rates" gets its own row <span class="badge">Recommended</span></h3>
+  <p>A new row, <b>Mission rates</b> (Rate for customer and Rate/Piece), joins <i>Mission fee and transport</i>. <i>Mission admin and rates</i> becomes <b>Mission admin and invoicing</b>: the paperwork and the notes. Starting values:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Row in Roles &amp; permissions</th><th>Admin</th><th>Manager</th><th>Site Admin</th><th>Engineer</th><th>Viewer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Mission rates</b> <span class="badge alt">new</span></td><td>Edit</td><td>Edit</td><td>Edit</td><td><span class="yes">Edit</span></td><td>None</td></tr>
+      <tr><td>Mission fee and transport</td><td>Edit</td><td>Edit</td><td>Edit</td><td><span class="yes">Edit</span> <span class="muted small">(was View)</span></td><td>None</td></tr>
+      <tr><td>Mission admin and invoicing <span class="muted small">(renamed)</span></td><td>Edit</td><td>Edit</td><td>Edit</td><td>None <span class="muted small">(unchanged)</span></td><td>None</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Engineers get exactly rates and fee, nothing else.</li><li>Still one switch per role, in the place people already look. Any role can be changed later.</li><li>The Admin &amp; invoicing tab already shows each part only to the roles that have its right, so it just gains a third part.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>Needs a small SQL migration: the new row, and the <code>mission_rates</code> rules move to it. Roles keep what they can see today until the migration sets Engineer.</li><li>Missions tab columns and Bulk edit's rate columns follow the new row; a few tests change.</li></ul></div>
+  </div>
+
+  <h3>1C · Engineers edit rates only on their own missions <span class="badge alt">later, if needed</span></h3>
+  <p>Like 1B, plus a level "Own missions": an Engineer sees every mission's rates but changes only those where they are the responsible engineer.</p>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Tightest: a rate is changed by the person who agreed it, or by Admin.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>A new kind of permission level the app doesn't have anywhere else; every rule on that table has to check the mission's engineer.</li><li>Gets in the way when an engineer covers a colleague's mission.</li></ul></div>
+  </div>
+
+  <div class="fact"><b>Roles &amp; permissions PR in the other thread (PR 215).</b> It rewords and reorders rows (Mission required fields moves next to Settings and Sites). It doesn't touch the rates or fee rows or the database, so it doesn't clash with 1B. Whichever merges second takes the other's row order and version number.</div>
+
+  <h3>What Settings → Required fields says afterwards</h3>
+  <p>The note "rates, fee, documents sent to finance are not here: an Engineer does not see them" goes. A third card, <b>Rates and fee</b>, lists Rate for customer, Rate/Piece (only asked for when the invoicing type is Piece price), Management fee and Transportation cost. Each row says who fills it in, taken from Roles &amp; permissions, so nobody makes a field required of a role that can't edit it.</p>
+</section>
+
+<section id="tier">
+  <h2>2 · A second tier: required within N days</h2>
+  <p>Three ways to show it in Settings → Required fields. All three keep "When opening" exactly as it works now.</p>
+
+  <h3>2A · One three-way choice per field, one N for the team <span class="badge">Recommended</span></h3>
+  <div class="frame"><div class="app">
+    <div class="sp">
+      <h4>Required fields</h4>
+      <div class="sub">Which details a mission must have. "When opening" stops the New mission form from saving; "Within N days" lets it save and reminds the responsible engineer. A change is saved at once.</div>
+      <div class="daysbar"><svg class="ic"><use href="#i-clock"/></svg><span>Fill in "later" fields within</span><input value="7" aria-label="Days"><span>days of the mission's first day.</span><span class="muted small">Remind from 2 days before.</span></div>
+      <div class="cards">
+        <div class="card"><div class="ch">On the New mission form<span>1 now · 0 later</span></div>
+          <div class="rw"><span class="nm">PPE (required equipment)</span><span class="seg"><span>Optional</span><span class="on">When opening</span><span>Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">Remark</span><span class="seg"><span class="on">Optional</span><span>When opening</span><span>Within 7 days</span></span></div>
+        </div>
+        <div class="card"><div class="ch">Rates and fee<span>0 now · 2 later</span></div>
+          <div class="cn">Filled in by Admin, Manager, Site Admin and Engineer (Roles &amp; permissions).</div>
+          <div class="rw"><span class="nm">Rate for customer</span><span class="seg"><span>Optional</span><span>When opening</span><span class="on l">Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">Management fee</span><span class="seg"><span>Optional</span><span>When opening</span><span class="on l">Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">Transportation cost</span><span class="seg"><span class="on">Optional</span><span>When opening</span><span>Within 7 days</span></span></div>
+        </div>
+        <div class="card"><div class="ch">Job details<span>1 now · 2 later</span></div>
+          <div class="rw"><span class="nm">Customer code</span><span class="seg"><span>Optional</span><span class="on">When opening</span><span>Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">Customer contact</span><span class="seg"><span>Optional</span><span>When opening</span><span class="on l">Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">Part number</span><span class="seg"><span>Optional</span><span>When opening</span><span class="on l">Within 7 days</span></span></div>
+          <div class="rw"><span class="nm">… 10 more</span><span class="muted small">same choices</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>One look per row says everything; you can't end up with a field both "now" and "later".</li><li>Matches what you asked: one N, adjusted in Settings.</li><li>Phone: the three words fit as one row under the field name.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>Wider than a switch; on a phone the choice drops under the name.</li><li>One N for every field. If rates need 3 days and part numbers 14, that's 2C.</li></ul></div>
+  </div>
+
+  <h3>2B · Two switches per field: "When opening" and "Later"</h3>
+  <div class="frame"><div class="app">
+    <div class="card" style="max-width:520px"><div class="ch">Rates and fee<span>0 now · 2 later</span></div>
+      <div class="colhd"><span>Field</span><span>Opening</span><span>Later</span></div>
+      <div class="rw"><span class="nm">Rate for customer</span><span class="cell"><span class="sw"></span></span><span class="cell"><span class="sw on l"></span></span></div>
+      <div class="rw"><span class="nm">Management fee</span><span class="cell"><span class="sw"></span></span><span class="cell"><span class="sw on l"></span></span></div>
+      <div class="rw"><span class="nm">Transportation cost</span><span class="cell"><span class="sw"></span></span><span class="cell"><span class="sw"></span></span></div>
+    </div>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Keeps the switches the page has now.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>Both switches on means nothing new ("required now" already covers "later"), so one has to turn the other off: a surprise.</li><li>Twice the controls to scan down a list of 20 fields.</li></ul></div>
+  </div>
+
+  <h3>2C · A deadline per field</h3>
+  <div class="frame"><div class="app">
+    <div class="card" style="max-width:560px"><div class="ch">Rates and fee<span>2 later</span></div>
+      <div class="rw"><span class="nm">Rate for customer</span><span class="dd">Within 3 days ▾</span></div>
+      <div class="rw"><span class="nm">Management fee</span><span class="dd">Within 7 days ▾</span></div>
+      <div class="rw"><span class="nm">Part number</span><span class="dd">Within 14 days ▾</span></div>
+      <div class="rw"><span class="nm">Transportation cost</span><span class="dd">Optional ▾</span></div>
+    </div>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Most flexible: urgent money fields sooner, paperwork later.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>More to set and to explain; a mission's to-do has several dates.</li><li>Can be added on top of 2A later (a per-field "override" of N) without changing anything people learned.</li></ul></div>
+  </div>
+
+  <h3>Rules that apply whichever layout you pick</h3>
+  <ul class="plain">
+    <li><b>When the clock starts.</b> From the mission's first day on the board (the Missions list's start date). A mission added to the Missions list ahead of time isn't counted until its first day. Calendar days, so 7 means "a week", the way people say it.</li>
+    <li><b>Due soon, then overdue.</b> A mission shows as <i>Due soon</i> from 2 days before the deadline and <i>Overdue</i> after it. Filling in the last field clears it at once, for everyone, in real time.</li>
+    <li><b>Which missions count.</b> Open missions whose first day is on or after the day the field was set to "later". Otherwise switching a field on would flood everyone with hundreds of old missions. A one-off button, <b>Also check open missions</b>, brings older ones in when you want it.</li>
+    <li><b>Closed missions</b> are never reminded about. Optional: <b>Close asks for them</b>, so a mission can't be closed while a "later" field is empty (Admin can close anyway).</li>
+    <li><b>Any way a mission is made counts.</b> The New mission form, Bulk edit's Add new and the Missions list all lead to the same check, because the check reads the saved mission, not the form.</li>
+    <li><b>Who is responsible.</b> The mission's engineer, if they have an account and their role can edit that field. Otherwise the mission goes to <b>No one to remind</b>, which Managers and Admins see (see the Overview line in part 3), so nothing sits silently.</li>
+    <li><b>The mission shows what's missing.</b> Opening the mission shows a line with the fields and the deadline, and the tab holding them carries a count.</li>
+  </ul>
+  <div class="frame"><div class="app">
+    <div class="mp">
+      <div class="mh"><b>BANGN.26.0031</b><small>Office BANGNA(3) · Day · Engineer: Somchai P.</small></div>
+      <div class="tabs"><span>Overview</span><span>Job details</span><span class="on">Admin &amp; invoicing <i>2</i></span><span>Crew</span><span>History</span></div>
+      <div class="banner"><span><b>2 days late:</b> Rate for customer and Management fee were due on Wed 9 Dec.</span><span class="btnx pri">Fill in</span></div>
+      <div class="fl">
+        <span class="k">Rate for customer</span><span class="need">Needed · was due 9 Dec</span>
+        <span class="k">Management fee</span><span class="need">Needed · was due 9 Dec</span>
+        <span class="k">Transportation cost</span><span>500 THB per day</span>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section id="remind">
+  <h2>3 · How to remind the engineer</h2>
+  <p>Best practice for a work app: keep <b>things you must do</b> apart from <b>things you might like to know</b>. A missing field is a task. It should stay visible until it's done, count down only when it's fixed, and open straight on the field. Several mature systems (SAP Fiori's notification centre, Visa's design system) put a bell with a count in the top bar, show one entry per item rather than one per field, and leave the account menu for the account itself.</p>
+
+  <h3>R1 · A bell in the top bar, next to the avatar <span class="badge">Recommended</span></h3>
+  <div class="frame"><div class="app">
+    <div class="tb"><span class="tab on">Non-Rayong</span><span class="tab">Rayong</span><span class="tab">Overview</span><span class="tab">Missions</span><span class="grow"></span><span class="pill">Planned</span><span class="date">Fri 11 Dec 2026</span>
+      <span class="bell open"><svg class="ic" style="width:19px;height:19px"><use href="#i-bell"/></svg><span class="cnt">3</span></span><span class="av">SP</span></div>
+    <div class="body" style="position:relative;min-height:330px">
+      <div class="pop" style="right:50px;top:-4px">
+        <div class="hd"><b>To do</b><span>Missions missing details</span></div>
+        <div class="grp late">Overdue · 1</div>
+        <div class="it"><span class="num">BANGN.26.0031</span><span class="when late">2 days late</span><span class="miss">Rate for customer, Management fee</span><span class="go">Fill in</span></div>
+        <div class="grp">Due soon · 2</div>
+        <div class="it"><span class="num">AMATA.26.0004</span><span class="when soon">Due tomorrow</span><span class="miss">Part number, Agreed pace</span><span class="go">Fill in</span></div>
+        <div class="it"><span class="num">LCBTH.26.0087</span><span class="when soon">Due in 2 days</span><span class="miss">Customer contact</span><span class="go">Fill in</span></div>
+        <div class="ft"><span>Show all in the Missions tab</span></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Seen on every screen without a click; the count is the reminder.</li><li>The list is worked out from the missions themselves, so it is always right and needs no server job, no email service and no cleanup. It works in the <code>?demo</code> too.</li><li>Room to grow: the "someone took your hold" notice and the crew link's late reminder can join it later.</li><li>No count, no badge: a quiet bell when you're up to date.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>One more icon (34px) in a busy top bar, which already tightens itself at small widths.</li><li>Reaches people only when they open the app (covered by R4/R5 if that's not enough).</li></ul></div>
+  </div>
+  <p class="cap">On a phone: a red dot on <b>Me</b> in the bottom bar, and <b>To do 3</b> as the first row of the Me sheet (mockup below R2).</p>
+
+  <h3>R2 · Inside the account menu, with a dot on the avatar <span class="badge alt">your first idea</span></h3>
+  <div class="frame"><div class="app">
+    <div class="tb"><span class="tab on">Non-Rayong</span><span class="tab">Rayong</span><span class="grow"></span><span class="pill">Planned</span><span class="date">Fri 11 Dec 2026</span><span class="av">SP<span class="dot"></span></span></div>
+    <div class="body" style="position:relative;min-height:250px">
+      <div class="menu" style="right:10px;top:-4px">
+        <div class="who"><b>Somchai P.</b><small>Engineer</small></div>
+        <div class="mi hl"><svg class="ic"><use href="#i-list"/></svg>To do<i>3</i></div>
+        <div class="mi"><span class="muted">ไทย | English</span></div>
+        <div class="mi"><svg class="ic"><use href="#i-info"/></svg>Help &amp; fixes</div>
+        <div class="mi"><svg class="ic"><use href="#i-gear"/></svg>Settings</div>
+        <div class="mi"><svg class="ic"><use href="#i-out"/></svg>Sign out</div>
+      </div>
+    </div>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Nothing new in the top bar; the phone's Me sheet works the same way.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>A dot on the avatar reads as "status", not "you have work"; people learn to ignore it.</li><li>Two clicks to see what's due, and no count until the menu opens.</li></ul></div>
+  </div>
+  <div class="phone" aria-label="Phone mockup">
+    <div class="ph"><b>Me</b></div>
+    <div class="sheet">
+      <div class="row" style="font-weight:600;background:var(--navy-soft)"><svg class="ic"><use href="#i-list"/></svg>To do<i>3</i></div>
+      <div class="row"><svg class="ic"><use href="#i-info"/></svg>Help &amp; fixes</div>
+      <div class="row"><svg class="ic"><use href="#i-gear"/></svg>Settings</div>
+      <div class="row"><svg class="ic"><use href="#i-out"/></svg>Sign out</div>
+    </div>
+    <div class="bar"><span>Board</span><span>Overview</span><span>Manpower</span><span>Host</span><span><span class="me">SP<span class="dot"></span></span>Me</span></div>
+  </div>
+  <p class="cap" style="text-align:center">The phone looks like this with R1 or R2: there's no room for a bell in the phone header.</p>
+
+  <h3>R3 · The Missions tab and Overview: the full list, and the managers' view <span class="badge">with R1</span></h3>
+  <div class="frame"><div class="app">
+    <div class="ml">
+      <div class="chips"><span>All 124</span><span class="on">Needs details <b>9</b></span><span>Mine</span><span>Closed</span></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Mission</th><th>Engineer</th><th>Missing</th><th>Deadline</th></tr></thead>
+        <tbody>
+          <tr><td>BANGN.26.0031</td><td>Somchai P.</td><td>Rate for customer, Management fee</td><td><span class="flag late">2 days late</span></td></tr>
+          <tr><td>KWC.26.0112</td><td><span class="muted">No account</span></td><td>Customer contact</td><td><span class="flag late">5 days late</span></td></tr>
+          <tr><td>AMATA.26.0004</td><td>Somchai P.</td><td>Part number, Agreed pace</td><td><span class="flag soon">Tomorrow</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <p class="cap">Overview's attention card gains one line for Managers and Admins: <b>9 missions are missing details · 4 overdue</b> (2 with no one to remind), and it opens this list.</p>
+  </div></div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Managers see the whole team's backlog and the missions nobody can be reminded about.</li><li>The Missions tab already has saved views; "Needs details" can be one of them.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>On its own, nobody gets told; it is where people go, not what tells them.</li></ul></div>
+  </div>
+
+  <h3>R4 · A once-a-day nudge, like the crew 17:00 reminder</h3>
+  <p>At a time set in Settings (say 09:00), the first time the engineer opens the app after it shows a banner: <i>"3 of your missions need details, 1 is overdue. Fill in now · Later today."</i> Worked out on the page, like the crew link's reminder, so it needs no server.</p>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Hard to miss, once a day, then quiet.</li><li>The same idea the team already knows from the crew link.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>Still only when the app is open. A banner every day can become noise if the list never empties.</li></ul></div>
+  </div>
+
+  <h3>R5 · A daily email digest <span class="badge alt">phase 2, if R1 isn't enough</span></h3>
+  <div class="email">
+    <div class="eh">To: the mission's engineer · Subject: 3 missions need details (1 overdue)</div>
+    <p><b>Overdue</b>: BANGN.26.0031 · Rate for customer, Management fee · due 9 Dec</p>
+    <p><b>Due soon</b>: AMATA.26.0004 (tomorrow), LCBTH.26.0087 (in 2 days)</p>
+    <p class="muted small" style="margin:0">Open the Manpower Board → To do</p>
+  </div>
+  <div class="grid2">
+    <div class="pro"><b>For</b><ul class="plain"><li>Reaches people who don't open the app that day.</li><li>One email a day at most, only when something is due.</li></ul></div>
+    <div class="con"><b>Against</b><ul class="plain"><li>Needs pieces the app doesn't have: an email service account (Resend, or the company's SMTP), a scheduled job in Supabase (<code>pg_cron</code> calling a new server function), and a sending domain that company mail accepts. An Admin has to set it up and look after it.</li><li>Not testable in <code>?demo</code>.</li></ul></div>
+  </div>
+
+  <h3>R6 · LINE <span class="badge no">not now</span></h3>
+  <p>The team already sends fixes over LINE, but <b>LINE Notify, the simple way to post to LINE, ended on 31 March 2025</b>. Its replacement, the LINE Messaging API, needs a LINE Official Account, every engineer to add it as a friend, and their LINE user ID stored in the app. Worth it only if email doesn't work for the team.</p>
+
+  <h3>R7 · Phone push notifications <span class="badge no">not now</span></h3>
+  <p>Possible because the app is a web app with a manifest, but on iPhone it only works after "Add to Home Screen", and it needs a push service and the same scheduled job as email. More setup than email for the same result.</p>
+</section>
+
+<section id="compare">
+  <h2>Comparison</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Option</th><th>Reaches them with the app closed</th><th>Seen without a click</th><th>New server pieces</th><th>Works in ?demo</th><th>Size of the work</th></tr></thead>
+    <tbody>
+      <tr><td><b>R1 Bell in the top bar</b></td><td><span class="nope">No</span></td><td><span class="yes">Yes, the count</span></td><td><span class="yes">None</span></td><td><span class="yes">Yes</span></td><td>Medium</td></tr>
+      <tr><td>R2 In the account menu</td><td><span class="nope">No</span></td><td><span class="meh">A dot only</span></td><td><span class="yes">None</span></td><td><span class="yes">Yes</span></td><td>Small</td></tr>
+      <tr><td>R3 Missions tab + Overview</td><td><span class="nope">No</span></td><td><span class="meh">Managers on Overview</span></td><td><span class="yes">None</span></td><td><span class="yes">Yes</span></td><td>Small</td></tr>
+      <tr><td>R4 Daily nudge</td><td><span class="nope">No</span></td><td><span class="yes">Yes, once a day</span></td><td><span class="yes">None</span></td><td><span class="yes">Yes</span></td><td>Small</td></tr>
+      <tr><td>R5 Email digest</td><td><span class="yes">Yes</span></td><td>n/a</td><td><span class="nope">Email service, scheduled job, server function</span></td><td><span class="nope">No</span></td><td>Medium, plus set-up</td></tr>
+      <tr><td>R6 LINE</td><td><span class="yes">Yes</span></td><td>n/a</td><td><span class="nope">Official Account, IDs, job</span></td><td><span class="nope">No</span></td><td>Large</td></tr>
+      <tr><td>R7 Phone push</td><td><span class="meh">Installed app only</span></td><td>n/a</td><td><span class="nope">Push service, job</span></td><td><span class="nope">No</span></td><td>Large</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="plan" class="rec">
+  <h2>Recommendation and build plan</h2>
+  <p><b>1B + 2A + R1 with R3</b>, in one pull request, then decide on email after the team has used it for a couple of weeks.</p>
+  <ol class="steps">
+    <li><b>Permissions (1B).</b> SQL migration: new row <i>Mission rates</i>, <code>mission_rates</code> rules move to it, Engineer gets Edit on rates and on fee and transport. Rename <i>Mission admin and rates</i> to <i>Mission admin and invoicing</i>. Optionally add the database guard so only that row changes the invoicing columns.</li>
+    <li><b>Required fields (2A).</b> <code>mission_required_fields</code> gets a <code>stage</code> (when opening / later) and the day it was set; <code>app_settings</code> gets the number of days (7 to begin with). The pane gets the three-way choice, the days box and the Rates and fee card. Rate and fee fields can only be "later": the New mission form has no rate boxes, and adding them would make opening a mission slower.</li>
+    <li><b>The check.</b> One function in the app lists, for each open mission, the "later" fields still empty and the deadline. The bell, the Missions tab filter, the mission's banner and Overview all read from it. A rate is only checked by people who can read rates.</li>
+    <li><b>Bell and To do (R1).</b> In the top bar for desktop and tablet; the dot on Me and a To do row for phone. Thai and English.</li>
+    <li><b>Missions tab and Overview (R3).</b> A "Needs details" filter with the deadline column, and one attention line for Managers and Admins.</li>
+    <li><b>Demo, tests and guide.</b> <code>demo/fake-db.js</code> imitates the new table columns and the permission; <code>demo/seed.js</code> gets a few missions with overdue and due-soon fields so the bell has something to show; e2e tests for the pane, the bell and the permission; the user guide gets a short section.</li>
+  </ol>
+  <p class="cap">The demo will show the screens and the reminders, but not the real migration, row-level security, live sync between people or real data.</p>
+</section>
+
+<section id="decide">
+  <h2>Your decisions</h2>
+  <div class="ask">
+    <b>Pick a direction, or change any part of it:</b>
+    <ol>
+      <li><b>Rates and fee:</b> 1B, split the permission (recommended), or 1A, give Engineers the whole Admin &amp; invoicing tab?</li>
+      <li><b>Settings layout:</b> 2A, one N for all (recommended), or 2C, a deadline per field?</li>
+      <li><b>Reminder:</b> R1, bell in the top bar (recommended), or R2, inside the account menu? Add R4's daily nudge too?</li>
+      <li><b>N to begin with:</b> 7 days from the mission's first day, reminding from 2 days before. Does that fit?</li>
+      <li><b>Older open missions:</b> leave them out (recommended, with a button to bring them in), or check them all at once?</li>
+      <li><b>Closing:</b> should Close ask for empty "later" fields?</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <ul class="plain small">
+    <li><a href="https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/notification-center/usage">SAP Fiori: Notification centre, usage</a></li>
+    <li><a href="https://design.visa.com/patterns/notification-tray">Visa Product Design System: Notification tray</a></li>
+    <li><a href="https://www.saasui.design/blog/saas-notification-center-ux-patterns">SaaS notification centre UX patterns</a></li>
+    <li><a href="https://notify-bot.line.me/doc/en/">LINE Notify: end of service announcement</a></li>
+    <li><a href="https://supabase.com/docs/guides/functions/schedule-functions">Supabase: scheduling server functions</a> and <a href="https://resend.com/docs/send-with-supabase-edge-functions">Resend with Supabase</a></li>
+    <li>App code on main: <code>app.js</code> (REQ_FIELDS, PERM_AREAS, renderAdminPane), <code>cloud.js</code>, <code>supabase/migration-2026-12-10-mission-admin.sql</code>, <code>migration-2026-12-12-mission-required-fields.sql</code>, <code>schema.sql</code></li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

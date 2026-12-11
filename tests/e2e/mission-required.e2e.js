@@ -1,6 +1,6 @@
 /* Acceptance run for the required fields of a new mission (migration-2026-12-12) in the browser-only demo (/?demo): the real
    app against the in-memory sample database. Checks that
-     - Settings -> Required fields lets the Admin tick the details an Engineer must fill in (saved at once, with a count), and an
+     - Settings -> Required fields lets the Admin make details required When opening (saved at once, with a count), and an
        Engineer and a Viewer have no such section,
      - the New mission form then shows a box for each ticked job detail (a Sub-system brings its System along), takes the
        "optional" off PPE and Remark when they are ticked, says what is missing, refuses a wrong customer code, and saves the
@@ -60,7 +60,7 @@ async function step(name, fn) {
   const NEWM = `BANGN.${yy}.0777`;
   const toSettings = async (page) => { await page.click("#btn-avatar"); await page.click("#btn-settings"); await page.waitForSelector("#settings-view:not(.hidden)"); };
   const tab = (page) => page.locator('#settings-tabs .settings-tab[data-tab="missionrequired"]');
-  const box = (page, key) => page.locator(`#missionrequired-pane .rq-chk[data-key="${key}"]`);
+  const box = (page, key) => page.locator(`#missionrequired-pane .rq-pick[data-key="${key}"][data-stage="open"]`);
   const lastToast = (page) => page.evaluate(() => { const t = [...document.querySelectorAll("#toast-stack .toast-msg")]; return t.length ? t[t.length - 1].textContent : ""; });
   const toMissions = async (page) => { await page.evaluate(() => { if (state.settingsOpen) closeSettingsView(); D().activeBoardId = MISSIONS_ID; return refreshAndRender(); }); await page.locator("#missions-panel:not(.hidden)").waitFor(); };
   const newMissionForm = async (page) => {
@@ -93,22 +93,23 @@ async function step(name, fn) {
       await toSettings(A);
       await tab(A).waitFor();
       await tab(A).click();
-      assert.equal(await A.locator("#missionrequired-pane .rq-chk").count(), 15, "2 on the form and 13 job details");
-      assert.equal(await A.locator("#missionrequired-pane .rq-chk:checked").count(), 0, "nothing is required to begin with");
-      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["0 of 2", "0 of 13"], "each card counts what it requires");
-      assert.equal(await A.locator("#missionrequired-pane .rq-chk").first().getAttribute("role"), "switch", "a switch per field");
-      for (const k of ["ppe", "customerCode", "subSystem", "operation", "breakpoint"]) await box(A, k).check();
+      // three choices per field (migration-2026-12-21): Optional, When opening, Within 7 days; the demo starts with four Within
+      assert.equal(await A.locator("#missionrequired-pane .rq-row3").count(), 19, "2 on the form, 13 job details and 4 rates and fee");
+      assert.equal(await A.locator('#missionrequired-pane .rq-pick[data-stage="open"][aria-pressed="true"]').count(), 0, "nothing is required when opening to begin with");
+      assert.equal(await A.locator('#missionrequired-pane .rq-pick[data-stage="later"][aria-pressed="true"]').count(), 4, "the demo's four Within fields");
+      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["0 when opening · 0 within", "0 when opening · 2 within", "0 when opening · 2 within"], "each card counts what it requires");
+      assert.equal(await A.locator('#missionrequired-pane .rq-pick[data-key="customerRates"][data-stage="open"]').isDisabled(), true, "a rate cannot be asked when opening");
+      for (const k of ["ppe", "customerCode", "subSystem", "operation", "breakpoint"]) await box(A, k).click();
       await A.waitForFunction(() => cloud.requiredFields().length === 5);
       assert.deepEqual((await A.evaluate(() => cloud.requiredFields())).sort(), ["breakpoint", "customerCode", "operation", "ppe", "subSystem"]);
-      assert.match(await A.locator("#missionrequired-pane .settings-count").innerText(), /^5 fields required$/, "the count");
-      assert.equal(await A.locator(`#settings-tabs .settings-tab[data-tab="missionrequired"] .st-n`).innerText(), "5", "and the rail");
-      assert.equal(await box(A, "ppe").isChecked(), true);
-      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["1 of 2", "4 of 13"]);
-      assert.equal(await A.locator('#missionrequired-pane .rq-row:has([data-key="ppe"]) .rq-word').innerText(), "Required");
-      await box(A, "breakpoint").uncheck();
+      assert.match(await A.locator("#missionrequired-pane .settings-count").innerText(), /^5 when opening · 4 within 7 days$/, "the count");
+      assert.equal(await A.locator(`#settings-tabs .settings-tab[data-tab="missionrequired"] .st-n`).innerText(), "9", "and the rail");
+      assert.equal(await box(A, "ppe").getAttribute("aria-pressed"), "true");
+      assert.deepEqual(await A.locator("#missionrequired-pane .rq-of").allInnerTexts(), ["1 when opening · 0 within", "4 when opening · 2 within", "0 when opening · 2 within"]);
+      await A.locator('#missionrequired-pane .rq-pick[data-key="breakpoint"][data-stage=""]').click();
       await A.waitForFunction(() => cloud.requiredFields().length === 4);
-      assert.equal(await A.evaluate(() => cloud.isRequiredField("breakpoint")), false, "unticked again");
-      assert.equal((await A.evaluate(() => svHomeMeta("missionrequired"))).sub, "4 fields required", "the section's line on the Settings home");
+      assert.equal(await A.evaluate(() => cloud.isRequiredField("breakpoint")), false, "made optional again");
+      assert.equal((await A.evaluate(() => svHomeMeta("missionrequired"))).sub, "4 when opening · 4 within 7 days", "the section's line on the Settings home");
     });
 
     await step("an Engineer and a Viewer have no Required fields section", async () => {
@@ -232,7 +233,7 @@ async function step(name, fn) {
     await step("a phone shows the Required fields section without sideways scrolling", async () => {
       const o = await open("?demo", { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
       await o.page.evaluate(() => openSettingsView("missionrequired"));
-      await o.page.locator("#missionrequired-pane .rq-chk").first().waitFor();
+      await o.page.locator("#missionrequired-pane .rq-pick").first().waitFor();
       const wide = await o.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1 || document.querySelector("#missionrequired-pane").scrollWidth > document.querySelector("#missionrequired-pane").clientWidth + 1);
       assert.equal(wide, false, "no horizontal scroll");
       assert.deepEqual(o.errors, []);

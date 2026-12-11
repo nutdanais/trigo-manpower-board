@@ -131,6 +131,9 @@ class FakeDb {
     // migration-2026-12-12 (the fields a new mission must have: mission_required_fields, the missionrequired permission);
     // { missionRequired: false } is a database without it
     this.missionRequired = this.missionDetails && opts.missionRequired !== false;
+    // migration-2026-12-21 (mission_required_fields.stage and .since, the required_later_days setting the "Mission required fields"
+    // right may change); { requiredLater: false } is a database without it
+    this.requiredLater = this.missionRequired && opts.requiredLater !== false;
     // migration-2026-12-13 (assignments.part / start_time / end_time, deployment_history.part, the two-part crew card);
     // { splitDay: false } is a database without it
     this.splitDay = opts.splitDay !== false;
@@ -197,9 +200,12 @@ class FakeDb {
      host_at_risk_max one from 0 to 99 */
   _appSettingsGuard(q, user) {
     if (q.op === "select") return null;
-    if (!this._can(user, "settings", "edit")) return { code: "42501", message: 'new row violates row-level security policy for table "app_settings"' };
-    for (const v of [].concat(q.values || [])) {
-      const range = v && { host_experienced_days: [1, 365], host_at_risk_max: [0, 99], mission_prefix_length: [2, 10] }[v.key];
+    // migration-2026-12-21: the "Mission required fields" right may also write required_later_days
+    const values = [].concat(q.values || []);
+    const laterOnly = this.requiredLater && values.length && values.every((v) => v && v.key === "required_later_days");
+    if (!this._can(user, "settings", "edit") && !(laterOnly && this._can(user, "missionrequired", "edit"))) return { code: "42501", message: 'new row violates row-level security policy for table "app_settings"' };
+    for (const v of values) {
+      const range = v && { host_experienced_days: [1, 365], host_at_risk_max: [0, 99], mission_prefix_length: [2, 10], ...(this.requiredLater ? { required_later_days: [1, 90] } : {}) }[v.key];
       if (range && !(Number.isInteger(v.value) && v.value >= range[0] && v.value <= range[1])) {
         return { code: "23514", message: 'new row for relation "app_settings" violates check constraint "app_settings_value_ok"' };
       }
@@ -217,6 +223,7 @@ class FakeDb {
       : q.table === "hosts" && (!this.hostPins || !this.missionDetails) ? [].concat(this.hostPins ? [] : ["lat", "lng", "pin_source"], this.missionDetails ? [] : ["contacts"])
       : q.table === "service_areas" && !this.areaPins ? ["map_url", "lat", "lng", "pin_source", "ring_inner_km", "ring_outer_km"]
       : q.table === "mission_views" && !this.missionViewShare ? ["visibility"]
+      : q.table === "mission_required_fields" && !this.requiredLater ? ["stage", "since"]
       : q.table === "assignments" && !this.splitDay ? ["part", "start_time", "end_time"]
       : q.table === "deployment_history" && !this.splitDay ? ["part"] : [];
     if (!cols.length) return null;
@@ -512,6 +519,11 @@ class FakeDb {
     if (this.missionRequired && table === "mission_required_fields") {
       if (!/^[A-Za-z]{2,40}$/.test(row.field || "")) { const e = new Error('new row for relation "mission_required_fields" violates check constraint "mission_required_fields_field_check"'); e.code = "23514"; throw e; }
       if (!row.created_at) row.created_at = this.now();
+      if (this.requiredLater) {
+        if (row.stage == null) row.stage = "open";
+        if (!("since" in row)) row.since = null;
+        if (!["open", "later"].includes(row.stage)) { const e = new Error('new row for relation "mission_required_fields" violates check constraint "mission_required_fields_stage_check"'); e.code = "23514"; throw e; }
+      }
     }
     if (this.missionSuffix && table === "mission_suffixes") {
       const bad = (c) => { const e = new Error(`new row for relation "mission_suffixes" violates check constraint "mission_suffixes_${c}"`); e.code = "23514"; throw e; };

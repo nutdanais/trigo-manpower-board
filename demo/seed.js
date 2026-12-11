@@ -383,6 +383,17 @@ function seed(db) {
   db.seed("engineers", ENGINEERS);
   // Settings -> Sites: the codes the sample missions start with, and one more (HEVMITH, 7 characters) with no mission yet
   if (db.sites) db.seed("sites", SITES);
+  // Settings -> Required fields (migration-2026-12-21): the part number, the customer contact, the rate and the management fee
+  // within 7 days of a mission's first day, checked on every open mission, so the To do bell has something to show
+  if (db.requiredLater) {
+    db.seed("mission_required_fields", [
+      { field: "customerContacts", stage: "later", since: null, created_by: ME.email },
+      { field: "partNumber", stage: "later", since: null, created_by: ME.email },
+      { field: "customerRates", stage: "later", since: null, created_by: ME.email },
+      { field: "managementFee", stage: "later", since: null, created_by: ME.email },
+    ]);
+    if (db.appSettings) db.seed("app_settings", [{ key: "required_later_days", value: 7, updated_by: ME.email }]);
+  }
   // the three starter views of migration-2026-12-17: shared, owned by nobody
   if (db.missionViewShare) {
     const view = (name, cols, group, order) => ({ owner_id: null, visibility: "shared", name, sort_order: order, definition: { v: 1, cols, status: "open", group, sort: { key: "number", dir: 1 }, filters: {}, boardId: "" } });
@@ -580,6 +591,7 @@ function seed(db) {
   // the temporary number's three days count from when it was first registered
   const temp = db.t("mission_register").find((r) => r.number === N("RYGTH", "TMP001"));
   if (temp) temp.created_at = new Date(Date.now() - 5 * 86400e3).toISOString();
+  if (db.requiredLater) seedRequiredLater(db);
   db.seed("forecast_missions", fcM);
   db.seed("forecast_assignments", fcA);
 
@@ -637,6 +649,35 @@ function seedCrew(db, emps) {
   }
   const p = empOf(perm.employee_id), o = oc && empOf(oc.employee_id);
   return { id: p.trigo_id, pin: "4821", oc: o ? o.phone : null, permId: p.id, ocId: o ? o.id : null };
+}
+
+/* Required within 7 days (migration-2026-12-21): most missions have their part number, customer contact, rate and fee, so
+   the To do lists stay short. Narin (eng-1, the Engineer of ?demo&role=engineer) has one mission overdue, one due tomorrow
+   and one due in 4 days (their Start date moved to 6 and 3 days ago); five missions of other engineers are overdue. */
+function seedRequiredLater(db) {
+  const open = db.t("mission_register").filter((r) => r.status === "open");
+  const nums = [...new Set(open.map((r) => r.number))].sort();
+  const narin = nums.filter((n) => open.some((r) => r.number === n && r.engineer_id === "eng-1"));
+  const others = nums.filter((n) => !narin.includes(n) && open.some((r) => r.number === n && r.engineer_id));
+  const keep = new Set([...narin.slice(0, 3), ...others.filter((_, i) => i % 6 === 2).slice(0, 5)]);
+  const back = (n) => { const d = new Date(TODAY + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  if (narin[1]) for (const r of open.filter((x) => x.number === narin[1])) r.opened_on = back(6);
+  if (narin[2]) for (const r of open.filter((x) => x.number === narin[2])) r.opened_on = back(3);
+  nums.forEach((num, i) => {
+    if (keep.has(num)) return;
+    for (const r of open.filter((x) => x.number === num)) {
+      if (!(r.parts || []).some((p) => p.no)) r.parts = [...(r.parts || []).filter((p) => p.name), { no: `7${String(3100 + i).padStart(4, "0")}-0K0${i % 10}0`, name: "", note: "" }];
+      if (!(r.customer_contacts || []).length) r.customer_contacts = [{ name: ["Khun Ploy", "Khun Anan", "Khun Wichai", "Khun Mali"][i % 4], email: "" }];
+      if (db.missionAdmin) {
+        const rate = db.t("mission_rates").find((x) => x.register_id === r.id);
+        if (!rate) db.seed("mission_rates", [{ register_id: r.id, customer_rates: [{ label: "Inspector", amount: 200 + (i % 4) * 10, currency: "THB", unit: "hour" }], piece_rates: [], updated_by: ME.email }]);
+        else if (!rate.customer_rates.length && !rate.piece_rates.length) rate.customer_rates = [{ label: "Inspector", amount: 210, currency: "THB", unit: "hour" }];
+        const fee = db.t("mission_fees").find((x) => x.register_id === r.id);
+        if (!fee) db.seed("mission_fees", [{ register_id: r.id, management_fee: i % 2 ? "Fee A: 1,500 THB / day" : "Fee B: 2,200 THB / day", transport: null, updated_by: ME.email }]);
+        else if (!fee.management_fee) fee.management_fee = "Fee A: 1,500 THB / day";
+      }
+    }
+  });
 }
 
 /* Crew notes (migration-2026-12-14) on Non-Rayong's next working day, so ?demo and crew.html?demo show them: the engineer's

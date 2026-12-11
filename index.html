@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-11i">
+<link rel="stylesheet" href="styles.css?v=2026-12-11k">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-11i"></script>
+<script src="version.js?v=2026-12-11k"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -108,6 +108,7 @@
 <symbol id="i-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a6 6 0 0 0 6 6h6M15 12l3 3-3 3M6 21v-6"/></symbol>
 <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-8h12l3 8v6H3v-6zM3 13h5l1 3h6l1-3h5"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/><path d="M8.5 9h7M8.5 12.5h4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
 <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
@@ -246,6 +247,12 @@
       <button id="btn-date-prev" class="btn btn-top btn-icon" title="Previous day" aria-label="Previous day"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
       <button id="btn-date" class="btn btn-top btn-date" title="Click to pick a date"></button>
       <button id="btn-date-next" class="btn btn-top btn-icon" title="Next day" aria-label="Next day"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+    </div>
+    <!-- To do (migration-2026-12-21): the signed-in engineer's missions still missing details required within N days,
+         due soon or late. Hidden until the team makes a field required Within; on a phone the count is on Me instead. -->
+    <div id="todo-dd" class="tb-dd hidden">
+      <button type="button" id="btn-todo" class="todo-btn" aria-haspopup="dialog" aria-expanded="false" title="To do" aria-label="To do"><svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg><span id="todo-count" class="todo-count hidden" data-no-i18n></span></button>
+      <div id="todo-pop" class="tb-pop tb-pop-right todo-pop hidden" role="dialog" aria-label="To do"></div>
     </div>
     <div id="user-dd" class="tb-dd">
       <button type="button" id="btn-avatar" class="avatar-btn" aria-haspopup="menu" aria-expanded="false" title="Account" aria-label="Account menu"><span id="avatar-initials">?</span></button>
@@ -993,6 +1000,7 @@
   <section id="missions-panel" class="hidden">
     <div id="missions-alert" class="hidden" role="status"></div>
     <div id="missions-numfix" class="hidden" role="status"></div>
+    <div id="missions-reqfix" class="hidden" role="status"></div>
     <div id="missions-bulkbar" class="hidden">
       <span id="missions-bulk-count"></span>
       <button type="button" class="btn btn-small" id="missions-bulk-close">Close…</button>
@@ -2200,27 +2208,27 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-11i"></script>
-<script src="planning.js?v=2026-12-11i"></script>
-<script src="employee-id.js?v=2026-12-11i"></script>
-<script src="mission-number.js?v=2026-12-11i"></script>
-<script src="mission-activity.js?v=2026-12-11i"></script>
-<script src="host-pin.js?v=2026-12-11i"></script>
-<script src="area-map.js?v=2026-12-11i"></script>
-<script src="host-map.js?v=2026-12-11i"></script>
+<script src="i18n.js?v=2026-12-11k"></script>
+<script src="planning.js?v=2026-12-11k"></script>
+<script src="employee-id.js?v=2026-12-11k"></script>
+<script src="mission-number.js?v=2026-12-11k"></script>
+<script src="mission-activity.js?v=2026-12-11k"></script>
+<script src="host-pin.js?v=2026-12-11k"></script>
+<script src="area-map.js?v=2026-12-11k"></script>
+<script src="host-map.js?v=2026-12-11k"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-11i"></script>
-<script src="cloud.js?v=2026-12-11i"></script>
-<script src="charts.js?v=2026-12-11i"></script>
-<script src="xlsx-export.js?v=2026-12-11i"></script>
-<script src="orgchart-pptx.js?v=2026-12-11i"></script>
-<script src="bulk-edit.js?v=2026-12-11i"></script>
-<script src="mission-workbook.js?v=2026-12-11i"></script>
-<script src="crew-notes.js?v=2026-12-11i"></script>
-<script src="app.js?v=2026-12-11i"></script>
-<script src="report.js?v=2026-12-11i"></script>
-<script src="present.js?v=2026-12-11i"></script>
-<script src="crew-planner.js?v=2026-12-11i"></script>
+<script src="demo/demo-gate.js?v=2026-12-11k"></script>
+<script src="cloud.js?v=2026-12-11k"></script>
+<script src="charts.js?v=2026-12-11k"></script>
+<script src="xlsx-export.js?v=2026-12-11k"></script>
+<script src="orgchart-pptx.js?v=2026-12-11k"></script>
+<script src="bulk-edit.js?v=2026-12-11k"></script>
+<script src="mission-workbook.js?v=2026-12-11k"></script>
+<script src="crew-notes.js?v=2026-12-11k"></script>
+<script src="app.js?v=2026-12-11k"></script>
+<script src="report.js?v=2026-12-11k"></script>
+<script src="present.js?v=2026-12-11k"></script>
+<script src="crew-planner.js?v=2026-12-11k"></script>
 </body>
 </html>
