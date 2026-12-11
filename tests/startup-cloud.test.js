@@ -53,7 +53,7 @@ function recording(db, { delayMs = 3 } = {}) {
 }
 
 const ALL_ON = { stamps: true, forecast: true, capacity: true, mergeLog: true, loans: true, highlight: true, lead: true, exitReason: true,
-  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, sites: true, appSettings: true, ready: true, crew: true, crewNotes: true, splitDay: true };
+  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, sites: true, missionViews: true, missionViewShare: true, appSettings: true, ready: true, crew: true, crewNotes: true, splitDay: true };
 
 test("features: one app_schema_has call answers every feature", async () => {
   const db = new FakeDb();
@@ -97,6 +97,18 @@ test("features: a migration not run turns off its feature, the same way by both 
     assert.equal(f.forecast, true, label + ": forward planning is there");
     assert.equal(f.missions, true, label + ": the Missions tab is there");
     assert.equal(f.lead, true, label + ": the crew head column is there");
+  }
+  for (const schemaHas of [true, false]) {
+    const label = schemaHas ? "app_schema_has" : "reads";
+    const noViews = loadCloud({ db: new FakeDb({ schemaHas, missionViews: false }) }).cloud;
+    await noViews._loadFeatures();
+    assert.equal(noViews.data.features.missionViews, false, label + ": no mission_views");
+    assert.equal(noViews.data.features.missionViewShare, false, label + ": no mission_views, so no shared views");
+    assert.equal(noViews.data.features.missions, true, label + ": the Missions tab is still there");
+    const noShare = loadCloud({ db: new FakeDb({ schemaHas, missionViewShare: false }) }).cloud;
+    await noShare._loadFeatures();
+    assert.equal(noShare.data.features.missionViews, true, label + ": saved views are there");
+    assert.equal(noShare.data.features.missionViewShare, false, label + ": no mission_views.visibility");
   }
   const old = new FakeDb({ schemaHas: false, forwardPlanning: false });
   const { cloud } = loadCloud({ db: old });
