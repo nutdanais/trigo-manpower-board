@@ -1308,6 +1308,12 @@ class FakeDb {
       if (a && a.zone) return { kind: "leave", date, contract: r.contract, zone: a.zone };
       return { kind: "none", date, contract: r.contract };
     };
+    /* crew_day_off (migration-2026-12-18): a day_overrides row wins, else the board's weekend days */
+    const dayOff = (board, date) => {
+      const o = this.t("day_overrides").find((x) => x.board_id === board && x.override_date === date);
+      if (o) return !o.is_working;
+      return (boardOf(board).weekend_days || [0, 6]).includes(new Date(date + "T00:00:00").getDay());
+    };
     const build = (board, date) => this.t("employees")
       .filter((e) => effBoard(e, date) === board && (!e.added_on || e.added_on <= date) && onRoster(e, date))
       .map((r) => {
@@ -1316,6 +1322,8 @@ class FakeDb {
         const card = half("am") || half("pm")
           ? { kind: "split", date, contract: r.contract, parts: ["am", "pm"].map((k) => ({ ...partCard(r, half(k), date), part: k })) }
           : partCard(r, rows.find((x) => !x.part || x.part === "day") || null, date);
+        // a non-working day: nothing on the plan is a day off, not Standby
+        if (card.kind === "none" && dayOff(board, date)) card.kind = "off";
         return { employee_id: r.id, card };
       });
     const majorOf = (c) => (c.kind === "split" ? ["split", c.parts.map(majorOf)] : [c.kind, c.zone, c.number, c.host, c.shift, c.start, c.end, c.leader, c.ppe]);
@@ -1417,7 +1425,8 @@ class FakeDb {
       if (!active(u)) return null;
       const all = sends(a.p_board, a.p_date);
       const pinSet = !!pinOf(a.p_board);
-      if (!all.length) return { sent: false, pin_set: pinSet };
+      const off = dayOff(a.p_board, a.p_date);   // day_off (migration-2026-12-18)
+      if (!all.length) return { sent: false, pin_set: pinSet, day_off: off };
       const last = all[all.length - 1];
       const people = this.t("crew_cards").filter((c) => c.send_id === last.id).map((c) => {
         const opened = this.t("crew_views").filter((v) => v.employee_id === c.employee_id && v.kind === "open" && all.some((s) => s.id === v.send_id)).map((v) => v.at).sort()[0] || null;
@@ -1429,9 +1438,9 @@ class FakeDb {
           phones: phones(c.employee_id) };
       });
       const sendsList = all.map((s) => { const cs = this.t("crew_cards").filter((c) => c.send_id === s.id);
-        return { seq: s.seq, sent_at: s.sent_at, sent_by: s.sent_by, withdrawn_at: s.withdrawn_at || null, people: cs.length,
+        return { seq: s.seq, sent_at: s.sent_at, sent_by: s.sent_by, withdrawn_at: s.withdrawn_at || null, people: cs.filter((c) => c.card.kind !== "off").length,
           major: cs.filter((c) => c.change === "major").length, minor: cs.filter((c) => c.change === "minor").length }; });
-      return { sent: true, pin_set: pinSet, seq: last.seq, send_id: last.id, sent_at: last.sent_at, sent_by: last.sent_by, first_sent_at: all[0].sent_at,
+      return { sent: true, pin_set: pinSet, day_off: off, seq: last.seq, send_id: last.id, sent_at: last.sent_at, sent_by: last.sent_by, first_sent_at: all[0].sent_at,
         withdrawn: !!last.withdrawn_at, sends: sendsList, people };
     };
 
@@ -1443,8 +1452,8 @@ class FakeDb {
       const old = new Map(last ? this.t("crew_cards").filter((c) => c.send_id === last.id).map((c) => [c.employee_id, c.card]) : []);
       const count = (k) => now.filter((n) => n.card.kind === k).length;
       return { last_seq: last ? last.seq : null, last_sent_at: last ? last.sent_at : null, withdrawn: !!(last && last.withdrawn_at), pin_set: !!pinOf(a.p_board),
-        counts: { total: now.length, mission: count("mission") + count("split"), leave: count("leave"), none: count("none") },
-        cannot: now.map((n) => ({ employee_id: n.employee_id, why: cannot(n.employee_id, a.p_board) })).filter((x) => x.why),
+        counts: { total: now.length - count("off"), mission: count("mission") + count("split"), leave: count("leave"), none: count("none"), off: count("off") },
+        cannot: now.filter((n) => n.card.kind !== "off").map((n) => ({ employee_id: n.employee_id, why: cannot(n.employee_id, a.p_board) })).filter((x) => x.why),
         changes: !last ? [] : now.filter((n) => !same(old.get(n.employee_id) || null, n.card)).map((n) => {
           const o = old.get(n.employee_id) || null;
           const op = this.t("crew_views").filter((v) => v.employee_id === n.employee_id && v.send_id === last.id && v.kind === "open").map((v) => v.at).sort()[0] || null;
