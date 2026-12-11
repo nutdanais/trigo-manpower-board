@@ -5012,6 +5012,7 @@ I18N.add({
   "You changed this view. Save it to keep the change.": "คุณแก้ไขมุมมองนี้ บันทึกเพื่อเก็บการเปลี่ยนแปลง",
   "Save as new…": "บันทึกเป็นมุมมองใหม่…",
   "Save view": "บันทึกมุมมอง",
+  "Saved views": "มุมมองที่บันทึกไว้",
   "No site yet": "ยังไม่มีไซต์",
   "Also saved with this view:": "บันทึกพร้อมมุมมองนี้ด้วย:",
   "Change them with Filters, then save.": "เปลี่ยนด้วยตัวกรอง แล้วบันทึก",

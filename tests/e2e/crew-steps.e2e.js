@@ -78,7 +78,11 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; if (sel) await pag
       await shot(page, "1-steps", "#toolbar-row2");
       await page.evaluate(() => { D().activeBoardId = "b2"; return refreshAndRender(); });
       await page.waitForSelector("#crew-steps");
-      assert.doesNotMatch(await stepText(page, "send"), /\d{2}:\d{2}/, "Rayong is on and not sent yet");
+      // not sent: "Not sent yet" (or "Ready to send" once everyone ticked), and after the board's reminder time
+      // "17:00 · not sent yet" (crew-planner.js), so the time alone does not mean it was sent
+      const rayongSend = await stepText(page, "send");
+      assert.match(rayongSend, /not sent yet|Ready to send/i, "Rayong is on and not sent yet: " + rayongSend);
+      assert.doesNotMatch(rayongSend, /\bSent\b|\d{2}:\d{2}(?! · not sent yet)/, "Rayong is on and not sent yet: " + rayongSend);
       const off = (v) => page.evaluate(async (v) => { const db = window.__demo.db, u = window.__demo.user;
         db.exec({ table: "boards", op: "update", values: { crew_link: v }, filters: [["eq", "id", "b2"]] }, u);
         await new Promise((r) => setTimeout(r, 300)); await refreshAndRender(); }, v);

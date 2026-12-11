@@ -2264,7 +2264,11 @@ function renderUserMenu() {
    computer, "Me" on a phone. The words are written out in their own language
    and left alone by the translator (data-no-i18n), so it reads the same either
    way round. i18n.js does the switching; this only draws the control. */
-document.addEventListener("langchange", () => { renderUserMenu(); renderBottomNav(); });
+document.addEventListener("langchange", () => {
+  renderUserMenu(); renderBottomNav();
+  // the Missions list draws some words itself (the Work Instruction column), so it is drawn again in the new language
+  try { if (D().activeBoardId === MISSIONS_ID && !$("#missions-panel").classList.contains("hidden")) renderMissionList(); } catch (e) { /* not loaded yet */ }
+});
 function buildLangRow(onPick) {
   const row = document.createElement("div");
   row.className = "tb-lang";
@@ -11768,6 +11772,7 @@ function missionCellText(r, key, money) {
   switch (key) {
     case "site": return missionSite(r);
     case "breakpoint": return jdBreakpointText(r.breakpoint);
+    case "wiStatus": return r.wiStatus ? jdWiLabel(r.wiStatus) : "";
     case "agreedPace": case "wishedPace": return (r[key] || []).map(p => `${p.for ? p.for + ": " : ""}${jdPaceText(p)}`).join("\n");
     case "financeDocs": return (r.financeDocs || []).join(", ");
     case "customerRates": return missionRatesText(money && money.customerRates);

@@ -991,11 +991,14 @@ async function step(name, fn) {
         const attrs = [...el.querySelectorAll("[title],[aria-label],[placeholder]")].map((x) => [x.title, x.getAttribute("aria-label"), x.placeholder].join(" "));
         return el.innerText + "\n" + attrs.join("\n");
       }, sel);
-      const english = (txt) => (txt.replace(/TSTTH\.[0-9.]+|Board (One|Two)|Host (Alpha|Beta|Gamma)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|A[AB]|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
+      // also the Site column (TSTTH), the examples in the Thai column tooltips (TH + 6 digits, the BANGN site, TBC)
+      // and the seeded mission type, a list value people keep in English
+      const english = (txt) => (txt.replace(/TSTTH\.[0-9.]+|\bTSTTH\b|\bBANGN\b|\bTH\b|\bTBC\b|INSPECTION - corrective sorting & basic rework \/ containment|Board (One|Two)|Host (Alpha|Beta|Gamma)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|A[AB]|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
       await sp.waitForTimeout(300);
       const listText = await shownIn("#missions-panel");
       if (english(listText).length) console.log(listText.split("\n").filter((l) => english(l).length).join("\n"));
       assert.deepEqual(english(listText), [], "the list");
+      assert.match(listText, /รอดำเนินการ/, "the Work Instruction column says Waiting in Thai, as the mission's panel does");
       assert.deepEqual(english(await shownIn("#missions-toolbar")), [], "its toolbar");
       await sp.evaluate(() => openCloseMissionModal(D().register.find((r) => r.status === "open" && r.number === "101")));
       await sp.waitForTimeout(300);
