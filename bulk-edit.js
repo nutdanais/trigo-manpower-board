@@ -149,6 +149,30 @@
   const RATE_UNIT_WORDS = { hour: "hour", hr: "hour", h: "hour", hourly: "hour", day: "day", piece: "piece", pcs: "piece", pc: "piece", month: "month", fixed: "fixed" };
   const missionColumns = (withDetails, withAdmin, withFees) => (!withDetails ? MISSION_COLUMNS : [...MISSION_COLUMNS, ...MISSION_DETAIL_COLUMNS, ...(withAdmin ? MISSION_ADMIN_COLUMNS : []), ...(withFees ? MISSION_FEE_COLUMNS : [])]);
 
+  /* ---------- Add new: the blank template's columns ----------
+     A file made for adding, not a copy of the list: no ID, nothing that only an existing row has (Status, Finish date,
+     last year's and next year's numbers, "On the board from"). A mission without its Etraq number yet is marked in the
+     "Etraq number?" column; the app gives it the next temporary number of the site picked (MissionNumber.nextTemp). */
+  const ETRAQ_HAVE = "I have it", ETRAQ_NOT_YET = "Not in Etraq yet";
+  const MISSION_NEW_EXTRA = {
+    etraq:  { key: "etraq",  label: "Etraq number?",       aliases: ["etraq number?", "etraq number", "etraq", "in etraq"], width: 18 },
+    site:   { key: "site",   label: "Site code",           aliases: ["site code", "site"], width: 11 },
+    sameAs: { key: "sameAs", label: "Same mission as row", aliases: ["same mission as row", "same as row", "same mission as"], width: 12 },
+  };
+  const REQUIRED_NEW = { employees: ["name", "contract", "board"], hosts: ["name"], missions: ["board", "etraq", "shift", "customer", "host"] };
+  function newColumns(kind, ctx) {
+    if (kind === "employees") return EMP_COLUMNS.filter((c) => !["id", "addedOn", "status"].includes(c.key));
+    if (kind === "hosts") return HOST_COLUMNS.filter((c) => c.key !== "status");
+    const base = MISSION_COLUMNS.filter((c) => !["id", "status", "closedOn", "lastYear", "newNumber"].includes(c.key));
+    const out = [];
+    for (const c of base) {
+      if (c.key === "number") out.push(MISSION_NEW_EXTRA.etraq, c, MISSION_NEW_EXTRA.site, MISSION_NEW_EXTRA.sameAs);
+      else out.push(c);
+    }
+    const d = ctx || {};
+    return !d.details ? out : [...out, ...MISSION_DETAIL_COLUMNS, ...(d.admin ? MISSION_ADMIN_COLUMNS : []), ...(d.fees ? MISSION_FEE_COLUMNS : [])];
+  }
+
   /* cell text <-> value, one pair for each details column that is more than a word */
   const cellLines = (v) => String(plain(v) instanceof Date ? "" : plain(v)).split(/\r?\n|;/).map((x) => x.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
   const partsText = (parts) => (parts || []).map((p) => [p.no, p.name, p.note].some(Boolean) ? [p.no || "", p.name || "", p.note || ""].join(" | ").replace(/( \| )+$/, "") : "").filter(Boolean).join("\n");
@@ -268,7 +292,8 @@
         const h = headerKey(str(cell));
         if (!h) return;
         const k = exact.get(asTyped(str(cell))) || alias.get(h);
-        if (k && !(k in map)) map[k] = i; else extra.push(norm(str(cell)));
+        if (k && !(k in map)) map[k] = i;
+        else if (h !== "problem") extra.push(norm(str(cell))); // "Problem" is the column the review adds (markProblems)
       });
       if ((opts.key || "name") in map && Object.keys(map).length >= 2) { headerAt = r; colIndex = map; ignored = extra; break; }
     }
@@ -288,7 +313,7 @@
     }
     const max = opts.maxRows || 5000;
     if (records.length > max) return { cols: new Set(Object.keys(colIndex)), records: [], ignored, fatal: [`The file has ${records.length} rows; the limit is ${max} per upload. Split it into smaller files.`] };
-    return { cols: new Set(Object.keys(colIndex)), records, ignored, fatal: [] };
+    return { cols: new Set(Object.keys(colIndex)), records, ignored, fatal: [], headerRow: headerAt + 1 };
   }
 
   /* ---------- cell parsers: each returns { value, warn? } or { error } ---------- */
@@ -441,6 +466,7 @@
         if (claimed.has(cur.id)) { err(`Same person as row ${claimed.get(cur.id)} — each person may appear once`); row.kind = "error"; continue; }
         claimed.set(cur.id, rec.rowNumber);
         row.id = cur.id;
+        row.matched = true; // in the app already (Add new leaves it alone, whatever its cells say)
       }
 
       // --- every cell: parse, compare with what is stored ---
@@ -635,6 +661,7 @@
         if (claimed.has(cur.name)) { err(`Same host as row ${claimed.get(cur.name)}`); row.kind = "error"; continue; }
         claimed.set(cur.name, rec.rowNumber);
         row.name = cur.name;
+        row.matched = true;
       } else if ([...claimed.keys()].some((k) => lower(k) === lower(row.name)) || res.rows.some((r) => r !== row && r.kind === "create" && lower(r.name) === lower(row.name))) {
         err("This new host name appears twice in the file"); row.kind = "error"; continue;
       }
@@ -747,6 +774,10 @@
       const err = (m) => row.errors.push(m);
       const number = MissionNumber.tidy(str(c.number));
       row.name = number;
+      // Add new (prepareNewMissions): what the Etraq number? / Site code / Same mission as row columns said
+      if (rec.preErrors && rec.preErrors.length) { row.errors.push(...rec.preErrors); row.kind = "error"; continue; }
+      if (rec.tempNumber) row.tempNumber = true;
+      if (rec.sameAs) row.sameAs = rec.sameAs;
       if (!number) { err("Mission number is empty"); row.kind = "error"; continue; }
 
       // --- which mission is this row? the ID first, then board + number + shift ---
@@ -767,6 +798,7 @@
         if (claimed.has(cur.id)) { err(`Same mission as row ${claimed.get(cur.id)} — each mission may appear once`); row.kind = "error"; continue; }
         claimed.set(cur.id, rec.rowNumber);
         row.id = cur.id;
+        row.matched = true;
         row.name = cur.number + " · " + SHIFT_LABEL[cur.shift] + " · " + boardName(cur.boardId);
         if (number !== MissionNumber.tidy(cur.number)) err(`The Mission number is how a row is matched: put next year's number in "New number (next year)" instead of changing ${cur.number}`);
         if (b && b.id !== cur.boardId) err(`A mission can't move to another board here (it is on ${boardName(cur.boardId)})`);
@@ -774,7 +806,7 @@
       } else {
         if (!b) err("A new mission needs a Board");
         if (sh.error) err(sh.error);
-        const chk = MissionNumber.check(number);
+        const chk = rec.tempNumber ? { ok: true } : MissionNumber.check(number);
         if (!chk.ok) err(chk.error);
       }
       if (row.errors.length) { row.kind = "error"; continue; }
@@ -1017,6 +1049,135 @@
     return finish();
   }
 
+  /* ---------- Add new: temporary numbers from the template ----------
+     Before planning a file of new missions, read the "Etraq number?", "Site code" and "Same mission as row" columns:
+       - I have it (or empty with a number typed): the Mission number is used as typed, and a temporary number typed by
+         hand is refused, so nobody makes up numbers that clash with the app's own sequence;
+       - Not in Etraq yet (or empty with no number and a site): the row gets the next free SITE.YY.TMPNNN, counted over
+         every number the app knows (ctx.knownNumbers) and the ones already given out in this file, as the New Mission form does;
+       - Same mission as row N: the row takes row N's number (the Night row of a new mission takes its Day row's).
+     Returns a new table whose records carry the number to plan with, tempNumber when the app gave it, and preErrors. */
+  function prepareNewMissions(table, ctx) {
+    if (!table || table.fatal && table.fatal.length) return table;
+    const has = (k) => table.cols.has(k);
+    const today = ctx.today || new Date().toISOString().slice(0, 10);
+    const used = [...(ctx.knownNumbers || [])];
+    const recs = table.records.map((rec) => ({ ...rec, cells: { ...rec.cells }, preErrors: [], tempNumber: false }));
+    const byRow = new Map(recs.map((r) => [r.rowNumber, r]));
+    const linked = [];
+    for (const rec of recs) {
+      const c = rec.cells;
+      const typed = str(c.number);
+      const site = has("site") ? MissionNumber.tidy(str(c.site)) : "";
+      const sameRaw = has("sameAs") ? str(c.sameAs) : "";
+      const e = has("etraq") ? lower(str(c.etraq)) : "";
+      let mode = /^(i have it|have it|have|yes|y|etraq)$/.test(e) ? "have"
+        : /^(not in etraq yet|not yet|no|n|temp|temporary|tmp)$/.test(e) ? "temp" : e ? "bad" : "";
+      if (mode === "bad") { rec.preErrors.push(`Etraq number? "${str(c.etraq)}" must be ${ETRAQ_HAVE} or ${ETRAQ_NOT_YET}`); continue; }
+      if (sameRaw) {
+        const n = Number(sameRaw);
+        if (!Number.isInteger(n) || !byRow.has(n) || n === rec.rowNumber) { rec.preErrors.push(`Same mission as row "${sameRaw}" is not the number of another row in this file`); continue; }
+        if (typed) { rec.preErrors.push("Fill either Mission number or Same mission as row, not both"); continue; }
+        linked.push({ rec, to: byRow.get(n) });
+        continue;
+      }
+      if (!mode) mode = typed ? "have" : site ? "temp" : "";
+      if (mode === "have") {
+        if (!typed) { rec.preErrors.push(`Mission number is empty. If Etraq has not given one yet, choose "${ETRAQ_NOT_YET}" and the Site code`); continue; }
+        if (MissionNumber.isTemp(typed)) { rec.preErrors.push(`${MissionNumber.tidy(typed)} is a temporary number. Leave Mission number empty and choose "${ETRAQ_NOT_YET}": the app gives the next one`); continue; }
+        continue;
+      }
+      if (mode === "temp") {
+        if (typed) { rec.preErrors.push(`"${ETRAQ_NOT_YET}" takes no Mission number: leave it empty and the app gives a temporary one`); continue; }
+        const pc = MissionNumber.checkPrefix(site);
+        if (!pc.ok) { rec.preErrors.push("Site code: " + pc.error); continue; }
+        const t = MissionNumber.nextTemp(pc.prefix, today, used);
+        if (!t) { rec.preErrors.push(`${pc.prefix} has used every temporary number for ${today.slice(0, 4)}`); continue; }
+        used.push(t);
+        c.number = t;
+        rec.tempNumber = true;
+        continue;
+      }
+      rec.preErrors.push(`Mission number is empty. If Etraq has not given one yet, choose "${ETRAQ_NOT_YET}" and the Site code`);
+    }
+    for (const { rec, to } of linked) {
+      if (to.preErrors.length) { rec.preErrors.push(`Row ${to.rowNumber} has a problem, so this row has no number yet`); continue; }
+      if (linked.some((l) => l.rec === to)) { rec.preErrors.push(`Row ${to.rowNumber} is itself "Same mission as" another row: point to that first row`); continue; }
+      const n = str(to.cells.number);
+      if (!n) { rec.preErrors.push(`Row ${to.rowNumber} has no number`); continue; }
+      rec.cells.number = n;
+      rec.tempNumber = to.tempNumber;
+      rec.sameAs = to.rowNumber;
+    }
+    return { ...table, records: recs };
+  }
+
+  /* ---------- Add new / Change existing: what a plan means for the job chosen ----------
+     The planners above work out, for every row, whether it updates something (update / same) or would be new (create).
+     Bulk edit now asks first which job it is, so the plan is read for that job:
+       add:    a row that matches something already in the app is "exists" (left alone; Change existing changes it), and a
+               new mission whose host is not in the Host list yet is "waithost" (opts.pendingHosts, lower case): it turns
+               into a create once the host is added from the review;
+       change: a row that matches nothing is "notfound": it is never added here, so a mistyped number never becomes a new
+               row by accident.
+     Returns a copy with the kinds changed and counts for every kind. */
+  function applyMode(plan, mode, opts = {}) {
+    if (!plan) return plan;
+    const pending = opts.pendingHosts || new Set();
+    const rows = plan.rows.map((r) => {
+      let kind = r.kind;
+      // Add new: a row that is in the app already is left alone, so a blank or odd cell on it is no problem either
+      if (mode === "add" && (kind === "update" || kind === "same" || (kind === "error" && r.matched))) kind = "exists";
+      if (mode === "add" && kind === "create" && r.create && r.create.host && pending.has(lower(r.create.host))) kind = "waithost";
+      if (mode === "change" && kind === "create") kind = "notfound";
+      return kind === r.kind ? r : { ...r, kind };
+    });
+    const counts = { ...plan.counts };
+    for (const k of ["update", "create", "same", "error", "exists", "waithost", "notfound"]) counts[k] = 0;
+    for (const r of rows) counts[r.kind] = (counts[r.kind] || 0) + 1;
+    counts.total = rows.length;
+    return { ...plan, rows, counts, mode };
+  }
+
+  /* The uploaded file with its problems marked, to fix in Excel and upload again: a "Problem" column after the last one,
+     and every row that needs a fix (or waits for a host, or matches nothing) tinted with the reason in that column.
+     wb: the ExcelJS workbook that was uploaded; table: readTable's result (for the header row). */
+  const TINT = "FFFDECEA";
+  function markProblems(wb, kind, table, plan) {
+    const want = kind === "hosts" ? "hosts" : kind === "missions" ? "missions" : "employees";
+    const ws = wb.worksheets.find((x) => x.name.toLowerCase() === want) || wb.worksheets[0];
+    if (!ws || !table || !table.headerRow) return 0;
+    const head = ws.getRow(table.headerRow);
+    let last = 0;
+    head.eachCell({ includeEmpty: false }, (cell, col) => { if (str(cell.value) && lower(str(cell.value)) !== "problem") last = Math.max(last, col); });
+    const pc = last + 1;
+    const h = ws.getCell(table.headerRow, pc);
+    h.value = "Problem";
+    h.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFA3271F" } };
+    ws.getColumn(pc).width = 60;
+    let n = 0;
+    for (const r of plan.rows) {
+      const why = r.kind === "error" ? r.errors.join("; ")
+        : r.kind === "waithost" ? `Host "${r.create.host}" is not in the Host list yet`
+        : r.kind === "notfound" ? "Matches nothing in the app: check it, or add it with Add new"
+        : "";
+      const cell = ws.getCell(r.rowNumber, pc);
+      if (!why) {
+        // fixed since it was marked: take the mark and the tint away
+        cell.value = null;
+        for (let c = 1; c < pc; c++) { const f = ws.getCell(r.rowNumber, c).fill; if (f && f.fgColor && f.fgColor.argb === TINT) ws.getCell(r.rowNumber, c).fill = { type: "pattern", pattern: "none" }; }
+        continue;
+      }
+      n++;
+      cell.value = why;
+      cell.font = { color: { argb: "FFA3271F" } };
+      cell.alignment = { wrapText: true, vertical: "top" };
+      for (let c = 1; c < pc; c++) ws.getCell(r.rowNumber, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: TINT } };
+    }
+    return n;
+  }
+
   /* ---------- the template (rows -> Excel) ---------- */
   const dateOut = (iso) => (iso ? iso : "");
   function employeeTable(ctx) {
@@ -1058,11 +1219,67 @@
   const NAVY = "FF003A66", GREEN = "FFA8C855", GREY = "FFE6EAEE", GREY_TXT = "FF7A8794", INK = "FF13222F";
   const EXTRA_ROWS = 300;   // validated, formatted blank rows under the data, for people who add new rows
 
+  /* the Read me of Add new's blank template */
+  function blankReadme(kind, ctx) {
+    const common = [
+      "",
+      "RULES",
+      "• Columns with * are required. The others are optional: leave them empty or delete them.",
+      "• Use the dropdowns: they come from the Lists sheet, which is what the app has today.",
+      "• Rows you leave empty are skipped. A row that matches something already in the app is left alone: change existing rows with Bulk edit → Change existing.",
+      "• Dates: 2026-12-15 (also 15-Dec-2026 or 15/12/2026, day first). Buddhist-era years are converted.",
+    ];
+    if (kind === "employees") return [
+      "ADD NEW PEOPLE",
+      "1. Fill one row per new person on the Employees sheet.",
+      "2. Save as .xlsx and upload it in Bulk edit → Add new people. You see what will be added, and what needs a fix, before anything is saved.",
+      ...common,
+      "• Thai name = the person's FULL name in Thai (first name and surname). English name is optional.",
+      "• TRIGO ID (T + digits, e.g. T329) must be unique. On-call terms (Daily or Monthly) are only kept for On-call people.",
+      "• A new person starts Active, on the Board of their row, from today.",
+      "",
+      "EXAMPLE",
+      "สมชาย ใจดี | Somchai Jaidee | T1204 | Permanent | | Inspector | 081-234-5678 | 2026-12-01 | RYG | Rayong",
+    ];
+    if (kind === "hosts") return [
+      "ADD NEW HOSTS",
+      "1. Fill one row per new host on the Hosts sheet.",
+      "2. Save as .xlsx and upload it in Bulk edit → Add new hosts.",
+      ...common,
+      "• Host name is the name missions use. A name that looks like a host already in the list is flagged: check it is not the same site.",
+      "• Google Maps link must start with https:// (Share → Copy link in Google Maps).",
+      "",
+      "EXAMPLE",
+      "Siam Parts (Plant 2) | Eastern Seaboard IE, Rayong | https://maps.app.goo.gl/… | RYG | Gate 3, safety shoes",
+    ];
+    return [
+      "ADD NEW MISSIONS",
+      "1. Fill one row per mission and shift on the Missions sheet: Day and Night of one mission are two rows.",
+      "2. Save as .xlsx and upload it in Bulk edit → Add new missions. They go on the Missions list; you can also put them on the board on a day.",
+      ...common,
+      "• Etraq number?: choose I have it, and type the yearly number from Etraq in Mission number (BANGN.26.0007, without the monthly suffix .AA).",
+      "  Or choose Not in Etraq yet, leave Mission number EMPTY and pick the Site code: the app gives the next temporary number (BANGN.26.TMP004) when you add.",
+      "  Do not type a temporary number yourself: the app keeps them in sequence. Replace it with the Etraq number once Etraq has one (Fix number).",
+      "• Same mission as row: for the Night row of a new mission with no number yet, type the row number of its Day row (e.g. 3). Both rows share one number.",
+      "• Host and Trigo responsible come from the Lists sheet. A host that is not in the Host list yet can be added from the review screen.",
+      "• Start time and End time: 08:00 and 17:00 if empty (20:00 and 05:00 for Night). Start date: the first day of the mission.",
+      ...(ctx.details ? ["• Job details (Customer code to Work Instruction) are the same for every row of one mission. Several lines in one cell with Alt+Enter."] : []),
+      "",
+      "EXAMPLE",
+      "Rayong | I have it | RYGTH.26.0101 | | | Day | Siam Auto Parts | Siam Parts (Plant 2) | Somchai.P | 08:00 | 17:00 | 2026-12-15",
+      "Rayong | Not in Etraq yet | | RYGTH | | Day | Wolfen Electric | TTKM | Kittipong.W | 08:00 | 17:00 | 2026-12-15",
+      "Rayong | Not in Etraq yet | | RYGTH | 3 | Night | Wolfen Electric | TTKM | Kittipong.W | 20:00 | 05:00 | 2026-12-15",
+    ];
+  }
+
   /* kind: "employees" | "hosts". The workbook has the data sheet, a Lists sheet
      the dropdowns read from, and a short Read me. */
   async function buildTemplateWorkbook(ExcelJS, kind, ctx) {
     const isEmp = kind === "employees", isMis = kind === "missions";
-    const t = isEmp ? employeeTable(ctx) : isMis ? missionTable(ctx) : hostTable(ctx);
+    // ctx.blank: Add new's template, made for adding (newColumns): no rows, required columns marked with *
+    const blank = !!ctx.blank;
+    const t = blank ? { cols: newColumns(kind, ctx), rows: [] } : isEmp ? employeeTable(ctx) : isMis ? missionTable(ctx) : hostTable(ctx);
+    const required = new Set(blank ? REQUIRED_NEW[kind] || [] : []);
     const wb = new ExcelJS.Workbook();
     wb.creator = "TRIGO Manpower Board";
     wb.created = new Date();
@@ -1075,6 +1292,7 @@
       ? { contract: ["Permanent", "On-call"], oncallTerms: ["Daily", "Monthly"], position: posLabels, area: (ctx.areas || []).map((a) => a.name), board: (ctx.boards || []).map((b) => b.name), status: ["Active", "Inactive"] }
       : isMis
         ? { board: (ctx.boards || []).map((b) => b.name), shift: ["Day", "Night"], status: ["Open", "Closed"],
+            ...(blank ? { etraq: [ETRAQ_HAVE, ETRAQ_NOT_YET], site: (ctx.sites || []).slice().sort() } : {}),
             host: (ctx.hosts || []).slice().sort((a, b) => a.localeCompare(b)), engineer: (ctx.engineers || []).map((e) => e.label).sort((a, b) => a.localeCompare(b)),
             ...(ctx.details ? { system: (ctx.lists || {}).system || [], subSystem: [...new Set(((ctx.lists || {}).subsystem || []).map((x) => x.value))],
               missionType: (ctx.lists || {}).mission_type || [], operation: (ctx.lists || {}).operation || [], wiStatus: WI_STATUSES } : {}),
@@ -1098,16 +1316,17 @@
     t.cols.forEach((col, i) => {
       ws.getColumn(i + 1).width = col.width;
       const h = ws.getCell(1, i + 1);
-      h.value = col.label;
+      h.value = col.label + (required.has(col.key) ? " *" : "");
       const readOnly = col.key === "id" || col.key === "lastYear";
+      const optional = blank && !required.has(col.key);
       h.font = { bold: true, color: { argb: readOnly ? GREY_TXT : "FFFFFFFF" } };
-      h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: readOnly ? GREY : col.key === "newNumber" ? "FF4D6810" : NAVY } };
+      h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: readOnly ? GREY : col.key === "newNumber" ? "FF4D6810" : optional ? "FF5B7590" : NAVY } };
       h.border = { bottom: { style: "medium", color: { argb: GREEN } } };
       h.alignment = { vertical: "middle" };
     });
     ws.getRow(1).height = 22;
     const dateCols = new Set(["startDate", "addedOn", "openedOn", "closedOn"]);
-    const last = 1 + t.rows.length + EXTRA_ROWS;
+    const last = 1 + t.rows.length + (blank ? 500 : EXTRA_ROWS);
     for (let r = 2; r <= last; r++) {
       const data = t.rows[r - 2];
       t.cols.forEach((col, i) => {
@@ -1125,7 +1344,7 @@
     }
     if (t.rows.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + t.rows.length, column: t.cols.length } };
 
-    const lines = isEmp ? [
+    const lines = blank ? blankReadme(kind, ctx) : isEmp ? [
       "BULK EDIT — EMPLOYEES",
       "1. Change the cells you need on the Employees sheet. You can also add new people on the empty rows at the bottom.",
       "2. Save the file as .xlsx and upload it with 'Bulk edit' on the Manpower List.",
@@ -1190,7 +1409,7 @@
       "• Status: Active or Archived. Hosts are never deleted by an upload.",
     ];
     readme.getColumn(1).width = 120;
-    lines.forEach((l, i) => { const c = readme.getCell(i + 1, 1); c.value = l; if (i === 0 || l === "RULES") c.font = { bold: true }; });
+    lines.forEach((l, i) => { const c = readme.getCell(i + 1, 1); c.value = l; if (i === 0 || l === "RULES" || l === "EXAMPLE") c.font = { bold: true }; });
     return wb;
   }
 
@@ -1205,6 +1424,7 @@
     INVOICING_TYPES, DATA_ENTRIES, FIN_DOCS, WI_STATUSES, RATE_CURRENCIES, cellLines, norm, str, lower,
     EMP_COLUMNS, HOST_COLUMNS, MISSION_COLUMNS, MISSION_DETAIL_COLUMNS, MISSION_ADMIN_COLUMNS, MISSION_FEE_COLUMNS, missionColumns, parseRates, ratesText, parseParts, partsText, parsePace, paceText, parseContacts, contactsText, parseBreakpoint, breakpointText, parseWiStatus, plain, readTable, rowsFromWorksheet, rowsFromWorkbook,
     parseDate, parsePhone, parseTime, planEmployees, planHosts, planMissions, employeeTable, hostTable, missionTable, buildTemplateWorkbook,
+    ETRAQ_HAVE, ETRAQ_NOT_YET, REQUIRED_NEW, newColumns, prepareNewMissions, applyMode, markProblems,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BulkEdit = api;

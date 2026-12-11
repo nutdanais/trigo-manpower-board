@@ -1263,7 +1263,6 @@ function render() {
   $("#missions-toolbar").classList.toggle("hidden", !msl);
   $("#missions-count").classList.toggle("hidden", !msl);
   $("#btn-missions-bulk").classList.toggle("hidden", !msl || !can("missions", "edit"));
-  $("#btn-missions-import").classList.toggle("hidden", !msl || !workbookImportOn());
   $("#btn-missions-newyear").classList.toggle("hidden", !msl || !can("missionadmin", "edit") || !newYearWaiting().length);
   $("#btn-missions-suffix").classList.toggle("hidden", !msl || !sxCanEdit());
   if (msl && sxCanEdit()) { const due = sxDueCount(); $("#missions-suffix-count").textContent = String(due); $("#missions-suffix-count").classList.toggle("hidden", !due); }
@@ -4705,7 +4704,6 @@ function buildPhoneMoreMenu() {
     if (shown("#btn-missions-suffix") && isMissionList()) item("Monthly suffix", "calendar", click("#btn-missions-suffix"), "tb-item-pri");
     if (shown("#btn-missions-newyear") && isMissionList()) item("New-year numbers", "calendar", click("#btn-missions-newyear"), "tb-item-pri");
     if (shown("#btn-missions-bulk") && isMissionList()) item("Bulk edit", "edit", click("#btn-missions-bulk"));
-    if (shown("#btn-missions-import") && isMissionList()) item("Import workbook", "download", click("#btn-missions-import"));
     if (shown("#btn-export")) item("Export", "download", click("#btn-export"));
     if (shown("#btn-present")) item("Present", "present", click("#btn-present"));
     if (shown("#btn-report")) item("Report", "clipboard", click("#btn-report"));
@@ -9432,13 +9430,16 @@ async function exportEmplistXlsx() {
   }
 }
 
-/* ---------- Bulk edit by file (Manpower List and Host List) ----------
-   Download a template of the current rows, change many of them in a
-   spreadsheet, upload it back. The file is read and PLANNED here (bulk-edit.js
-   matches every row to a record, checks every cell, and works out the
-   from -> to diff); nothing is written until the person has read the preview
-   and pressed Apply. cloud.applyEmployeeImport / applyHostImport do the writing. */
-const bulk = { kind: null, table: null, plan: null, fileName: "", result: null };
+/* ---------- Bulk edit by file (Manpower, Host and Missions) ----------
+   The dialog asks first which job it is (design/bulk-import-export-options.html, Direction 3):
+     Add new:         a blank template made for adding (BulkEdit.newColumns), filled in and uploaded; rows that match
+                      something already in the app are left alone. A mission without its Etraq number yet is marked in
+                      the template and gets the next temporary number (BulkEdit.prepareNewMissions).
+     Change existing: the rows the list shows, changed in Excel and uploaded back; rows that match nothing are never added.
+   The file is read and PLANNED here (bulk-edit.js matches every row, checks every cell and works out what changes);
+   the review says what will be added or changed and what needs a fix, and nothing is written until the person presses
+   the button. cloud.applyEmployeeImport / applyHostImport / applyMissionImport do the writing. */
+const bulk = { kind: null, mode: null, table: null, raw: null, plan: null, fileName: "", fileBuf: null, uploadedAt: "", result: null, filter: "all", lastIssues: null, uploads: 0 };
 const bulkIsEmp = () => bulk.kind === "employees";
 
 function bulkHostRows() {
@@ -9450,6 +9451,7 @@ function bulkHostRows() {
 const bulkIsMis = () => bulk.kind === "missions";
 const bulkAdminOn = () => !!feat().missionDetails && !!feat().missionAdmin && can("missioncommercial", "edit");
 const bulkFeesOn = () => !!feat().missionDetails && !!feat().missionAdmin && can("missionfees", "edit");
+const bulkSites = () => (feat().sites ? (D().sites || []).map(s => s.code).filter(Boolean) : []);
 /* the Missions tab's rows for a template / backup / plan (migration-2026-11-09) */
 function bulkMissionCtx(rows) {
   const engineers = D().engineers.map(e => ({ id: e.id, label: engineerLabelFor(e.id) })).filter(e => e.label);
@@ -9466,6 +9468,8 @@ function bulkMissionCtx(rows) {
       subsystem: (D().missionLists || []).filter(l => l.kind === "subsystem" && l.active).map(l => ({ parent: l.parent, value: l.value })),
       invoice_timing: cloud.missionListValues("invoice_timing"), rate_profile: cloud.missionListValues("rate_profile"),
     } : {},
+    // Add new: the site codes the template offers, and every number the app knows (temporary numbers are never given twice)
+    sites: bulkSites(), knownNumbers: [...knownMissionNumbers()], today: todayStr(),
   };
 }
 const bulkCtx = (kind, rows) => kind === "employees"
@@ -9488,12 +9492,13 @@ function bulkSaveBlob(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-async function bulkWriteFile(kind, all, name) {
-  const ctx = bulkCtx(kind, bulkTemplateRows(kind, all));
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function bulkWriteFile(kind, all, name, opts = {}) {
+  const ctx = { ...bulkCtx(kind, opts.blank ? [] : bulkTemplateRows(kind, all)), blank: !!opts.blank };
   const ExcelJS = await loadExcelJS();
   const wb = await BulkEdit.buildTemplateWorkbook(ExcelJS, kind, ctx);
   const buf = await wb.xlsx.writeBuffer();
-  bulkSaveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name + ".xlsx");
+  bulkSaveBlob(new Blob([buf], { type: XLSX_TYPE }), name + ".xlsx");
 }
 
 /* the drop zone names the file once one is chosen */
@@ -9501,80 +9506,164 @@ function bulkDropLabel() {
   const f = $("#bulk-file").files && $("#bulk-file").files[0];
   $("#bulk-drop").classList.toggle("has-file", !!f);
   $("#bulk-drop-title").textContent = f ? f.name : "Drop the .xlsx here";
-  $("#bulk-drop-sub").innerHTML = f ? "Choose a different file" : "or <u>choose a file</u>";
+  $("#bulk-drop-sub").innerHTML = f ? "<u>Upload a corrected file</u>" : "or <u>choose a file</u>";
 }
 
 const bulkArea = (kind) => kind === "employees" ? "emplist" : kind === "missions" ? "missions" : "hostlist";
+const bulkNouns = (kind) => kind === "employees" ? ["person", "people"] : kind === "missions" ? ["mission", "missions"] : ["host", "hosts"];
+const BULK_MODE_KEY = "mpm-bulk-mode-";
 function openBulkModal(kind) {
   const area = bulkArea(kind);
   if (!can(area, "edit")) { toast("Your role can view this list but not change it.", "info"); return; }
-  Object.assign(bulk, { kind, table: null, plan: null, fileName: "", result: null });
+  Object.assign(bulk, { kind, mode: null, table: null, raw: null, plan: null, fileName: "", fileBuf: null, uploadedAt: "", result: null, filter: "all", lastIssues: null, uploads: 0 });
   const emp = kind === "employees", mis = kind === "missions";
+  const nouns = bulkNouns(kind);
   $("#bulk-title").textContent = emp ? "Bulk edit employees" : mis ? "Bulk edit missions" : "Bulk edit hosts";
-  $("#bulk-intro").textContent = emp
-    // two short sentences: the template itself shows which fields can change
-    ? "Change or add many people at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
-    : mis
-    ? "Change or add many missions at once: download the list, edit it in Excel, upload it back. You review every change before it's saved."
-    : "Change many hosts at once: download the list, edit it in Excel, upload it back. Renaming or merging hosts is done from the Host List.";
   const n = bulkTemplateRows(kind, false).length;
-  const nouns = emp ? ["employee", "employees"] : mis ? ["mission", "missions"] : ["host", "hosts"];
-  $("#bulk-dl-note").textContent = `${n} ${n === 1 ? nouns[0] : nouns[1]}, the rows the list shows now. Clear the search and filters first to include everyone.`;
+  $("#bulk-choice-add").textContent = emp ? "Add new people" : mis ? "Add new missions" : "Add new hosts";
+  $("#bulk-choice-add-sub").textContent = emp
+    ? "Fill a blank template with people the app doesn't have yet, for example a new board's crew."
+    : mis ? "Fill a blank template with missions the app doesn't have yet, for example a new board's running missions."
+    : "Fill a blank template with sites the Host list doesn't have yet.";
+  $("#bulk-choice-change").textContent = emp ? "Change people already in the app" : mis ? "Change missions already in the app" : "Change hosts already in the app";
+  $("#bulk-choice-change-sub").textContent = `Download the ${plural(n, nouns[0], nouns[1])} the list shows now, change them in Excel and upload the file back.`;
+  bulkShowChoice();
+  openModal("#modal-bulk");
+}
+/* back to the first question: Add new or Change existing */
+function bulkShowChoice() {
+  Object.assign(bulk, { mode: null, table: null, raw: null, plan: null, fileName: "", fileBuf: null, result: null, filter: "all", lastIssues: null, uploads: 0 });
+  // the job chosen last time is marked, as a hint
+  let last = "";
+  try { last = localStorage.getItem(BULK_MODE_KEY + bulk.kind) || ""; } catch (e) { /* a courtesy only */ }
+  for (const b of document.querySelectorAll("#bulk-choose .bulk-choice")) b.classList.toggle("is-last", b.dataset.mode === last);
+  $("#bulk-choose").classList.remove("hidden");
+  $("#bulk-work").classList.add("hidden");
+  $("#bulk-mode-tag").classList.add("hidden");
+  $("#bulk-place").classList.add("hidden");
+  $("#bulk-backup-row").classList.add("hidden");
+  $("#btn-bulk-apply").classList.add("hidden");
   $("#bulk-file").value = "";
   bulkDropLabel();
   $("#bulk-preview").classList.add("hidden");
   $("#bulk-preview").innerHTML = "";
-  $("#btn-bulk-apply").disabled = true;
-  $("#btn-bulk-apply").textContent = "Apply changes";
-  $("#bulk-backup-row").classList.remove("hidden");
-  openModal("#modal-bulk");
+}
+function bulkChooseMode(mode) {
+  const kind = bulk.kind, emp = bulkIsEmp(), mis = bulkIsMis(), nouns = bulkNouns(kind);
+  bulk.mode = mode;
+  try { localStorage.setItem(BULK_MODE_KEY + kind, mode); } catch (e) { /* ignore */ }
+  const add = mode === "add";
+  $("#bulk-choose").classList.add("hidden");
+  $("#bulk-work").classList.remove("hidden");
+  const tag = $("#bulk-mode-tag");
+  tag.textContent = add ? "Add new" : "Change existing";
+  tag.classList.remove("hidden");
+  $("#bulk-intro").textContent = add
+    ? (emp ? "Add many people at once: fill the blank template, upload it, and check what will be added." : mis
+      ? "Add many missions at once: fill the blank template, upload it, and check what will be added. A mission without its Etraq number yet gets a temporary one."
+      : "Add many hosts at once: fill the blank template, upload it, and check what will be added.")
+    : (emp ? "Change many people at once: download the list, change it in Excel, upload it back." : mis
+      ? "Change many missions at once: download the list, change it in Excel, upload it back."
+      : "Change many hosts at once: download the list, change it in Excel, upload it back. Renaming or merging hosts is done from the Host List.");
+  $("#bulk-step1-title").textContent = add ? "Get the blank template" : "Get the list";
+  $("#bulk-dl-label").textContent = add ? "Download blank template" : "Download the list";
+  const n = bulkTemplateRows(kind, false).length;
+  $("#bulk-dl-note").textContent = add
+    ? (mis ? "Board, Etraq number?, Site code, Shift, host and engineer are dropdowns. The Read me sheet has an example." : "The dropdowns come from what the app has today. The Read me sheet has an example.")
+    : `${plural(n, nouns[0], nouns[1])}, the rows the list shows now. Clear the search and filters first to include everyone.`;
+  $("#bulk-step2-title").textContent = "Upload it and check it";
+  $("#bulk-backup-row").classList.toggle("hidden", add);
+  const place = add && mis;
+  $("#bulk-place").classList.toggle("hidden", !place);
+  if (place) {
+    for (const r of document.querySelectorAll("input[name=bulk-place]")) r.checked = r.value === "list";
+    const d = $("#bulk-place-date");
+    d.min = todayStr();
+    d.value = state.date >= todayStr() ? state.date : todayStr();
+  }
+  $("#btn-bulk-apply").classList.remove("hidden");
+  bulkRefreshApplyButton();
 }
 
 async function bulkDownload() {
-  const emp = bulkIsEmp();
-  await bulkWriteFile(bulk.kind, false, `${emp ? "manpower_edit" : bulkIsMis() ? "missions_edit" : "host_edit"}_${todayStr()}`);
-  toast("Template downloaded. Edit it, save it, then upload it in step 2.", "info");
+  const emp = bulkIsEmp(), mis = bulkIsMis();
+  if (bulk.mode === "add") {
+    await bulkWriteFile(bulk.kind, false, `${emp ? "new_people" : mis ? "new_missions" : "new_hosts"}_template_${todayStr()}`, { blank: true });
+    toast("Blank template downloaded. Fill it in, save it, then upload it in step 2.", "info");
+    return;
+  }
+  await bulkWriteFile(bulk.kind, false, `${emp ? "manpower_edit" : mis ? "missions_edit" : "host_edit"}_${todayStr()}`);
+  toast("List downloaded. Change it, save it, then upload it in step 2.", "info");
 }
 
-/* a file -> rows of cells: the edited Excel template, read with ExcelJS. Only .xlsx is
-   accepted (a CSV would lose leading zeros, dates and Thai text on its way through Excel). */
+/* a file -> rows of cells: the Excel file, read with ExcelJS. Only .xlsx is accepted (a CSV would lose leading zeros,
+   dates and Thai text on its way through Excel). The bytes are kept for "Download the file with problems marked". */
 async function bulkReadFile(file) {
   const name = file.name.toLowerCase();
   if (name.endsWith(".xls")) throw new Error("Old .xls files are not supported — open it in Excel and Save As .xlsx.");
-  if (!name.endsWith(".xlsx")) throw new Error("Upload the edited Excel file (.xlsx). CSV files are not accepted.");
+  if (!name.endsWith(".xlsx")) throw new Error("Upload the Excel file (.xlsx). CSV files are not accepted.");
   if (file.size > 5 * 1024 * 1024) throw new Error("That file is larger than 5 MB.");
   const ExcelJS = await loadExcelJS();
+  const buf = await file.arrayBuffer();
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await file.arrayBuffer());
-  return BulkEdit.rowsFromWorkbook(wb, bulk.kind);
+  await wb.xlsx.load(buf);
+  return { rows: BulkEdit.rowsFromWorkbook(wb, bulk.kind), buf };
+}
+const bulkColumns = () => bulk.mode === "add"
+  ? BulkEdit.newColumns(bulk.kind, { details: !!feat().missionDetails, admin: bulkAdminOn(), fees: bulkFeesOn() })
+  : bulkIsMis() ? BulkEdit.missionColumns(!!feat().missionDetails, bulkAdminOn(), bulkFeesOn())
+  : bulkIsEmp() ? BulkEdit.EMP_COLUMNS : BulkEdit.HOST_COLUMNS;
+/* Add new missions: the hosts the file names that are not in the Host list yet (lower case -> as typed). Their rows wait
+   in the review until the hosts are added from there. */
+function bulkMissingHosts() {
+  if (!(bulk.mode === "add" && bulkIsMis() && bulk.raw && bulk.raw.cols.has("host"))) return new Map();
+  const known = new Set(D().hosts.filter(h => !h.archived).map(h => h.name.toLowerCase()));
+  const out = new Map();
+  for (const rec of bulk.raw.records) {
+    const h = BulkEdit.norm(BulkEdit.str(rec.cells.host));
+    if (h && !known.has(h.toLowerCase()) && !out.has(h.toLowerCase())) out.set(h.toLowerCase(), h);
+  }
+  return out;
 }
 function bulkMakePlan() {
-  return bulkIsEmp()
-    ? BulkEdit.planEmployees(bulk.table, bulkCtx("employees", D().employees))
-    : bulkIsMis() ? BulkEdit.planMissions(bulk.table, bulkCtx("missions", D().register || []))
-    : BulkEdit.planHosts(bulk.table, bulkCtx("hosts", bulkHostRows()));
+  const kind = bulk.kind, mode = bulk.mode;
+  if (bulkIsEmp()) return BulkEdit.applyMode(BulkEdit.planEmployees(bulk.raw, bulkCtx("employees", D().employees)), mode);
+  if (!bulkIsMis()) return BulkEdit.applyMode(BulkEdit.planHosts(bulk.raw, bulkCtx("hosts", bulkHostRows())), mode);
+  const ctx = bulkCtx(kind, D().register || []);
+  if (mode !== "add") return BulkEdit.applyMode(BulkEdit.planMissions(bulk.raw, ctx), mode);
+  const missing = bulkMissingHosts();
+  const table = BulkEdit.prepareNewMissions(bulk.raw, ctx);
+  const plan = BulkEdit.planMissions(table, { ...ctx, hosts: [...ctx.hosts, ...missing.values()] });
+  return BulkEdit.applyMode(plan, "add", { pendingHosts: new Set(missing.keys()) });
 }
 /* what a plan would write, as text — to notice that the data moved under an open dialog */
 const bulkSig = (plan) => JSON.stringify(plan.rows.map(r => [r.rowNumber, r.kind, r.patch, r.create, r.close, r.reopen, r.renumber]));
+const bulkIssues = (plan) => plan && plan.counts ? (plan.counts.error || 0) + (plan.counts.waithost || 0) + (plan.counts.notfound || 0) : 0;
 
 async function onBulkFile(ev) {
   const file = ev.target.files && ev.target.files[0];
-  if (!file) return;
+  if (!file || !bulk.mode) return;
   try {
-    const rows2d = await bulkReadFile(file);
-    bulk.table = bulkIsMis()
-      ? BulkEdit.readTable(rows2d, BulkEdit.missionColumns(!!feat().missionDetails, bulkAdminOn(), bulkFeesOn()), { key: "number", keyLabel: "Mission number" })
-      : BulkEdit.readTable(rows2d, bulkIsEmp() ? BulkEdit.EMP_COLUMNS : BulkEdit.HOST_COLUMNS);
+    const { rows, buf } = await bulkReadFile(file);
+    const mis = bulkIsMis();
+    bulk.raw = BulkEdit.readTable(rows, bulkColumns(), mis ? { key: "number", keyLabel: "Mission number" } : {});
+    bulk.fileBuf = buf;
+    if (bulk.plan && !bulk.plan.fatal.length) bulk.lastIssues = bulkIssues(bulk.plan);
     bulk.plan = bulkMakePlan();
     bulk.fileName = file.name;
+    bulk.uploadedAt = new Date().toTimeString().slice(0, 5);
+    bulk.uploads++;
     bulk.result = null;
+    bulk.filter = "all";
     renderBulkPreview();
   } catch (e) {
-    bulk.table = bulk.plan = null;
+    bulk.raw = bulk.plan = null;
     $("#bulk-preview").classList.add("hidden");
-    $("#btn-bulk-apply").disabled = true;
+    bulkRefreshApplyButton();
     toast("Could not read that file: " + (e.message || e), "error");
   }
+  // the same file chosen again (after fixing it in Excel) must fire change again
+  ev.target.value = "";
 }
 
 const bulkNone = (v) => (v === "" || v == null ? "<i>(empty)</i>" : escapeHtml(v));
@@ -9587,34 +9676,116 @@ function bulkCreateSummary(r) {
   }
   return [c.location, c.mapUrl, c.note].filter(Boolean).join(" · ");
 }
-function bulkApplyCount() {
-  const n = bulk.plan ? bulk.plan.counts : null;
-  if (!n) return 0;
-  const box = $("#bulk-create");
-  return n.update + (box && box.checked ? n.create : 0);
-}
+const bulkApplyCount = () => (bulk.plan && !bulk.plan.fatal.length ? (bulk.mode === "add" ? bulk.plan.counts.create : bulk.plan.counts.update) || 0 : 0);
 function bulkRefreshApplyButton() {
   const n = bulkApplyCount();
   const btn = $("#btn-bulk-apply");
+  const nouns = bulkNouns(bulk.kind);
   btn.disabled = n === 0 || !!bulk.result;
-  btn.textContent = n ? `Apply ${n} ${n === 1 ? "change" : "changes"}` : "Apply changes";
+  btn.textContent = bulk.mode === "add"
+    ? (n ? `Add ${plural(n, nouns[0], nouns[1])}` : `Add ${nouns[1]}`)
+    : (n ? `Apply ${plural(n, "change", "changes")}` : "Apply changes");
+}
+/* a host that looks like one already in the list: the Host list's duplicate rule (the same letters and digits), one
+   name starting with the other, or one letter apart (a typo like "Hoost Alpha") */
+function bulkOneApart(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+function bulkSimilarHost(name) {
+  const k = hostDupKey(name);
+  if (!k) return "";
+  const hit = D().hosts.find(h => {
+    if (h.archived) return false;
+    const hk = hostDupKey(h.name);
+    return hk === k || (k.length >= 5 && hk.length >= 5 && (hk.startsWith(k) || k.startsWith(hk) || bulkOneApart(k, hk)));
+  });
+  return hit ? hit.name : "";
+}
+const BULK_ORDER = { error: 0, notfound: 1, waithost: 2, create: 3, update: 3, exists: 4, same: 5 };
+function bulkRowHtml(r) {
+  const add = bulk.mode === "add", mis = bulkIsMis();
+  const pill = {
+    error: ["fix", "Needs a fix"], notfound: ["fix", "Not found"], waithost: ["wait", "Waiting for a host"],
+    create: ["new", "New"], update: ["chg", "Changes"], exists: ["have", "Already in the app"], same: ["have", "No change"],
+  }[r.kind] || ["have", r.kind];
+  let name = escapeHtml(r.name);
+  if (r.tempNumber && (r.kind === "create" || r.kind === "waithost")) name = `<span class="bulk-tmp">${escapeHtml("will be " + r.name)}</span>`;
+  let what = "";
+  if (r.kind === "error") what = r.errors.map(e => `<span class="bulk-why">${escapeHtml(e)}</span>`).join("");
+  else if (r.kind === "notfound") what = `<span class="bulk-why">${escapeHtml(`Matches nothing in the app. Check it, or add it with Add new ${bulkNouns(bulk.kind)[1]}.`)}</span>`;
+  else if (r.kind === "exists") what = `<span class="bulk-info">${escapeHtml(`Already in the app, so it is left alone. To change it, choose Change ${bulkNouns(bulk.kind)[1]} already in the app.`)}</span>`;
+  else if (r.kind === "same") what = `<span class="bulk-info">No change</span>`;
+  else if (r.kind === "create" || r.kind === "waithost") {
+    what = escapeHtml(bulkCreateSummary(r));
+    if (r.kind === "waithost") what += `<span class="bulk-info">${escapeHtml(`Waiting for the host "${r.create.host}" to be added`)}</span>`;
+    if (r.sameAs) what += `<span class="bulk-info">${escapeHtml("Same mission as row " + r.sameAs)}</span>`;
+  } else what = r.changes.map(c => `<span class="bulk-chg">${escapeHtml(c.label)}: <span class="bulk-from">${bulkNone(c.from)}</span> → <b>${bulkNone(c.to)}</b></span>`).join("");
+  if (!add && r.kind === "update") {
+    if (r.close) what += `<span class="bulk-info">${escapeHtml("Closed: the days after its Finish date lose it.")}</span>`;
+    if (r.reopen) what += `<span class="bulk-info">Reopened</span>`;
+  }
+  const warn = r.kind === "error" ? "" : r.warnings.map(w => `<span class="bulk-warn">⚠ ${escapeHtml(w)}</span>`).join("");
+  void mis;
+  return `<tr data-kind="${r.kind}"><td class="bulk-row">${r.rowNumber}</td><td><span class="bulk-pill bulk-pill-${pill[0]}">${pill[1]}</span></td><td>${name}</td><td>${what}${warn}</td></tr>`;
 }
 function renderBulkPreview() {
   const el = $("#bulk-preview");
   el.classList.remove("hidden");
-  const plan = bulk.plan, n = plan.counts, emp = bulkIsEmp(), mis = bulkIsMis();
-  const noun = emp ? ["person", "people"] : mis ? ["mission", "missions"] : ["host", "hosts"];
+  const plan = bulk.plan, n = plan.counts, emp = bulkIsEmp(), mis = bulkIsMis(), add = bulk.mode === "add";
+  const noun = bulkNouns(bulk.kind);
+  const fileLine = `<div class="bulk-file-line"><b data-no-i18n>${escapeHtml(bulk.fileName)}</b> <span>${escapeHtml(plural(n.total || 0, "row", "rows"))}</span> · <span>${escapeHtml(`uploaded ${bulk.uploadedAt}`)}</span></div>`;
   if (plan.fatal.length) {
-    el.innerHTML = `<div class="bulk-fatal"><b>This file can't be used.</b><ul>${plan.fatal.map(f => `<li>${escapeHtml(f)}</li>`).join("")}</ul></div>`;
+    el.innerHTML = fileLine + `<div class="bulk-fatal"><b>This file can't be used.</b><ul>${plan.fatal.map(f => `<li>${escapeHtml(f)}</li>`).join("")}</ul></div>`;
     bulkRefreshApplyButton();
     return;
   }
-  const chip = (label, v, color) => `<span class="stat-chip"><span class="dot" style="background:${color}"></span>${label}: <b>${v}</b></span>`;
-  let html = `<div class="bulk-chips">${chip("To update", n.update, "var(--chart-assigned)")}${chip(emp ? "New people" : mis ? "New missions" : "New hosts", n.create, "var(--ok-text)")}${chip("Unchanged", n.same, "#c3ccd6")}${chip("Problems", n.error, "var(--warn)")}</div>`;
+  const ready = bulkApplyCount(), fix = n.error || 0, wait = n.waithost || 0, nf = n.notfound || 0;
+  const issues = fix + wait + nf;
+  // 1. the verdict: can I go ahead?
+  // each sentence is its own element, so each is translated on its own
+  let head, sub;
+  if (add) {
+    head = ready && !issues ? [ready === 1 ? `The ${noun[0]} is ready to add.` : `All ${plural(ready, noun[0], noun[1])} are ready to add.`]
+      : [ready ? `${plural(ready, noun[0], noun[1])} ${ready === 1 ? "is" : "are"} ready to add.` : "Nothing is ready to add yet.",
+         wait ? `${wait} ${wait === 1 ? "waits" : "wait"} for a host.` : "", fix ? `${plural(fix, "row needs", "rows need")} a fix.` : ""];
+    if (!ready && !issues) head = ["Nothing new to add: every row is already in the app."];
+  } else {
+    head = [ready ? `${plural(ready, noun[0], noun[1])} will change.` : "Nothing will change yet.", fix ? `${plural(fix, "row needs", "rows need")} a fix.` : "", nf ? `${plural(nf, "row matches", "rows match")} nothing in the app.` : ""];
+    if (!ready && !issues) head = ["Nothing to change: the file matches what the app already has."];
+  }
+  sub = issues
+    ? (ready ? ["Those rows are left out.", `Fix them in Excel and upload the file again (the rows that are ready stay ready), or ${add ? "add" : "apply"} the ${ready} now and the rest later.`] : ["Fix them in Excel and upload the file again."])
+    : [];
+  if (!issues && (n.exists || n.same)) sub = [add ? `${plural(n.exists || 0, "row is", "rows are")} already in the app and left alone.` : `${plural(n.same || 0, "row is", "rows are")} the same as the app.`];
+  const sentences = (list) => list.filter(Boolean).map(x => `<span>${escapeHtml(x)}</span>`).join(" ");
+  let html = fileLine;
+  if (bulk.uploads > 1 && bulk.lastIssues != null) {
+    const was = bulk.lastIssues;
+    html += `<p class="bulk-compare">${escapeHtml(issues < was ? `Since the last upload: ${was - issues} fixed, ${issues} left to fix.` : issues === was ? `Since the last upload: still ${plural(issues, "row", "rows")} to fix.` : `Since the last upload: ${issues - was} more to fix.`)}</p>`;
+  }
+  html += `<div class="bulk-verdict ${issues ? "is-warn" : ready ? "is-ok" : ""}"><p><b>${sentences(head)}</b>${sub.length ? sentences(sub) : ""}</p>` +
+    (issues ? `<button type="button" class="btn btn-small" id="btn-bulk-marked"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Download the file with problems marked</button>` : "") + `</div>`;
+  // 2. things to sort out first, and what else happens
+  const todo = [];
+  const missing = bulkMissingHosts();
+  if (add && mis && missing.size && wait) {
+    const names = [...missing.values()];
+    const sim = names.map(h => { const s = bulkSimilarHost(h); return `<span data-no-i18n>${escapeHtml(h)}</span>` + (s ? ` <span class="bulk-info-inline">${escapeHtml(`(did you mean ${s}?)`)}</span>` : ""); });
+    const canAdd = can("hostlist", "edit");
+    todo.push(`<div class="bulk-todo-item"><span><b>${escapeHtml(`${plural(names.length, "host is", "hosts are")} not in the Host list`)}</b> (${escapeHtml(plural(wait, "row", "rows"))}): ${sim.join(", ")}</span>` +
+      (canAdd ? `<button type="button" class="btn btn-small" id="btn-bulk-add-hosts">${escapeHtml(`Add ${names.length === 1 ? "this host" : `these ${names.length} hosts`}`)}</button>` : `<span class="bulk-info-inline">Ask someone who can edit the Host list to add them, or fix the names in the file.</span>`) + `</div>`);
+  }
+  if (add && mis) {
+    const temps = [...new Set(plan.rows.filter(r => r.tempNumber && (r.kind === "create" || r.kind === "waithost")).map(r => r.name.split(" · ")[0]))].sort();
+    if (temps.length) todo.push(`<div class="bulk-todo-item"><span><b>${escapeHtml(`${plural(temps.length, "new mission has", "new missions have")} no Etraq number yet.`)}</b> ${escapeHtml(temps.length === 1 ? `It will get ${temps[0]}.` : `They will get ${temps[0]} to ${temps[temps.length - 1]}.`)}</span></div>`);
+  }
   const extra = [];
-  if (emp && n.moves) extra.push(`${n.moves} ${n.moves === 1 ? "person changes" : "people change"} board — their assignment on ${escapeHtml(fmtDate(state.date))} is cleared`);
+  if (emp && n.moves) extra.push(`${n.moves} ${n.moves === 1 ? "person changes" : "people change"} board — their assignment on ${fmtDate(state.date)} is cleared`);
   if (emp && (n.noTrigoId || n.shortName)) {
-    // the clean-up worklist: after this upload, who in the file still lacks a TRIGO ID or a full name
     const bits = [];
     if (n.noTrigoId) bits.push(`${n.noTrigoId} still ${n.noTrigoId === 1 ? "has" : "have"} no TRIGO ID`);
     if (n.shortName) bits.push(`${n.shortName} ${n.shortName === 1 ? "name is" : "names are"} not a full name yet`);
@@ -9622,48 +9793,63 @@ function renderBulkPreview() {
   }
   if (emp && n.deactivate) extra.push(`${n.deactivate} will be set Inactive`);
   if (emp && n.reactivate) extra.push(`${n.reactivate} will be set Active again`);
-  if (n.clears) extra.push(`${n.clears} filled-in ${n.clears === 1 ? "value is" : "values are"} being cleared`);
+  if (!add && n.clears) extra.push(`${n.clears} filled-in ${n.clears === 1 ? "value is" : "values are"} being cleared`);
   if (mis && n.close) extra.push(`${n.close} will be closed (the days after their Finish date lose them)`);
   if (mis && n.reopen) extra.push(`${n.reopen} will be reopened`);
   if (mis && n.renumber) extra.push(`${n.renumber} get next year's number from 1 January`);
-  if (plan.ignored.length) extra.push(`Ignored columns: ${plan.ignored.map(escapeHtml).join(", ")}`);
-  extra.push(`${n.total} data ${n.total === 1 ? "row" : "rows"} read from ${escapeHtml(bulk.fileName)}. ${emp ? "People" : mis ? "Missions" : "Hosts"} missing from the file are left alone.`);
-  html += `<div class="bulk-extra">${extra.join(" · ")}</div>`;
-
-  const bad = plan.rows.filter(r => r.kind === "error");
-  if (bad.length) {
-    html += `<div class="bulk-problems"><b>${bad.length} ${bad.length === 1 ? "row has a problem and is" : "rows have problems and are"} skipped.</b> Fix them in the file and upload again — only what still differs will change.<ul>` +
-      bad.slice(0, 50).map(r => `<li>Row ${r.rowNumber}${r.name ? " · " + escapeHtml(r.name) : ""}: ${r.errors.map(escapeHtml).join("; ")}</li>`).join("") +
-      (bad.length > 50 ? `<li>…and ${bad.length - 50} more</li>` : "") + "</ul></div>";
-  }
-  if (n.create) {
-    html += `<label class="bulk-create"><input type="checkbox" id="bulk-create"> Also add ${n.create} new ${n.create === 1 ? noun[0] : noun[1]}` +
-      (emp ? " (rows with a name that isn't on the list yet — if one is a misspelt existing name, fix it in the file instead)"
-        : mis ? " (rows that match no board + mission number + shift — a mistyped number would show up here, so check)"
-        : " (names not in the Host List yet — a renamed host would show up here, so check for typos)") + "</label>";
-  }
-  const shown = plan.rows.filter(r => r.kind === "update" || r.kind === "create");
+  if (plan.ignored.length) extra.push(`Columns not used: ${plan.ignored.join(", ")}`);
+  if (!add) extra.push(`${emp ? "People" : mis ? "Missions" : "Hosts"} missing from the file are left alone.`);
+  for (const x of extra) todo.push(`<div class="bulk-todo-item bulk-todo-note"><span>${escapeHtml(x)}</span></div>`);
+  if (todo.length) html += `<div class="bulk-todo">${todo.join("")}</div>`;
+  // 3. the filter chips, which are also the counts
+  const chips = [["all", "All", n.total || 0], ...(add ? [["create", `Ready to add`, n.create || 0]] : [["update", "Changes", n.update || 0]]),
+    ["error", "Needs a fix", fix], ...(add ? [["waithost", "Waiting for a host", wait], ["exists", "Already in the app", n.exists || 0]] : [["notfound", "Not found", nf], ["same", "Unchanged", n.same || 0]])]
+    .filter(([k, , v]) => k === "all" || v);
+  html += `<div class="bulk-filters" role="group" aria-label="Show">${chips.map(([k, l, v]) => `<button type="button" class="bulk-filter bulk-filter-${k}" data-f="${k}" aria-pressed="${bulk.filter === k}">${escapeHtml(l)} <b>${v}</b></button>`).join("")}</div>`;
+  // 4. every row, problems first
+  const shown = plan.rows.filter(r => bulk.filter === "all" || r.kind === bulk.filter).sort((a, b) => (BULK_ORDER[a.kind] - BULK_ORDER[b.kind]) || a.rowNumber - b.rowNumber);
+  const CAP = 300;
   if (shown.length) {
-    html += `<table class="bulk-table"><thead><tr><th>Row</th><th>${emp ? "Employee" : mis ? "Mission" : "Host"}</th><th>What changes</th></tr></thead><tbody>` +
-      shown.slice(0, 200).map(r => {
-        const what = r.kind === "create"
-          ? `<span class="bulk-new">NEW</span>${escapeHtml(bulkCreateSummary(r))}`
-          : r.changes.map(c => `<span class="bulk-chg">${escapeHtml(c.label)}: <span class="bulk-from">${bulkNone(c.from)}</span> → <b>${bulkNone(c.to)}</b></span>`).join("");
-        const warn = r.warnings.map(w => `<span class="bulk-warn">⚠ ${escapeHtml(w)}</span>`).join("");
-        return `<tr data-kind="${r.kind}"><td class="bulk-row">${r.rowNumber}</td><td>${escapeHtml(r.name)}</td><td>${what}${warn}</td></tr>`;
-      }).join("") + `</tbody></table>` +
-      (shown.length > 200 ? `<p class="import-note">…and ${shown.length - 200} more rows (all of them are applied).</p>` : "");
-  } else if (!n.error) {
-    html += `<p class="import-note">Nothing to change — the file matches what the app already has.</p>`;
+    html += `<table class="bulk-table"><thead><tr><th>Row</th><th>Result</th><th>${emp ? "Person" : mis ? "Mission" : "Host"}</th><th>${add ? "Details" : "What changes"}</th></tr></thead><tbody>` +
+      shown.slice(0, CAP).map(bulkRowHtml).join("") + `</tbody></table>` +
+      (shown.length > CAP ? `<p class="import-note">${escapeHtml(`…and ${shown.length - CAP} more rows. Use the filters above to see them.`)}</p>` : "");
   }
   el.innerHTML = html;
-  const box = $("#bulk-create");
-  if (box) box.onchange = bulkRefreshApplyButton;
+  for (const b of el.querySelectorAll(".bulk-filter")) b.onclick = () => { bulk.filter = b.dataset.f; renderBulkPreview(); };
+  if ($("#btn-bulk-marked")) $("#btn-bulk-marked").onclick = () => safely(bulkDownloadMarked);
+  if ($("#btn-bulk-add-hosts")) $("#btn-bulk-add-hosts").onclick = () => safely(bulkAddMissingHosts);
   bulkRefreshApplyButton();
+}
+/* the uploaded file again, with a Problem column and the rows to fix tinted, to fix in Excel and upload again */
+async function bulkDownloadMarked() {
+  if (!bulk.fileBuf || !bulk.plan) return;
+  const ExcelJS = await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(bulk.fileBuf);
+  BulkEdit.markProblems(wb, bulk.kind, bulk.raw, bulk.plan);
+  const buf = await wb.xlsx.writeBuffer();
+  const base = bulk.fileName.replace(/\.xlsx$/i, "").replace(/_to_fix$/, "");
+  bulkSaveBlob(new Blob([buf], { type: XLSX_TYPE }), base + "_to_fix.xlsx");
+  toast("Downloaded with a Problem column. Fix those rows, save, and upload the file again.", "info");
+}
+/* Add new missions: add the hosts the file names that are not in the Host list yet, then check the file again */
+async function bulkAddMissingHosts() {
+  if (!can("hostlist", "edit")) return;
+  const names = [...bulkMissingHosts().values()];
+  if (!names.length) return;
+  const plan = { rows: names.map((name, i) => ({ rowNumber: i + 1, kind: "create", name, create: { name, location: "", mapUrl: "", note: "", areaId: null, archived: false }, changes: [], errors: [], warnings: [] })) };
+  const res = await cloud.applyHostImport(plan, { createNew: true });
+  await refreshAndRender();
+  if (res.failed && res.failed.length) toast(`${res.failed.length} could not be added: ${res.failed.map(f => f.message).join("; ")}`, "warn");
+  else toast(`Added ${plural(names.length, "host", "hosts")} to the Host list. Fill in their location there when you can.`, "info");
+  // the review now differs because of the hosts, not the file: no "since the last upload" line
+  bulk.lastIssues = null;
+  bulk.plan = bulkMakePlan();
+  renderBulkPreview();
 }
 
 async function applyBulk() {
-  const kind = bulk.kind, area = bulkArea(kind);
+  const kind = bulk.kind, area = bulkArea(kind), add = bulk.mode === "add";
   if (!bulk.plan || !can(area, "edit")) return;
   const btn = $("#btn-bulk-apply");
   btn.disabled = true;
@@ -9672,37 +9858,62 @@ async function applyBulk() {
     // against the data as it is now, and make the person look again if it differs
     const fresh = bulkMakePlan();
     if (bulkSig(fresh) !== bulkSig(bulk.plan)) {
-      const wasChecked = !!($("#bulk-create") && $("#bulk-create").checked);
       bulk.plan = fresh;
       renderBulkPreview();
-      const box = $("#bulk-create");
-      if (box) { box.checked = wasChecked; bulkRefreshApplyButton(); }
-      toast("The list changed while this window was open. Review the updated changes, then apply again.", "warn");
+      toast("The list changed while this window was open. Check the updated review, then press the button again.", "warn");
       return;
     }
-    const createNew = !!($("#bulk-create") && $("#bulk-create").checked);
-    btn.textContent = "Applying…";
-    if ($("#bulk-backup").checked) {
+    // Add new missions straight onto the board: a confirmed day of each row's board
+    const mis = bulkIsMis();
+    const onBoard = add && mis && ($("input[name=bulk-place]:checked") || {}).value === "board";
+    const day = onBoard ? $("#bulk-place-date").value : "";
+    if (onBoard) {
+      if (!day) { toast("Pick the day to put the missions on.", "warn"); return; }
+      const boards = [...new Set(bulk.plan.rows.filter(r => r.kind === "create").map(r => r.create.boardId))];
+      const late = boards.filter(b => isForecastDateFor(b, day));
+      if (late.length) { toast(`${fmtDate(day)} is a forecast day on ${late.map(boardNameOf).join(", ")}. Pick a day up to ${fmtDate(horizonEndFor(late[0]))}, or add them to the Missions list only.`, "warn"); return; }
+    }
+    btn.textContent = add ? "Adding…" : "Applying…";
+    if (!add && $("#bulk-backup").checked) {
       const t = new Date();
       const stamp = todayStr() + "_" + String(t.getHours()).padStart(2, "0") + String(t.getMinutes()).padStart(2, "0");
       await bulkWriteFile(kind, true, `${kind === "employees" ? "manpower" : kind === "missions" ? "missions" : "host"}_backup_before_import_${stamp}`);
     }
     const res = kind === "employees"
-      ? await cloud.applyEmployeeImport(bulk.plan, { moveDate: state.date, createNew })
-      : kind === "missions" ? await cloud.applyMissionImport(bulk.plan, { createNew })
-      : await cloud.applyHostImport(bulk.plan, { createNew });
+      ? await cloud.applyEmployeeImport(bulk.plan, { moveDate: state.date, createNew: add })
+      : kind === "missions" ? await cloud.applyMissionImport(bulk.plan, { createNew: add })
+      : await cloud.applyHostImport(bulk.plan, { createNew: add });
     bulk.result = res;
     await refreshAndRender();
-    const done = `Updated ${res.updated}${res.created ? `, added ${res.created}` : ""}.`;
+    let done = add ? `Added ${plural(res.created || 0, bulkNouns(kind)[0], bulkNouns(kind)[1])}.` : `Updated ${res.updated}.`;
+    let placed = null;
+    if (onBoard && res.created) {
+      const failedRows = new Set(res.failed.map(f => f.rowNumber));
+      const byBoard = new Map();
+      for (const r of bulk.plan.rows) {
+        if (r.kind !== "create" || failedRows.has(r.rowNumber)) continue;
+        const reg = (D().register || []).find(x => x.boardId === r.create.boardId && x.number === r.create.number && x.shift === r.create.shift && x.status === "open");
+        if (!reg) continue;
+        if (!byBoard.has(r.create.boardId)) byBoard.set(r.create.boardId, []);
+        byBoard.get(r.create.boardId).push(reg.id);
+      }
+      let added = 0;
+      for (const [boardId, ids] of byBoard) added += (await cloud.addMissionsFromRegister(boardId, day, ids, {})).added;
+      placed = { added, boardId: [...byBoard.keys()][0] };
+      await refreshAndRender();
+      done += ` ${plural(added, "mission is", "missions are")} on the board on ${fmtDate(day)}, with no crew yet.`;
+    }
     if (res.failed.length) {
-      $("#bulk-preview").innerHTML = `<div class="bulk-problems"><b>${done} ${res.failed.length} could not be saved:</b><ul>` +
-        res.failed.slice(0, 50).map(f => `<li>Row ${f.rowNumber} · ${escapeHtml(f.name)}: ${escapeHtml(f.message)}</li>`).join("") +
-        `</ul>Upload the same file again to retry just those — everything already saved will show as unchanged.</div>`;
+      $("#bulk-preview").innerHTML = `<div class="bulk-problems"><b>${escapeHtml(done)} ${escapeHtml(`${res.failed.length} could not be saved:`)}</b><ul>` +
+        res.failed.slice(0, 50).map(f => `<li>${escapeHtml(`Row ${f.rowNumber} · ${f.name}: ${f.message}`)}</li>`).join("") +
+        `</ul>${escapeHtml("Upload the same file again to retry just those: everything already saved will show as already in the app or unchanged.")}</div>`;
       toast(`${done} ${res.failed.length} failed — see the list.`, "warn");
       btn.textContent = "Done";
     } else {
       closeModal();
-      toast(done, "info");
+      const open = placed && placed.added && placed.boardId
+        ? { action: { label: "Open the board", run: () => { clearSelection(); D().activeBoardId = placed.boardId; state.date = day; refreshAndRender(); } } } : {};
+      toast(done, "info", open);
     }
   } finally {
     if (!bulk.result) bulkRefreshApplyButton();
@@ -11375,158 +11586,6 @@ function exportMissionWorkbook() {
     toast(`Exported ${plural(summary.missions, "mission", "missions")} in ${plural(summary.rows, "row", "rows")}.`, "info");
   });
 }
-/* ---------- Import workbook (mission-import.js): the admins' mission workbook, read with a preview, then saved ----------
-   Needs the job details migration and the right to edit missions and to enter the Admin team's numbers (the same right that
-   starts suffixes). A mission new to the app goes on the Missions LIST of the board and shift chosen in the preview, on no day. */
-const workbookImportOn = () => !!feat().missions && !!feat().missionDetails && can("missions", "edit") && can("missionadmin", "edit");
-const wbi = { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", place: "list", boardId: "", shift: "day", date: "" } };
-function wbiDropLabel() {
-  const f = $("#wbi-file").files && $("#wbi-file").files[0];
-  $("#wbi-drop").classList.toggle("has-file", !!f);
-  $("#wbi-drop-title").textContent = f ? f.name : "Drop the .xlsx here";
-  $("#wbi-drop-sub").innerHTML = f ? "Choose a different file" : "or <u>choose a file</u>";
-}
-function openWorkbookImport() {
-  if (!workbookImportOn()) { toast("Your role cannot import the workbook.", "info"); return; }
-  Object.assign(wbi, { rows: null, fileName: "", plan: null, busy: false, opts: { mode: "fill", place: "list", boardId: "", shift: "day", date: "" } });
-  $("#wbi-file").value = "";
-  wbiDropLabel();
-  $("#wbi-preview").classList.add("hidden");
-  $("#wbi-preview").innerHTML = "";
-  $("#btn-wbi-apply").disabled = true;
-  openModal("#modal-wbimport");
-}
-function wbiCtx() {
-  const f = feat();
-  const kinds = { system: "system", subsystem: "subsystem", mission_type: "mission_type", operation: "operation" };
-  const listValues = {};
-  for (const k of Object.keys(kinds)) listValues[k] = (D().missionLists || cloud.data.missionLists || []).filter((l) => l.kind === k).map((l) => l.value);
-  return {
-    mode: wbi.opts.mode,
-    register: (D().register || []), suffixes: cloud.data.missionSuffixes || [], history: cloud.data.numberHistory || [],
-    hosts: (D().hosts || []).map((h) => h.name), engineers: engineerCandidates().map((c) => ({ id: c.engineerId, label: c.label })).filter((c) => c.id),
-    listValues, today: todayStr(),
-    notesOf: (n) => (cloud.missionMoneyFor(n).notes || []).map((x) => x.body),
-    moneyOf: (n) => cloud.missionMoneyFor(n),
-    have: { details: !!f.missionDetails, admin: !!f.missionDetails && !!f.missionAdmin, suffix: !!f.missionSuffix, history: true,
-      rates: !!f.missionAdmin && can("missioncommercial", "edit"), fees: !!f.missionAdmin && can("missionfees", "edit") },
-  };
-}
-async function wbiOnFile(ev) {
-  const file = ev.target.files && ev.target.files[0];
-  wbi.rows = null; wbi.plan = null;
-  $("#btn-wbi-apply").disabled = true;
-  if (!file) { $("#wbi-preview").classList.add("hidden"); return; }
-  const name = file.name.toLowerCase();
-  const fatal = (msg) => { $("#wbi-preview").classList.remove("hidden"); $("#wbi-preview").innerHTML = `<div class="bulk-fatal"><b>This file can't be used.</b><ul><li>${escapeHtml(jdTr(msg))}</li></ul></div>`; };
-  if (name.endsWith(".xls")) return fatal("Old .xls files are not supported — open it in Excel and Save As .xlsx.");
-  if (!name.endsWith(".xlsx")) return fatal("Upload the workbook as an Excel file (.xlsx).");
-  if (file.size > 10 * 1024 * 1024) return fatal("That file is larger than 10 MB.");
-  const ExcelJS = await loadExcelJS();
-  const wb = new ExcelJS.Workbook();
-  try { await wb.xlsx.load(await file.arrayBuffer()); } catch (e) { return fatal("That file could not be opened as an Excel workbook."); }
-  const sheet = MissionImport.readSheet(wb);
-  if (sheet.problem) return fatal(sheet.problem);
-  wbi.rows = sheet.rows; wbi.fileName = file.name;
-  wbi.plan = MissionImport.buildPlan(wbi.rows, wbiCtx());
-  renderWorkbookImport();
-}
-function renderWorkbookImport() {
-  const el = $("#wbi-preview"), plan = wbi.plan, n = plan.counts;
-  el.classList.remove("hidden");
-  const chip = (label, v, color) => `<span class="stat-chip"><span class="dot" style="background:${color}"></span>${label}: <b>${v}</b></span>`;
-  let html = `<div class="bulk-chips">${chip("New missions", n.create, "var(--ok-text)")}${chip(wbi.opts.mode === "update" ? "To update" : "To fill in", n.fill, "var(--chart-assigned)")}${chip("Nothing to add", n.same, "var(--muted)")}</div>`;
-  const lines = [];
-  lines.push(`${jdTr("Suffixes: ")}<b>${n.periods}</b> · ${jdTr("Numbers of last year: ")}<b>${n.previous}</b> · ${jdTr("Fields to fill: ")}<b>${n.fields}</b> · ${jdTr("Notes: ")}<b>${n.notes}</b>`);
-  if (n.createClosed) lines.push(`${jdTr("New missions that come in Closed: ")}<b>${n.createClosed}</b>`);
-  if (wbi.opts.mode === "update") lines.push(`${jdTr("Changes to what the app has: ")}<b>${n.changes}</b> (${n.changed} ${jdTr("missions")})`);
-  lines.push(`${jdTr("Rows read: ")}<b>${n.rows}</b> <span data-no-i18n>(${escapeHtml(wbi.fileName)})</span>`);
-  html += `<div class="bulk-extra">${lines.join(" · ")}</div>`;
-  {
-    const boards = D().boards.filter((b) => b.id !== MISSIONS_ID);
-    const o = wbi.opts;
-    if (!boards.some((b) => b.id === o.boardId)) o.boardId = (D().activeBoardId !== MISSIONS_ID && boards.some((b) => b.id === D().activeBoardId) ? D().activeBoardId : (boards[0] || {}).id) || "";
-    if (!o.date) o.date = feat().forecast ? horizonEndFor(o.boardId) : addDays(todayStr(), 1);
-    const radio = (name, value, on, label) => `<label class="bulk-create"><input type="radio" name="${name}" value="${value}"${on ? " checked" : ""}> <span>${label}</span></label>`;
-    html += `<div class="bulk-step"><div class="bulk-step-head"><span class="bulk-num">2</span>How to import</div>
-      ${radio("wbi-mode", "fill", o.mode === "fill", "Fill empty fields only: nothing the app already has is changed")}
-      ${radio("wbi-mode", "update", o.mode === "update", "Update from the file: a different value replaces the app's (each change is listed below; an empty cell never erases anything)")}
-${n.create ? `<label class="bulk-create">Board <select id="wbi-board">${boards.map((b) => `<option value="${escapeHtml(b.id)}"${b.id === o.boardId ? " selected" : ""} data-no-i18n>${escapeHtml(b.name)}</option>`).join("")}</select></label>
-      <label class="bulk-create">Shift <select id="wbi-shift"><option value="day"${o.shift === "day" ? " selected" : ""}>Day</option><option value="night"${o.shift === "night" ? " selected" : ""}>Night</option></select></label>
-      ${radio("wbi-place", "list", o.place === "list", "New missions: add to the Missions list only, an Engineer brings each onto the board when needed")}
-      <label class="bulk-create"><input type="radio" name="wbi-place" value="board"${o.place === "board" ? " checked" : ""}> <span>New missions: put them straight on the board on</span> <input type="date" id="wbi-date" min="${todayStr()}" value="${escapeHtml(o.date)}"${feat().forecast ? ` max="${horizonEndFor(o.boardId)}"` : ""}> <span>(the ones that come in open, with no crew)</span></label>` : ""}</div>`;
-  }
-  const w = plan.warnings, list = (items, max = 8) => items.slice(0, max).join(", ") + (items.length > max ? ` …+${items.length - max}` : "");
-  const row = (label, count, names) => `<li>${jdTr(label)}<b>${count}</b>${names ? ` <span data-no-i18n>${escapeHtml(names)}</span>` : ""}</li>`;
-  const notes = [];
-  if (w.skippedMonths.length) notes.push(row("Missions that skip a month between two suffixes (kept as in the workbook): ", w.skippedMonths.length, list(w.skippedMonths.map((x) => x.number))));
-  const hostNames = Object.keys(plan.unmatched.hosts);
-  if (hostNames.length) notes.push(row("Hosts that are not in the Host list (kept as typed): ", hostNames.length, list(hostNames)));
-  const engNames = Object.keys(plan.unmatched.engineers);
-  if (engNames.length) notes.push(row("Trigo names that match no engineer (kept as typed, in the mission\'s note): ", engNames.length, list(engNames)));
-  const unk = Object.entries(plan.unknownList).filter(([, v]) => v.length);
-  if (unk.length) notes.push(row("Values not in the Settings lists yet (saved as typed; add them in Settings → Mission lists): ", unk.reduce((x, [, v]) => x + v.length, 0), unk.map(([k, v]) => `${k}: ${list(v, 4)}`).join(" · ")));
-  if (w.conflicts.length) notes.push(row("Missions with different values on different rows (the latest row wins): ", new Set(w.conflicts.map((x) => x.number)).size, ""));
-  const sk = plan.skippedByRights, skipped = [sk.details && "job details", sk.admin && "admin fields", sk.rates && "rates and notes", sk.fees && "fee and transport"].filter(Boolean);
-  if (skipped.length) notes.push(`<li>${jdTr("Left out because of your role or the database: ")}${skipped.map((x) => escapeHtml(jdTr(x))).join(", ")}</li>`);
-  notes.push(`<li>${jdTr("Not imported: Host contact, Invoice timing and the five columns the team dropped (Defect category, MO/PO/QT type, Work Instruction Rev., PO status, PO number).")}</li>`);
-  html += `<div class="bulk-extra"><ul class="wbi-notes">${notes.join("")}</ul></div>`;
-  if (wbi.opts.mode === "update" && n.changes) {
-    const label = (f) => f.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
-    const items = plan.missions.flatMap((m) => m.changes.map((c) => `<li><b>${escapeHtml(m.number)}</b> ${escapeHtml(label(c.field))}: <i>${escapeHtml(c.from || "(empty)")}</i> → ${escapeHtml(c.to)}</li>`));
-    html += `<div class="bulk-extra"><b>${jdTr("What would change: ")}</b><ul class="wbi-notes" data-no-i18n>${items.slice(0, 60).join("")}${items.length > 60 ? `<li>…+${items.length - 60}</li>` : ""}</ul></div>`;
-  }
-  if (plan.problems.length) {
-    html += `<div class="bulk-problems">${jdTr("Values that could not be read (left out): ")}<b>${plan.problems.length}</b><ul data-no-i18n>` +
-      plan.problems.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + (plan.problems.length > 30 ? `<li>…+${plan.problems.length - 30}</li>` : "") + "</ul></div>";
-  }
-  if (plan.bad.length) {
-    html += `<div class="bulk-problems">${jdTr("Rows skipped: ")}<b>${plan.bad.length}</b><ul>` +
-      plan.bad.slice(0, 30).map((x) => `<li>Row ${x.rowNumber}: ${escapeHtml(x.message)}</li>`).join("") + (plan.bad.length > 30 ? `<li>…+${plan.bad.length - 30}</li>` : "") + "</ul></div>";
-  }
-  el.innerHTML = html;
-  const replan = () => { wbi.plan = MissionImport.buildPlan(wbi.rows, wbiCtx()); renderWorkbookImport(); };
-  for (const r of el.querySelectorAll("input[name=wbi-mode]")) r.onchange = () => { wbi.opts.mode = r.value; replan(); };
-  if ($("#wbi-board")) {
-    $("#wbi-board").onchange = (e) => { wbi.opts.boardId = e.target.value; wbi.opts.date = ""; renderWorkbookImport(); };
-    $("#wbi-shift").onchange = (e) => { wbi.opts.shift = e.target.value; };
-    $("#wbi-date").onchange = (e) => { wbi.opts.date = e.target.value; };
-  }
-  for (const r of el.querySelectorAll("input[name=wbi-place]")) r.onchange = () => { wbi.opts.place = r.value; };
-  $("#btn-wbi-apply").disabled = !(n.create || n.fill) || wbi.busy;
-}
-async function wbiApply() {
-  if (wbi.busy || !wbi.rows) return;
-  const boardId = wbi.opts.boardId, shift = wbi.opts.shift;
-  const onBoard = wbi.opts.place === "board";
-  const onBoardDate = onBoard ? wbi.opts.date || "" : "";
-  if (onBoard) {
-    if (!onBoardDate) { toast("Choose the day to put the new missions on.", "warn"); return; }
-    if (isLocked(boardId, onBoardDate)) { toast(`${boardNameOf(boardId)} is locked on ${fmtDate(onBoardDate)}. Unlock that day first.`, "warn"); return; }
-    if (feat().forecast && onBoardDate > horizonEndFor(boardId)) { toast("That day is a forecast. Pick a day up to the next working day.", "warn"); return; }
-  }
-  wbi.busy = true;
-  $("#btn-wbi-apply").disabled = true;
-  try {
-    // the plan is made again from what the app holds now, so a change made while the preview was open is not overwritten
-    const plan = MissionImport.buildPlan(wbi.rows, wbiCtx());
-    const out = await cloud.applyWorkbookImport(plan, { boardId, shift, onBoardDate });
-    await refreshAndRender();
-    const bits = [[out.created, "Missions added: "], [out.onBoard, "Put on the board: "], [out.filled, "Missions filled in: "], [out.periods, "Suffixes: "], [out.previous, "Numbers of last year: "]]
-      .filter(([v]) => v).map(([v, label]) => `${escapeHtml(jdTr(label))}<b>${v}</b>`);
-    let html = `<div class="bulk-extra"><b>${jdTr("Imported.")}</b> ${bits.join(" · ") || escapeHtml(jdTr("Nothing to add."))}</div>`;
-    if (out.onBoardError) html += `<div class="bulk-problems">${escapeHtml(jdTr("The new missions were added to the Missions list but could not be put on the board: "))}<span data-no-i18n>${escapeHtml(out.onBoardError)}</span></div>`;
-    if (out.previousUnavailable) html += `<div class="bulk-problems">${jdTr("Last year's numbers were not saved: the database needs migration-2026-12-13-mission-previous-number.sql first.")}</div>`;
-    if (out.failed.length) html += `<div class="bulk-problems">${jdTr("Missions that failed (the rest were saved; run the import again to retry them): ")}<b>${out.failed.length}</b><ul data-no-i18n>` +
-      out.failed.slice(0, 30).map((x) => `<li>${escapeHtml(x.number)}: ${escapeHtml(x.message)}</li>`).join("") + "</ul></div>";
-    $("#wbi-preview").innerHTML = html;
-    toast(out.failed.length ? "The import finished with some missions not saved." : "The workbook was imported.", out.failed.length ? "warn" : "info");
-    wbi.rows = null;
-  } finally {
-    wbi.busy = false;
-    $("#btn-wbi-apply").disabled = true;
-  }
-}
 function boardNameOf(id) {
   const b = D().boards.find(x => x.id === id);
   return b ? b.name : "—";
@@ -12523,7 +12582,7 @@ function renderMissionList() {
   const none = !(D().register || []).length;
   empty.classList.toggle("hidden", rows.length > 0);
   empty.textContent = none
-    ? "No missions yet. A mission appears here as soon as it is on a board, or add many at once with Bulk edit."
+    ? "No missions yet. A mission appears here as soon as it is on a board, or add many at once with Bulk edit → Add new missions."
     : st.status === "closed" ? "No closed missions match." : "No missions match.";
   $("#missions-list-wrap").classList.toggle("hidden", !rows.length);
 }
@@ -25728,9 +25787,6 @@ function wireApp() {
   bindSuffixModal();
   $("#btn-missions-bulk").onclick = () => openBulkModal("missions");
   $("#btn-missions-export-go").onclick = () => { const l = (document.querySelector("input[name=missions-export-layout]:checked") || {}).value; closeModal(); if (l === "workbook") exportMissionWorkbook(); else exportMissionList(); };
-  $("#btn-missions-import").onclick = openWorkbookImport;
-  $("#wbi-file").onchange = (e) => { wbiDropLabel(); safely(() => wbiOnFile(e)); };
-  $("#btn-wbi-apply").onclick = () => safely(wbiApply);
   addMissionHeaderHide();
   addMissionHeaderResize();
   $("#btn-missions-unhide").onclick = showMissionHiddenCols;
@@ -25831,6 +25887,8 @@ function wireApp() {
     $("#bulk-file").dispatchEvent(new Event("change"));
   });
   $("#btn-bulk-apply").onclick = () => safely(applyBulk);
+  for (const b of document.querySelectorAll("#bulk-choose .bulk-choice")) b.onclick = () => bulkChooseMode(b.dataset.mode);
+  $("#btn-bulk-back").onclick = bulkShowChoice;
   $("#btn-emplist-xlsx-go").onclick = exportEmplistXlsx;
   $("#emplist-name-view").addEventListener("change", (e) => {
     state.emplist.nameView = e.target.value;

@@ -1,6 +1,8 @@
-/* Acceptance run for "Bulk edit by file" on the Manpower List and the Host List:
-   download the template, edit it, upload it, review the preview, apply - and
-   the database holds exactly what the preview promised.
+/* Acceptance run for "Bulk edit" on the Manpower List, the Host List and the Missions tab. The dialog asks first:
+     Change existing: download the list, edit it, upload it, review, apply; rows that match nothing are never added.
+     Add new: download a blank template, fill it in, upload it, review (ready / needs a fix / waiting for a host /
+              already in the app), fix and upload again, then add; missions without an Etraq number get TMP numbers.
+   The database holds exactly what the review promised.
      NODE_PATH=$(npm root -g) node tests/e2e/bulk-edit.e2e.js
    Exits non-zero on the first failed check. */
 "use strict";
@@ -32,19 +34,49 @@ async function writeXlsx(file, sheet, rows2d) {
     const a = await env.openAs(db, h.USERS.a);
     const p = a.page;
     await p.evaluate((d) => { state.date = d; return refreshAndRender(); }, SRC);
-    const openEmp = async () => {
+    const open = async (btn, mode) => {
+      await p.click(btn);
+      await p.waitForSelector("#modal-bulk:not(.hidden) #bulk-choose:not(.hidden)");
+      await p.click(`.bulk-choice[data-mode=${mode}]`);
+      await p.waitForSelector("#bulk-work:not(.hidden)");
+    };
+    const openEmp = async (mode = "change") => {
       await p.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
-      await p.click("#btn-emplist-bulk");
-      await p.waitForSelector("#modal-bulk:not(.hidden)");
+      await open("#btn-emplist-bulk", mode);
     };
     const closeDlg = () => p.evaluate(() => closeModal());
-    const chip = (label) => p.evaluate((l) => {
-      const c = [...document.querySelectorAll("#bulk-preview .stat-chip")].find((x) => x.textContent.trim().startsWith(l + ":"));
-      return c ? Number(c.querySelector("b").textContent) : null;
-    }, label);
+    // the filter chips are the counts; a chip with nothing in it is not shown
+    const chip = (k) => p.evaluate((key) => { const c = document.querySelector(`#bulk-preview .bulk-filter-${key} b`); return c ? Number(c.textContent) : 0; }, k);
+    const rowsOf = (k) => p.locator(`#bulk-preview tr[data-kind=${k}]`).allInnerTexts();
+    const verdict = () => p.locator("#bulk-preview .bulk-verdict").innerText();
+    const upload = async (file) => {
+      const before = await p.evaluate(() => bulk.uploads);
+      await p.setInputFiles("#bulk-file", file);
+      await p.waitForFunction((n) => bulk.uploads > n && !document.querySelector("#bulk-preview").classList.contains("hidden"), before);
+    };
+    const saveWb = async (wb, name) => { const f = path.join(TMP, name); fs.writeFileSync(f, Buffer.from(await wb.xlsx.writeBuffer())); return f; };
+    const headOf = (ws, hr = 1) => ws.getRow(hr).values.slice(1).map((x) => String(x || ""));
 
-    // ---- employees: Excel round trip ----
+    // ---- the dialog asks first ----
+    await p.evaluate(() => { D().activeBoardId = EMPLIST_ID; return refreshAndRender(); });
+    await p.click("#btn-emplist-bulk");
+    await p.waitForSelector("#modal-bulk:not(.hidden)");
+    assert.equal(await p.locator("#bulk-choose").isVisible(), true);
+    assert.equal(await p.locator("#bulk-work").isVisible(), false);
+    assert.equal(await p.locator("#btn-bulk-apply").isVisible(), false, "no Apply button before the job is chosen");
+    assert.match(await p.locator("#bulk-choose").innerText(), /Add new people[\s\S]*Change people already in the app[\s\S]*10 people/);
+    await p.click(".bulk-choice[data-mode=change]");
+    assert.equal(await p.locator("#bulk-mode-tag").innerText(), "Change existing");
+    await p.click("#btn-bulk-back");
+    assert.equal(await p.locator("#bulk-choose").isVisible(), true);
+    assert.equal(await p.locator(".bulk-choice.is-last").getAttribute("data-mode"), "change", "the last choice is marked");
+    await closeDlg();
+    console.log("ok - Bulk edit asks Add new or Change existing first, and Do something else goes back");
+
+    // ---- employees, Change existing: Excel round trip ----
     await openEmp();
+    assert.equal(await p.locator("#bulk-backup-row").isVisible(), true);
+    assert.equal(await p.locator("#bulk-place").isVisible(), false);
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
     assert.match(dl.suggestedFilename(), /^manpower_edit_\d{4}-\d{2}-\d{2}\.xlsx$/);
     const xlsxPath = path.join(TMP, "emp.xlsx");
@@ -56,33 +88,32 @@ async function writeXlsx(file, sheet, rows2d) {
     assert.equal(ws.getCell("A1").value, "ID");
     assert.equal(ws.getCell("D1").value, "TRIGO ID");
     const rowOf = (name) => { for (let r = 2; r <= ws.rowCount; r++) if (ws.getCell(r, 2).value === name) return r; throw new Error("no row for " + name); };
-    console.log("ok - the template downloads with an ID column, a Lists sheet and a Read me");
+    console.log("ok - the list downloads with an ID column, a Lists sheet and a Read me");
 
     // an untouched file changes nothing
-    await p.setInputFiles("#bulk-file", xlsxPath);
-    await p.waitForSelector("#bulk-preview:not(.hidden) .stat-chip");
-    assert.equal(await chip("To update"), 0);
-    assert.equal(await chip("Unchanged"), 10);
+    await upload(xlsxPath);
+    assert.equal(await chip("update"), 0);
+    assert.equal(await chip("same"), 10);
+    assert.match(await verdict(), /Nothing to change/);
     assert.equal(await p.isDisabled("#btn-bulk-apply"), true);
-    console.log("ok - an unedited template shows nothing to change and Apply stays off");
+    console.log("ok - an unedited list shows nothing to change and Apply stays off");
 
-    // edit: rename, phone, clear a position, move A to Board Two, deactivate someone
+    // edit: rename, phone, move B to Board Two, deactivate C
     const rA = rowOf("Person A"), rB = rowOf("Person B"), rC = rowOf("Person C");
     ws.getCell(rA, 2).value = "Person A Renamed";
     ws.getCell(rA, 8).value = "081-000-0000";
     ws.getCell(rB, 12).value = "Board Two";
     ws.getCell(rC, 13).value = "Inactive";
-    const edited = path.join(TMP, "emp-edited.xlsx");
-    fs.writeFileSync(edited, Buffer.from(await wb.xlsx.writeBuffer()));
-    await p.setInputFiles("#bulk-file", edited);
-    await p.waitForFunction(() => (document.querySelector("#bulk-preview") || {}).textContent.includes("Renamed"));
-    assert.equal(await chip("To update"), 3);
-    assert.equal(await chip("Problems"), 0);
+    await upload(await saveWb(wb, "emp-edited.xlsx"));
+    assert.equal(await chip("update"), 3);
+    assert.equal(await chip("error"), 0);
+    assert.match(await verdict(), /3 people will change/);
     const preview = await p.textContent("#bulk-preview");
     assert.match(preview, /Thai name:\s*Person A\s*→\s*Person A Renamed/);
     assert.match(preview, /Board:\s*Board One\s*→\s*Board Two/);
     assert.match(preview, /assignment on .* is cleared/);
     assert.match(preview, /1 will be set Inactive/);
+    assert.match(await p.locator("#bulk-preview .bulk-file-line").innerText(), /emp-edited\.xlsx[\s\S]*10 rows/);
     assert.equal(await p.textContent("#btn-bulk-apply"), "Apply 3 changes");
     // backup is on by default: applying downloads it first
     const [backup] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-apply")]);
@@ -94,11 +125,9 @@ async function writeXlsx(file, sheet, rows2d) {
     assert.equal(emps.find((e) => e.id === "e2").board_id, "b2");
     assert.equal(emps.find((e) => e.id === "e3").active, false);
     assert.equal(emps.find((e) => e.id === "e4").name_th, "Person D", "untouched people stay untouched");
-    // the backup is itself a valid, unchanged template
-    await backup.saveAs(path.join(TMP, "backup.xlsx"));
-    console.log("ok - Excel edits are previewed, backed up and applied");
+    console.log("ok - Excel edits are reviewed, backed up and applied");
 
-    // ---- fill in TRIGO IDs next to the names, by name ----
+    // ---- fill in TRIGO IDs next to the names, by name; a bad file is fixed and uploaded again ----
     await openEmp();
     const [dl2] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
     const p2 = path.join(TMP, "emp2.xlsx");
@@ -109,63 +138,100 @@ async function writeXlsx(file, sheet, rows2d) {
     const rowOf3 = (name) => { for (let r = 2; r <= ws3.rowCount; r++) if (ws3.getCell(r, 2).value === name) return r; throw new Error("no row for " + name); };
     ws3.getCell(rowOf3("Person D"), 4).value = "t 505";
     ws3.getCell(rowOf3("Person E"), 4).value = "T505";
-    const ids = path.join(TMP, "emp-ids.xlsx");
-    fs.writeFileSync(ids, Buffer.from(await wb3.xlsx.writeBuffer()));
-    await p.setInputFiles("#bulk-file", ids);
-    await p.waitForSelector("#bulk-preview .bulk-problems");
-    assert.equal(await chip("To update"), 0, "the same TRIGO ID on two people is refused for both");
-    assert.match(await p.textContent("#bulk-preview .bulk-problems"), /TRIGO ID T505 would belong to more than one person/);
-    ws3.getCell(rowOf3("Person E"), 4).value = "T506";
-    const ids2 = path.join(TMP, "emp-ids-fixed.xlsx");
-    fs.writeFileSync(ids2, Buffer.from(await wb3.xlsx.writeBuffer()));
-    await p.setInputFiles("#bulk-file", ids2);
+    const ids = await saveWb(wb3, "emp-ids.xlsx");
+    await upload(ids);
+    assert.equal(await chip("update"), 0, "the same TRIGO ID on two people is refused for both");
+    assert.equal(await chip("error"), 2);
+    assert.match((await rowsOf("error")).join("\n"), /TRIGO ID T505 would belong to more than one person/);
+    assert.match(await verdict(), /Nothing will change yet\. 2 rows need a fix\./);
+    // the file with the problems marked: a Problem column on the rows to fix
+    const [marked] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-marked")]);
+    assert.equal(marked.suggestedFilename(), "emp-ids_to_fix.xlsx");
+    const mPath = path.join(TMP, "emp-ids_to_fix.xlsx");
+    await marked.saveAs(mPath);
+    const wbm = new ExcelJS.Workbook();
+    await wbm.xlsx.load(fs.readFileSync(mPath));
+    const wsm = wbm.getWorksheet("Employees");
+    const probCol = headOf(wsm).indexOf("Problem") + 1;
+    assert.ok(probCol > 0, "a Problem column is added");
+    for (let r = 2; r <= wsm.rowCount; r++) if (wsm.getCell(r, 2).value === "Person E") assert.match(String(wsm.getCell(r, probCol).value), /T505/);
+    // fix it in that same file and upload it again: the review says what was fixed
+    for (let r = 2; r <= wsm.rowCount; r++) if (wsm.getCell(r, 2).value === "Person E") wsm.getCell(r, 4).value = "T506";
+    await upload(await saveWb(wbm, "emp-ids_to_fix.xlsx"));
+    assert.match(await p.locator("#bulk-preview .bulk-compare").innerText(), /Since the last upload: 2 fixed, 0 left to fix/);
     await p.waitForFunction(() => /TRIGO ID:\s*\(empty\)\s*→\s*T506/.test(document.querySelector("#bulk-preview").textContent));
-    assert.equal(await chip("To update"), 2);
+    assert.equal(await chip("update"), 2);
+    assert.deepEqual(await p.evaluate(() => bulk.plan.ignored), [], "the Problem column is not read back as data");
     await p.uncheck("#bulk-backup");
     await p.click("#btn-bulk-apply");
     await p.waitForSelector("#modal-bulk", { state: "hidden" });
     assert.deepEqual([db.t("employees").find((e) => e.id === "e4").trigo_id, db.t("employees").find((e) => e.id === "e5").trigo_id], ["T505", "T506"]);
-    console.log("ok - TRIGO IDs are filled in next to the names, tidied, and kept unique");
+    console.log("ok - TRIGO IDs are kept unique; the file with problems marked is fixed and uploaded again");
 
-    // ---- employees: a new person and a bad row ----
+    // ---- employees, Change existing: a row that matches nobody is never added ----
     await openEmp();
-    const newPath = path.join(TMP, "emp-new.xlsx");
-    await writeXlsx(newPath, "Employees", [
+    const chgPath = path.join(TMP, "emp-change.xlsx");
+    await writeXlsx(chgPath, "Employees", [
       ["Name", "Contract type", "Board", "Service area", "Position"],
-      ["Brand New Person", "On-call", "Board Two", "AREA1", "Technician"],
-      ["Bad Row", "Sometimes", "Board One", "AREA1", ""],
+      ["Nobody Known", "On-call", "Board Two", "AREA1", "Technician"],
       ["Person E", "Permanent", "Board One", "AREA1", "Senior Inspector"],
     ]);
-    await p.setInputFiles("#bulk-file", newPath);
-    await p.waitForSelector("#bulk-preview .bulk-problems");
-    assert.equal(await chip("To update"), 1);
-    assert.equal(await chip("New people"), 1);
-    assert.equal(await chip("Problems"), 1);
-    assert.match(await p.textContent("#bulk-preview .bulk-problems"), /Row 3 · Bad Row: Contract type "Sometimes" must be Permanent or On-call/);
-    assert.equal(await p.textContent("#btn-bulk-apply"), "Apply 1 change", "new people are not added until ticked");
+    await upload(chgPath);
+    assert.equal(await chip("update"), 1);
+    assert.equal(await chip("notfound"), 1);
+    assert.match((await rowsOf("notfound")).join("\n"), /Nobody Known[\s\S]*Add new people/);
     await p.uncheck("#bulk-backup");
     await p.click("#btn-bulk-apply");
     await p.waitForSelector("#modal-bulk", { state: "hidden" });
-    assert.equal(db.t("employees").some((e) => e.name_th === "Brand New Person"), false);
+    assert.equal(db.t("employees").some((e) => e.name_th === "Nobody Known"), false);
     assert.equal(db.t("employees").find((e) => e.id === "e5").position, "senior_inspector");
+    console.log("ok - Change existing changes the people it finds and adds nobody");
 
-    await openEmp();
-    await p.setInputFiles("#bulk-file", newPath);
-    await p.waitForSelector("#bulk-preview .bulk-create");
-    await p.check("#bulk-create");
-    assert.equal(await p.textContent("#btn-bulk-apply"), "Apply 1 change");
-    await p.uncheck("#bulk-backup");
+    // ---- employees, Add new: the blank template, a bad row, someone already in the app ----
+    await openEmp("add");
+    assert.equal(await p.locator("#bulk-mode-tag").innerText(), "Add new");
+    assert.equal(await p.locator("#bulk-backup-row").isVisible(), false, "nothing is overwritten, so no backup");
+    const [dlb] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
+    assert.match(dlb.suggestedFilename(), /^new_people_template_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const blankPath = path.join(TMP, "blank-people.xlsx");
+    await dlb.saveAs(blankPath);
+    const wbb = new ExcelJS.Workbook();
+    await wbb.xlsx.load(fs.readFileSync(blankPath));
+    const wsb = wbb.getWorksheet("Employees");
+    const hb = headOf(wsb);
+    assert.equal(hb.includes("ID"), false, "a blank template has no ID column");
+    assert.equal(hb.includes("Status"), false);
+    assert.ok(hb.includes("Thai name *") && hb.includes("Contract type *") && hb.includes("Board *"), "required columns are starred: " + hb.join("|"));
+    assert.equal(wsb.getCell(2, 1).value, null, "no rows: it is blank");
+    assert.ok(wbb.getWorksheet("Read me"));
+    const fill = [["Brand New Person", "On-call", "Board Two", "Technician"], ["Bad Row", "Sometimes", "Board One", ""], ["Person E", "Permanent", "Board One", ""]];
+    const cb = (l) => hb.indexOf(l) + 1;
+    fill.forEach(([n, c, b, pos], i) => { wsb.getCell(2 + i, cb("Thai name *")).value = n; wsb.getCell(2 + i, cb("Contract type *")).value = c; wsb.getCell(2 + i, cb("Board *")).value = b; if (pos) wsb.getCell(2 + i, cb("Position")).value = pos; });
+    await upload(await saveWb(wbb, "people-filled.xlsx"));
+    assert.equal(await chip("create"), 1);
+    assert.equal(await chip("error"), 1);
+    assert.equal(await chip("exists"), 1);
+    assert.match((await rowsOf("error")).join("\n"), /Bad Row[\s\S]*Contract type "Sometimes" must be Permanent or On-call/);
+    assert.match((await rowsOf("exists")).join("\n"), /Person E[\s\S]*Already in the app/);
+    assert.match(await verdict(), /1 person is ready to add\. 1 row needs a fix\./);
+    // problems are listed first
+    assert.equal(await p.locator("#bulk-preview tbody tr").first().getAttribute("data-kind"), "error");
+    // a chip filters the rows
+    await p.click("#bulk-preview .bulk-filter-create");
+    assert.deepEqual(await p.locator("#bulk-preview tbody tr").evaluateAll((t) => t.map((x) => x.dataset.kind)), ["create"]);
+    assert.equal(await p.textContent("#btn-bulk-apply"), "Add 1 person");
     await p.click("#btn-bulk-apply");
     await p.waitForSelector("#modal-bulk", { state: "hidden" });
     const created = db.t("employees").find((e) => e.name_th === "Brand New Person");
     assert.deepEqual([created.contract, created.board_id, created.position, created.added_on], ["oncall", "b2", "technician", T]);
-    console.log("ok - a bad row is skipped with its row number, and new people only join when ticked");
+    assert.equal(db.t("employees").filter((e) => e.name_th === "Person E").length, 1, "someone already in the app is not added twice");
+    assert.equal(db.t("employees").some((e) => e.name_th === "Bad Row"), false);
+    console.log("ok - Add new: a blank template, the bad row held back, someone already in the app left alone");
 
-    // ---- hosts ----
+    // ---- hosts, Change existing ----
     await p.evaluate(() => { D().activeBoardId = HOSTLIST_ID; return refreshAndRender(); });
     await p.waitForFunction(() => allHostRows().length >= 2);
-    await p.click("#btn-hostlist-bulk");
-    await p.waitForSelector("#modal-bulk:not(.hidden)");
+    await open("#btn-hostlist-bulk", "change");
     const hostPath = path.join(TMP, "hosts-edit.xlsx");
     await writeXlsx(hostPath, "Hosts", [
       ["Host name", "Status", "Location", "Google Maps link", "Service area", "Note"],
@@ -174,12 +240,11 @@ async function writeXlsx(file, sheet, rows2d) {
       ["Hoost Gamma", "Active", "Bangkok", "javascript:alert(1)", "", ""],
       ["Totally New", "Active", "Phuket", "", "", "hello"],
     ]);
-    await p.setInputFiles("#bulk-file", hostPath);
-    await p.waitForSelector("#bulk-preview .stat-chip");
-    assert.equal(await chip("To update"), 2);
-    assert.equal(await chip("New hosts"), 1);
-    assert.equal(await chip("Problems"), 1);
-    assert.match(await p.textContent("#bulk-preview .bulk-problems"), /Google Maps link: link must start with http/);
+    await upload(hostPath);
+    assert.equal(await chip("update"), 2);
+    assert.equal(await chip("notfound"), 1);
+    assert.equal(await chip("error"), 1);
+    assert.match((await rowsOf("error")).join("\n"), /Google Maps link: link must start with http/);
     assert.match(await p.textContent("#bulk-preview"), /matched "Host Beta" \(capital letters differ\)/);
     await p.uncheck("#bulk-backup");
     await p.click("#btn-bulk-apply");
@@ -188,8 +253,22 @@ async function writeXlsx(file, sheet, rows2d) {
     assert.equal(hosts.find((x) => x.name === "Host Alpha").archived, true);
     assert.equal(hosts.find((x) => x.name === "Host Alpha").note, "gate 3", "unchanged columns keep their value");
     assert.deepEqual([hosts.find((x) => x.name === "Host Beta").location, hosts.find((x) => x.name === "Host Beta").map_url], ["Chonburi", "https://maps.example/b"]);
-    assert.equal(hosts.some((x) => x.name === "Totally New"), false, "new hosts need the tick");
-    console.log("ok - hosts: matched by name, unsafe links refused, new hosts held back until ticked");
+    assert.equal(hosts.some((x) => x.name === "Totally New"), false, "Change existing never adds a host");
+    console.log("ok - hosts: matched by name, unsafe links refused, a new name is Not found");
+
+    // ---- hosts, Add new ----
+    await open("#btn-hostlist-bulk", "add");
+    const [dlh] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
+    assert.match(dlh.suggestedFilename(), /^new_hosts_template_/);
+    await upload(hostPath);
+    assert.equal(await chip("create"), 1);
+    assert.equal(await chip("exists"), 2);
+    assert.equal(await p.textContent("#btn-bulk-apply"), "Add 1 host");
+    await p.click("#btn-bulk-apply");
+    await p.waitForSelector("#modal-bulk", { state: "hidden" });
+    assert.equal(db.t("hosts").find((x) => x.name === "Totally New").location, "Phuket");
+    assert.equal(db.t("hosts").find((x) => x.name === "Host Beta").location, "Chonburi", "a host already in the list is left alone");
+    console.log("ok - hosts: Add new adds only the new one");
 
     // ---- only .xlsx is accepted ----
     await openEmp();

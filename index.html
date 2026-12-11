@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-11d">
+<link rel="stylesheet" href="styles.css?v=2026-12-11e">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-11d"></script>
+<script src="version.js?v=2026-12-11e"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -786,7 +786,6 @@
       <span id="hostlist-count" class="hidden"></span>
       <button type="button" class="btn hidden" id="btn-hostlist-bulk" title="Edit many hosts in a spreadsheet: download a template, change it, upload it back"><svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg> Bulk edit</button>
       <span id="missions-count" class="hidden"></span>
-      <button type="button" class="btn hidden" id="btn-missions-import" title="Bring the admins' mission workbook into the app: new missions go on the Missions list, missions already there are only filled in, and you read a preview before anything is saved"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Import workbook</button>
       <button type="button" class="btn hidden" id="btn-missions-bulk" title="Edit many missions in a spreadsheet: download a template, change it, upload it back"><svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg> Bulk edit</button>
       <select id="card-names" class="hidden" data-seg data-no-i18n aria-label="Names on the cards" title="Which name the employee cards show. The app shows the Thai name by default.">
         <option value="th">ไทย</option>
@@ -1730,18 +1729,26 @@
     </div>
   </div>
 
-  <!-- Bulk edit by file: Manpower List and Host List (see bulk-edit.js) -->
+  <!-- Bulk edit by file on Manpower, Host and Missions (see bulk-edit.js). It asks first: Add new (a blank template) or
+       Change existing (the list shown, changed and uploaded back). Then one review screen says what will be added or
+       changed and what needs a fix, before anything is saved. -->
   <div class="modal modal-side modal-export hidden" id="modal-bulk" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
-    <h3><span id="bulk-title">Bulk edit</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
+    <h3><span id="bulk-title">Bulk edit</span><span id="bulk-mode-tag" class="bulk-mode-tag hidden"></span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
     <div class="modal-body">
-    <p class="import-note" id="bulk-intro"></p>
+    <div id="bulk-choose">
+      <p class="import-note">What do you want to do?</p>
+      <button type="button" class="bulk-choice" data-mode="add"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg><span><b id="bulk-choice-add">Add new</b><small id="bulk-choice-add-sub"></small></span></button>
+      <button type="button" class="bulk-choice" data-mode="change"><svg class="ic" aria-hidden="true"><use href="#i-edit"></use></svg><span><b id="bulk-choice-change">Change existing</b><small id="bulk-choice-change-sub"></small></span></button>
+    </div>
+    <div id="bulk-work" class="hidden">
+    <p class="import-note"><span id="bulk-intro"></span> <button type="button" class="link-btn" id="btn-bulk-back">Do something else</button></p>
     <div class="bulk-step">
-      <div class="bulk-step-head"><span class="bulk-num">1</span>Get the file</div>
-      <button type="button" class="btn" id="btn-bulk-dl-xlsx"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> Download Excel template</button>
+      <div class="bulk-step-head"><span class="bulk-num">1</span><span id="bulk-step1-title">Get the file</span></div>
+      <button type="button" class="btn" id="btn-bulk-dl-xlsx"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg> <span id="bulk-dl-label">Download Excel template</span></button>
       <span class="import-note" id="bulk-dl-note"></span>
     </div>
     <div class="bulk-step">
-      <div class="bulk-step-head"><span class="bulk-num">2</span>Upload it back</div>
+      <div class="bulk-step-head"><span class="bulk-num">2</span><span id="bulk-step2-title">Upload it and check it</span></div>
       <label class="bulk-drop" id="bulk-drop">
         <input type="file" id="bulk-file" class="bulk-file-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
@@ -1751,32 +1758,15 @@
     </div>
     <div id="bulk-preview" class="hidden"></div>
     </div>
-    <div class="modal-actions">
-      <label id="bulk-backup-row" class="bulk-check"><input type="checkbox" id="bulk-backup" checked> Download a backup first</label>
-      <button type="button" class="btn" data-close>Cancel</button>
-      <button type="button" class="btn btn-primary" id="btn-bulk-apply" disabled>Apply changes</button>
-    </div>
-  </div>
-
-  <!-- Import workbook: the admins' mission workbook with a preview (see mission-import.js) -->
-  <div class="modal modal-side modal-export hidden" id="modal-wbimport" role="dialog" aria-modal="true" aria-labelledby="wbi-title">
-    <h3><span id="wbi-title">Import workbook</span><button type="button" class="modal-close" data-close aria-label="Close">&times;</button></h3>
-    <div class="modal-body">
-    <p class="import-note">Bring the admins' mission workbook into the app. New missions go on the Missions list, missions already there are only filled in, and nothing the app already has is overwritten. You read the preview before anything is saved.</p>
-    <div class="bulk-step">
-      <div class="bulk-step-head"><span class="bulk-num">1</span>Choose the workbook</div>
-      <label class="bulk-drop" id="wbi-drop">
-        <input type="file" id="wbi-file" class="bulk-file-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
-        <b id="wbi-drop-title">Drop the .xlsx here</b>
-        <small id="wbi-drop-sub">or <u>choose a file</u></small>
-      </label>
-    </div>
-    <div id="wbi-preview" class="hidden"></div>
     </div>
     <div class="modal-actions">
+      <div id="bulk-place" class="bulk-place hidden">
+        <label><input type="radio" name="bulk-place" value="list" checked> <span>Missions list only</span></label>
+        <label><input type="radio" name="bulk-place" value="board"> <span>Also put them on the board on</span> <input type="date" id="bulk-place-date"></label>
+      </div>
+      <label id="bulk-backup-row" class="bulk-check hidden"><input type="checkbox" id="bulk-backup" checked> Download a backup first</label>
       <button type="button" class="btn" data-close>Cancel</button>
-      <button type="button" class="btn btn-primary" id="btn-wbi-apply" disabled>Import</button>
+      <button type="button" class="btn btn-primary hidden" id="btn-bulk-apply" disabled>Apply changes</button>
     </div>
   </div>
 
@@ -2197,28 +2187,27 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-11d"></script>
-<script src="planning.js?v=2026-12-11d"></script>
-<script src="employee-id.js?v=2026-12-11d"></script>
-<script src="mission-number.js?v=2026-12-11d"></script>
-<script src="mission-activity.js?v=2026-12-11d"></script>
-<script src="host-pin.js?v=2026-12-11d"></script>
-<script src="area-map.js?v=2026-12-11d"></script>
-<script src="host-map.js?v=2026-12-11d"></script>
+<script src="i18n.js?v=2026-12-11e"></script>
+<script src="planning.js?v=2026-12-11e"></script>
+<script src="employee-id.js?v=2026-12-11e"></script>
+<script src="mission-number.js?v=2026-12-11e"></script>
+<script src="mission-activity.js?v=2026-12-11e"></script>
+<script src="host-pin.js?v=2026-12-11e"></script>
+<script src="area-map.js?v=2026-12-11e"></script>
+<script src="host-map.js?v=2026-12-11e"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-11d"></script>
-<script src="cloud.js?v=2026-12-11d"></script>
-<script src="charts.js?v=2026-12-11d"></script>
-<script src="xlsx-export.js?v=2026-12-11d"></script>
-<script src="orgchart-pptx.js?v=2026-12-11d"></script>
-<script src="bulk-edit.js?v=2026-12-11d"></script>
-<script src="mission-workbook.js?v=2026-12-11d"></script>
-<script src="mission-import.js?v=2026-12-11d"></script>
-<script src="crew-notes.js?v=2026-12-11d"></script>
-<script src="app.js?v=2026-12-11d"></script>
-<script src="report.js?v=2026-12-11d"></script>
-<script src="present.js?v=2026-12-11d"></script>
-<script src="crew-planner.js?v=2026-12-11d"></script>
+<script src="demo/demo-gate.js?v=2026-12-11e"></script>
+<script src="cloud.js?v=2026-12-11e"></script>
+<script src="charts.js?v=2026-12-11e"></script>
+<script src="xlsx-export.js?v=2026-12-11e"></script>
+<script src="orgchart-pptx.js?v=2026-12-11e"></script>
+<script src="bulk-edit.js?v=2026-12-11e"></script>
+<script src="mission-workbook.js?v=2026-12-11e"></script>
+<script src="crew-notes.js?v=2026-12-11e"></script>
+<script src="app.js?v=2026-12-11e"></script>
+<script src="report.js?v=2026-12-11e"></script>
+<script src="present.js?v=2026-12-11e"></script>
+<script src="crew-planner.js?v=2026-12-11e"></script>
 </body>
 </html>

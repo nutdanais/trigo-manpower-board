@@ -917,11 +917,12 @@ async function step(name, fn) {
       assert.equal(await row(sp, "102").locator("button[data-act=close]").count(), 1);
     });
 
-    await step("Bulk edit: the template, a changed customer, a new mission and a close, applied after the preview", async () => {
+    await step("Bulk edit → Change existing: the list, a changed customer and a close; a new number is Not found", async () => {
       await goMissions(p);
       await p.click("#btn-missions-bulk");
       await p.waitForSelector("#modal-bulk:not(.hidden)");
       assert.match(await p.locator("#bulk-title").innerText(), /Bulk edit missions/);
+      await p.click(".bulk-choice[data-mode=change]");
       const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
       assert.match(dl.suggestedFilename(), /^missions_edit_\d{4}-\d{2}-\d{2}\.xlsx$/);
       const file = path.join(TMP, "missions.xlsx");
@@ -952,20 +953,97 @@ async function step(name, fn) {
       fs.writeFileSync(edited, Buffer.from(await wb.xlsx.writeBuffer()));
       await p.setInputFiles("#bulk-file", edited);
       await p.locator("#bulk-preview:not(.hidden)").waitFor();
-      const chip = (label) => p.evaluate((l) => { const c = [...document.querySelectorAll("#bulk-preview .stat-chip")].find((x) => x.textContent.trim().startsWith(l + ":")); return c ? Number(c.querySelector("b").textContent) : null; }, label);
-      assert.equal(await chip("To update"), 2);
-      assert.equal(await chip("New missions"), 1);
-      assert.equal(await chip("Problems"), 1);
-      assert.match(await p.locator("#bulk-preview .bulk-problems").innerText(), /Leave the monthly suffix off/);
-      await p.check("#bulk-create");
+      const chip = (k) => p.evaluate((key) => { const c = document.querySelector(`#bulk-preview .bulk-filter-${key} b`); return c ? Number(c.textContent) : 0; }, k);
+      assert.equal(await chip("update"), 2);
+      assert.equal(await chip("notfound"), 1);
+      assert.equal(await chip("error"), 1);
+      assert.match((await p.locator("#bulk-preview tr[data-kind=error]").allInnerTexts()).join("\n"), /Leave the monthly suffix off/);
       await p.locator("#bulk-backup").uncheck();
       await p.click("#btn-bulk-apply");
       await p.waitForFunction(() => document.querySelector("#modal-bulk").classList.contains("hidden"));
       assert.equal(reg(M90, "b2").customer, "Cust Ninety Two");
       assert.equal(reg(M7).status, "closed");
       assert.equal(reg(M7).closed_on, NEXT);
-      const created = reg(`TSTTH.${YY}.0101`);
-      assert.ok(created && created.source === "list" && created.shift === "night" && created.board_id === "b2" && created.host === "Host Beta");
+      assert.equal(reg(`TSTTH.${YY}.0101`), undefined, "Change existing never adds a mission");
+    });
+
+    await step("Bulk edit → Add new missions: the blank template, temporary numbers, a missing host added from the review, a fixed re-upload, straight onto the board", async () => {
+      await goMissions(p);
+      await p.click("#btn-missions-bulk");
+      await p.waitForSelector("#modal-bulk:not(.hidden)");
+      await p.click(".bulk-choice[data-mode=add]");
+      assert.equal(await p.locator("#bulk-place").isVisible(), true, "missions offer list or board");
+      assert.equal(await p.locator("input[name=bulk-place][value=list]").isChecked(), true, "the Missions list by default");
+      const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn-bulk-dl-xlsx")]);
+      assert.match(dl.suggestedFilename(), /^new_missions_template_\d{4}-\d{2}-\d{2}\.xlsx$/);
+      const file = path.join(TMP, "new-missions.xlsx");
+      await dl.saveAs(file);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(fs.readFileSync(file));
+      const ws = wb.getWorksheet("Missions");
+      const head = ws.getRow(1).values.slice(1).map(String);
+      assert.deepEqual(head.slice(0, 6), ["Board *", "Etraq number? *", "Mission number", "Site code", "Same mission as row", "Shift *"]);
+      assert.equal(head.includes("ID"), false);
+      assert.equal(head.includes("Status"), false);
+      // the Etraq number? cell is a dropdown of the two answers
+      const dv = ws.getCell(2, 2).dataValidation;
+      assert.ok(dv && dv.type === "list", "Etraq number? is a dropdown");
+      const lists = wb.getWorksheet("Lists");
+      const listText = []; lists.eachRow((r) => r.eachCell((c) => listText.push(String(c.value))));
+      assert.ok(listText.includes("I have it") && listText.includes("Not in Etraq yet"));
+      const col = (label) => head.indexOf(label) + 1;
+      const put = (r, vals) => { for (const [k, v] of Object.entries(vals)) ws.getCell(r, col(k)).value = v; };
+      const NUM = `TSTTH.${YY}.0201`;
+      put(2, { "Board *": "Board Two", "Etraq number? *": "I have it", "Mission number": NUM, "Shift *": "Day", "Customer *": "Cust New", "Host *": "Host Beta" });
+      put(3, { "Board *": "Board Two", "Etraq number? *": "Not in Etraq yet", "Site code": "TSTTH", "Shift *": "Day", "Customer *": "Cust Pending", "Host *": "Host Delta" });
+      put(4, { "Board *": "Board Two", "Etraq number? *": "Not in Etraq yet", "Same mission as row": 3, "Shift *": "Night", "Customer *": "Cust Pending", "Host *": "Host Delta" });
+      put(5, { "Board *": "Board Two", "Etraq number? *": "I have it", "Mission number": M90, "Shift *": "Day", "Customer *": "Whatever", "Host *": "Host Gamma" });
+      put(6, { "Board *": "Board Two", "Etraq number? *": "I have it", "Mission number": `TSTTH.${YY}.0202`, "Customer *": "Cust No Shift", "Host *": "Host Beta" });
+      const filled = path.join(TMP, "new-missions-filled.xlsx");
+      fs.writeFileSync(filled, Buffer.from(await wb.xlsx.writeBuffer()));
+      await p.setInputFiles("#bulk-file", filled);
+      await p.locator("#bulk-preview:not(.hidden)").waitFor();
+      const chip = (k) => p.evaluate((key) => { const c = document.querySelector(`#bulk-preview .bulk-filter-${key} b`); return c ? Number(c.textContent) : 0; }, k);
+      assert.equal(await chip("create"), 1);
+      assert.equal(await chip("waithost"), 2);
+      assert.equal(await chip("exists"), 1);
+      assert.equal(await chip("error"), 1);
+      const verdict = await p.locator("#bulk-preview .bulk-verdict").innerText();
+      assert.match(verdict, /1 mission is ready to add\. 2 wait for a host\. 1 row needs a fix\./);
+      const todo = await p.locator("#bulk-preview .bulk-todo").innerText();
+      assert.match(todo, /1 host is not in the Host list[\s\S]*Host Delta/);
+      const TMP1 = `TSTTH.${YY}.TMP001`;
+      assert.match(todo, new RegExp(`no Etraq number yet[\\s\\S]*${TMP1.replace(/\./g, "\\.")}`));
+      assert.match((await p.locator("#bulk-preview tr[data-kind=waithost]").allInnerTexts()).join("\n"), /Same mission as row 3/);
+      assert.equal(await p.textContent("#btn-bulk-apply"), "Add 1 mission");
+      // fix the shift in Excel and upload again: the review says so
+      ws.getCell(6, col("Shift *")).value = "Day";
+      fs.writeFileSync(filled, Buffer.from(await wb.xlsx.writeBuffer()));
+      await p.setInputFiles("#bulk-file", filled);
+      await p.waitForFunction(() => document.querySelector("#bulk-preview .bulk-compare"));
+      assert.match(await p.locator("#bulk-preview .bulk-compare").innerText(), /Since the last upload: 1 fixed, 2 left to fix/);
+      assert.equal(await chip("create"), 2);
+      // add the missing host from the review: its rows become ready
+      await p.click("#btn-bulk-add-hosts");
+      await p.waitForFunction(() => !document.querySelector("#bulk-preview .bulk-filter-waithost"));
+      assert.ok(db.t("hosts").some((x) => x.name === "Host Delta"), "the host is in the Host list");
+      assert.equal(await chip("create"), 4);
+      assert.match(await p.locator("#bulk-preview .bulk-verdict").innerText(), /All 4 missions are ready to add\./);
+      // straight onto the board, on the day picked
+      await p.check("input[name=bulk-place][value=board]");
+      await p.fill("#bulk-place-date", SRC >= T ? SRC : T);
+      const DAY = await p.inputValue("#bulk-place-date");
+      assert.equal(await p.textContent("#btn-bulk-apply"), "Add 4 missions");
+      await p.click("#btn-bulk-apply");
+      await p.waitForFunction(() => document.querySelector("#modal-bulk").classList.contains("hidden"));
+      const r1 = reg(NUM, "b2");
+      assert.ok(r1 && r1.source === "list" && r1.shift === "day" && r1.host === "Host Beta");
+      const tmps = db.t("mission_register").filter((r) => r.number === TMP1).map((r) => r.shift).sort();
+      assert.deepEqual(tmps, ["day", "night"], "the two rows of the same mission share one temporary number");
+      assert.equal(reg(M90, "b2").customer, "Cust Ninety Two", "a mission already in the app is left alone");
+      const onDay = db.t("missions").filter((m) => m.board_id === "b2" && m.plan_date === DAY).map((m) => m.number + "/" + m.shift);
+      for (const want of [NUM + "/day", TMP1 + "/day", TMP1 + "/night", `TSTTH.${YY}.0202/day`]) assert.ok(onDay.includes(want), want + " is on the board: " + onDay.join(", "));
+      await p.waitForFunction(() => /Added 4 missions\..*on the board/.test(document.querySelector("#toast-stack").textContent));
     });
 
     await step("on a phone the Missions tab is in the Me menu", async () => {
@@ -993,7 +1071,7 @@ async function step(name, fn) {
       }, sel);
       // also the Site column (TSTTH), the examples in the Thai column tooltips (TH + 6 digits, the BANGN site, TBC)
       // and the seeded mission type, a list value people keep in English
-      const english = (txt) => (txt.replace(/TSTTH\.[0-9.]+|\bTSTTH\b|\bBANGN\b|\bTH\b|\bTBC\b|INSPECTION - corrective sorting & basic rework \/ containment|Board (One|Two)|Host (Alpha|Beta|Gamma)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|A[AB]|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
+      const english = (txt) => (txt.replace(/TSTTH\.\d+\.TMP\d+|TSTTH\.[0-9.]+|\bTSTTH\b|\bBANGN\b|\bTH\b|\bTBC\b|INSPECTION - corrective sorting & basic rework \/ containment|Board (One|Two)|Host (Alpha|Beta|Gamma|Delta)|Cust [A-Za-z ]+|Eng (One|Two)|Etraq|Excel|PPE|TRIGO|BANGN\.26\.0007|A[AB]|site\.d|eng\.a(@example\.com)?|undefined|null/g, "").match(/[A-Za-z]{2,}/g) || []);
       await sp.waitForTimeout(300);
       const listText = await shownIn("#missions-panel");
       if (english(listText).length) console.log(listText.split("\n").filter((l) => english(l).length).join("\n"));
