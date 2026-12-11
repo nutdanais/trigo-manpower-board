@@ -9543,3 +9543,25 @@ input.sv-switch:disabled { opacity: .55; cursor: default; }
 #missions-cols-pop .mc-link:hover { text-decoration: underline; }
 #missions-cols-pop .mc-none { margin: 8px 6px; font-size: 13px; color: var(--muted); }
 #missions-cols-pop .hidden { display: none; }
+
+/* ===== Missions: column widths =====
+   A handle on the right edge of each header (addMissionHeaderResize in app.js): a faint line while the header row is
+   hovered, a strong one on the handle being hovered or dragged. The header is sticky (a containing block for the
+   handle); when the box scrolls sideways its headers are static, so there they are made relative. A width set from
+   a handle counts the padding (border-box), like the width it was measured from. Desktop only. */
+#missions-table th.th-resizable { box-sizing: border-box; }
+#missions-panel .table-wrap.tw-scroll #missions-table th.th-resizable { position: relative; }
+#missions-table .th-resize {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 9px; z-index: 1;
+  cursor: col-resize; touch-action: none; user-select: none;
+}
+#missions-table .th-resize::after {
+  content: ""; position: absolute; top: 25%; bottom: 25%; right: 3px; width: 2px; border-radius: 1px;
+  background: transparent; transition: background-color .12s ease;
+}
+#missions-table thead tr:hover .th-resize::after { background: var(--border); }
+#missions-table .th-resize:hover::after, #missions-table .th-resize.dragging::after, #missions-table .th-resize:focus-visible::after { top: 0; bottom: 0; background: var(--primary); }
+#missions-table .th-resize:focus-visible { outline: none; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 640px) { #missions-table .th-resize { display: none; } }
+#missions-cols-pop .mc-acts { flex-wrap: wrap; }
