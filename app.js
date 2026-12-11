@@ -686,24 +686,24 @@ function can(area, need = "view") {
    and on each Overview section's own heading, so the grid reads like the app. */
 const PERM_AREAS = [
   { group: "Tabs & menus", items: [
-    { key: "board",    label: "Board",          hint: "Missions, assignments, the day lock" },
+    { key: "board",    label: "Board",          hint: "Missions, assignments, the day lock, sending the Crew link and crew notes" },
     { key: "overview", label: "Overview tab",   hint: "The dashboard as a whole", viewOnly: true },
     { key: "orgchart", label: "Org Chart",      hint: "Board → engineer → service area → mission → crew", viewOnly: true },
-    { key: "emplist",  label: "Manpower",       hint: "The employee roster" },
-    { key: "hostlist", label: "Host",           hint: "Sites and their records" },
-    { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
-    { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
-    { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
-    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
+    { key: "emplist",  label: "Manpower",       hint: "The employee roster, and its Bulk edit" },
+    { key: "hostlist", label: "Host",           hint: "Hosts and their records, and their Bulk edit" },
+    { key: "missions", label: "Missions",       hint: "The Missions tab: add, change and close missions, Bulk edit and Fix number" },
     { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
     { key: "missionviewshare", label: "Share mission views", hint: "Missions tab: share a saved view with everybody who can open the tab, and change or delete the shared views (anyone with the tab can save a personal view)", allowOnly: true },
     { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
-    { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
+    { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers, start the monthly suffixes, and give a new number in Bulk edit (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
-    { key: "settings", label: "Settings",       hint: "Engineers, service areas, board weekends" },
     { key: "crewnotewide", label: "Crew notes to wider groups", hint: "A crew note to the whole board, a service area, a position or on-call staff (Edit on the Board writes to people, crews, leave and Standby)", allowOnly: true },
-    { key: "boarddelete", label: "Rename & delete boards", hint: "Settings → Board: rename a board, or remove it and all its missions", allowOnly: true },
+    { key: "settings", label: "Settings",       hint: "Settings → Engineers, Service areas, Boards and their working days, Host experience, and Crew link (Sites has its own row, below)" },
+    { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
+    { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
+    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
+    { key: "boarddelete", label: "Rename & delete boards", hint: "Rename a board (in Settings → Boards, or by double-clicking its tab), or remove it and all its missions", allowOnly: true },
     { key: "users",    label: "Users & roles",  hint: "This screen, and who may sign in" },
   ]},
   { group: "Overview sections", viewOnly: true, items: [
@@ -2104,10 +2104,11 @@ function renderTabs() {
     // name + headcount, the same rows as Overview's board menu (no colour key here)
     t.appendChild(Object.assign(document.createElement("span"), { className: "ovb-name", textContent: b.name }));
     t.appendChild(Object.assign(document.createElement("span"), { className: "ovb-count", textContent: String(rosterEmployees(b.id).length) }));
-    t.title = can("settings", "edit") ? "Click to switch. Double-click to rename." : "Click to switch.";
+    // renaming a board is the "Rename & delete boards" right, the one the database checks (guard_board_rename)
+    t.title = can("boarddelete", "edit") ? "Click to switch. Double-click to rename." : "Click to switch.";
     t.onclick = () => { closeTopbarMenus(); clearSelection(); D().activeBoardId = b.id; refreshAndRender(); };
     t.ondblclick = () => {
-      if (!can("settings", "edit")) return;
+      if (!can("boarddelete", "edit")) return;
       openRenameBoardModal(b);
     };
     list.appendChild(t);
@@ -9615,7 +9616,9 @@ function bulkChooseMode(mode) {
     : `${plural(n, nouns[0], nouns[1])}, the rows the list shows now. Clear the search and filters first to include everyone.`;
   $("#bulk-step2-title").textContent = "Upload it and check it";
   $("#bulk-backup-row").classList.toggle("hidden", add);
-  const place = add && mis;
+  // putting the new missions on a day of the board writes to the board, so it is offered only with Edit on the Board
+  // (a Site Admin can add missions to the list but not plan a day: the database would refuse the second half)
+  const place = add && mis && can("board", "edit");
   $("#bulk-place").classList.toggle("hidden", !place);
   if (place) {
     for (const r of document.querySelectorAll("input[name=bulk-place]")) r.checked = r.value === "list";
@@ -9907,7 +9910,7 @@ async function applyBulk() {
     }
     // Add new missions straight onto the board: a confirmed day of each row's board
     const mis = bulkIsMis();
-    const onBoard = add && mis && ($("input[name=bulk-place]:checked") || {}).value === "board";
+    const onBoard = add && mis && can("board", "edit") && ($("input[name=bulk-place]:checked") || {}).value === "board";
     const day = onBoard ? $("#bulk-place-date").value : "";
     if (onBoard) {
       if (!day) { toast("Pick the day to put the missions on.", "warn"); return; }

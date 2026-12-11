@@ -388,6 +388,13 @@ async function step(name, fn) {
       // every role side by side: roles across, areas down, a cell is the level
       assert.deepEqual(await p.locator("#roles-matrix thead .rm-role-h b").allInnerTexts(), ["Admin", "Manager", "Engineer", "Viewer"]);
       assert.equal(await p.locator("#roles-matrix tbody tr.rm-row").count(), 29, "every permission area is a row (Missions, Share mission views, Reopen missions & new-year numbers, Mission lists, Mission admin and rates, Mission required fields, Sites and Crew notes to wider groups included)");
+      // the rows for the Settings page sit together, Settings first, and its hint names every section it opens
+      const areas = await p.locator("#roles-matrix tbody tr.rm-row th.rm-area b").allInnerTexts();
+      const at = areas.indexOf("Settings");
+      assert.deepEqual(areas.slice(at, at + 5), ["Settings", "Sites", "Mission lists", "Mission required fields", "Rename & delete boards"]);
+      const settingsHint = await p.locator("#roles-matrix tbody tr.rm-row").nth(at).locator("small").innerText();
+      assert.match(settingsHint, /Engineers, Service areas, Boards and their working days, Host experience, and Crew link \(Sites has its own row, below\)/);
+      assert.match(await p.locator("#roles-matrix tbody tr.rm-row").nth(areas.indexOf("Host")).locator("small").innerText(), /^Hosts and their records/, "Host no longer says Sites");
       // Loans today has no row in this database: it shows (and works) as By board does
       assert.equal(await p.locator('#roles-matrix [aria-label^="Loans today for Viewer:"]').innerText(), "View");
       assert.equal(await p.locator("#roles-matrix select").count(), 0, "no grid of dropdowns");
@@ -443,6 +450,25 @@ async function step(name, fn) {
       await cell("Host", "Manager").click();   // Off -> View
       await cell("Host", "Manager").click();   // View -> Edit
       assert.equal(await p.evaluate(() => sdCount("roles")), 0);
+    });
+
+    await step("a board tab offers Rename only to a role that may rename boards (the right the database checks)", async () => {
+      await p.evaluate(() => { closeSettingsView(); D().activeBoardId = D().boards[0].id; return refreshAndRender(); });
+      // the board list in the top bar's menu: the open board's line
+      const boardTab = () => p.locator(".board-tab.tab-board.active");
+      const dbl = () => boardTab().dispatchEvent("dblclick");
+      assert.equal(await boardTab().getAttribute("title"), "Click to switch. Double-click to rename.");
+      // Settings on, Rename & delete boards off (a Manager or an Engineer to begin with)
+      await p.evaluate(() => { D().perms.admin.boarddelete = "none"; return refreshAndRender(); });
+      assert.equal(await p.evaluate(() => can("settings", "edit")), true);
+      assert.equal(await boardTab().getAttribute("title"), "Click to switch.");
+      await dbl();
+      assert.equal(await p.locator("#modal-rename-board").isVisible(), false, "no rename dialog the database would refuse");
+      await p.evaluate(() => { D().perms.admin.boarddelete = "edit"; return refreshAndRender(); });
+      await dbl();
+      await p.waitForSelector("#modal-rename-board:not(.hidden)");
+      await p.evaluate(() => closeModal());
+      await openSettings();
     });
 
     await step("dialogs over the page: focus goes in, Tab stays in, Esc closes and focus goes back", async () => {
