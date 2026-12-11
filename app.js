@@ -686,24 +686,24 @@ function can(area, need = "view") {
    and on each Overview section's own heading, so the grid reads like the app. */
 const PERM_AREAS = [
   { group: "Tabs & menus", items: [
-    { key: "board",    label: "Board",          hint: "Missions, assignments, the day lock" },
+    { key: "board",    label: "Board",          hint: "Missions, assignments, the day lock, sending the Crew link and crew notes" },
     { key: "overview", label: "Overview tab",   hint: "The dashboard as a whole", viewOnly: true },
     { key: "orgchart", label: "Org Chart",      hint: "Board → engineer → service area → mission → crew", viewOnly: true },
-    { key: "emplist",  label: "Manpower",       hint: "The employee roster" },
-    { key: "hostlist", label: "Host",           hint: "Sites and their records" },
-    { key: "missions", label: "Missions",       hint: "The Missions tab, and closing a mission" },
-    { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
-    { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
-    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
+    { key: "emplist",  label: "Manpower",       hint: "The employee roster, and its Bulk edit" },
+    { key: "hostlist", label: "Host",           hint: "Hosts and their records, and their Bulk edit" },
+    { key: "missions", label: "Missions",       hint: "The Missions tab: add, change and close missions, Bulk edit and Fix number" },
     { key: "missioncommercial", label: "Mission admin and rates", hint: "A mission's Admin & invoicing tab: invoicing details, customer rates, Rate/Piece and notes" },
     { key: "missionviewshare", label: "Share mission views", hint: "Missions tab: share a saved view with everybody who can open the tab, and change or delete the shared views (anyone with the tab can save a personal view)", allowOnly: true },
     { key: "missionfees", label: "Mission fee and transport", hint: "A mission's management fee and transportation and additional cost (an Engineer can read them to begin with)" },
-    { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers (anyone who can edit missions can reopen a closed one)" },
+    { key: "missionadmin", label: "New-year mission numbers", hint: "Missions tab: enter next year's mission numbers, start the monthly suffixes, and give a new number in Bulk edit (anyone who can edit missions can reopen a closed one)" },
     { key: "capacity", label: "Capacity",       hint: "Headcount needed per host vs available, weeks ahead" },
     { key: "forecast", label: "Forecast",       hint: "Tentative plans after tomorrow, and holds on people" },
-    { key: "settings", label: "Settings",       hint: "Engineers, service areas, board weekends" },
     { key: "crewnotewide", label: "Crew notes to wider groups", hint: "A crew note to the whole board, a service area, a position or on-call staff (Edit on the Board writes to people, crews, leave and Standby)", allowOnly: true },
-    { key: "boarddelete", label: "Rename & delete boards", hint: "Settings → Board: rename a board, or remove it and all its missions", allowOnly: true },
+    { key: "settings", label: "Settings",       hint: "Settings → Boards and their working days, Service areas, Engineers, Host experience, and Crew link (Sites has its own row, below)" },
+    { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
+    { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
+    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
+    { key: "boarddelete", label: "Rename & delete boards", hint: "Rename a board (in Settings → Boards, or by double-clicking its tab), or remove it and all its missions", allowOnly: true },
     { key: "users",    label: "Users & roles",  hint: "This screen, and who may sign in" },
   ]},
   { group: "Overview sections", viewOnly: true, items: [
@@ -2104,10 +2104,11 @@ function renderTabs() {
     // name + headcount, the same rows as Overview's board menu (no colour key here)
     t.appendChild(Object.assign(document.createElement("span"), { className: "ovb-name", textContent: b.name }));
     t.appendChild(Object.assign(document.createElement("span"), { className: "ovb-count", textContent: String(rosterEmployees(b.id).length) }));
-    t.title = can("settings", "edit") ? "Click to switch. Double-click to rename." : "Click to switch.";
+    // renaming a board is the "Rename & delete boards" right, the one the database checks (guard_board_rename)
+    t.title = can("boarddelete", "edit") ? "Click to switch. Double-click to rename." : "Click to switch.";
     t.onclick = () => { closeTopbarMenus(); clearSelection(); D().activeBoardId = b.id; refreshAndRender(); };
     t.ondblclick = () => {
-      if (!can("settings", "edit")) return;
+      if (!can("boarddelete", "edit")) return;
       openRenameBoardModal(b);
     };
     list.appendChild(t);
@@ -9615,7 +9616,9 @@ function bulkChooseMode(mode) {
     : `${plural(n, nouns[0], nouns[1])}, the rows the list shows now. Clear the search and filters first to include everyone.`;
   $("#bulk-step2-title").textContent = "Upload it and check it";
   $("#bulk-backup-row").classList.toggle("hidden", add);
-  const place = add && mis;
+  // putting the new missions on a day of the board writes to the board, so it is offered only with Edit on the Board
+  // (a Site Admin can add missions to the list but not plan a day: the database would refuse the second half)
+  const place = add && mis && can("board", "edit");
   $("#bulk-place").classList.toggle("hidden", !place);
   if (place) {
     for (const r of document.querySelectorAll("input[name=bulk-place]")) r.checked = r.value === "list";
@@ -9907,7 +9910,7 @@ async function applyBulk() {
     }
     // Add new missions straight onto the board: a confirmed day of each row's board
     const mis = bulkIsMis();
-    const onBoard = add && mis && ($("input[name=bulk-place]:checked") || {}).value === "board";
+    const onBoard = add && mis && can("board", "edit") && ($("input[name=bulk-place]:checked") || {}).value === "board";
     const day = onBoard ? $("#bulk-place-date").value : "";
     if (onBoard) {
       if (!day) { toast("Pick the day to put the missions on.", "warn"); return; }
@@ -17650,14 +17653,14 @@ function saveEmployee(ev) {
    kept and named, and the page never claims a rollback it cannot do. */
 const SETTINGS_SECTIONS = {
   account:   { label: "My account",          group: "Personal",       hint: "Your profile and sign-in details." },
-  engineers: { label: "Engineers",           group: "Board setup",    hint: "Who can run a mission, and the colour of their mission cards." },
-  areas:     { label: "Service areas",       group: "Board setup",    hint: "Labels used across people, missions and hosts." },
   boards:    { label: "Boards",              group: "Board setup",    hint: "Board names and working days." },
-  hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
-  missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
-  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
+  areas:     { label: "Service areas",       group: "Board setup",    hint: "Labels used across people, missions and hosts." },
   sites:     { label: "Sites",               group: "Board setup",    hint: "The sites a mission number may start with, each with its full name. A change is saved at once." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
+  missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
+  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
+  engineers: { label: "Engineers",           group: "Board setup",    hint: "Who can run a mission, and the colour of their mission cards. Engineers can also pick their own colour under My account." },
+  hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
   users:     { label: "Users",               group: "Administration", hint: "Accounts, access requests and status." },
   roles:     { label: "Roles & permissions", group: "Administration", hint: "Review what each role can see and change." },
@@ -17974,7 +17977,7 @@ function svAtHome() { return !!(state.settingsOpen && state.svHome && svIsPhone(
 
 function svHomeMeta(tab) {
   const n = (one, many, c) => `${c} ${c === 1 ? one : many}`;
-  if (tab === "account") return { sub: "Name, mobile number, password" };
+  if (tab === "account") return { sub: myColourShown() ? "Name, mobile number, colour, password" : "Name, mobile number, password" };
   if (tab === "engineers") return { count: engineerPaneRows().length, sub: n("person", "people", engineerPaneRows().length) };
   if (tab === "areas") return { count: D().areas.length, sub: n("area", "areas", D().areas.length) };
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
@@ -18111,8 +18114,14 @@ function settingsSaveOps(section) {
 
   if (section === "account") {
     const me = D().me || {};
-    ops.push({
-      keys: Object.keys(d), label: "Profile",
+    const profileKeys = Object.keys(d).filter(k => k !== "color");
+    if (d.color) {
+      const color = d.color.after;
+      if (!/^#[0-9a-f]{6}$/i.test(color || "")) errors.push("Pick a colour from the palette.");
+      else ops.push({ keys: ["color"], label: "My colour", run: () => cloud.setMyEngineerColor(color) });
+    }
+    if (profileKeys.length) ops.push({
+      keys: profileKeys, label: "Profile",
       // The full name is an admin's record of who somebody is (Users), not
       // something to edit here, so it goes back unchanged — update_my_profile
       // writes the whole row and would otherwise blank it. A blank display name
@@ -24708,6 +24717,56 @@ function renderAccountPane() {
   if (form.phone.value !== shown.phone) form.phone.value = shown.phone;
   // what the box would fill in by itself if it were left empty
   form.displayName.placeholder = autoDisplayName(me.fullName, me.email) || "e.g. Somchai.P";
+  renderAccountColour();
+}
+
+/* My colour on the board (migration-2026-12-20): someone on the Engineers list picks the colour of their own mission
+   cards. An Engineer by role who has no record yet (nobody has put them on a mission) gets one when they save. */
+function myColourShown() {
+  const me = D().me;
+  return !!(me && !me.legacy && me.status === "active" && (myEngineer() || me.roleKey === "engineer"));
+}
+function myColourSaved() { const e = myEngineer(); return e ? e.color : DEFAULT_ENGINEER_COLOR; }
+/* the other engineers' colours, by name, for the palette's dots and the "looks like" note */
+function myColourOthers() {
+  const mine = myEngineer(), me = D().me || {};
+  return engineerPaneRows()
+    .filter(r => !(mine && r.engineer && r.engineer.id === mine.id) && !(r.profile && r.profile.id === me.id))
+    .map(r => ({ color: r.color, name: r.name }));
+}
+function renderAccountColour() {
+  const card = $("#account-colour");
+  if (!card) return;
+  const on = myColourShown();
+  card.classList.toggle("hidden", !on);
+  const slot = $("#account-colour-pick");
+  if (!on) { slot.innerHTML = ""; return; }
+  const cur = sdVal("account", "color", myColourSaved());
+  let input = slot.querySelector("input[type=color]");
+  if (!input) {
+    slot.innerHTML = "";
+    const pick = svColourPick(cur, "My colour on the board", (v) => {
+      sdSet("account", "color", v.toLowerCase(), "My colour", () => myColourSaved().toLowerCase());
+      accountColourClash(v);
+    });
+    slot.appendChild(pick);
+    input = pick.querySelector("input");
+  } else if (input.value.toLowerCase() !== String(cur).toLowerCase()) {
+    input.value = cur;
+    input.closest(".sw-pick").querySelector("b").textContent = swHex(cur);
+  }
+  input.dataset.taken = JSON.stringify(myColourOthers().map(o => ({ c: o.color, n: o.name })));
+  accountColourClash(cur);
+}
+/* "Looks almost the same as Narin.K's on cards" */
+function accountColourClash(c) {
+  const note = $("#account-colour-clash");
+  if (!note) return;
+  const near = myColourOthers().filter(o => coloursNear(o.color, c)).map(o => o.name);
+  note.classList.toggle("hidden", !near.length);
+  note.innerHTML = near.length
+    ? `${icon("alert")} <span>Looks almost the same as</span> <b data-no-i18n>${escapeHtml(near.join(", "))}</b><span>'s colour on cards.</span>`
+    : "";
 }
 
 /* The same rule the database uses (derive_display_name), for the placeholder

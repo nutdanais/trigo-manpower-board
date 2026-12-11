@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-11g">
+<link rel="stylesheet" href="styles.css?v=2026-12-11i">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-11g"></script>
+<script src="version.js?v=2026-12-11i"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -295,14 +295,14 @@
       <div class="settings-group" data-group="account">Personal</div>
       <button type="button" class="settings-tab" data-tab="account" data-area="account" data-group="account"><svg class="ic" aria-hidden="true"><use href="#i-person"></use></svg><span>My account</span></button>
       <div class="settings-group" data-group="board">Board setup</div>
-      <button type="button" class="settings-tab" data-tab="engineers" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-hardhat"></use></svg><span>Engineers</span><span class="st-n"></span></button>
-      <button type="button" class="settings-tab" data-tab="areas" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-area"></use></svg><span>Service areas</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="boards" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-board"></use></svg><span>Boards</span><span class="st-n"></span></button>
-      <button type="button" class="settings-tab" data-tab="hostexp" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-site"></use></svg><span>Host experience</span><span class="st-n"></span></button>
-      <button type="button" class="settings-tab" data-tab="missionlists" data-area="missionlists" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg><span>Mission lists</span><span class="st-n"></span></button>
-      <button type="button" class="settings-tab" data-tab="missionrequired" data-area="missionrequired" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>Required fields</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="areas" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-area"></use></svg><span>Service areas</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="sites" data-area="sites" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg><span>Sites</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="missionnum" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg><span>Mission numbers</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="missionlists" data-area="missionlists" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg><span>Mission lists</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="missionrequired" data-area="missionrequired" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>Required fields</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="engineers" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-hardhat"></use></svg><span>Engineers</span><span class="st-n"></span></button>
+      <button type="button" class="settings-tab" data-tab="hostexp" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-site"></use></svg><span>Host experience</span><span class="st-n"></span></button>
       <button type="button" class="settings-tab" data-tab="crew" data-area="settings" data-group="board"><svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg><span>Crew link</span><span class="st-n"></span></button>
       <div class="settings-group" data-group="admin">Administration</div>
       <button type="button" class="settings-tab" data-tab="users" data-area="users" data-group="admin"><svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg><span>Users</span><span class="st-n"></span></button>
@@ -362,6 +362,16 @@
               <button type="submit" class="sr-only" tabindex="-1">Save</button>
             </form>
           </section>
+          <!-- My colour on the board: an engineer picks the colour of their own mission cards (set_my_engineer_color,
+               migration-2026-12-20). Shown only to someone on the Engineers list; renderAccountColour fills it. -->
+          <section class="sv-card sv-line hidden" id="account-colour">
+            <div class="grow">
+              <h2>My colour on the board</h2>
+              <p class="import-note">Used for your mission cards and your dot in Filter &amp; sort. Pick one that stands apart from the other engineers'.</p>
+              <p class="import-note acct-colour-clash hidden" id="account-colour-clash" role="status"></p>
+            </div>
+            <span id="account-colour-pick"></span>
+          </section>
           <section class="sv-card sv-line">
             <div class="grow">
               <h2>Password</h2>
@@ -369,7 +379,7 @@
             </div>
             <button type="button" class="btn btn-small" id="btn-change-password">Change password…</button>
           </section>
-          <p class="import-note">You own your display name and phone number. An administrator controls your role and account status.</p>
+          <p class="import-note">You own your display name, phone number and colour. An administrator controls your role and account status.</p>
         </div>
       </div>
 
@@ -2190,27 +2200,27 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-11g"></script>
-<script src="planning.js?v=2026-12-11g"></script>
-<script src="employee-id.js?v=2026-12-11g"></script>
-<script src="mission-number.js?v=2026-12-11g"></script>
-<script src="mission-activity.js?v=2026-12-11g"></script>
-<script src="host-pin.js?v=2026-12-11g"></script>
-<script src="area-map.js?v=2026-12-11g"></script>
-<script src="host-map.js?v=2026-12-11g"></script>
+<script src="i18n.js?v=2026-12-11i"></script>
+<script src="planning.js?v=2026-12-11i"></script>
+<script src="employee-id.js?v=2026-12-11i"></script>
+<script src="mission-number.js?v=2026-12-11i"></script>
+<script src="mission-activity.js?v=2026-12-11i"></script>
+<script src="host-pin.js?v=2026-12-11i"></script>
+<script src="area-map.js?v=2026-12-11i"></script>
+<script src="host-map.js?v=2026-12-11i"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-11g"></script>
-<script src="cloud.js?v=2026-12-11g"></script>
-<script src="charts.js?v=2026-12-11g"></script>
-<script src="xlsx-export.js?v=2026-12-11g"></script>
-<script src="orgchart-pptx.js?v=2026-12-11g"></script>
-<script src="bulk-edit.js?v=2026-12-11g"></script>
-<script src="mission-workbook.js?v=2026-12-11g"></script>
-<script src="crew-notes.js?v=2026-12-11g"></script>
-<script src="app.js?v=2026-12-11g"></script>
-<script src="report.js?v=2026-12-11g"></script>
-<script src="present.js?v=2026-12-11g"></script>
-<script src="crew-planner.js?v=2026-12-11g"></script>
+<script src="demo/demo-gate.js?v=2026-12-11i"></script>
+<script src="cloud.js?v=2026-12-11i"></script>
+<script src="charts.js?v=2026-12-11i"></script>
+<script src="xlsx-export.js?v=2026-12-11i"></script>
+<script src="orgchart-pptx.js?v=2026-12-11i"></script>
+<script src="bulk-edit.js?v=2026-12-11i"></script>
+<script src="mission-workbook.js?v=2026-12-11i"></script>
+<script src="crew-notes.js?v=2026-12-11i"></script>
+<script src="app.js?v=2026-12-11i"></script>
+<script src="report.js?v=2026-12-11i"></script>
+<script src="present.js?v=2026-12-11i"></script>
+<script src="crew-planner.js?v=2026-12-11i"></script>
 </body>
 </html>
