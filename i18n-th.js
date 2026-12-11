@@ -5086,3 +5086,11 @@ I18N.add({
   "Hidden:": "ซ่อนอยู่:",
   "Click to show them again.": "คลิกเพื่อแสดงอีกครั้ง",
 });
+
+/* Missions: column widths (the handle on each header's edge, Reset widths in the Columns menu) */
+I18N.add({
+  "Resize column": "ปรับความกว้างคอลัมน์",
+  "Drag to change the width. Double-click: automatic width.": "ลากเพื่อปรับความกว้าง ดับเบิลคลิก: ความกว้างอัตโนมัติ",
+  "Reset widths": "คืนค่าความกว้าง",
+  "Give every column back its automatic width": "ให้ทุกคอลัมน์กลับเป็นความกว้างอัตโนมัติ",
+});

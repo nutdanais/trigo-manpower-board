@@ -537,6 +537,7 @@ const state = {
     viewMenu: false, viewDeleteArm: false,
     hdrHidden: [],             // columns hidden from their header's × (not remembered); the "N hidden" chip brings them back
     colFind: "",               // what is typed in the Columns menu's search box
+    colW: null,                // the columns' widths from their header handles, per device (missionColWidths); null = not read yet
     activity: null,            // cloud.getMissionActivity(): how each mission was staffed in the last six weeks
     activityKey: null,         // what it was read for; cleared by every realtime change, like the Host directory
   },
@@ -4347,6 +4348,112 @@ function addMissionHeaderHide() {
     th.insertAdjacentHTML("beforeend", `<button type="button" class="th-hide" data-hide-col="${escapeHtml(th.dataset.col)}" title="Hide this column" aria-label="Hide this column">${icon("eye-off")}</button>`);
   }
 }
+/* ===== Missions: column widths =====
+   Each header's right edge has a handle: drag it to make the column narrower or wider; a double click gives the column
+   back its automatic width; with the keyboard, the arrow keys step it. The widths are kept per device, for every view
+   (they are not part of a saved view), and "Reset widths" in the Columns menu clears them. A column never goes below
+   MCW_MIN nor below what its content needs (the table's own layout keeps that floor), and the room a narrower column
+   gives up goes to the columns left on automatic width. Desktop only: a phone shows cards, without the header row. */
+const MCW_KEY = "manpower.missionsColWidths", MCW_MIN = 56, MCW_MAX = 900, MCW_STEP = 16;
+function missionColWidths() {
+  if (!state.missions.colW) {
+    const w = {};
+    try {
+      const v = JSON.parse(localStorage.getItem(MCW_KEY) || "null");
+      if (v && typeof v === "object" && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (Number.isFinite(n) && n >= MCW_MIN) w[k] = Math.min(MCW_MAX, Math.round(n));
+    } catch (e) { /* not remembered */ }
+    state.missions.colW = w;
+  }
+  return state.missions.colW;
+}
+function saveMissionColWidths() {
+  const w = missionColWidths();
+  try { if (Object.keys(w).length) localStorage.setItem(MCW_KEY, JSON.stringify(w)); else localStorage.removeItem(MCW_KEY); } catch (e) { /* remembering is a courtesy */ }
+}
+function applyMissionColWidths() {
+  const w = missionColWidths();
+  for (const th of $$("#missions-table thead th.th-resizable")) {
+    const n = w[th.dataset.col];
+    th.style.width = n ? n + "px" : "";
+    th.classList.toggle("th-sized", !!n);
+  }
+  const reset = $("#missions-cols-pop [data-cols-widths]");
+  if (reset) reset.classList.toggle("hidden", !Object.keys(w).length);
+}
+/* after a change: keep the width the column really took (its content may hold it wider than asked), then refit the box */
+function setMissionColWidth(th, px) {
+  const w = missionColWidths(), k = th.dataset.col;
+  if (px == null) delete w[k];
+  else {
+    th.style.width = Math.max(MCW_MIN, Math.min(MCW_MAX, Math.round(px))) + "px";
+    w[k] = Math.max(MCW_MIN, Math.min(MCW_MAX, Math.round(th.getBoundingClientRect().width)));
+  }
+  saveMissionColWidths();
+  applyMissionColWidths();
+  fitListTable($("#missions-table"));
+}
+function resetMissionColWidths() {
+  state.missions.colW = {};
+  saveMissionColWidths();
+  applyMissionColWidths();
+  fitListTable($("#missions-table"));
+}
+/* the handle on each header's right edge (not on the checkbox and actions columns); added once, like the hide buttons */
+function addMissionHeaderResize() {
+  for (const th of $$("#missions-table thead th[data-col]")) {
+    const k = th.dataset.col;
+    if (k === "check" || k === "actions" || th.querySelector(".th-resize")) continue;
+    th.classList.add("th-resizable");
+    th.insertAdjacentHTML("beforeend", `<span class="th-resize" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize column" title="Drag to change the width. Double-click: automatic width."></span>`);
+  }
+  const head = $("#missions-table thead");
+  head.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest(".th-resize");
+    if (!h || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const th = h.closest("th"), x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+    let moved = false;
+    try { h.setPointerCapture(e.pointerId); } catch (err) { /* the drag still works while the pointer stays on the page */ }
+    document.body.classList.add("col-resizing");
+    h.classList.add("dragging");
+    const move = (ev) => {
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 3) return;
+      moved = true;
+      th.style.width = Math.max(MCW_MIN, Math.min(MCW_MAX, Math.round(w0 + dx))) + "px";
+    };
+    const up = () => {
+      h.removeEventListener("pointermove", move);
+      h.removeEventListener("pointerup", up);
+      h.removeEventListener("pointercancel", up);
+      document.body.classList.remove("col-resizing");
+      h.classList.remove("dragging");
+      if (moved) setMissionColWidth(th, parseFloat(th.style.width));
+    };
+    h.addEventListener("pointermove", move);
+    h.addEventListener("pointerup", up);
+    h.addEventListener("pointercancel", up);
+  });
+  head.addEventListener("dblclick", (e) => {
+    const h = e.target.closest(".th-resize");
+    if (!h) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setMissionColWidth(h.closest("th"), null);
+  });
+  head.addEventListener("keydown", (e) => {
+    const h = e.target.closest(".th-resize");
+    if (!h) return;
+    const th = h.closest("th");
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") setMissionColWidth(th, th.getBoundingClientRect().width + (e.key === "ArrowLeft" ? -MCW_STEP : MCW_STEP));
+    else if (e.key === "Delete" || e.key === "Backspace") setMissionColWidth(th, null);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  applyMissionColWidths();
+}
 function renderMissionHiddenChip() {
   const chip = $("#btn-missions-unhide");
   if (!chip) return;
@@ -4372,7 +4479,8 @@ function renderMissionColsPop(usable) {
     pop.dataset.built = sig;
     pop.classList.add("mc-pop");
     pop.innerHTML = `<div class="mc-head"><input type="search" class="mc-find" placeholder="Find a column…" aria-label="Find a column" autocomplete="off">`
-      + `<div class="mc-acts"><button type="button" class="btn btn-small" data-cols-all>Show all</button><button type="button" class="btn btn-small" data-cols-reset>Default</button></div></div>`
+      + `<div class="mc-acts"><button type="button" class="btn btn-small" data-cols-all>Show all</button><button type="button" class="btn btn-small" data-cols-reset>Default</button>`
+      + `<button type="button" class="btn btn-small hidden" data-cols-widths title="Give every column back its automatic width">Reset widths</button></div></div>`
       + `<div class="mc-list">` + groups.map(e => `<div class="mc-group" data-group="${escapeHtml(e.g)}"><div class="mc-gh"><b>${escapeHtml(e.g)}</b> <small class="mc-gn"></small>`
         + `<span class="mc-gacts"><button type="button" class="mc-link" data-group-on="1">All</button><button type="button" class="mc-link" data-group-on="0">None</button></span></div>`
         + e.cols.map(c => `<label class="ms-opt"><input type="checkbox" data-col="${c.k}"> <span>${escapeHtml(c.l)}</span></label>`).join("") + `</div>`).join("")
@@ -4396,6 +4504,7 @@ function renderMissionColsPop(usable) {
     pop.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
+      if (b.hasAttribute("data-cols-widths")) { resetMissionColWidths(); return; }
       const st = state.missions, cols = mvUsableCols();
       if (b.hasAttribute("data-cols-all")) for (const c of cols) setListCol("missions", c.k, true);
       else if (b.hasAttribute("data-cols-reset")) {
@@ -4410,6 +4519,7 @@ function renderMissionColsPop(usable) {
       missionColsChanged();
     });
   }
+  pop.querySelector("[data-cols-widths]").classList.toggle("hidden", !Object.keys(missionColWidths()).length);
   for (const box of pop.querySelectorAll("input[data-col]")) box.checked = listColShown("missions", box.dataset.col);
   for (const gEl of pop.querySelectorAll(".mc-group")) {
     const boxes = [...gEl.querySelectorAll("input[data-col]")];
@@ -25616,8 +25726,10 @@ function wireApp() {
   $("#wbi-file").onchange = (e) => { wbiDropLabel(); safely(() => wbiOnFile(e)); };
   $("#btn-wbi-apply").onclick = () => safely(wbiApply);
   addMissionHeaderHide();
+  addMissionHeaderResize();
   $("#btn-missions-unhide").onclick = showMissionHiddenCols;
   $("#missions-table thead").addEventListener("click", (e) => {
+    if (e.target.closest(".th-resize")) return;   // the end of a drag on a width handle is not a sort
     const hide = e.target.closest("[data-hide-col]");
     if (hide) { e.stopPropagation(); hideMissionCol(hide.dataset.hideCol); return; }
     const th = e.target.closest("th[data-sort]");
