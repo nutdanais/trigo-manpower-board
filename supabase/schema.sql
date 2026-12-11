@@ -4722,6 +4722,39 @@ $fn$;
 revoke all on function public.set_my_engineer_color(text) from public, anon;
 grant execute on function public.set_my_engineer_color(text) to authenticated;
 
+-- ===== Fields required within N days (migration-2026-12-21-required-later.sql) =====
+-- A required field is asked When opening (stage 'open') or within N days of the mission's first day ('later'); N is the
+-- app_settings key required_later_days. The check is worked out in the app.
+
+-- ===== Required later: 1. The stage of a required field =====
+
+alter table mission_required_fields add column if not exists stage text not null default 'open';
+alter table mission_required_fields add column if not exists since date;
+alter table mission_required_fields drop constraint if exists mission_required_fields_stage_check;
+alter table mission_required_fields add constraint mission_required_fields_stage_check check (stage in ('open', 'later'));
+
+drop policy if exists "mission_required_fields update" on mission_required_fields;
+create policy "mission_required_fields update" on mission_required_fields
+  for update using ((select public.can('missionrequired', 'edit'))) with check ((select public.can('missionrequired', 'edit')));
+
+-- ===== Required later: 2. N, the days to fill them in =====
+
+alter table app_settings drop constraint if exists app_settings_required_later_days_ok;
+alter table app_settings add constraint app_settings_required_later_days_ok check (
+  key <> 'required_later_days' or (
+    jsonb_typeof(value) = 'number'
+    and case when (value #>> '{}') ~ '^[0-9]{1,2}$' then (value #>> '{}')::int between 1 and 90 else false end
+  )
+);
+
+drop policy if exists "app_settings required later insert" on app_settings;
+create policy "app_settings required later insert" on app_settings
+  for insert with check (key = 'required_later_days' and (select public.can('missionrequired', 'edit')));
+drop policy if exists "app_settings required later update" on app_settings;
+create policy "app_settings required later update" on app_settings
+  for update using (key = 'required_later_days' and (select public.can('missionrequired', 'edit')))
+  with check (key = 'required_later_days' and (select public.can('missionrequired', 'edit')));
+
 -- ===== Bootstrap: make yourself the first admin =====
 -- A fresh project has no accounts yet, so this cannot be seeded. After running
 -- this file:

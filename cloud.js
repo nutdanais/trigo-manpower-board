@@ -129,6 +129,8 @@ const FEATURE_NEEDS = {
   missionSuffix: ["mission_register", "mission_suffixes", "mission_suffixes.suffix"],
   // the fields an Engineer must fill in when opening a new mission, chosen in Settings (migration-2026-12-12)
   missionRequired: ["mission_required_fields"],
+  // a required field may be filled in within N days instead of when opening (migration-2026-12-21)
+  requiredLater: ["mission_required_fields", "mission_required_fields.stage", "mission_required_fields.since"],
   // the sites a mission number may start with, made in Settings -> Sites (migration-2026-12-14)
   sites: ["sites"],
   // a person's saved views of the Missions tab (migration-2026-12-16)
@@ -181,6 +183,8 @@ const APP_SETTINGS = {
   host_at_risk_max:      { prop: "hostAtRiskMax",       min: 0, max: 99,  label: "The number of people" },
   // the mission number's site code length (Settings -> Mission numbers, migration-2026-11-11)
   mission_prefix_length: { prop: "missionPrefixLength", min: 2, max: 10,  label: "Shortest site code" },
+  // the days a mission has to fill in its "later" required fields (Settings -> Required fields, migration-2026-12-21); 7 without a row
+  required_later_days: { prop: "requiredLaterDays", min: 1, max: 90, label: "Days" },
   // the crew link (Settings -> Crew link, migration-2026-12-02b): the try limit, how long a phone stays signed in,
   // and what an on-call person's card shows (1 shown, 0 left out). The crew_* functions read the same keys.
   crew_tries_browser: { prop: "crewTriesBrowser", min: 1, max: 20,  label: "Wrong tries from one browser" },
@@ -213,7 +217,10 @@ function siteError(error, code) {
 /* the fields the Settings -> Required fields list can make required when an Engineer opens a new mission. The names are the
    app's own and are what mission_required_fields.field stores; app.js says where each one is on the form. */
 const REQUIRED_FIELD_KEYS = ["ppe", "remark", "customerCode", "prescriber", "customerContacts", "description", "partNumber", "partName",
-  "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace"];
+  "system", "subSystem", "missionType", "operation", "breakpoint", "agreedPace", "wishedPace",
+  // the rates and the fee (migration-2026-12-21): only ever required within N days, never on the New mission form
+  "customerRates", "pieceRates", "managementFee", "transport"];
+const REQUIRED_LATER_ONLY = ["customerRates", "pieceRates", "managementFee", "transport"];
 
 const cloud = {
   data: { areas: [], engineers: [], employees: [], boards: [], plans: {}, overrides: [], locks: [], hosts: [],
@@ -3489,19 +3496,41 @@ const cloud = {
      A name the app does not know is ignored. Without the table nothing is required. */
   async loadMissionRequired() {
     this.data.missionRequired = [];
+    this.data.missionRequiredRows = [];
     if (!(this.data.features && this.data.features.missionRequired)) return;
-    const { data, error } = await sb.from("mission_required_fields").select("field");
+    const later = !!this.data.features.requiredLater;
+    const { data, error } = await sb.from("mission_required_fields").select(later ? "field,stage,since" : "field");
     if (error) throw error;
-    this.data.missionRequired = (data || []).map((r) => r.field).filter((f) => REQUIRED_FIELD_KEYS.includes(f));
+    // a row from before migration-2026-12-21 is required When opening; a money field is never asked by the form
+    this.data.missionRequiredRows = (data || []).filter((r) => REQUIRED_FIELD_KEYS.includes(r.field))
+      .map((r) => ({ field: r.field, stage: later && r.stage === "later" ? "later" : "open", since: (later && r.since) || null }))
+      .filter((r) => r.stage === "later" || !REQUIRED_LATER_ONLY.includes(r.field));
+    this.data.missionRequired = this.data.missionRequiredRows.filter((r) => r.stage === "open").map((r) => r.field);
   },
-  /* the required fields, as a list of keys */
+  /* the fields the New mission form asks for (required When opening), as a list of keys */
   requiredFields() { return [...(this.data.missionRequired || [])]; },
   isRequiredField(key) { return (this.data.missionRequired || []).includes(key); },
-  async setRequiredField(key, on) {
+  /* the fields required within N days: [{ field, since }] (since: the first day of the missions it applies to; null = every open one) */
+  laterFields() { return (this.data.missionRequiredRows || []).filter((r) => r.stage === "later").map((r) => ({ field: r.field, since: r.since })); },
+  /* a field's stage: "open" (When opening), "later" (within N days) or null (Optional) */
+  requiredStage(key) { const r = (this.data.missionRequiredRows || []).find((x) => x.field === key); return r ? r.stage : null; },
+  /* N: the days a mission has to fill in its "later" fields */
+  requiredLaterDays() { return (this.data.settings && this.data.settings.requiredLaterDays) || 7; },
+  isLaterOnlyField(key) { return REQUIRED_LATER_ONLY.includes(key); },
+  async setRequiredField(key, on) { return this.setRequiredStage(key, on ? "open" : null); },
+  /* make a field Optional (null), required When opening ("open") or within N days ("later"). A field that becomes "later"
+     applies to the missions whose first day is from today on; one that was "later" already keeps its day. */
+  async setRequiredStage(key, stage) {
     if (!(this.data.features && this.data.features.missionRequired)) throw new Error("Required fields need a one-time database update (migration-2026-12-12-mission-required-fields.sql).");
     if (!REQUIRED_FIELD_KEYS.includes(key)) throw new Error("That field cannot be made required.");
-    if (on) {
-      const { error } = await sb.from("mission_required_fields").upsert({ field: key, created_by: await this._currentEmail() }, { onConflict: "field", ignoreDuplicates: true });
+    const later = !!this.data.features.requiredLater;
+    if (stage === "later" && !later) throw new Error("Required within a number of days needs a one-time database update (migration-2026-12-21-required-later.sql).");
+    if (stage === "open" && REQUIRED_LATER_ONLY.includes(key)) throw new Error("This field can only be required within a number of days.");
+    if (stage) {
+      const was = (this.data.missionRequiredRows || []).find((r) => r.field === key);
+      const row = { field: key, created_by: await this._currentEmail() };
+      if (later) { row.stage = stage; row.since = stage === "later" ? (was && was.stage === "later" ? was.since : todayStrISO()) : null; }
+      const { error } = await sb.from("mission_required_fields").upsert(row, { onConflict: "field", ignoreDuplicates: !later });
       if (error) throw error;
     } else {
       const { error } = await sb.from("mission_required_fields").delete().eq("field", key);
@@ -3509,8 +3538,19 @@ const cloud = {
     }
     await this.loadMissionRequired();
     // RLS shows a role that may not change the list as "nothing changed", not as an error: say so
-    if (this.isRequiredField(key) !== !!on) throw new Error("Your role cannot change the required fields.");
+    if (this.requiredStage(key) !== (stage || null)) throw new Error("Your role cannot change the required fields.");
   },
+  /* "Also check older missions": every "later" field applies to every open mission, whatever its first day */
+  async checkOlderMissions() {
+    if (!(this.data.features && this.data.features.requiredLater)) return 0;
+    const { data, error } = await sb.from("mission_required_fields").update({ since: null }).eq("stage", "later").select("field");
+    if (error) throw error;
+    await this.loadMissionRequired();
+    if (this.laterFields().some((f) => f.since)) throw new Error("Your role cannot change the required fields.");
+    return (data || []).length;
+  },
+  /* N for everyone. The "Mission required fields" right may change this one setting (migration-2026-12-21). */
+  saveRequiredLaterDays(days) { return this._saveSetting("required_later_days", days); },
   /* ---------- Sites (migration-2026-12-14-sites.sql) ----------
      The sites a mission number may start with: the code (BANGN, HEVMITH) and the full name. Everybody signed in reads the list;
      the "Sites" right (Admin, Manager, Engineer and Site Admin to begin with) adds, renames and removes. Once there is a site,

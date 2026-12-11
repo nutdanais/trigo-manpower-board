@@ -53,7 +53,7 @@ function recording(db, { delayMs = 3 } = {}) {
 }
 
 const ALL_ON = { stamps: true, forecast: true, capacity: true, mergeLog: true, loans: true, highlight: true, lead: true, exitReason: true,
-  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, sites: true, missionViews: true, missionViewShare: true, appSettings: true, ready: true, crew: true, crewNotes: true, splitDay: true };
+  missions: true, missionHosts: true, missionDetails: true, missionAdmin: true, missionSuffix: true, missionRequired: true, requiredLater: true, sites: true, missionViews: true, missionViewShare: true, appSettings: true, ready: true, crew: true, crewNotes: true, splitDay: true };
 
 test("features: one app_schema_has call answers every feature", async () => {
   const db = new FakeDb();

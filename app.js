@@ -702,7 +702,7 @@ const PERM_AREAS = [
     { key: "settings", label: "Settings",       hint: "Settings → Boards and their working days, Service areas, Engineers, Host experience, and Crew link (Sites has its own row, below)" },
     { key: "sites", label: "Sites", hint: "Settings → Sites: add, rename and remove the sites a mission number may start with" },
     { key: "missionlists", label: "Mission lists", hint: "Settings → Mission lists: the choices for a mission's System, Sub-system, Mission type and Type of operation" },
-    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details an Engineer must fill in when opening a new mission" },
+    { key: "missionrequired", label: "Mission required fields", hint: "Settings → Required fields: which details a mission must have when it is opened, or within a number of days, and how many days" },
     { key: "boarddelete", label: "Rename & delete boards", hint: "Rename a board (in Settings → Boards, or by double-clicking its tab), or remove it and all its missions", allowOnly: true },
     { key: "users",    label: "Users & roles",  hint: "This screen, and who may sign in" },
   ]},
@@ -1236,6 +1236,7 @@ function render() {
   renderDateButton();
   renderLockButton();
   renderBottomNav();   // again: More offers Lock, whose state renderLockButton just set
+  renderTodo();        // the To do bell, and its count on the phone's Me (after renderBottomNav, which draws Me)
   const ov = isOverview();
   const org = isOrgChart();
   const eml = isEmployeeList();
@@ -2154,6 +2155,11 @@ function renderBottomNav() {
     if (t) items.push({ label, ic, on: t.classList.contains("active"), run: go(cls) });
   }
   const more = [];
+  // the To do bell's list (required within N days): on a phone it is the Missions tab showing the person's own
+  if (reqLaterFeat() && cloud.laterFields().length && myEngineer() && can("missions")) {
+    const n = myTodo().length;
+    more.push({ label: "To do", ic: "list", count: n, run: () => { closeMoreMenu(); reqShowInMissions(true); } });
+  }
   for (const [cls, label, ic] of [["tab-orgchart", "Org Chart", "orgchart"], ["tab-missions", "Missions", "clipboard"], ["tab-capacity", "Capacity", "list"]]) {
     const t = tabs.querySelector("." + cls);
     if (t) more.push({ label, ic, on: t.classList.contains("active"), run: go(cls) });
@@ -2200,7 +2206,7 @@ function renderBottomNav() {
     b.type = "button";
     b.className = "tb-item" + (m.on ? " active" : "") + (m.danger ? " tb-item-danger" : "");
     b.setAttribute("role", "menuitem");
-    b.innerHTML = icon(m.ic) + escapeHtml(m.label);
+    b.innerHTML = icon(m.ic) + escapeHtml(m.label) + (m.count ? `<span class="tb-count" data-no-i18n>${m.count}</span>` : "");
     b.onclick = (ev) => { ev.stopPropagation(); m.run(); };
     menu.appendChild(b);
   }
@@ -2295,7 +2301,7 @@ function buildLangRow(onPick) {
 
 /* The two menus in the banner (boards, account): one open at a time, closed by a
    click anywhere else, Esc, or choosing something. */
-const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-orgchart-filter-pop", "#orgchart-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
+const TOPBAR_MENUS = [["#btn-board-dd", "#board-menu"], ["#btn-todo", "#todo-pop"], ["#btn-avatar", "#user-menu"], ["#btn-filter-pop", "#filter-pop"], ["#btn-emplist-filter-pop", "#emplist-filter-pop"], ["#btn-hostlist-filter-pop", "#hostlist-filter-pop"], ["#btn-orgchart-filter-pop", "#orgchart-filter-pop"], ["#btn-missions-filter-pop", "#missions-filter-pop"], ["#btn-missions-cols", "#missions-cols-pop"], ["#btn-emplist-cols", "#emplist-cols-pop"], ["#btn-hostlist-cols", "#hostlist-cols-pop"], ["#btn-ov-board", "#ov-board-menu"], ["#btn-cap-board", "#cap-board-menu"]];
 function closeTopbarMenus() {
   for (const [btn, pop] of TOPBAR_MENUS) {
     $(pop).classList.add("hidden");
@@ -2322,6 +2328,7 @@ function wireTopbarMenus() {
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeTopbarMenus(); });
   $("#board-menu").addEventListener("click", (ev) => { if (ev.target.closest("#btn-add-board")) closeTopbarMenus(); });
   $("#user-menu").addEventListener("click", closeTopbarMenus);
+  $("#todo-pop").addEventListener("click", todoClick);
   // the people panel starts under the banner, wherever the banner ends
   const head = $("#sticky-header");
   const setBar = () => {
@@ -8518,6 +8525,21 @@ function renderOverview() {
       ny.querySelector("button").onclick = () => { D().activeBoardId = MISSIONS_ID; refreshAndRender().then(openNewYearModal); };
       attn.appendChild(ny);
     }
+    // details required within N days (migration-2026-12-21): a line for whoever sets the rule (Admin and Manager to begin with)
+    if (can("missionrequired", "edit") && can("missions")) {
+      const ids = new Set(boards.map(b => b.id));
+      const need = missionsNeedingDetails().filter(x => x.state !== "later" && x.boardIds.some(id => ids.has(id)));
+      if (need.length) {
+        const lateN = need.filter(x => x.state === "late").length, nobody = need.filter(x => !x.reachable).length;
+        const rq = document.createElement("div");
+        rq.className = "ov-attn-calm ov-attn-newyear ov-attn-req";
+        const parts = [plural(need.length, "mission needs details soon or is overdue.", "missions need details soon or are overdue."),
+          lateN ? `${lateN} overdue.` : "", nobody ? plural(nobody, "has no engineer with an account to remind.", "have no engineer with an account to remind.") : ""].filter(Boolean);
+        rq.innerHTML = `<span>${icon("alert")}${parts.map(t => `<span>${escapeHtml(t)}</span>`).join(" ")}</span><button type="button" class="ov-linkbtn">Show them</button>`;
+        rq.querySelector("button").onclick = () => reqShowInMissions(false);
+        attn.appendChild(rq);
+      }
+    }
     // the crew link: a board's next working day not sent to the crew by its reminder time (crew-planner.js)
     for (const late of window.CrewPlanner ? CrewPlanner.lateBoards(boards) : []) {
       const cl = document.createElement("div");
@@ -11733,6 +11755,9 @@ function missionAlerts(r, p) {
       title: ni.overdue ? `Still on a temporary number ${ni.days} days after the mission was created` : "Started before Etraq had a number for it" });
   }
   if (!r.engineerId) out.push({ kinds: ["noEngineer"], level: 1, close: false, text: "No responsible", title: "Nobody is named as this mission's Trigo responsible" });
+  // details the team made required within N days (migration-2026-12-21)
+  const req = reqMissionAlert(r);
+  if (req) out.push(req);
   return out.sort((x, y) => y.level - x.level);
 }
 /* everything the table, its sort and its filters ask about one row */
@@ -11825,6 +11850,7 @@ function missionFilterOptions(key) {
     { value: "numberBad", label: "Wrong mission number" }, { value: "numberTemp", label: "Temporary number" },
     { value: "noEngineer", label: "No Trigo responsible" },
     { value: "highlighted", label: "Highlighted on the board" },
+    ...(reqLaterFeat() ? [{ value: "needsDetails", label: "Needs details" }, { value: "detailsLate", label: "Details overdue" }] : []),
   ];
   const rows = missionScopeRows();
   const chosen = state.missions.filters[key];
@@ -12520,6 +12546,25 @@ function renderMissionList() {
     b.textContent = showing ? "Show all" : "Show them";
     b.onclick = () => { st.filters.alerts = showing ? [] : ["numberFix"]; renderMissionList(); renderStats(); };
     fixBox.appendChild(b);
+  }
+  // details required within N days (migration-2026-12-21): a banner while any open mission misses them, with the way to the rows
+  const reqBox = $("#missions-reqfix");
+  if (reqBox) {
+    const need = missionsNeedingDetails().filter(x => !st.boardId || x.boardIds.includes(st.boardId));
+    const lateN = need.filter(x => x.state === "late").length;
+    reqBox.className = need.length ? "ml-alert " + (lateN ? "ml-alert-late" : "ml-alert-wait") : "hidden";
+    if (need.length) {
+      const sentences = [plural(need.length, "mission is missing details the team made required.", "missions are missing details the team made required."),
+        lateN ? plural(lateN, "is past its deadline.", "are past their deadline.") : ""].filter(Boolean);
+      reqBox.innerHTML = `<span class="ml-alert-ic">${icon(lateN ? "alert" : "calendar")}</span><span class="ml-alert-text">${sentences.map(t => `<span>${escapeHtml(t)}</span>`).join(" ")}</span>`;
+      const showing = st.filters.alerts.length === 1 && st.filters.alerts[0] === "needsDetails";
+      const me = myEngineer();
+      const mineOn = showing && me && st.filters.engineerId.length === 1 && st.filters.engineerId[0] === me.id;
+      const mk = (label, primary, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-small" + (primary ? " btn-primary" : "") }); b.textContent = label; b.onclick = fn; reqBox.appendChild(b); };
+      if (me && need.some(x => x.engineerIds.includes(me.id)) && !mineOn) mk("Show mine", !showing, () => reqShowInMissions(true));
+      if (showing) mk("Show all", false, () => { st.filters.alerts = []; st.filters.engineerId = []; renderMissionList(); renderStats(); });
+      else mk("Show them", !me, () => reqShowInMissions(false));
+    }
   }
   // the table
   const rows = missionRows();
@@ -15367,6 +15412,7 @@ function leaveMissionListBoard() {
    the mission's row on the day on screen, or on its latest day when it is not on its board that day (the form
    says which). A mission registered in Bulk edit that has no day yet opens as a New Mission, filled in. */
 let missionPanelThen = null;   // a panel button to press once the panel has drawn (the ⋯ menu on a row)
+let mdWantTab = null;          // the panel tab to open on, once (the To do bell's Fill in: where the missing field is)
 function openMissionFromList(r, opts = {}) {
   if (!r) return;
   missionPanelThen = opts.then || null;
@@ -16291,11 +16337,13 @@ function bindSuffixModal() {
 }
 
 /* ---------- Required fields for a new mission (migration-2026-12-12) ----------
-   Settings -> Required fields: the team ticks the details an Engineer has to fill in when opening a new mission, and the New
-   mission form asks for them (a ticked job detail gets its own box in the form; PPE and Remark lose their "optional"). The
-   rule is for a NEW mission only: editing one, the Missions list, Bulk edit and the import never ask for it. It lives in the
-   app's form, not in the database, so a mission made some other way is never blocked. The admin and invoicing details are
-   not offered: an Engineer cannot see them. */
+   Settings -> Required fields: the team picks, per detail, whether it is Optional, required When opening (the New mission
+   form asks for it: a job detail gets its own box in the form; PPE and Remark lose their "optional") or required Within N
+   days (migration-2026-12-21: the mission can be saved without it, and until it is filled in it shows in the To do bell of
+   the mission's engineer, in the Missions tab's "Needs details" and on the mission). "When opening" is for a NEW mission
+   only: editing one, the Missions list, Bulk edit and the import never ask for it. It lives in the app's form, not in the
+   database, so a mission made some other way is never blocked. The rates and the fee can only be required Within N days:
+   the New mission form has no boxes for them, and who sees and fills them in is Settings -> Roles & permissions. */
 const REQ_FIELDS = [
   { title: "On the New mission form", fields: [
     { key: "ppe", label: "PPE (required equipment)" }, { key: "remark", label: "Remark" },
@@ -16308,46 +16356,271 @@ const REQ_FIELDS = [
     { key: "missionType", label: "Mission type" }, { key: "operation", label: "Type of operation" },
     { key: "breakpoint", label: "Breakpoint" }, { key: "agreedPace", label: "Agreed pace" }, { key: "wishedPace", label: "Wished pace" },
   ] },
+  { title: "Rates and fee", needs: "missionAdmin", later: true, fields: [
+    { key: "customerRates", label: "Rate for customer", right: "missioncommercial" },
+    { key: "pieceRates", label: "Rate/Piece", right: "missioncommercial", note: "Only for the Piece price invoicing type" },
+    { key: "managementFee", label: "Management fee", right: "missionfees" },
+    { key: "transport", label: "Transportation and additional cost", right: "missionfees" },
+  ] },
 ];
 const reqFeat = () => !!feat().missionRequired;
+const reqLaterFeat = () => reqFeat() && !!feat().requiredLater;
 const reqOn = (key) => reqFeat() && cloud.isRequiredField(key);
 const reqLabelOf = (key) => { for (const g of REQ_FIELDS) for (const f of g.fields) if (f.key === key) return f.label; return key; };
 /* the job details are asked for a new mission on a confirmed board: a forecast day has no Missions list row to keep them on */
 const reqJobKeys = () => (reqFeat() && feat().missionDetails && missionsOn() && !isForecastView()
   ? REQ_FIELDS[1].fields.map(f => f.key).filter(k => cloud.isRequiredField(k)) : []);
 let reqEditors = null;   // what the open New mission form asks for: { keys, spec: { key: { el, has(), err(), put(d) } } }
+/* the roles whose right lets them fill in a field (Settings -> Roles & permissions), for the Rates and fee card */
+function reqRolesThatEdit(area) {
+  return (D().roles || []).filter(r => (LEVELS[roleLevel(r.key, area)] || 0) >= LEVELS.edit).map(r => r.label || r.key);
+}
 
 function renderRequiredPane() {
   const box = $("#missionrequired-pane");
   if (!box) return;
   const canEdit = can("missionrequired", "edit");
-  const n = cloud.requiredFields().length;
+  const later = reqLaterFeat();
+  const days = cloud.requiredLaterDays();
+  const nOpen = cloud.requiredFields().length, nLater = later ? cloud.laterFields().length : 0;
+  const choice = (f, stage, value, label, off) => `<button type="button" class="rq-pick" data-key="${f.key}" data-stage="${value}" aria-pressed="${stage === (value || null)}"${canEdit && !off ? "" : " disabled"}>${escapeHtml(jdTr(label))}</button>`;
+  const row = (f, g) => {
+    const stage = cloud.requiredStage(f.key);
+    if (!later) {
+      const req = stage === "open";
+      return `<label class="rq-row${req ? " rq-on" : ""}"><span class="rq-name">${escapeHtml(jdTr(f.label))}</span>`
+        + `<span class="ml-on-text rq-word">${escapeHtml(jdTr(req ? "Required" : "Optional"))}</span>`
+        + `<input type="checkbox" role="switch" class="rq-chk sv-switch" data-key="${f.key}" aria-label="${escapeHtml(jdTr(f.label))}: ${escapeHtml(jdTr("Required"))}"${req ? " checked" : ""}${canEdit ? "" : " disabled"}></label>`;
+    }
+    return `<div class="rq-row rq-row3${stage ? " rq-on" : ""}${stage === "later" ? " rq-later" : ""}" data-key="${f.key}"><span class="rq-name">${escapeHtml(jdTr(f.label))}`
+      + (f.note ? `<small class="rq-note">${escapeHtml(jdTr(f.note))}</small>` : "") + `</span>`
+      + `<span class="seg-pick rq-seg" role="group" aria-label="${escapeHtml(jdTr(f.label))}">`
+      + choice(f, stage, "", "Optional") + choice(f, stage, "open", "When opening", g.later)
+      + choice(f, stage, "later", `Within ${days} days`) + `</span></div>`;
+  };
+  const groups = REQ_FIELDS.filter(g => (!g.needs || feat()[g.needs]) && (!g.later || later));
+  const how = later
+    ? `<p class="import-note">${escapeHtml(jdTr("When opening: the New mission form asks for it and cannot be saved without it. Missions that are already open are not changed, and editing a mission never asks for it."))}</p>`
+      + `<p class="import-note">${escapeHtml(jdTr("Within the days: the mission can be saved without it. Until it is filled in, the mission shows in the To do bell of its engineer from 2 days before the deadline, and in the Missions tab under Needs details. The days count from the mission's first day on the board, and only missions that start on or after the day the field was switched to Within are checked, unless you also check the older ones."))}</p>`
+      + `<p class="import-note">${escapeHtml(jdTr("Who sees and fills in the rates and the fee is set in Settings → Roles & permissions (Mission admin and rates, Mission fee and transport)."))}</p>`
+    : `<p class="import-note">${escapeHtml(jdTr("The New mission form asks for every detail that is switched on, and cannot be saved until they are filled in."))}</p><p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p>`;
+  const older = later && cloud.laterFields().some(f => f.since);
   box.innerHTML = ``
-    + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How required fields work"))}</summary>`
-    + `<p class="import-note">${escapeHtml(jdTr("The New mission form asks for every detail that is switched on, and cannot be saved until they are filled in."))}</p><p class="import-note">${escapeHtml(jdTr("Missions that are already open are not changed, and editing a mission never asks for them. The admin and invoicing details (rates, fee, documents sent to finance) are not here: an Engineer does not see them."))}</p></details>`
-    + `<div class="rq-cards">` + REQ_FIELDS.filter(g => !g.needs || feat()[g.needs]).map(g => {
-      const on = g.fields.filter(f => cloud.isRequiredField(f.key)).length;
-      return `<section class="sv-card ml-card rq-card"><h2 class="rq-head"><span>${escapeHtml(jdTr(g.title))}</span><span class="rq-of">${escapeHtml(jdTr(`${on} of ${g.fields.length}`))}</span></h2><div class="rq-list">`
-        + g.fields.map(f => {
-          const req = cloud.isRequiredField(f.key);
-          return `<label class="rq-row${req ? " rq-on" : ""}"><span class="rq-name">${escapeHtml(jdTr(f.label))}</span>`
-            + `<span class="ml-on-text rq-word">${escapeHtml(jdTr(req ? "Required" : "Optional"))}</span>`
-            + `<input type="checkbox" role="switch" class="rq-chk sv-switch" data-key="${f.key}" aria-label="${escapeHtml(jdTr(f.label))}: ${escapeHtml(jdTr("Required"))}"${req ? " checked" : ""}${canEdit ? "" : " disabled"}></label>`;
-        }).join("") + `</div></section>`;
+    + `<details class="sv-details sv-how"><summary>${escapeHtml(jdTr("How required fields work"))}</summary>${how}</details>`
+    + (later ? `<section class="sv-card sv-sets rq-days"><div class="sv-set"><div class="sv-set-text"><label class="sv-field-label" for="rq-days">${escapeHtml(jdTr("Days to fill in the Within fields"))}</label>`
+      + `<p class="import-note">${escapeHtml(jdTr("Counted from the mission's first day on the board. The engineer is reminded from 2 days before."))}</p><p class="import-note settings-error" id="rq-days-note"></p></div>`
+      + `<div class="sv-set-ctl"><input id="rq-days" type="number" inputmode="numeric" min="1" max="90" step="1" autocomplete="off" value="${days}"${canEdit ? "" : " disabled"}><span class="sv-unit">${escapeHtml(jdTr("days"))}</span></div></div>`
+      + (older ? `<div class="sv-set rq-older"><div class="sv-set-text"><span class="sv-field-label">${escapeHtml(jdTr("Older missions are not checked"))}</span><p class="import-note">${escapeHtml(jdTr("A field switched to Within is checked on missions that start on or after that day."))}</p></div>`
+        + `<div class="sv-set-ctl"><button type="button" class="btn btn-small" id="rq-older"${canEdit ? "" : " disabled"}>${escapeHtml(jdTr("Also check older missions"))}</button></div></div>` : "")
+      + `</section>` : "")
+    + `<div class="rq-cards">` + groups.map(g => {
+      const on = g.fields.filter(f => cloud.requiredStage(f.key)).length;
+      const nowN = g.fields.filter(f => cloud.requiredStage(f.key) === "open").length, laterN = on - nowN;
+      const head = later ? `${nowN} when opening · ${laterN} within` : `${on} of ${g.fields.length}`;
+      const rates = g.later ? reqRolesThatEdit("missioncommercial") : [], fees = g.later ? reqRolesThatEdit("missionfees") : [];
+      const whoLine = g.later ? `<p class="import-note rq-who">${escapeHtml(jdTr(`Rates are filled in by: ${rates.join(", ") || "nobody yet"}. The fee and transport by: ${fees.join(", ") || "nobody yet"}.`))}</p>` : "";
+      return `<section class="sv-card ml-card rq-card"><h2 class="rq-head"><span>${escapeHtml(jdTr(g.title))}</span><span class="rq-of">${escapeHtml(jdTr(head))}</span></h2>${whoLine}<div class="rq-list">`
+        + g.fields.map(f => row(f, g)).join("") + `</div></section>`;
     }).join("") + `</div>`
-    + `<p class="settings-count">${escapeHtml(jdTr(n ? (n === 1 ? "1 field required" : `${n} fields required`) : "Nothing is required yet"))}</p>`
+    + `<p class="settings-count">${escapeHtml(jdTr(nOpen || nLater ? (later ? `${nOpen} when opening · ${nLater} within ${days} days` : nOpen === 1 ? "1 field required" : `${nOpen} fields required`) : "Nothing is required yet"))}</p>`
     + (canEdit ? "" : `<p class="import-note">${escapeHtml(jdTr("You can read the list. A role with the Mission required fields right changes it."))}</p>`);
 }
 function requiredPaneChange(e) {
+  if (e.target.id === "rq-days") {
+    const n = parseWholeNumber(e.target.value, 1, 90);
+    const note = $("#rq-days-note");
+    if (n === null) { note.textContent = jdTr("Enter a whole number from 1 to 90."); e.target.setAttribute("aria-invalid", "true"); return; }
+    safely(async () => {
+      try {
+        await cloud.saveRequiredLaterDays(n);
+        toast(jdTr(`The Within fields are now due ${n} days after a mission's first day.`), "info");
+      } finally { renderRequiredPane(); renderRailMeta(); renderTodo(); }
+    });
+    return;
+  }
   const c = e.target.closest(".rq-chk");
   if (!c) return;
-  const key = c.dataset.key, on = c.checked, label = reqLabelOf(key);
+  reqSetStage(c.dataset.key, c.checked ? "open" : null);
+}
+function requiredPaneClick(e) {
+  const b = e.target.closest(".rq-pick");
+  if (b && !b.disabled) { if (b.getAttribute("aria-pressed") !== "true") reqSetStage(b.dataset.key, b.dataset.stage || null); return; }
+  if (e.target.closest("#rq-older")) {
+    safely(async () => {
+      try {
+        await cloud.checkOlderMissions();
+        toast(jdTr("Older open missions are now checked too."), "info");
+      } finally { renderRequiredPane(); renderTodo(); }
+    });
+  }
+}
+function reqSetStage(key, stage) {
+  const label = reqLabelOf(key);
   safely(async () => {
     try {
-      await cloud.setRequiredField(key, on);
-      toast(on ? `${label} is now required.` : `${label} is no longer required.`, "info");
-    } finally { renderRequiredPane(); renderRailMeta(); }   // a refused change puts the box back
+      await cloud.setRequiredStage(key, stage);
+      toast(jdTr(stage === "open" ? `${label} is now required when opening a mission.` : stage === "later" ? `${label} is now required within ${cloud.requiredLaterDays()} days.` : `${label} is no longer required.`), "info");
+    } finally { renderRequiredPane(); renderRailMeta(); renderTodo(); }   // a refused change puts the box back
   });
+}
+
+/* ---------- Required within N days (migration-2026-12-21): what each open mission still misses ----------
+   Worked out here from the missions themselves (no job and no notification table): a mission whose first day on the board
+   is today or earlier, still open, and missing a field the team made "Within N days" is due N days after its first day.
+   It is "soon" from REQ_SOON_DAYS before that and "late" after it. A field switched to Within is checked on the missions
+   that start on or after that day (its `since`), unless Settings checked the older ones too. The rates and the fee are only
+   sent to the roles with their right, so a role without it cannot tell whether they are filled in and does not check them.
+   The answer is kept until the register, the money, the list, the days or the day change. */
+const REQ_SOON_DAYS = 2;
+const REQ_MONEY = new Set(["customerRates", "pieceRates", "managementFee", "transport"]);
+/* where a field is filled in: the mission panel's tab ("job", "admin") or its form ("form") */
+const reqTabOf = (key) => (REQ_MONEY.has(key) ? "admin" : key === "ppe" || key === "remark" ? "form" : "job");
+const reqDayDiff = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000);
+function reqCanCheck(key) {
+  if (key === "customerRates" || key === "pieceRates") return !!feat().missionAdmin && can("missioncommercial");
+  if (key === "managementFee" || key === "transport") return !!feat().missionAdmin && can("missionfees");
+  if (key === "ppe" || key === "remark") return true;
+  return !!feat().missionDetails;
+}
+function reqFilledIn(key, rows, money) {
+  switch (key) {
+    case "ppe": case "remark": return rows.some(r => !!missionText(r[key]));
+    case "customerRates": return (money.customerRates || []).length > 0;
+    // Rate/Piece is only asked for with the Piece price invoicing type
+    case "pieceRates": return (money.pieceRates || []).length > 0 || !rows.some(r => r.invoicingType === "Piece price");
+    case "managementFee": return !!String(money.managementFee || "").trim();
+    case "transport": return !!String(money.transport || "").trim();
+    default: return rows.some(r => reqHasIn(key, r));
+  }
+}
+let reqCache = null;
+/* [{ number, rows, boardIds, first, due, left (days to the deadline; below 0 = late), missing [keys], engineerIds, reachable,
+   state: "late" | "soon" | "later" }], the most urgent first */
+function missionsNeedingDetails() {
+  if (!reqLaterFeat() || !missionsOn()) return [];
+  const d = D(), today = todayStr(), days = cloud.requiredLaterDays();
+  const key = [d.register, d.missionRates, d.missionFees, d.missionRequiredRows, d.engineers, d.me, d.perms, days, today];
+  if (reqCache && reqCache.key.every((v, i) => v === key[i])) return reqCache.list;
+  const fields = cloud.laterFields().filter(f => reqCanCheck(f.field));
+  const list = [];
+  if (fields.length) {
+    const byNum = new Map();
+    for (const r of d.register || []) {
+      if (r.status !== "open") continue;
+      if (!byNum.has(r.number)) byNum.set(r.number, []);
+      byNum.get(r.number).push(r);
+    }
+    for (const [number, rows] of byNum) {
+      const first = rows.map(r => r.openedOn).filter(Boolean).sort()[0];
+      if (!first || first > today) continue;
+      const apply = fields.filter(f => !f.since || first >= f.since);
+      if (!apply.length) continue;
+      const money = apply.some(f => REQ_MONEY.has(f.field)) ? cloud.missionMoneyFor(number) : null;
+      const missing = apply.filter(f => !reqFilledIn(f.field, rows, money)).map(f => f.field);
+      if (!missing.length) continue;
+      const due = addDaysISO(first, days), left = reqDayDiff(today, due);
+      const engineerIds = [...new Set(rows.map(r => r.engineerId).filter(Boolean))];
+      const reachable = engineerIds.some(id => { const e = d.engineers.find(x => x.id === id); return !!(e && e.profileId); });
+      list.push({ number, rows, boardIds: [...new Set(rows.map(r => r.boardId))], first, due, left, missing, engineerIds, reachable,
+        state: left < 0 ? "late" : left <= REQ_SOON_DAYS ? "soon" : "later" });
+    }
+    list.sort((a, b) => a.left - b.left || a.number.localeCompare(b.number));
+  }
+  reqCache = { key, list };
+  return list;
+}
+const reqNeedsOf = (number) => missionsNeedingDetails().find(x => x.number === number) || null;
+/* the signed-in person's own: the missions they are the engineer of, due soon or late (what the bell counts) */
+function myTodo() {
+  const mine = myEngineer();
+  return mine ? missionsNeedingDetails().filter(x => x.state !== "later" && x.engineerIds.includes(mine.id)) : [];
+}
+/* "2 days late", "Due today", "Due tomorrow", "Due in 3 days" */
+function reqWhenText(x) {
+  if (x.left < 0) return -x.left === 1 ? "1 day late" : `${-x.left} days late`;
+  return x.left === 0 ? "Due today" : x.left === 1 ? "Due tomorrow" : `Due in ${x.left} days`;
+}
+const reqMissingText = (x) => x.missing.map(k => jdTr(reqLabelOf(k))).join(", ");
+/* the alert a mission shows (Missions tab, mission panel) while it misses details; the Alerts filter matches "needsDetails"
+   and, when late, "detailsLate" */
+function reqMissionAlert(r) {
+  const x = r.status === "open" ? reqNeedsOf(r.number) : null;
+  if (!x) return null;
+  const fields = x.missing.map(reqLabelOf).join(", ");
+  return { kinds: x.state === "late" ? ["needsDetails", "detailsLate"] : ["needsDetails"], level: x.state === "late" ? 2 : x.state === "soon" ? 1 : 0,
+    close: false, reqTab: reqTabOf(x.missing[0]), reqKey: x.missing[0],
+    text: x.state === "late" ? `Details ${reqWhenText(x)}` : x.state === "soon" ? `Details: ${reqWhenText(x).toLowerCase()}` : `Details due ${fmtDayMon(x.due)}`,
+    // translated here, whole: the field names inside it would otherwise cut it into pieces the translator cannot match
+    title: `${jdTr(`${fields} still to fill in.`)} ${jdTr(`Due ${fmtDate(x.due)}, ${cloud.requiredLaterDays()} days after the mission's first day.`)}` };
+}
+/* go to a mission from the bell or Overview: the Missions tab, the mission's panel on the tab where the first missing field is */
+function reqOpenMission(number, key) {
+  const x = reqNeedsOf(number);
+  const r = (x && x.rows[0]) || (D().register || []).find(y => y.number === number);
+  if (!r) return;
+  closeTopbarMenus(); closeMoreMenu();
+  const tab = reqTabOf(key || (x && x.missing[0]) || "");
+  safely(async () => {
+    if (!isMissionList()) { D().activeBoardId = MISSIONS_ID; await refreshAndRender(); }
+    mdWantTab = tab === "form" ? "overview" : tab;
+    openMissionFromList(r);
+  });
+}
+/* the Missions tab showing the missions that need details (only the person's own with `mine`) */
+function reqShowInMissions(mine) {
+  closeTopbarMenus(); closeMoreMenu();
+  const st = state.missions;
+  st.status = "open";
+  st.filters.alerts = ["needsDetails"];
+  const me = myEngineer();
+  st.filters.engineerId = mine && me ? [me.id] : [];
+  D().activeBoardId = MISSIONS_ID;
+  refreshAndRender();
+}
+/* R1: the bell in the top bar (desktop and tablet) and, on a phone, the count on Me and a To do row in its menu */
+function renderTodo() {
+  const dd = $("#todo-dd");
+  if (!dd) return;
+  const on = reqLaterFeat() && cloud.laterFields().length > 0 && !!D().me && (!!myEngineer() || can("missions"));
+  dd.classList.toggle("hidden", !on);
+  const items = on ? myTodo() : [];
+  const late = items.filter(x => x.state === "late").length;
+  const cnt = $("#todo-count");
+  cnt.textContent = items.length ? String(items.length) : "";
+  cnt.classList.toggle("hidden", !items.length);
+  cnt.classList.toggle("todo-late", !!late);
+  const btn = $("#btn-todo");
+  const label = !items.length ? "To do: nothing due" : late ? `To do: ${items.length} missions need details, ${late} late` : `To do: ${items.length} missions need details`;
+  btn.setAttribute("aria-label", window.I18N ? I18N.t(label) : label);
+  btn.title = window.I18N ? I18N.t("To do") : "To do";
+  const bn = $("#btn-bn-more .bn-me");
+  if (bn) {
+    let b = bn.querySelector(".bn-todo");
+    if (items.length) { if (!b) { b = document.createElement("span"); b.className = "bn-todo"; bn.appendChild(b); } b.textContent = String(items.length); }
+    else if (b) b.remove();
+  }
+  if (!on) return;
+  const pop = $("#todo-pop");
+  const row = (x) => `<button type="button" class="todo-it" data-num="${escapeHtml(x.number)}"><span class="todo-num" data-no-i18n>${escapeHtml(x.number)}</span>`
+    + `<span class="todo-when todo-${x.state}">${escapeHtml(jdTr(reqWhenText(x)))}</span>`
+    + `<span class="todo-miss">${escapeHtml(reqMissingText(x))}</span><span class="todo-go">${escapeHtml(jdTr("Fill in"))}</span></button>`;
+  const lateL = items.filter(x => x.state === "late"), soonL = items.filter(x => x.state === "soon");
+  const all = missionsNeedingDetails();
+  const mineLater = myEngineer() ? all.filter(x => x.state === "later" && x.engineerIds.includes(myEngineer().id)).length : 0;
+  pop.innerHTML = `<div class="todo-hd"><b>${escapeHtml(jdTr("To do"))}</b><span>${escapeHtml(jdTr(items.length ? (items.length === 1 ? "1 mission needs details" : `${items.length} missions need details`) : "Nothing due"))}</span></div>`
+    + (lateL.length ? `<div class="todo-grp todo-grp-late">${escapeHtml(jdTr(`Overdue · ${lateL.length}`))}</div>${lateL.map(row).join("")}` : "")
+    + (soonL.length ? `<div class="todo-grp">${escapeHtml(jdTr(`Due soon · ${soonL.length}`))}</div>${soonL.map(row).join("")}` : "")
+    + (!items.length ? `<p class="todo-empty">${escapeHtml(jdTr(myEngineer() ? "Your missions have the details they need for now." : "You are not the engineer of any mission, so nothing is due for you."))}</p>` : "")
+    + (mineLater ? `<p class="todo-note">${escapeHtml(jdTr(mineLater === 1 ? "1 more of your missions needs details later." : `${mineLater} more of your missions need details later.`))}</p>` : "")
+    + (can("missions") ? `<div class="todo-ft">${myEngineer() ? `<button type="button" class="todo-link" data-show="mine">${escapeHtml(jdTr("All my missions that need details"))}</button>` : ""}`
+      + `<button type="button" class="todo-link" data-show="all">${escapeHtml(jdTr(all.length ? `Everyone's · ${all.length}` : "Everyone's"))}</button></div>` : "");
+}
+function todoClick(e) {
+  e.stopPropagation();
+  const it = e.target.closest(".todo-it");
+  if (it) { reqOpenMission(it.dataset.num); return; }
+  const l = e.target.closest(".todo-link");
+  if (l) reqShowInMissions(l.dataset.show === "mine");
 }
 
 /* ----- Settings -> Sites: the sites a mission number may start with (migration-2026-12-14). One row per site with its
@@ -17100,7 +17373,9 @@ async function renderMissionDetail() {
   const alertBox = rpAlertBox(alerts.map(a => ({ ...a,
     fix: a.close && reg.status === "open" && can("missions", "edit") ? { label: "Close mission…", fn: () => openCloseMissionModal(reg, state.date) }
       : a.fixNumber && reg.status === "open" && can("missions", "edit") ? { label: "Fix number…", fn: () => openFixNumberModal(reg.number) }
-      : a.kinds.includes("noEngineer") && canPlan ? { label: "+ Add responsible", fn: () => guardEdit(() => editMissionDetails("engineer")) } : null })));
+      : a.kinds.includes("noEngineer") && canPlan ? { label: "+ Add responsible", fn: () => guardEdit(() => editMissionDetails("engineer")) }
+      : a.reqTab === "form" && canPlan ? { label: "Fill in", fn: () => guardEdit(() => editMissionDetails(a.reqKey)) }
+      : a.reqTab && a.reqTab !== "form" && (a.reqTab === "job" ? jobRegOf(m) : adminRegOf(m)) ? { label: "Fill in", fn: () => missionPickTab(a.reqTab) } : null })));
 
   const hostLink = m.host && can("hostlist") ? `<button type="button" class="ml-host-link" id="btn-md-host-d">${escapeHtml(m.host)}</button>` : m.host ? escapeHtml(m.host) : emptyCell();
   const fields = rpGroupEls([
@@ -17124,6 +17399,7 @@ async function renderMissionDetail() {
   const suffixReg = suffixRegOf(m);
   mdState.suffixTab = !!suffixReg;
   const tabKeys = ["overview", ...(jobReg ? ["job"] : []), ...(adminReg ? ["admin"] : []), ...(suffixReg ? ["suffix"] : []), "crew", "history", "details"];
+  if (mdWantTab) { if (tabKeys.includes(mdWantTab)) mdState.tab = mdWantTab; mdWantTab = null; }
   if (!tabKeys.includes(mdState.tab) || (mdState.tab === "details" && canPlan && !mdState.editing)) mdState.tab = "overview";
   mdState.crewN = crew.length;
   missionTabsDraw();
@@ -17658,7 +17934,7 @@ const SETTINGS_SECTIONS = {
   sites:     { label: "Sites",               group: "Board setup",    hint: "The sites a mission number may start with, each with its full name. A change is saved at once." },
   missionnum: { label: "Mission numbers",    group: "Board setup",    hint: "The shortest site code at the start of a mission number." },
   missionlists: { label: "Mission lists",    group: "Board setup",    hint: "The choices for a mission's System, Sub-system, Mission type and Type of operation. A change is saved at once and everyone's dropdowns follow." },
-  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details an Engineer must fill in when opening a new mission. A change is saved at once." },
+  missionrequired: { label: "Required fields", group: "Board setup",    hint: "Which details a mission must have: when it is opened, or within a number of days. A change is saved at once." },
   engineers: { label: "Engineers",           group: "Board setup",    hint: "Who can run a mission, and the colour of their mission cards. Engineers can also pick their own colour under My account." },
   hostexp:   { label: "Host experience",     group: "Board setup",    hint: "How many days make someone experienced at a host, and how few experienced people make a host at risk." },
   crew:      { label: "Crew link",           group: "Board setup",    hint: "How the crew sign in to see their own mission, and what on-call staff see on their card." },
@@ -17883,7 +18159,7 @@ function renderRailMeta() {
   put("areas", String(D().areas.length));
   put("boards", String(D().boards.length));
   put("missionlists", String((D().missionLists || []).filter(l => l.active).length || ""));
-  put("missionrequired", String(cloud.requiredFields().length || ""));
+  put("missionrequired", String(cloud.requiredFields().length + (reqLaterFeat() ? cloud.laterFields().length : 0) || ""));
   const siteFlags = sitesNeedingLook().length;
   put("sites", siteFlags ? String(siteFlags) : String(cloud.sites().length || ""), !!siteFlags, siteFlags ? `${siteFlags} ${siteFlags === 1 ? "site needs" : "sites need"} a look` : "");
   const waiting = (D().users || []).filter(u => u.status === "pending").length;
@@ -17983,7 +18259,11 @@ function svHomeMeta(tab) {
   if (tab === "boards") return { count: D().boards.length, sub: n("board", "boards", D().boards.length) };
   if (tab === "missionlists") { const l = D().missionLists || []; return { sub: `${l.filter(x => x.kind === "system").length} systems · ${l.filter(x => x.kind === "subsystem").length} sub-systems · ${l.filter(x => x.kind === "mission_type").length} types · ${l.filter(x => x.kind === "operation").length} operations` }; }
   if (tab === "sites") { const k = cloud.sites().length, f = sitesNeedingLook().length; return { sub: k ? `${k} ${k === 1 ? "site" : "sites"}` : "No site yet: any site code works", look: f }; }
-  if (tab === "missionrequired") { const k = cloud.requiredFields().length; return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" }; }
+  if (tab === "missionrequired") {
+    const k = cloud.requiredFields().length, l = reqLaterFeat() ? cloud.laterFields().length : 0;
+    if (l) return { sub: `${k} when opening · ${l} within ${cloud.requiredLaterDays()} days` };
+    return { sub: k ? `${k} ${k === 1 ? "field" : "fields"} required` : "Nothing is required" };
+  }
   if (tab === "missionnum" && MissionNumber.sitesOn) return { sub: "Site codes come from Sites" };
   if (tab === "missionnum") return { sub: `Site code: ${MissionNumber.prefixLength} to ${MissionNumber.PREFIX_MAX} characters (${MissionNumber.EXAMPLE})` };
   if (tab === "crew") return { sub: `${crewSettingVal(CREW_SETTING_NUMS[0])} tries · signed in ${crewSettingVal(CREW_SETTING_NUMS[3])} days` };
@@ -25678,6 +25958,7 @@ function wireApp() {
   $("#missionlists-pane").addEventListener("change", missionListsChange);
   $("#missionlists-pane").addEventListener("keydown", missionListsKey);
   $("#missionrequired-pane").addEventListener("change", requiredPaneChange);
+  $("#missionrequired-pane").addEventListener("click", requiredPaneClick);
   $("#sites-pane").addEventListener("click", sitesPaneClick);
   $("#sites-pane").addEventListener("change", sitesPaneChange);
   $("#sites-pane").addEventListener("keydown", sitesPaneKey);
