@@ -39,7 +39,7 @@
      version.js and every ?v= below in one go (tests/version.test.js fails if
      they disagree). config.js and the vendor bundle are deliberately left off:
      one isn't in the repo, the other never changes. -->
-<link rel="stylesheet" href="styles.css?v=2026-12-11e">
+<link rel="stylesheet" href="styles.css?v=2026-12-11f">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
   <div class="splash-sub">Loading shifts…</div>
   <img class="splash-logo" src="logo-on-navy.png" alt="TRIGO Global Quality Solutions">
 </div>
-<script src="version.js?v=2026-12-11e"></script>
+<script src="version.js?v=2026-12-11f"></script>
 <script>
   // version.js is already loaded above; app.js fills every slot again later
   (function () { var v = window.APP_VERSION || ""; var e = document.querySelector("#splash [data-app-version]"); if (e) e.textContent = v; })();
@@ -721,7 +721,7 @@
         <button type="button" class="btn hidden" id="btn-missions-newyear" title="Enter the new-year numbers Etraq gave the missions still running on last year's number"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg> New-year numbers<span id="missions-newyear-count" class="fcount hidden"></span></button>
       </div>
       <div id="filters">
-        <!-- Engineer / Host / Customer / Shift and the sort order live in one popover, so the
+        <!-- Site / Engineer / Host / Customer / Shift and the sort order live in one popover, so the
              toolbar shows one "Filter & sort" button (with how many filters are on) instead of
              five controls. On a phone the popover is simply open inside the More dropdown. -->
         <div id="filter-dd" class="tb-dd">
@@ -729,7 +729,24 @@
           <div id="filter-pop" class="tb-pop lf-drawer hidden" aria-label="Filter and sort">
             <div class="lf-head"><b>Filter &amp; sort</b><button type="button" class="lf-x" aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
             <div class="lf-scroll">
-            <!-- Engineer / Host / Customer / Shift: the list tabs' Filters drawer (renderListFilterDrawer) -->
+            <!-- Names on the cards (Thai / English): on a computer it lives here, not
+                 in row 1, where an unlabelled ไทย | English read as the app language
+                 switch. placeBoardRow1Tools moves #card-names in; a phone offers it
+                 in the ⋯ menu instead. -->
+            <div id="filter-names" class="filter-sort"><span>Names on cards</span></div>
+            <label class="filter-sort" id="filter-sort"><span>Sort by</span>
+            <select id="sort-by" title="Sort missions" data-picker>
+              <option value="number">Mission No.</option>
+              <option value="engineer">Engineer</option>
+              <option value="host">Host</option>
+              <option value="customer">Customer</option>
+              <option value="shift">Shift</option>
+            </select>
+            </label>
+            <!-- Site / Engineer / Host / Customer / Shift: the list tabs' Filters drawer (renderListFilterDrawer).
+                 It moves Names on cards, Sort by and Highlighted only in among its topics, in the
+                 order Names, Sort by, Site, Engineer, Host, Customer, Highlighted only, Shift
+                 (LIST_FILTERS.board.layout); until it is first drawn they wait here. -->
             <div id="board-filters" class="lf-body"></div>
             <!-- Highlighted only: fades every mission that isn't highlighted, like the
                  filters above. Shown once the database has missions.highlight
@@ -739,20 +756,6 @@
               <input type="checkbox" id="filter-hl-box">
               <span class="toggle-track"><span class="toggle-thumb"></span></span>
             </label>
-            <label class="filter-sort"><span>Sort by</span>
-            <select id="sort-by" title="Sort missions" data-picker>
-              <option value="number">Mission No.</option>
-              <option value="engineer">Engineer</option>
-              <option value="host">Host</option>
-              <option value="customer">Customer</option>
-              <option value="shift">Shift</option>
-            </select>
-            </label>
-            <!-- Names on the cards (Thai / English): on a computer it lives here, not
-                 in row 1, where an unlabelled ไทย | English read as the app language
-                 switch. placeBoardRow1Tools moves #card-names in; a phone offers it
-                 in the ⋯ menu instead. -->
-            <div id="filter-names" class="filter-sort"><span>Names on cards</span></div>
             </div>
             <div class="lf-foot"><button type="button" class="btn btn-quiet lf-reset">Clear filters</button><button type="button" class="btn btn-primary lf-show">Done</button></div>
           </div>
@@ -2187,27 +2190,27 @@
      and i18n-th.js, the Thai text, which i18n.js loads itself when Thai is the language. -->
 <script src="vendor/supabase-2.120.0.min.js"></script>
 <script src="config.js"></script>
-<script src="i18n.js?v=2026-12-11e"></script>
-<script src="planning.js?v=2026-12-11e"></script>
-<script src="employee-id.js?v=2026-12-11e"></script>
-<script src="mission-number.js?v=2026-12-11e"></script>
-<script src="mission-activity.js?v=2026-12-11e"></script>
-<script src="host-pin.js?v=2026-12-11e"></script>
-<script src="area-map.js?v=2026-12-11e"></script>
-<script src="host-map.js?v=2026-12-11e"></script>
+<script src="i18n.js?v=2026-12-11f"></script>
+<script src="planning.js?v=2026-12-11f"></script>
+<script src="employee-id.js?v=2026-12-11f"></script>
+<script src="mission-number.js?v=2026-12-11f"></script>
+<script src="mission-activity.js?v=2026-12-11f"></script>
+<script src="host-pin.js?v=2026-12-11f"></script>
+<script src="area-map.js?v=2026-12-11f"></script>
+<script src="host-map.js?v=2026-12-11f"></script>
 <!-- Demo mode: does nothing unless the address has ?demo, when it swaps Supabase
      for an in-memory sample database before cloud.js runs (see demo/demo-gate.js). -->
-<script src="demo/demo-gate.js?v=2026-12-11e"></script>
-<script src="cloud.js?v=2026-12-11e"></script>
-<script src="charts.js?v=2026-12-11e"></script>
-<script src="xlsx-export.js?v=2026-12-11e"></script>
-<script src="orgchart-pptx.js?v=2026-12-11e"></script>
-<script src="bulk-edit.js?v=2026-12-11e"></script>
-<script src="mission-workbook.js?v=2026-12-11e"></script>
-<script src="crew-notes.js?v=2026-12-11e"></script>
-<script src="app.js?v=2026-12-11e"></script>
-<script src="report.js?v=2026-12-11e"></script>
-<script src="present.js?v=2026-12-11e"></script>
-<script src="crew-planner.js?v=2026-12-11e"></script>
+<script src="demo/demo-gate.js?v=2026-12-11f"></script>
+<script src="cloud.js?v=2026-12-11f"></script>
+<script src="charts.js?v=2026-12-11f"></script>
+<script src="xlsx-export.js?v=2026-12-11f"></script>
+<script src="orgchart-pptx.js?v=2026-12-11f"></script>
+<script src="bulk-edit.js?v=2026-12-11f"></script>
+<script src="mission-workbook.js?v=2026-12-11f"></script>
+<script src="crew-notes.js?v=2026-12-11f"></script>
+<script src="app.js?v=2026-12-11f"></script>
+<script src="report.js?v=2026-12-11f"></script>
+<script src="present.js?v=2026-12-11f"></script>
+<script src="crew-planner.js?v=2026-12-11f"></script>
 </body>
 </html>

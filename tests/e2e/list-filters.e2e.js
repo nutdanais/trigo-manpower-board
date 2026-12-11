@@ -140,6 +140,43 @@ async function step(name, fn) {
       await p.keyboard.press("Escape");
     });
 
+    await step("the board's Filter & sort: Names, Sort by, Site, Engineer, Host, Customer, Highlighted only, Shift; Host and Customer folded", async () => {
+      await p.click("#btn-filter-pop");
+      await p.locator("#filter-pop:not(.hidden)").waitFor();
+      const order = await p.locator("#board-filters > .lf-sec").evaluateAll((ss) => ss.map((x) => x.dataset.slot || x.dataset.filter));
+      assert.deepEqual(order, ["names", "sort", "site", "engineer", "host", "customer", "highlight", "shift"]);
+      assert.equal(await p.locator('#board-filters .lf-slot[data-slot="sort"] #sort-by').count(), 1, "Sort by sits in its place");
+      assert.equal(await p.locator('#board-filters .lf-slot[data-slot="highlight"] #filter-hl').count(), 1, "Highlighted only sits in its place");
+      // Site: the start of the mission numbers, named from Settings -> Sites; a choice fades the other sites' cards
+      const site = p.locator('#board-filters .lf-sec[data-filter="site"] .lf-opt').first();
+      assert.match(await site.innerText(), /^[A-Z][A-Z0-9]* · /, "the code and the site's name");
+      const code = (await site.getAttribute("data-v"));
+      const n = Number(await site.locator("small").innerText());
+      await site.click();
+      assert.match(await p.innerText("#filter-pop .lf-show"), new RegExp(`^Done · ${n} match$`));
+      const wrong = await p.evaluate((c) => getPlan().missions.filter((m) => !m.hidden && missionMatchesFilters(m) && missionSite(m) !== c).length, code);
+      assert.equal(wrong, 0, "only that site's missions match");
+      await p.click("#filter-pop .lf-reset");
+      // Host and Customer: one line each until clicked
+      for (const k of ["host", "customer"]) {
+        const sec = p.locator(`#board-filters .lf-sec[data-filter="${k}"]`);
+        assert.equal(await sec.locator(".lf-search").count(), 0, `${k} starts folded`);
+        assert.match(await sec.locator(".lf-sum").innerText(), /^All · \d+$/);
+        await sec.locator("[data-fold]").click();
+        assert.equal(await sec.locator(".lf-search").count(), 1, `${k} opens on a click`);
+        assert.equal(await sec.locator("[data-fold]").getAttribute("aria-expanded"), "true");
+      }
+      const host = p.locator('#board-filters .lf-sec[data-filter="host"] .lf-cb').first();
+      const name = (await host.locator("span").innerText()).trim();
+      await host.locator("input").check();
+      await p.locator('#board-filters .lf-sec[data-filter="host"] [data-fold]').click();
+      assert.equal((await p.innerText('#board-filters .lf-sec[data-filter="host"] .lf-sum')).trim(), name, "folded, it names what is ticked");
+      await p.locator('#board-filters .lf-sec[data-filter="host"] [data-rm="host"]').click();
+      assert.deepEqual(await p.evaluate(() => state.filters.host), [], "Clear works on the folded line");
+      await p.locator('#board-filters .lf-sec[data-filter="customer"] [data-fold]').click();
+      await p.keyboard.press("Escape");
+    });
+
     await step("the Org Chart has the same drawer: a choice counts the people in it, and Show to sits below", async () => {
       await go("__orgchart__");
       await p.waitForSelector("#oc-outline .oc-ol-row");
